@@ -18,7 +18,7 @@ import {
 	Records,
 	type SampleRecord,
 } from "../records";
-import { setupOf } from "../records/recorded-fixture";
+import { fileListing, setupOf } from "../records/recorded-fixture";
 import {
 	type CalibratedExperiment,
 	calibrationActed,
@@ -57,7 +57,6 @@ const CASES = 40;
 const drawnOn = (cases: readonly string[]) => ({
 	rubric: 1,
 	confidence: 0.95,
-	least: 6,
 	tried: 1,
 	threads: Object.fromEntries(cases.map((name) => [name, name])),
 	leftOut: [],
@@ -185,11 +184,14 @@ function bench({
 	criteria = [tone, clear],
 	clearGrades,
 	identical = 0,
+	more = [],
 }: {
 	criteria?: RubricCriterion[];
 	clearGrades?: [number, number];
 	/** The first cases whose two versions wrote the same outputs: settled ties. */
 	identical?: number;
+	/** Cases listed beside those. */
+	more?: readonly string[];
 } = {}) {
 	const home = mkdtempSync(join(tmpdir(), "gbench-calibration-"));
 	const folder = join(home, "project");
@@ -199,7 +201,13 @@ function bench({
 	const rubric: Rubric = { criteria, at: clock().toISOString() };
 	const made = records.experiments.add(
 		"warmer?",
-		setupOf(criteria, { versions: ["original", "v2"] }),
+		setupOf(criteria, {
+			file: fileListing(
+				[...Array.from({ length: CASES }, (_, at) => caseName(at)), ...more],
+				criteria,
+			),
+			versions: ["original", "v2"],
+		}),
 	);
 	for (let at = 0; at < CASES; at++)
 		for (const version of ["original", "v2"]) {
@@ -306,7 +314,8 @@ test("a pair with the same output on both sides (a settled tie) is never drawn (
  * on both sides and one is another's turned round, and 2 pairs of the original against itself.
  */
 function repeating(cases: number, isOriginalAlone = false) {
-	const made = bench({ criteria: [clear] });
+	const named = Array.from({ length: cases }, (_, at) => `r${at}`);
+	const made = bench({ criteria: [clear], more: named });
 	const { records } = made;
 	const texts: Record<string, string> = {
 		"original/1": "plain",
@@ -320,7 +329,6 @@ function repeating(cases: number, isOriginalAlone = false) {
 	};
 	const id = (of: string, sample: string) =>
 		`exp:1/${of}/${sample.replace("/", "/k")}`;
-	const named = Array.from({ length: cases }, (_, at) => `r${at}`);
 	for (const of of named)
 		for (const [sample, text] of Object.entries(texts))
 			records.samples.add({
@@ -580,12 +588,4 @@ test("a question reworded is offered again on pairs never labelled; one left alo
 	expect(offered(records, experiment).n).toBe(first.n);
 	const view = calibrationView(records, experiment);
 	expect(view.agreement?.map(({ criterion }) => criterion)).toEqual(["clear"]);
-});
-
-test("nobody is asked about a conversation held back", () => {
-	const { records, experiment } = bench();
-	const heldBack = Array.from({ length: 10 }, (_, at) => caseName(at));
-	const set = offered(records, { ...experiment, heldBack });
-	expect(set.pairs.some((pair) => heldBack.includes(pair.case))).toBe(false);
-	expect(set.pairs).toHaveLength(30);
 });

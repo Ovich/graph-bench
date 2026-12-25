@@ -1,0 +1,233 @@
+/* The Store page: the rows of a run's store as State has its channels, the operations on their run's clock, the reads folded. */
+.store-list .dt-head,
+.store-list .dt-row {
+	grid-template-columns: minmax(0, 1fr) 17% 20% 15%;
+	column-gap: 14px;
+}
+@container list (max-width: 700px) {
+	.store-list .dt-head,
+	.store-list .dt-row {
+		grid-template-columns: minmax(0, 1fr) 32% 24%;
+	}
+	.store-list .col-by {
+		display: none;
+	}
+}
+@container list (max-width: 520px) {
+	.store-list .dt-head,
+	.store-list .dt-row {
+		grid-template-columns: minmax(0, 1fr) 40%;
+		column-gap: 10px;
+	}
+	.store-list :is(.store-clock, .col-runs) {
+		display: none;
+	}
+}
+.store-list .what {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.store-list .what.still {
+	color: var(--faint);
+}
+.store-list .what .remark {
+	margin-right: 8px;
+	font-style: normal;
+}
+.store-list .col-by {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font: 12px var(--mono);
+	color: var(--mute);
+}
+.store-list .col-by.still {
+	color: var(--faint);
+}
+.store-list .dt-head .col-by {
+	font: 500 var(--t1) var(--sans);
+	color: var(--faint);
+}
+.store-ns {
+	font-style: normal;
+	font-weight: 400;
+	color: var(--faint);
+}
+
+.store-list .col-runs {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--mute);
+}
+.store-list .col-runs small {
+	margin-left: 4px;
+	color: var(--faint);
+	font-size: inherit;
+}
+.store-item-row {
+	content-visibility: auto;
+	contain-intrinsic-size: auto 26px;
+	margin: 0 -8px;
+	padding: 0 8px;
+}
+/* one write of an item: its run, what it did, the value it left */
+.store-write {
+	border-top: 1px solid var(--line);
+}
+.store-write > p {
+	display: flex;
+	align-items: baseline;
+	gap: 12px;
+	margin: 0;
+	white-space: nowrap;
+	font: var(--t3) / 26px var(--sans);
+	color: var(--mute);
+}
+.store-write > p > .what {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	color: var(--ink);
+}
+.store-write button.linked {
+	flex: none;
+	font: var(--t2) / 26px var(--mono);
+}
+.store-reading-runs summary {
+	cursor: pointer;
+	color: var(--mute);
+	font: var(--t3) / 26px var(--sans);
+}
+
+/* an operation at its time: a write filled, a read a ring, a miss in the warning's colour */
+.store-clock {
+	position: relative;
+	min-width: 0;
+}
+.dt-row .store-clock {
+	height: 20px;
+}
+.store-at {
+	position: absolute;
+	top: 5px;
+	width: 10px;
+	height: 10px;
+	margin-left: -5px;
+	border-radius: 2px;
+	background: var(--waiting);
+}
+.store-at:is(.read, .missed) {
+	top: 7px;
+	width: 6px;
+	height: 6px;
+	margin-left: -3px;
+	border-radius: 50%;
+	background: none;
+	box-shadow: inset 0 0 0 1.5px var(--waiting);
+}
+.store-at.missed {
+	background: var(--wait);
+	box-shadow: none;
+}
+.store-list .col-by small {
+	color: var(--faint);
+	font-size: inherit;
+}
+
+/* a namespace's reads: one fold, after what the run wrote (D1-1) */
+button.store-reads {
+	display: flex;
+	gap: 8px;
+	align-items: baseline;
+	width: calc(100% + 16px);
+	height: 26px;
+	margin: 0 -8px;
+	padding: 0 8px;
+	border: 0;
+	border-radius: 0;
+	background: none;
+	color: var(--mute);
+	font: var(--t3) / 26px var(--sans);
+	text-align: left;
+	cursor: pointer;
+}
+button.store-reads:hover {
+	background: var(--hov);
+	color: var(--ink);
+}
+button.store-reads:focus-visible {
+	outline: 2px solid var(--acc);
+	outline-offset: -2px;
+}
+button.store-reads span {
+	width: 14px;
+	color: var(--faint);
+	font-size: var(--t1);
+}
+button.store-reads.more {
+	padding-left: 30px;
+	color: var(--acc);
+}
+
+/* an item opened */
+.store-pane p.f,
+.store-pane .f {
+	color: var(--faint);
+}
+.store-oplist {
+	display: grid;
+	grid-template-columns: auto auto auto minmax(0, max-content) auto minmax(
+			0,
+			1fr
+		);
+	column-gap: 12px;
+	align-items: baseline;
+	font: var(--t3) / 26px var(--sans);
+}
+.store-op {
+	display: contents;
+}
+.store-op > * {
+	min-width: 0;
+	white-space: nowrap;
+}
+.store-op.here > * {
+	background: var(--sel);
+}
+.store-op code {
+	font: var(--t2) var(--mono);
+}
+.store-op .found {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	color: var(--mute);
+}
+.store-op .found .remark {
+	margin-right: 6px;
+	font-style: normal;
+}
+.store-op .store-node {
+	color: var(--mute);
+}
+
+/* T112: a search outside the seed that found items: outlined, never the miss's fill */
+.remark.outside {
+	padding: 0 7px;
+	border: 1px solid var(--line);
+	border-radius: 9px;
+	color: var(--mute);
+	font-weight: 500;
+	line-height: 16px;
+}
+.store-outside {
+	margin: 0 0 10px;
+	color: var(--mute);
+}
+.store-pane .store-outside .remark {
+	margin-right: 6px;
+	font-style: normal;
+}

@@ -1,7 +1,13 @@
 // The page's one JSON viewer (graph-bench-large-state#D10): the tree under its folding toolbar, one per instance:
 // filter, expand all, collapse all, raw JSON, copy. Every interpreted JSON on the page is drawn by it.
 import { useRef, useState } from "react";
-import { copyText, type Folds, FoldsContext, ValueNode } from "./json-tree";
+import {
+	asWritten,
+	copyText,
+	type Folds,
+	FoldsContext,
+	ValueNode,
+} from "./json-tree";
 import "./json-viewer.css";
 
 /** Marks the rows of a tree that match `typed`, opening their containers; the rest dimmed. */
@@ -81,9 +87,7 @@ export function JsonViewer(props: {
 					</button>
 					<button
 						type="button"
-						onClick={() =>
-							copyText(JSON.stringify(props.value ?? null, null, 2))
-						}
+						onClick={() => copyText(asWritten(props.value))}
 					>
 						copy
 					</button>
@@ -91,9 +95,7 @@ export function JsonViewer(props: {
 			)}
 			<div className="jv-tree" ref={tree}>
 				{raw ? (
-					<pre className="jv-json">
-						{JSON.stringify(props.value ?? null, null, 2)}
-					</pre>
+					<pre className="jv-json">{asWritten(props.value)}</pre>
 				) : (
 					<FoldsContext.Provider value={folds}>
 						<ValueNode

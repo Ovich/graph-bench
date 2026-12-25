@@ -1,6 +1,6 @@
 // The instance's server (grounding#D9, #D12): the embedded page at a plain `http://localhost:<port>/` and every deep path,
 // the read API and its live feed (see-graph#D25), and the CLI's own routes behind the instance's secret. 127.0.0.1 only;
-// no token, session, Host or Origin check (index#1242 A, rule 0d: a local tool).
+// no token, session, Host or Origin check (index#1242 A, rule 0d: a local tool); every POST takes only JSON (T98).
 import {
 	type InstancePing,
 	VERB_LINES,
@@ -12,12 +12,19 @@ import {
 } from "@graph-bench/contracts";
 import pageHtml from "@graph-bench/page/src/index.html";
 import { Discovery, startPort } from "../discovery";
-import { GBENCH_VERSION } from "../version";
+import { Experiment } from "../experiment";
+import { forAnyMethod } from "../lib/allowed-methods";
+import { jsonPostOnly } from "../lib/json-post-only";
+import { serveLoopback } from "../lib/loopback-serve";
+import { processFaultLine } from "../lib/process-fault";
+import { GBENCH_VERSION } from "../lib/version";
+import { isSameStructure } from "../records";
 import {
 	calibrationActedResponse,
 	calibrationResponse,
 } from "./calibration-route";
 import { Checkouts, type CheckoutUse } from "./checkouts";
+import { pageCliStatusOf } from "./cli-status";
 import {
 	comparisonDetailResponse,
 	pairDetailResponse,
@@ -27,10 +34,7 @@ import {
 	versionReplaysResponse,
 } from "./comparison-route";
 import { answerVerb } from "./control-api";
-import {
-	experimentsOverviewResponse,
-	setupResponse,
-} from "./experiments-route";
+import { experimentsOverviewResponse } from "./experiments-route";
 import type { InstanceLifetime } from "./lifetime";
 import {
 	activityResponse,
@@ -44,12 +48,14 @@ import {
 	labResponse,
 	labsResponse,
 	liveResponse,
-	recordingsResponse,
+	rangeResponse,
 	runDetailResponse,
 	runsResponse,
+	stateHeadResponse,
 	stateOf,
 	stateSnapshotResponse,
 	stateViewResponse,
+	storeResponse,
 	variantContextResponse,
 } from "./read-api";
 import type { InstanceContext } from "./verb-routes";
@@ -125,17 +131,39 @@ export function servePage(options: PageServerOptions) {
 		port,
 		startedAt,
 		version: GBENCH_VERSION,
+		...(process.env.GBENCH_BUILD ? { build: process.env.GBENCH_BUILD } : {}),
 	};
 	/** A read API route: open to the page, nothing to check (rule 0d). */
 	const forPage =
 		<R extends Request>(answer: (request: R) => Response | Promise<Response>) =>
 		(request: R) =>
 			answer(request);
-	/** The page's writes (recording#D1): plain POSTs, no CORS. */
-	const forPageWrite = forPage;
+	/** What the page reads of experiment `n`, its versions read and written in its own numbering (T16). */
+	const ownNumbers = async (
+		n: string | number | undefined,
+		answer: (
+			kept: (typed: string | undefined) => string,
+		) => Response | Promise<Response>,
+	): Promise<Response> => {
+		const numbers = Experiment.versionNumbers(records, Number(n));
+		const response = await answer((typed) => numbers.kept(typed ?? ""));
+		if (!response.ok) return response;
+		return new Response(numbers.shown(await response.text()), {
+			status: response.status,
+			headers: response.headers,
+		});
+	};
+	/** A pair waits for the project's readers, each up to its own limit: never cut before they said why they give nothing (F19). */
+	const pairForPage =
+		(answer: (request: Bun.BunRequest<string>) => Promise<Response>) =>
+		(request: Bun.BunRequest<string>, server: Bun.Server<undefined>) => {
+			server.timeout(request, 0);
+			return answer(request);
+		};
+	const experimentOfComparison = (n: string | undefined) =>
+		records.comparisons.get(Number(n))?.setup.experiment;
 
-	return Bun.serve({
-		hostname: "127.0.0.1",
+	return serveLoopback({
 		port,
 		// GBENCH_HOT (dev tooling): the page bundled again from source on each change, and reloaded in the open browser
 		development: process.env.GBENCH_HOT ? { hmr: true } : false,
@@ -143,28 +171,34 @@ export function servePage(options: PageServerOptions) {
 			// The page at `/` and at every deep path; unknown API and instance routes stay 404 below.
 			"/": pageHtml,
 			"/*": pageHtml,
-			"/api/*": () => new Response("not found", { status: 404 }),
-			"/_instance/*": () => new Response("not found", { status: 404 }),
+			"/api/*": forAnyMethod(() => new Response("not found", { status: 404 })),
+			"/_instance/*": forAnyMethod(
+				() => new Response("not found", { status: 404 }),
+			),
 			"/api/state": forPage(async () => {
 				await checkouts.checked();
 				const { servers } = checkouts.page.records;
-				return Response.json(
-					stateOf({
+				return Response.json({
+					...stateOf({
 						records,
 						instance,
 						attached: checkouts.contexts().map((each) => ({
 							records: each.records,
 							discovery: Discovery.open(each.records, each),
 						})),
-						recording: checkouts.recording(),
 						...(servers.list().length === 0 && {
 							startPort: await startPort(servers),
 						}),
 					}),
-				);
+					// T126: the page's one status source, the CLI's own lines
+					status: pageCliStatusOf(checkouts),
+				});
 			}),
 			"/api/runs": forPage((request) =>
 				runsResponse(records, new URL(request.url)),
+			),
+			"/api/range/:view": forPage((request: Bun.BunRequest<string>) =>
+				rangeResponse(records, request.params.view ?? "", new URL(request.url)),
 			),
 			"/api/runs/:graphId/:run": forPage((request: Bun.BunRequest<string>) =>
 				runDetailResponse(
@@ -185,8 +219,16 @@ export function servePage(options: PageServerOptions) {
 				(request: Bun.BunRequest<string>) =>
 					costResponse(records, request.params),
 			),
+			"/api/runs/:graphId/:run/store": forPage(
+				(request: Bun.BunRequest<string>) =>
+					storeResponse(records, request.params),
+			),
 			"/api/state/:graphId/:run": forPage((request: Bun.BunRequest<string>) =>
 				stateViewResponse(records, request.params),
+			),
+			"/api/state/:graphId/:run/head": forPage(
+				(request: Bun.BunRequest<string>) =>
+					stateHeadResponse(records, request.params),
 			),
 			"/api/state/:graphId/:run/snapshot": forPage(
 				(request: Bun.BunRequest<string>) =>
@@ -224,80 +266,93 @@ export function servePage(options: PageServerOptions) {
 			"/api/graphs/:graphId/structure": forPage(
 				async (request: Bun.BunRequest<string>) => {
 					const graphId = request.params.graphId ?? "";
-					// Live from the graph's server, never stored (see-graph#D6, #D25).
+					// Live from the graph's server (see-graph#D6, #D25), else as last kept; a run asks for its own by `at`.
 					// `?xray=0` draws each subgraph as one node; the default draws its insides (calls#D36).
-					const xray = new URL(request.url).searchParams.get("xray") !== "0";
+					const asked = new URL(request.url).searchParams;
+					const xray = asked.get("xray") !== "0";
+					const at = asked.get("at") ?? undefined;
+					const kept = records.structures.at(graphId, { xray, at });
+					const fromRecords = () => Response.json({ ...kept, from: "records" });
 					const served = checkouts
 						.contexts()
 						.map((each) => Discovery.open(each.records, each));
-					const drawing = await Discovery.structure(
+					const holder =
 						served.find((each) => each.graphRow(graphId)?.state === "up") ??
-							served.find((each) => each.graphRow(graphId)) ??
-							(served[0] as (typeof served)[number]),
+						served.find((each) => each.graphRow(graphId));
+					if (kept && (at || holder?.graphRow(graphId)?.state !== "up"))
+						return fromRecords();
+					const drawing = await Discovery.structure(
+						holder ?? (served[0] as (typeof served)[number]),
 						graphId,
 						{ xray },
 					).catch(() => null);
+					if (!drawing && kept) return fromRecords();
 					if (drawing === undefined)
-						return new Response(`no graph ${graphId}`, { status: 404 });
+						return new Response(
+							holder
+								? `no graph server serves ${graphId}`
+								: `no graph ${graphId}`,
+							{ status: 404 },
+						);
 					if (drawing === null)
 						return new Response(`${graphId}'s server did not answer`, {
 							status: 502,
 						});
-					return Response.json(drawing);
+					const isAsKept = kept && isSameStructure(kept, drawing);
+					// changed under a server that never went: kept from now
+					if (!isAsKept) void holder?.recordStructures([graphId]);
+					return Response.json({
+						...drawing,
+						from: "server",
+						...(isAsKept ? { since: kept.since } : {}),
+					});
 				},
 			),
-			"/api/recordings": forPage(() => recordingsResponse(records, checkouts)),
-			// recording#D1: the page's Record button, the same switch as `gbench record on|off`
-			"/api/record/on": {
-				POST: forPageWrite(() => {
-					checkouts.record(true);
-					return Response.json(checkouts.recording());
-				}),
-			},
-			"/api/record/off": {
-				POST: forPageWrite(() => {
-					checkouts.record(false);
-					return Response.json(checkouts.recording());
-				}),
-			},
-			// node-replay T10: the overview and an experiment's setup; read-only
+			// node-replay T10: the overview; read-only
 			"/api/experiments": forPage(() => experimentsOverviewResponse(records)),
-			"/api/experiments/:n/setup": forPage((request: Bun.BunRequest<string>) =>
-				setupResponse(records, request.params.n),
-			),
 			// a version before any judge was asked: its replays beside the original's
 			"/api/experiments/:n/versions/:version": forPage(
-				(request: Bun.BunRequest<string>) =>
-					versionReplaysResponse(
-						records,
-						request.params.n,
-						request.params.version,
+				({ params }: Bun.BunRequest<string>) =>
+					ownNumbers(params.n, (kept) =>
+						versionReplaysResponse(records, params.n, kept(params.version)),
 					),
 			),
-			"/api/experiments/:n/versions/:version/pairs/:pair": forPage(
-				({ params }: Bun.BunRequest<string>) =>
-					replayPairResponse(records, params.n, params.version, params.pair),
+			"/api/experiments/:n/versions/:version/pairs/:pair": pairForPage(
+				({ params }) =>
+					ownNumbers(params.n, (kept) =>
+						replayPairResponse(
+							records,
+							params.n,
+							kept(params.version),
+							params.pair,
+						),
+					),
 			),
 			"/api/experiments/:n/versions/:version/diff": forPage(
 				({ params }: Bun.BunRequest<string>) =>
-					versionDiffResponse(records, params.n, params.version),
+					ownNumbers(params.n, (kept) =>
+						versionDiffResponse(records, params.n, kept(params.version)),
+					),
 			),
 			// node-replay#D14: the Calibration screen's labels, the page's one write besides Record
 			"/api/experiments/:n/calibration": {
-				GET: forPage((request: Bun.BunRequest<string>) =>
-					calibrationResponse(records, request.params.n),
+				GET: forPage(({ params }: Bun.BunRequest<string>) =>
+					ownNumbers(params.n, () => calibrationResponse(records, params.n)),
 				),
-				POST: forPageWrite((request: Bun.BunRequest<string>) =>
+				POST: jsonPostOnly((request: Bun.BunRequest<string>) =>
 					calibrationActedResponse(records, request.params.n, request),
 				),
 			},
 			// node-replay T11: the comparison detail, its pairs, a sample's run; read-only
-			"/api/comparisons/:n": forPage((request: Bun.BunRequest<string>) =>
-				comparisonDetailResponse(records, request.params.n),
+			"/api/comparisons/:n": forPage(({ params }: Bun.BunRequest<string>) =>
+				ownNumbers(experimentOfComparison(params.n), () =>
+					comparisonDetailResponse(records, params.n),
+				),
 			),
-			"/api/comparisons/:n/pairs/:pair": forPage(
-				(request: Bun.BunRequest<string>) =>
-					pairDetailResponse(records, request.params.n, request.params.pair),
+			"/api/comparisons/:n/pairs/:pair": pairForPage(({ params }) =>
+				ownNumbers(experimentOfComparison(params.n), () =>
+					pairDetailResponse(records, params.n, params.pair),
+				),
 			),
 			"/api/samples": forPage((request) =>
 				sampleRunResponse(records, new URL(request.url)),
@@ -326,47 +381,50 @@ export function servePage(options: PageServerOptions) {
 						? { build: process.env.GBENCH_BUILD }
 						: {}),
 					authHeader: options.verbContext.authHeader !== undefined,
+					...(processFaultLine() ? { fault: processFaultLine() } : {}),
 				};
 				return Response.json(ping);
 			},
 			"/_instance/verb/:verb": {
-				POST: async (
-					request: Bun.BunRequest<string>,
-					server: Bun.Server<undefined>,
-				) => {
-					if (!fromSecretHolder(request))
-						return new Response(null, { status: 401 });
-					const verb = request.params.verb as VerbName;
-					if (!VERB_NAMES.includes(verb))
-						return new Response(`no verb ${verb}`, { status: 404 });
-					// `run` and `wait` are held up to their bound (see-graph#D11): the CLI's own timeout ends the request.
-					server.timeout(request, 0);
-					// graph-bench-connect#D20: every verb, one-shot or held, is in progress until it answers
-					options.lifetime?.verbStarted();
-					const answered = async (say?: (line: string) => void) => {
-						try {
-							const verbRequest = (await request.json()) as VerbRequest;
-							return await checkouts.answer(
-								verbRequest.folder,
-								verb,
-								(context) =>
-									answerVerb(
-										say ? { ...context, say } : context,
-										verb,
-										verbRequest,
-									),
-							);
-						} finally {
-							options.lifetime?.verbEnded();
-						}
-					};
-					return request.headers.get("accept") === VERB_LINES
-						? new Response(verbLines(answered))
-						: Response.json(await answered());
-				},
+				POST: jsonPostOnly(
+					async (
+						request: Bun.BunRequest<string>,
+						server: Bun.Server<undefined>,
+					) => {
+						if (!fromSecretHolder(request))
+							return new Response(null, { status: 401 });
+						const verb = request.params.verb as VerbName;
+						if (!VERB_NAMES.includes(verb))
+							return new Response(`no verb ${verb}`, { status: 404 });
+						// `run` and `wait` are held up to their bound (see-graph#D11): the CLI's own timeout ends the request.
+						server.timeout(request, 0);
+						// graph-bench-connect#D20: every verb, one-shot or held, is in progress until it answers
+						options.lifetime?.verbStarted();
+						const answered = async (say?: (line: string) => void) => {
+							try {
+								const verbRequest = (await request.json()) as VerbRequest;
+								return await checkouts.answer(
+									verbRequest.folder,
+									verb,
+									(context) =>
+										answerVerb(
+											say ? { ...context, say } : context,
+											verb,
+											verbRequest,
+										),
+								);
+							} finally {
+								options.lifetime?.verbEnded();
+							}
+						};
+						return request.headers.get("accept") === VERB_LINES
+							? new Response(verbLines(answered))
+							: Response.json(await answered());
+					},
+				),
 			},
 			"/_instance/stop": {
-				POST: async (request) => {
+				POST: jsonPostOnly(async (request: Request) => {
 					if (!fromSecretHolder(request))
 						return new Response(null, { status: 401 });
 					const asked = (await request.json().catch(() => ({}))) as StopAsked;
@@ -382,7 +440,7 @@ export function servePage(options: PageServerOptions) {
 					if (!asked.isReplacing) checkouts.leaveAll();
 					setTimeout(options.onStopAsked, 50);
 					return Response.json({ stopping: true });
-				},
+				}),
 			},
 		},
 		fetch() {

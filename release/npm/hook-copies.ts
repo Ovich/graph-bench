@@ -8,6 +8,11 @@ const repoRoot = resolve(import.meta.dir, "../..");
 /** Each hook's path under `apps/gbench/`, the same path under the package's `capture/`. */
 export const HOOK_SOURCES = [
 	"capture/node/capture.mjs",
+	"capture/node/store-capture.mjs",
+	"capture/node/app-frame.mjs",
+	"capture/node/replay-store.mjs",
+	"capture/node/kept-values.mjs",
+	"capture/node/loop-steps.mjs",
 	"capture/python/graph_bench_capture.py",
 ] as const;
 

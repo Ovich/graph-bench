@@ -1,0 +1,282 @@
+// Every case of the experiment is told of every version, tried or not (runs-cases-waves#D28).
+import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
+import type { ComparisonDetail } from "@graph-bench/contracts";
+import {
+	comparisonDetailResponse,
+	versionReplaysResponse,
+} from "../instance/comparison-route";
+import { partlyJudged } from "./cases-tried";
+import { Overview } from "./overview";
+import { FILE, type Shop, shopWith } from "./shop.fixture";
+import { showExperiment } from "./show-verb";
+
+setDefaultTimeout(60_000);
+
+const open: Shop[] = [];
+afterEach(() => {
+	for (const shop of open.splice(0)) shop.records.close();
+});
+
+/** The original judged on seven of its cases, v1 on one of them picked by name. */
+const onOneOfSeven = async () => {
+	const shop = shopWith({ conversations: 7 });
+	open.push(shop);
+	await shop.start();
+	await shop.judged(shop.tryIt("original", { cases: "7" }));
+	const made = shop.worktree("a", "Monday it comes, thank you");
+	await shop.judged(shop.tryIt(made, { cases: "r3" }));
+	return shop;
+};
+const detailOf = async (shop: Shop, version: string) => {
+	const its = Overview.experimentsOf(shop.records)[0]?.versions.find(
+		({ name }) => name === version,
+	);
+	const answer = its?.result
+		? comparisonDetailResponse(shop.records, `${its.result}`)
+		: versionReplaysResponse(shop.records, "1", version);
+	return (await answer.json()) as ComparisonDetail;
+};
+const untriedIn = async (shop: Shop, version: string) =>
+	(await detailOf(shop, version)).untried?.map((each) => [
+		each.case,
+		each.original,
+	]);
+const shown = (shop: Shop, version: string) =>
+	showExperiment(shop.context, {
+		verb: "show",
+		args: [version],
+		flags: {},
+		folder: shop.folder,
+	});
+
+test("a version on one of seven: the six others, in the list's order, the original judged on them; its count and what is read of it stay on its own", async () => {
+	const shop = await onOneOfSeven();
+	expect(await untriedIn(shop, "v1")).toEqual(
+		["r1", "r2", "r4", "r5", "r6", "r7"].map((name) => [name, "judged"]),
+	);
+	const { cases, conversations } = await detailOf(shop, "v1");
+	expect([cases.map((each) => each.case), conversations]).toEqual([["r3"], 1]);
+	expect(await untriedIn(shop, "original")).toBeUndefined();
+});
+
+test("show says the same count, and its first line tries the rest, as printed", async () => {
+	const shop = await onOneOfSeven();
+	const said = shown(shop, "v1");
+	expect(said.text).toContain(
+		"\n  partial: 1 of 7 cases, picked. 6 more ready: the original is judged on them\n",
+	);
+	expect(said.next[0]).toBe("gbench try v1 --cases all");
+	await shop.judged(shop.tryIt("v1", { cases: "all" }));
+	expect(await untriedIn(shop, "v1")).toBeUndefined();
+	const after = shown(shop, "v1");
+	expect(after.text).not.toContain("partial");
+	expect(after.next.join("\n")).not.toContain("--cases");
+});
+
+test("one listed since, with its run: not tried yet, by the original as well", async () => {
+	const shop = await onOneOfSeven();
+	shop.record(1);
+	await shop.start();
+	expect((await untriedIn(shop, "v1"))?.at(-1)).toEqual(["r8", undefined]);
+	// the original lists it with its own, no replay asked (D18)
+	const { cases, untried } = await detailOf(shop, "original");
+	expect(untried).toBeUndefined();
+	expect(
+		cases.filter(({ pairs }) => pairs === 0).map((each) => each.case),
+	).toEqual(["r8"]);
+	expect(shown(shop, "v1").text).toContain(
+		"6 more ready: the original is judged on them; 1 it has not run on",
+	);
+});
+
+/** An original judged on seven, a version whose reply is this one, and its line's answer. */
+const triedWith = async (reply: string, cases: string) => {
+	const shop = shopWith({ conversations: 7 });
+	open.push(shop);
+	await shop.start();
+	await shop.judged(shop.tryIt("original", { cases: "7" }));
+	const made = shop.worktree("a", reply);
+	return { shop, said: await shop.judged(shop.tryIt(made, { cases })) };
+};
+const REST = "gbench try v1 --cases all";
+
+test("try ends on what its judging lacks, the line for the rest first; so does the line that picks it up again", async () => {
+	const { shop, said } = await triedWith("Monday it comes, thank you", "r3,r5");
+	const partial =
+		"  partial: 2 of 7 cases, both picked. 5 more ready: the original is judged on them";
+	expect(said.text.split("\n").at(-1)).toBe(partial);
+	expect(said.next[0]).toBe("gbench try v1 --cases all");
+	const again = await shop.judged(shop.tryIt("v1"));
+	expect(again.text.split("\n").at(-1)).toBe(partial);
+	expect(again.next[0]).toBe("gbench try v1 --cases all");
+	expect(shown(shop, "v1").text.split("\n")[1]).toBe(partial);
+	// where its result stands, in few words
+	expect(shown(shop, "exp:1").text).toMatch(
+		/\n {2}v1 · .* · partial · 2 of 7 cases, both picked\n/,
+	);
+	expect(Overview.briefLines(shop.records).at(-1)).toBe(
+		"  v1 · partial · 2 of 7 cases, both picked",
+	);
+});
+
+test("one a count drew is not picked; a loss to look into comes after the rest", async () => {
+	const { shop, said } = await triedWith("we will see, sorry", "1");
+	expect(said.text.split("\n").at(-1)).toBe(
+		"  partial: 1 of 7 cases. 6 more ready: the original is judged on them",
+	);
+	expect(said.next.slice(0, 2)).toEqual([REST, "gbench show v1/r1"]);
+	expect(shown(shop, "v1").next).toEqual([REST, "gbench show v1/r1"]);
+});
+
+test("from six cases on: a clear gain goes to the rest first, none to the next version, then the rest; a loss to look into before both", async () => {
+	const rest = "gbench try v1 --cases all";
+	const gained = await triedWith("Monday it comes, thank you", "6");
+	const count =
+		"  partial: 6 of 7 cases. 1 more ready: the original is judged on it";
+	expect(gained.said.text.split("\n").at(-1)).toBe(count);
+	expect(gained.said.next[0]).toBe(rest);
+
+	const same = await triedWith("thank you: it comes Monday", "6");
+	expect(same.said.text.split("\n").at(-1)).toBe(count);
+	expect(same.said.text).toContain("\n  the next version: change ");
+	expect(same.said.next).toEqual([
+		expect.stringMatching(/^gbench try \S*a$/),
+		rest,
+	]);
+
+	const lost = await triedWith("we will see, sorry", "6");
+	const { next } = shown(lost.shop, "v1");
+	expect(next).toEqual([
+		"gbench show v1/r1",
+		expect.stringMatching(/^gbench try \S*a$/),
+		rest,
+	]);
+	expect(lost.said.next).toEqual(next);
+});
+
+test("a replay's calls say whose they are, with the line that shows the other side's (F43)", async () => {
+	const shop = await onOneOfSeven();
+	const lines = shown(shop, "v1/r3/2").text.split("\n");
+	const at = lines.indexOf("  calls of v1");
+	expect(lines[at + 1]).toBe(
+		"    those of original: gbench show original/r3/2",
+	);
+	expect(lines[at + 2]).toStartWith("  call 1 ");
+	const its = shown(shop, "original/r3/2").text;
+	expect(its).toStartWith("original/r3 · replay 2 of 3 · ");
+	expect(its).toContain("\n  calls of original\n  call 1 ");
+});
+
+test("tried on every case, nothing is said of it", async () => {
+	const { shop, said } = await triedWith("Monday it comes, thank you", "all");
+	const brief = Overview.briefLines(shop.records).join("\n");
+	for (const text of [said.text, shown(shop, "exp:1").text, brief])
+		expect(text).not.toContain("partial");
+	expect(said.next.join("\n")).not.toContain("--cases");
+});
+
+test("one left for a newer version: its cases not tried are told, the line for them after the next version's", async () => {
+	const shop = await onOneOfSeven();
+	const other = shop.worktree("b", "It comes on Monday, thanks");
+	await shop.judged(shop.tryIt(other, { cases: "7" }));
+	const said = shown(shop, "v1");
+	expect(said.text).toContain("partial: 1 of 7 cases, picked.");
+	expect(said.next[0]).not.toContain("--cases");
+	expect(said.next.at(-1)).toBe("gbench try v1 --cases all");
+});
+
+test("an experiment that ended: still told, with no line to try them", async () => {
+	const shop = await onOneOfSeven();
+	await shop.finish();
+	expect(await untriedIn(shop, "v1")).toHaveLength(6);
+	const said = shown(shop, "exp:1/v1");
+	expect(said.text).toContain(
+		"\n  partial: 1 of 7 cases, picked. 6 more ready: the original is judged on them\n",
+	);
+	expect(said.next.join("\n")).not.toContain("--cases");
+});
+
+/** What is said of a result on some of the cases, with nothing said once it is on all. */
+const partlyOf = (shop: Shop, version: string) => {
+	const experiment = shop.records.experiments.get(1);
+	return (
+		experiment &&
+		partlyJudged(
+			shop.records,
+			experiment,
+			version === "original"
+				? (experiment.setup.versions[0] ?? version)
+				: version,
+		)
+	);
+};
+
+test("judged in part: how many of all, those not tried and those only to judge apart; nothing once all are, until one more has its run", async () => {
+	const shop = await onOneOfSeven();
+	expect(partlyOf(shop, "v1")).toEqual({
+		judged: 1,
+		of: 7,
+		untried: 6,
+		unjudged: 0,
+	});
+	expect(partlyOf(shop, "original")).toBeUndefined();
+	const judges = shop.ways.wait;
+	shop.ways.wait = { pollMs: 5, takenMs: 100, answerMs: 200 };
+	await shop.tryIt("v1", { cases: "all" });
+	expect(partlyOf(shop, "v1")).toEqual({
+		judged: 1,
+		of: 7,
+		untried: 0,
+		unjudged: 6,
+	});
+	expect(shown(shop, "v1").text).toContain(
+		"\n  partial: 1 of 7 cases, 1 of them picked. 6 replayed, not judged\n",
+	);
+	const v1 = Overview.of(shop.records).experiments[0]?.versions.at(-1);
+	expect([...(v1?.stands ?? [])].sort()).toEqual([
+		"judged",
+		...Array(6).fill("replayed"),
+	]);
+	shop.ways.wait = judges;
+	await shop.judged(shop.tryIt("v1", { cases: "all" }));
+	expect(partlyOf(shop, "v1")).toBeUndefined();
+	shop.record(1);
+	await shop.start();
+	expect([partlyOf(shop, "v1"), partlyOf(shop, "original")]).toEqual([
+		{ judged: 7, of: 8, untried: 1, unjudged: 0 },
+		{ judged: 7, of: 8, untried: 1, unjudged: 0 },
+	]);
+});
+
+test("where each version stands on every case, by the case's place whatever the version, and what a case of it took (#D37)", async () => {
+	const shop = await onOneOfSeven();
+	shop.record(1);
+	await shop.start();
+	const [its] = Overview.of(shop.records).experiments;
+	const places = its?.everyCase?.map((each) => each.case) ?? [];
+	expect(places).toHaveLength(8);
+	expect(its?.everyCase?.[0]?.opens).toStartWith("question of r");
+	const at = (name: string) => its?.versions.find((each) => each.name === name);
+	expect(at("v1")?.stands).toEqual(
+		places.map((name) => (name === "r3" ? "judged" : "not tried")),
+	);
+	expect(at("original")?.stands).toEqual(
+		places.map((name) => (name === "r8" ? "not tried" : "judged")),
+	);
+	expect(at("v1")?.perCase?.ms).toBeGreaterThan(0);
+});
+
+test("judged on an earlier rubric is judged, never not judged nor not tried (#D37)", async () => {
+	const shop = shopWith({ conversations: 7 });
+	open.push(shop);
+	await shop.start();
+	await shop.judged(shop.tryIt(shop.worktree("a", "Monday"), { cases: "2" }));
+	shop.write(FILE.replace("kind:", "facts:"));
+	await shop.judged(shop.tryIt("original", { cases: "7" }));
+	const v1 = Overview.of(shop.records).experiments[0]?.versions.at(-1);
+	expect([...(v1?.stands ?? [])].sort()).toEqual([
+		"judged",
+		"judged",
+		...Array(5).fill("not tried"),
+	]);
+});

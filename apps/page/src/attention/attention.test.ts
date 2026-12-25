@@ -46,14 +46,14 @@ test.each([
 	],
 	[
 		"a stronger mark replaces",
-		row({ kind: "event", graphId: "agent_js", mark: "down" }),
-		{ ...reading, marks: { agent_js: "interrupted" } },
-		{ agent_js: "down" },
+		row({ kind: "event", graphId: "agent_js", mark: "interrupted" }),
+		{ ...reading, marks: { agent_js: "running" } },
+		{ agent_js: "interrupted" },
 	],
 	[
 		"a clear clears",
 		row({ kind: "event", graphId: "agent_js", mark: null }),
-		{ ...reading, marks: { agent_js: "down" } },
+		{ ...reading, marks: { agent_js: "running" } },
 		{},
 	],
 	["a row with no graph marks nothing", row({ act: true }), reading, {}],
@@ -84,14 +84,11 @@ test("no act moves the page, whatever it shows and whatever the act names", () =
 	}
 });
 
-test("a page opened with no place lands once, on the newest act", () => {
+test("G-1: the rows from before the page opened mark it and land it nowhere: where it lands is the shell's newest place", () => {
 	const [run, lab, made] = acts(1);
-	const landed = Attention.catchUp(empty, [run, lab, made] as ActivityRow[]);
-	expect(landed.shown).toEqual({ lab: "judge-1" });
-	expect(acts(10).reduce(Attention.read, landed).shown).toBe(landed.shown);
-	expect(Attention.catchUp(empty, [run, lab] as ActivityRow[]).shown).toEqual({
-		lab: "probe",
-	});
+	const caught = Attention.catchUp(empty, [run, lab, made] as ActivityRow[]);
+	expect(caught.shown).toBeUndefined();
+	expect(caught.lastSeq).toBe(made?.seq);
 });
 
 test("a page still empty lands on the first act, then stays", () => {
@@ -108,12 +105,21 @@ test("a page still empty lands on the first act, then stays", () => {
 
 test("a fresh page's marks are the rows' last, an old new mark seen stays cleared (v2-F15, F16)", () => {
 	const page = Attention.catchUp({ marks: {}, newSeen: { agent_js: true } }, [
-		row({ seq: 1, kind: "event", act: true, graphId: "agent_js", mark: "new" }),
+		row({
+			seq: 1,
+			kind: "event",
+			act: true,
+			graphId: "agent_js",
+			mark: "new",
+		}),
 		row({ seq: 2, act: true, graphId: "review_js", mark: "running" }),
 		row({ seq: 3, act: true, graphId: "review_js", mark: "interrupted" }),
-		row({ seq: 4, kind: "event", graphId: "review_py", mark: "down" }),
+		row({ seq: 4, kind: "event", graphId: "review_py", mark: "running" }),
 	]);
-	expect(page.marks).toEqual({ review_js: "interrupted", review_py: "down" });
+	expect(page.marks).toEqual({
+		review_js: "interrupted",
+		review_py: "running",
+	});
 });
 
 test("the human goes to a graph: its new mark is seen", () => {
@@ -131,7 +137,7 @@ test("the human goes to a graph: its new mark is seen", () => {
 test("a stale row, read again or late, changes nothing", () => {
 	const page = Attention.read(
 		reading,
-		row({ seq: 5, graphId: "review_js", mark: "down" }),
+		row({ seq: 5, graphId: "review_js", mark: "running" }),
 	);
 	const again = row({ seq: 4, graphId: "review_js", mark: "running" });
 	expect(Attention.read(page, again)).toBe(page);
@@ -155,7 +161,7 @@ test("where the agent is: the newest act that names a place, an event never", ()
 	const rows = [
 		...acts(1),
 		row({ seq: 6, act: true }),
-		row({ seq: 7, kind: "event", graphId: "review_py", mark: "down" }),
+		row({ seq: 7, kind: "event", graphId: "review_py", mark: "running" }),
 	];
 	const newest = newestActOf(rows);
 	expect(newest?.seq).toBe(5);

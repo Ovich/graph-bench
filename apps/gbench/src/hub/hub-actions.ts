@@ -1,16 +1,27 @@
-// What the index does besides listing (index slice #1242 §4.2, §4.3, §4.5): open a project (start its bench when
-// stopped), relay a purge to each project's own bench, delete a dead home. Only benches write records; the hub only
+// What the index does besides listing (index slice #1242 §4.2, §4.3, §4.5): open a project (its opening page, then its
+// bench started by the page's POST, T98), relay a purge to each project's own bench, delete a dead home. Only benches write records; the hub only
 // removes a home no bench can ever run in.
 import { existsSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type {
+	OpeningProject,
+	OpenState,
 	PurgeOlderAnswer,
 	PurgeOlderData,
 	PurgeOlderResult,
 	VerbAnswer,
 } from "@graph-bench/contracts";
+import { OPEN_AT_PARAM } from "@graph-bench/contracts";
+import {
+	InstanceBusy,
+	InstanceSending,
+	InstanceTooNew,
+	InstanceUpgrading,
+} from "../instance";
 import { folderSize } from "../lib/folder-size";
 import { parseOlderThan } from "../lib/older-than";
+import { Records, RecordsTooNew } from "../records";
+import { runningExperimentOf } from "./experiments";
 import {
 	forgetSizes,
 	instancesFolder,
@@ -28,13 +39,60 @@ export interface ActionDeps extends ListingDeps {
 	start: (folder: string) => Promise<string>;
 	/** The folder's `gbench purge --older-than <dur>`, through its own bench (started when needed). */
 	purge: (folder: string, olderThan: string) => Promise<VerbAnswer>;
+	/** The experiment under way in a project, by its key; the records' own where not given. */
+	runningExperiment?: (key: string) => number | undefined;
 }
 
 type OpenOutcome =
 	| { redirect: string }
 	| { notFound: string }
-	| { failed: string };
+	| { opening: Omit<OpeningProject, "limitMs"> };
 
+/** One start of a project's bench at a time, by its key: a second tab joins it; what it came to is kept for the page. */
+const openings = new Map<
+	string,
+	{
+		since: string;
+		outcome?: { url: string } | { failed: string; next?: string };
+	}
+>();
+
+/** What the person does about a bench that could not start, by why; none where nothing they do helps. */
+function failureOf(error: unknown): { failed: string; next?: string } {
+	const failed = error instanceof Error ? error.message : String(error);
+	// T12: a busy bench is waited for, never stopped
+	if (error instanceof InstanceBusy || error instanceof InstanceUpgrading)
+		return { failed, next: "open it again once it is done" };
+	if (error instanceof InstanceTooNew)
+		return {
+			failed,
+			next: "ask the agent working there to stop its bench, then open it again",
+		};
+	if (error instanceof RecordsTooNew)
+		return { failed, next: "update gbench, then open it again" };
+	if (error instanceof InstanceSending)
+		return { failed, next: "open it again once it is done" };
+	return { failed };
+}
+
+/** The bench's start, begun now or joined; never waited for here. */
+function startOnce(key: string, folder: string, deps: ActionDeps): string {
+	const held = openings.get(key);
+	if (held && !held.outcome) return held.since;
+	const opening: NonNullable<typeof held> = { since: new Date().toISOString() };
+	openings.set(key, opening);
+	deps.start(folder).then(
+		(url) => {
+			opening.outcome = { url };
+		},
+		(error: unknown) => {
+			opening.outcome = failureOf(error);
+		},
+	);
+	return opening.since;
+}
+
+/** A running bench: its page; a stopped one: what the opening page shows at once, its start left to the page's POST (T98). */
 export async function openProject(
 	benchHome: string,
 	key: string,
@@ -48,12 +106,53 @@ export async function openProject(
 		return { redirect: `/?note=folder-gone:${encodeURIComponent(key)}` };
 	const answers =
 		record.pid !== null && (await deps.answers(record).catch(() => false));
-	if (answers) return { redirect: `http://localhost:${record.port}/` };
-	try {
-		return { redirect: await deps.start(record.folder) };
-	} catch (error) {
-		return { failed: error instanceof Error ? error.message : String(error) };
+	if (answers) {
+		// W-11: an experiment under way is where it lands; the page reads it only where the link has no place of its own
+		const running = (
+			deps.runningExperiment ??
+			((each: string) => runningExperimentOf(benchHome, each))
+		)(key);
+		const at =
+			running === undefined
+				? ""
+				: `?${OPEN_AT_PARAM}=${encodeURIComponent(`exp:${running}`)}`;
+		return { redirect: `http://localhost:${record.port}/${at}` };
 	}
+	const underWay = openings.get(key);
+	return {
+		opening: {
+			key,
+			name: Records.displayName(record.folder, record.repository),
+			folder: record.folder,
+			since:
+				underWay && !underWay.outcome
+					? underWay.since
+					: new Date().toISOString(),
+		},
+	};
+}
+
+/** `POST /api/open/:key`, the opening page's: the project's start begun, or the one under way joined; how it goes. */
+export function startOpening(
+	benchHome: string,
+	key: string,
+	deps: ActionDeps,
+): OpenState {
+	const record = projectKeys(benchHome).includes(key)
+		? readListedRecord(benchHome, key)
+		: null;
+	if (record === null || isGone(record))
+		return { notFound: `no project ${key} to start` };
+	startOnce(key, record.folder, deps);
+	return openState(key);
+}
+
+/** How the project's start goes, from that start alone: no instance is asked (AGENTS.md rule 0f). */
+export function openState(key: string): OpenState {
+	const opening = openings.get(key);
+	if (!opening)
+		return { notFound: `no start of ${key}: open it from the index` };
+	return opening.outcome ?? { starting: true, since: opening.since };
 }
 
 const firstLine = (text: string) => text.split("\n")[0] ?? text;

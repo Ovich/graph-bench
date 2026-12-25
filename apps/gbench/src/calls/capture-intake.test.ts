@@ -40,6 +40,20 @@ test("a file's complete call is kept with its bytes, tags and timing; the file r
 	expect(call?.doneAt).toBe(new Date(NOW - 991).toISOString());
 });
 
+test("a graph's definition an app wrote is kept from when it was drawn", () => {
+	const { records, intake, file } = folderWith();
+	const drawn = (id: string) => ({ nodes: [{ id }], edges: [] });
+	writeFileSync(
+		file(43),
+		`${JSON.stringify({ type: "graph_structure", t: NOW, pid: 43, graph: "outer", xray: drawn("in:think"), flat: drawn("in") })}\n`,
+	);
+	Calls.captured.readNow(records, intake);
+	expect(records.structures.at("outer", { xray: true })).toEqual({
+		...drawn("in:think"),
+		since: new Date(NOW).toISOString(),
+	});
+});
+
 test("a call still open waits for its done; the process's exit or its pid gone keeps it as incomplete", () => {
 	const { records, intake, file } = folderWith();
 	const open = callLines(7, 1, NOW - 500, tagsOf("think"), { done: false });
@@ -63,6 +77,36 @@ test("a call still open waits for its done; the process's exit or its pid gone k
 	expect(incomplete?.error).toBe("incomplete");
 	expect(incomplete?.doneAt).toBeUndefined();
 	expect(Buffer.from(incomplete?.responseBody ?? []).toString()).toBe(SSE);
+});
+
+// V3-17: an app run's second call was read open, its process then ended (its done and exit written past the read); asked
+// after the read, the process's end closed the call as incomplete, its done never read again.
+test("V3-17: a process that ends after its file was read keeps the call it finished, never one cut as incomplete", () => {
+	const { records, intake, file } = folderWith();
+	const [start, body, ...rest] = callLines(
+		11,
+		1,
+		NOW - 500,
+		tagsOf("read_note"),
+	);
+	writeFileSync(file(11), `${start}\n${body}\n`);
+	const endsBetweenReadAndCheck = (pid: number) => {
+		if (pid !== 11) return false;
+		appendFileSync(
+			file(11),
+			`${rest.join("\n")}\n${JSON.stringify({ type: "status", phase: "exit", t: NOW, pid: 11 })}\n`,
+		);
+		return true;
+	};
+	Calls.captured.readNow(records, {
+		...intake,
+		isGone: endsBetweenReadAndCheck,
+	});
+	Calls.captured.readNow(records, { ...intake, isGone: () => true });
+	const [call] = records.captured.ofRun("lg-run-1");
+	expect(call?.error).toBeUndefined();
+	expect(call?.status).toBe(200);
+	expect(call?.doneAt).toBe(new Date(NOW - 491).toISOString());
 });
 
 test("a call is numbered in its run, namespace and node by its start, whichever finished first", () => {
@@ -190,7 +234,7 @@ test("a captured JSON body, no stream, is read as the same message and shown not
 	expect(detail?.stopReason).toBe("end_turn");
 });
 
-test("retention at the start deletes what is older than the folder's days, and what is read later is held to it", () => {
+test("retention at the start deletes the calls no run holds older than the folder's days", () => {
 	const { records, intake, file } = folderWith();
 	const old = NOW - 8 * 86_400_000;
 	writeFileSync(
@@ -200,25 +244,11 @@ test("retention at the start deletes what is older than the folder's days, and w
 			...callLines(11, 2, NOW - 1000, tagsOf("think")),
 		].join("\n")}\n`,
 	);
-	expect(
-		Calls.captured.readNow(records, {
-			...intake,
-			clock: () => new Date(old + 86_400_000),
-		}),
-	).toBe(2);
-	const intakeStarted = Calls.captured.startIntake(records, intake);
-	intakeStarted.stop();
+	expect(Calls.captured.readNow(records, intake)).toBe(2);
+	Calls.captured.startIntake(records, intake).stop();
 	expect(
 		records.captured.ofRun("lg-run-1").map((c) => c.id.split("@")[0]),
 	).toEqual(["11-2"]);
-
-	writeFileSync(join(intake.folder, "retention-days"), "1\n");
-	writeFileSync(
-		file(12),
-		`${callLines(12, 1, NOW - 2 * 86_400_000, tagsOf("think")).join("\n")}\n`,
-	);
-	expect(Calls.captured.readNow(records, intake)).toBe(0);
-	Calls.captured.startIntake(records, intake).stop();
 	writeFileSync(join(intake.folder, "retention-days"), "0\n");
 	Calls.captured.startIntake(records, intake).stop();
 	expect(records.captured.count()).toBe(0);
@@ -271,5 +301,34 @@ test("retention at the start also deletes the capture files wholly past it, thos
 	Calls.captured.startIntake(records, { ...intake, isGone: () => true }).stop();
 	expect(existsSync(file(31))).toBe(false);
 	expect(existsSync(file(32))).toBe(true);
+	expect(records.captured.count()).toBe(1);
+});
+
+test("T59b: a live hook past midnight: retention deletes its past days whole, today's file stays and is still read", () => {
+	const { records, intake } = folderWith();
+	const dayFile = (day: number) =>
+		join(
+			intake.folder,
+			`33.${new Date(NOW - day * 86_400_000).toISOString().slice(0, 10)}.jsonl`,
+		);
+	const load = `${JSON.stringify({ t: NOW, pid: 33, type: "status", phase: "load", cwd: "/p" })}\n`;
+	const old = new Date(NOW - 9 * 86_400_000);
+	writeFileSync(
+		dayFile(9),
+		`${load}${callLines(33, 1, old.getTime(), tagsOf("think")).join("\n")}\n`,
+	);
+	utimesSync(dayFile(9), old, old);
+	writeFileSync(dayFile(0), load);
+	// the process still runs: its past day goes, the file it appends to never
+	Calls.captured
+		.startIntake(records, { ...intake, isGone: () => false })
+		.stop();
+	expect(existsSync(dayFile(9))).toBe(false);
+	expect(existsSync(dayFile(0))).toBe(true);
+	appendFileSync(
+		dayFile(0),
+		`${callLines(33, 2, NOW - 500, tagsOf("think")).join("\n")}\n`,
+	);
+	expect(Calls.captured.readNow(records, intake)).toBe(1);
 	expect(records.captured.count()).toBe(1);
 });

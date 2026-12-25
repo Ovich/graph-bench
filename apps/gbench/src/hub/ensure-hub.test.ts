@@ -4,8 +4,14 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { GBENCH_VERSION } from "../version";
-import { ensureHub, hubSkipped, startsHub, stopHub } from "./ensure-hub";
+import { GBENCH_VERSION } from "../lib/version";
+import {
+	ensureHub,
+	hubSkipped,
+	hubState,
+	startsHub,
+	stopHub,
+} from "./ensure-hub";
 import { serveHubPage } from "./hub-server";
 
 const servers: { stop: (force?: boolean) => unknown }[] = [];
@@ -196,4 +202,18 @@ test("the exempt verbs never start it; CI and GBENCH_NO_HUB start none", () => {
 	expect(hubSkipped({ CI: "true" })).toBe(true);
 	expect(hubSkipped({ GBENCH_NO_HUB: "1" })).toBe(true);
 	expect(hubSkipped({})).toBe(false);
+});
+
+test("T121: doctor never says another home's index as this one's: the port and whose it is, no link", async () => {
+	const port = freePort();
+	fakeHub(port, GBENCH_VERSION, "/somewhere/else");
+	expect(
+		await hubState({ benchHome: benchHome(), port, listeningPid: () => null }),
+	).toEqual({ running: false, otherHome: "/somewhere/else", port });
+	const home = benchHome();
+	const own = freePort();
+	fakeHub(own, GBENCH_VERSION, home);
+	expect(
+		await hubState({ benchHome: home, port: own, listeningPid: () => null }),
+	).toMatchObject({ running: true, url: `http://localhost:${own}/` });
 });

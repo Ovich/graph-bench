@@ -4,16 +4,26 @@
 // copied files, started detached on a free port at `localhost`, waited on until `/ok` answers, and stopped by its PID tree
 // with the port confirmed free.
 // Every server this instance started is kept until stopped, so one superseded (its version re-pointed or restarted) is
-// never left serving (GUI-3).
+// never left serving (GUI-3). Every one loads the store hook, whatever `capture on` says (store-capture §5): its lines go
+// to the version's own capture folder, and a replay's store is seeded from the bench's seed files.
 import type { ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
 import { connect, createServer } from "node:net";
-import { join } from "node:path";
+import { basename, join } from "node:path";
+import type { ReplaySeedFile } from "@graph-bench/contracts";
 import { waitUntil } from "../lib/bounded-wait";
-import { oneLine } from "../lib/command-lines";
+import { forgetLangGraphConfigsBelow } from "../lib/langgraph-configs";
 import { spawnLogged } from "../lib/logged-command";
 import { processIsAlive } from "../lib/process-alive";
-import { commandLineOf, endProcessTree } from "../lib/process-tree";
+import { isSameProcess, processTable } from "../lib/process-table";
+import { endProcessTree } from "../lib/process-tree";
 import type { Records, VersionRecord } from "../records";
 import {
 	FORBIDDEN_PORT,
@@ -21,16 +31,51 @@ import {
 	PORT_FREE_LIMIT_MS,
 	READY_PROBE_LIMIT_MS,
 	SERVER_STATE_FOLDER,
+	STORE_SEEDS_FOLDER,
 	SWITCH_SAID_S,
+	VERSIONS_CAPTURE_FOLDER,
 } from "./consts";
 import { type CopySource, copiedFilesOf, putFiles } from "./copied-files";
 import { installText, packagesOnDisk } from "./packages";
-import { type ProjectConfig, serveCommandOf } from "./project-config";
-import { placeCommit, removeUntracked, unlinkLinksIn } from "./version-git";
-import { VersionRefused } from "./version-refused";
+import {
+	envFileLacking,
+	type GbenchJson,
+	hookSettingsOf,
+	serveCommandOf,
+	servedEnvFileOf,
+	writeHookSettings,
+} from "./project-config";
+import {
+	endedOnItsAddressFile,
+	installErrorIn,
+	isItsOwnModule,
+	lastErrorLineOf,
+	missingModuleIn,
+	saysPackageAbsent,
+	tooLongPathOf,
+} from "./server-failure";
+import {
+	isRecordedStart,
+	isStillStarted,
+	recordedStartOf,
+	recordStart,
+	sayOlderServer,
+} from "./server-starts";
+import {
+	installServes,
+	placeCommit,
+	removeUntracked,
+	unlinkLinksIn,
+} from "./version-git";
+import { logNameOf } from "./version-logs";
+import {
+	VersionNotReady,
+	VersionRefused,
+	VersionServerEnded,
+} from "./version-refused";
 
 export interface ServeSetting {
-	config: ProjectConfig;
+	config: GbenchJson;
 	/** The checkout folder the copied files come from, and which. */
 	source: CopySource;
 	repoRoot: string;
@@ -41,6 +86,18 @@ export interface ServeSetting {
 	logsFolder: string;
 	installLimitMs: number;
 	readyLimitMs: number;
+	hook: VersionHook;
+}
+
+/** The store hook a version server loads (store-capture §5), as capture gives it. */
+export interface VersionHook {
+	/** The Node hook's file. */
+	nodeFile: string;
+	/** `NODE_OPTIONS` for a server whose env file holds `envText`: its own, its loaders found from `loadersFrom` (its
+	 * langgraph.json folder), with the hook's `--import`. Throws for a loader not found there. */
+	nodeOptionsFor(envText: string | undefined, loadersFrom: string): string;
+	/** Why a server in `folder` can't load it (replays would read an empty store); none where it can. */
+	refusalIn(folder: string): string | undefined;
 }
 
 export interface Served {
@@ -55,22 +112,186 @@ export interface Served {
 	readyMs: number;
 	/** The ready wait it was given: what is left of it after `readyMs` is the graphs' to load (SH-MJ1). */
 	readyLimitMs: number;
+	/** Its server's log. */
+	log?: string;
 }
 
 const urlOf = (port: number) => `http://localhost:${port}`;
 
-/** A server this instance started: its version's name and port, until it is stopped. */
+/** Where a version server's hook writes (`capture/versions/<version>/`), its own `hook.json` beside its lines. */
+export const versionCaptureFolderOf = (
+	{ project }: Pick<Records, "project">,
+	name: string,
+): string => join(project.captureFolder, VERSIONS_CAPTURE_FOLDER, name);
+
+/** Where a replay's seed file is written, `<id>.json`, for the hook's private store (`GBENCH_STORE_SEEDS`). */
+export const storeSeedsFolderOf = ({ project }: Pick<Records, "project">) =>
+	join(project.recordsFolder, STORE_SEEDS_FOLDER);
+
+const seedFileOf = (records: Pick<Records, "project">, replay: string) =>
+	join(storeSeedsFolderOf(records), `${encodeURIComponent(replay)}.json`);
+
+/** T59a: a replay's seed file, removed once its replay is over. */
+export const dropSeedFile = (
+	records: Pick<Records, "project">,
+	replay: string,
+): void => rmSync(seedFileOf(records, replay), { force: true });
+
+/** T59a: the seed files written before `before` of no replay a prefix of `kept` names (an unfinished experiment's),
+ * left by a replay cut off before it was over; the bytes they held. */
+export function dropOldSeeds(
+	records: Pick<Records, "project">,
+	before: number,
+	kept: readonly string[],
+): number {
+	const folder = storeSeedsFolderOf(records);
+	let freed = 0;
+	for (const name of existsSync(folder) ? readdirSync(folder) : []) {
+		const path = join(folder, name);
+		const replay = decodeURIComponent(name.replace(/\.json$/, ""));
+		const { mtimeMs, size } = statSync(path);
+		if (mtimeMs > before || kept.some((each) => replay.startsWith(each)))
+			continue;
+		rmSync(path, { force: true });
+		freed += size;
+	}
+	return freed;
+}
+
+/** `<records>/store-seeds/<replay id, URI-encoded>.json`: what the replay's private store starts with. */
+export function writeSeedFile(
+	records: Pick<Records, "project">,
+	replay: string,
+	seed: ReplaySeedFile,
+): void {
+	mkdirSync(storeSeedsFolderOf(records), { recursive: true });
+	writeFileSync(seedFileOf(records, replay), JSON.stringify(seed));
+}
+
+/** What a worktree's server was started with: its PID, the hook it loads, what gbench.json said; reused only with the same. */
+const startedWithKey = (root: string) => `hooked:${root}`;
+const startedWith = (pid: number, { hook, config, source }: ServeSetting) =>
+	[
+		pid,
+		hook.nodeFile,
+		JSON.stringify([config.versions.serve, hookSettingsOf(source.from).seed]),
+	].join(" ");
+
+/** A server this instance started: its version's name and port, and when it started, until it is stopped. */
 export interface StartedServer {
 	name: string;
 	pid: number;
 	port: number;
+	/** Epoch ms, taken once it was spawned; none for a server recorded before it was kept. */
+	since?: number;
+	/** The records folder of the project it serves: an instance stopping ends its own project's alone. */
+	project?: string;
 }
 
 /** Every server this instance started and has not stopped, by PID: the current ones and any superseded (GUI-3). */
 const startedHere = new Map<number, StartedServer>();
 
+/** The projects whose instance was asked to stop (IS-1): no server or install starts for them again. */
+const stoppingProjects = new Set<string>();
+
+/** Refused once the project's instance is stopping: a line's check restarting a server would outlive the instance. */
+function refuseWhenStopping(records: Records, name: string): void {
+	if (stoppingProjects.has(records.project.recordsFolder))
+		throw new VersionRefused(
+			`the bench is stopping: ${name}'s server is not started`,
+			[],
+		);
+}
+
+/**
+ * IS-1: the instance asked to stop starts no server for its project again, and every one it started that still runs is
+ * ended by its PID tree at once, before anything waits on a port; the PIDs ended.
+ */
+export async function endServersForInstanceStop(
+	records: Records,
+): Promise<number[]> {
+	const project = records.project.recordsFolder;
+	stoppingProjects.add(project);
+	const own = [...startedHere.values()].filter(
+		(each) => each.project === project && each.since !== undefined,
+	);
+	const startTimes = new Map(
+		processTable(own.map((each) => each.pid)).map((row) => [
+			row.pid,
+			row.startedMs,
+		]),
+	);
+	// AGENTS rule 6: a PID ended only while the system says it is still the process started then
+	const running = own.filter(
+		({ pid, since }) =>
+			processIsAlive(pid) && isSameProcess(pid, since as number, startTimes),
+	);
+	await Promise.all(running.map(({ pid }) => endProcessTree(pid)));
+	return running.map(({ pid }) => pid);
+}
+
+/** Servers of a project being ended apart from any line, until they are: none starts beside them. */
+const serversEnding = new Map<string, Promise<void>>();
+
+function endingBesideLines(
+	records: Records,
+	which: (version: VersionRecord) => boolean,
+): Promise<void> {
+	const project = records.project.recordsFolder;
+	const ending = (async () => {
+		for (const version of records.versions.list())
+			if (version.pid !== undefined && which(version))
+				await stopVersion(records, version).catch(() => {});
+	})().finally(() => serversEnding.delete(project));
+	serversEnding.set(project, ending);
+	return ending;
+}
+
+/**
+ * S20.2: the instance starting ends the version servers one killed before it left up, each by the PID and the start time
+ * written down.
+ */
+export const endServersLeft = (records: Records): Promise<void> =>
+	endingBesideLines(records, ({ pid }) => !startedHere.has(pid as number));
+
+/** The versions whose server was stopped as no line used it, by project: the next line that starts one says so. */
+const stoppedUnused = new Map<string, Set<string>>();
+
+/** S20.2: no line used the kept servers for a while: they hold no memory until one does. */
+export function stopServersUnused(records: Records): Promise<void> {
+	const { recordsFolder } = records.project;
+	const kept = records.versions.list().filter((each) => each.pid !== undefined);
+	stoppedUnused.set(recordsFolder, new Set(kept.map(({ name }) => name)));
+	return endingBesideLines(records, () => true);
+}
+
+/** How many runs apart from a line have a project's servers in use. */
+const runsOnServers = new Map<string, number>();
+
+/** A run of the person's own on a version's server, until it is over: the server is not unused meanwhile. */
+export function usesServers(records: Records, run: Promise<unknown>): void {
+	const { recordsFolder } = records.project;
+	const count = (by: number) =>
+		runsOnServers.set(
+			recordsFolder,
+			(runsOnServers.get(recordsFolder) ?? 0) + by,
+		);
+	count(1);
+	const over = () => count(-1);
+	run.then(over, over);
+}
+
+export const isRunOnServers = (records: Records): boolean =>
+	(runsOnServers.get(records.project.recordsFolder) ?? 0) > 0;
+
+/** A version's server is kept up for the project's next line. */
+export const isKeepingServers = (records: Records): boolean =>
+	[...startedHere.values()].some(
+		(each) => each.project === records.project.recordsFolder,
+	);
+
 /** Where a version's code runs: the original's own worktree, or the one every other version is put in, in its turn. */
-const runFolderOf = (
+export const runFolderOf = (
 	{ project }: Pick<Records, "project">,
 	{ original, worktree }: Pick<VersionRecord, "original" | "worktree">,
 ): string =>
@@ -82,19 +303,52 @@ export async function serveVersion(
 	version: VersionRecord,
 	setting: ServeSetting,
 ): Promise<Served> {
-	const { port, pid } = version;
+	await serversEnding.get(records.project.recordsFolder);
+	// read again: what the wait ended is no server of its any more
+	const { port, pid } = records.versions.get(version.name) ?? version;
 	const root = runFolderOf(records, version);
+	records.meta.set(usedKey(root), new Date().toISOString());
 	const isAsGiven = () =>
 		copiedFilesOf(root, setting.source, setting.inRepo).every(
 			(each) => !each.isOurs || each.state === "same",
-		);
-	if (
-		port &&
-		pid &&
+		) &&
+		records.meta.get(startedWithKey(root)) === startedWith(pid ?? 0, setting);
+	const isAlive =
+		port !== undefined &&
+		pid !== undefined &&
 		processIsAlive(pid) &&
-		(await answersOk(port)) &&
-		isAsGiven()
-	)
+		// kept between two lines, its PID may be a later program's by now
+		((await answersOk(port)) || isRecordedStart(records, root, pid));
+	if (stoppedUnused.get(records.project.recordsFolder)?.delete(version.name))
+		setting.say(
+			"the versions' servers were stopped, no line had used them for a while: started again",
+		);
+	if (pid && !isAlive)
+		setting.say(
+			`${version.name}: its server had ended since it was last used: started again`,
+		);
+	// C3-3: a server another bench process started (one killed mid-line, or before an upgrade) is taken over, never
+	// reused: that line's replays may still run on it, holding its loop, their hook lines under the ids sent again now
+	const isEarlierBenchs =
+		isAlive &&
+		!startedHere.has(pid as number) &&
+		isRecordedStart(records, root, pid as number);
+	if (isEarlierBenchs)
+		setting.say(
+			`${version.name}: its server was started by an earlier bench, whose replays may still run on it: started again`,
+		);
+	// C3-3: a server of its own still running as given is busy when slow to answer `/ok`, never gone: waited on, not
+	// started again (a restart only loads its graphs and schemas anew)
+	const isOwnAsGiven = isAlive && !isEarlierBenchs && isAsGiven();
+	const isServing =
+		isOwnAsGiven &&
+		(await answersOkWithin(port as number, setting.readyLimitMs));
+	if (isOwnAsGiven && !isServing)
+		setting.say(
+			`${version.name}: its server started again, it did not answer ${urlOf(port as number)}/ok`,
+		);
+	if (port && pid && isServing) {
+		sayEnvFileLacking(root, setting);
 		return {
 			url: urlOf(port),
 			port,
@@ -103,7 +357,19 @@ export async function serveVersion(
 			reused: true,
 			readyMs: 0,
 			readyLimitMs: setting.readyLimitMs,
+			...(version.log ? { log: version.log } : {}),
 		};
+	}
+	// a server up and answering, started again: say which of its files changed since, the cause of its new port
+	if (isAlive && !isEarlierBenchs)
+		for (const { path } of copiedFilesOf(
+			root,
+			setting.source,
+			setting.inRepo,
+		).filter((each) => each.isOurs && each.state !== "same"))
+			setting.say(
+				`${version.name}: its server started again, its ${path} changed since it started`,
+			);
 	mkdirSync(setting.logsFolder, { recursive: true });
 	for (const each of records.versions.list())
 		if (
@@ -112,8 +378,10 @@ export async function serveVersion(
 		)
 			await stopVersion(records, each);
 	const switchedMs = performance.now();
+	refuseWhenStopping(records, version.name);
 	const isReady = await placed(records, version, root, setting);
-	const installed = !isReady && (await install(version.name, root, setting));
+	refuseWhenStopping(records, version.name);
+	const installed = !isReady && (await install(version, root, setting));
 	records.meta.set(readyKey(root), version.commit);
 	const tookS = Math.round((performance.now() - switchedMs) / 1000);
 	if (tookS > SWITCH_SAID_S)
@@ -123,6 +391,18 @@ export async function serveVersion(
 		installed,
 	};
 }
+
+/** T59a: when a worktree last served a version, kept by its path: one unused for long is dropped at a start. */
+const usedKey = (root: string) => `used:${root}`;
+
+/** When the worktree at `root` last served a version; undefined when no serve said it. */
+export const lastServedOf = (
+	records: Records,
+	root: string,
+): number | undefined => {
+	const at = Date.parse(records.meta.get(usedKey(root)) ?? "");
+	return Number.isNaN(at) ? undefined : at;
+};
 
 /** The commit a worktree was last made ready for, its install done, kept by the worktree's path. */
 const readyKey = (root: string) => `ready:${root}`;
@@ -135,15 +415,38 @@ async function placed(
 	{ repoRoot, inRepo, config }: ServeSetting,
 ): Promise<boolean> {
 	const key = readyKey(root);
-	const leaves = packagesOnDisk(config, root, inRepo).install?.leaves ?? [];
-	const isReady =
-		records.meta.get(key) === commit &&
+	const done = records.meta.get(key);
+	const install = packagesOnDisk(config, root, inRepo).install;
+	const leaves = install?.leaves ?? [];
+	const isInstalled =
+		Boolean(done) &&
 		existsSync(root) &&
 		leaves.every((each) => existsSync(join(root, each)));
+	// T19 (option B): a lockfile's install made for another commit serves this one when nothing it reads changed
+	const isKept =
+		isInstalled &&
+		done !== commit &&
+		install?.from !== "gbench.json" &&
+		installServes(repoRoot, done as string, commit);
+	const isReady = isInstalled && done === commit;
 	if (!isReady) records.meta.set(key, "");
 	await placeCommit(repoRoot, root, commit);
-	if (!isReady) removeUntracked(root);
-	return isReady;
+	forgetLangGraphConfigsBelow(root);
+	if (!isReady)
+		removeUntracked(root, isKept ? leaves.map((leaf) => basename(leaf)) : []);
+	return isReady || isKept;
+}
+
+/** SH-1: an app with no env file falls back on its defaults, a real provider's address among them: never silent. */
+function sayEnvFileLacking(
+	root: string,
+	{ inRepo, source, say }: ServeSetting,
+): void {
+	const lacking = envFileLacking(join(root, inRepo));
+	if (lacking && !existsSync(join(source.from, lacking)))
+		say(
+			`the versions run without ${lacking}, which langgraph.json names: it isn't in ${source.from}`,
+		);
 }
 
 async function startServed(
@@ -151,6 +454,7 @@ async function startServed(
 	version: VersionRecord,
 	root: string,
 	setting: ServeSetting,
+	isSecondStart = false,
 ): Promise<Omit<Served, "installed">> {
 	const folder = join(root, setting.inRepo);
 	// no version starts on the threads and the store another one's runs left
@@ -169,20 +473,44 @@ async function startServed(
 	const copied = putFiles(root, files, (put) =>
 		records.versions.serving(version.name, { copied: put }),
 	);
+	sayEnvFileLacking(root, setting);
+	// T40: a listed file the copy lacks refuses the version, never a server started without it
+	const lacked = (setting.config.versions.copy ?? []).find(
+		(path) => !existsSync(join(folder, path)),
+	);
+	let environment: NodeJS.ProcessEnv;
+	try {
+		if (lacked)
+			throw new VersionRefused(
+				`${version.name} not ready: ${lacked} (versions.copy) not found in ${setting.source.from}`,
+				[],
+			);
+		environment = hookedEnvironment(records, version, folder, setting);
+	} catch (error) {
+		await stopVersion(records, { ...version, copied });
+		throw error;
+	}
 	const serveCommand = serveCommandOf(setting.config, folder);
 	const startedMs = performance.now();
 	const freePort = await freeListenPort();
-	const log = join(setting.logsFolder, `${version.name}.log`);
+	refuseWhenStopping(records, version.name);
+	const log = join(setting.logsFolder, `${logNameOf(version)}.log`);
 	const started = spawnServed(
 		serveCommand.replaceAll("{port}", String(freePort)),
 		folder,
 		log,
+		environment,
 	);
+	records.meta.set(startedWithKey(root), startedWith(started.pid, setting));
+	const since = Date.now();
+	recordStart(records, root, started.pid, since);
 	const serving = { port: freePort, pid: started.pid, copied, log };
 	startedHere.set(started.pid, {
 		name: version.name,
 		pid: started.pid,
 		port: freePort,
+		since,
+		project: records.project.recordsFolder,
 	});
 	records.versions.serving(version.name, serving);
 	try {
@@ -193,7 +521,7 @@ async function startServed(
 				const isOver = !processIsAlive(started.pid);
 				const module = missing(isOver);
 				if (module) throw new ModuleMissing(module);
-				if (isOver) throw new Error(`its server ended before it answered`);
+				if (isOver) throw new ServerEnded();
 				return false;
 			},
 			setting.readyLimitMs,
@@ -202,8 +530,50 @@ async function startServed(
 		);
 	} catch (error) {
 		await stopVersion(records, { ...version, ...serving });
-		throw new VersionRefused(
-			`${version.name} not ready: ${(error as Error).message}; its log: ${log}`,
+		const ended =
+			error instanceof ServerEnded ? lastErrorLineOf(log) : undefined;
+		const tooLong = tooLongPathOf(ended ?? (error as Error).message, [
+			folder,
+			root,
+		]);
+		if (tooLong)
+			throw new VersionNotReady(
+				version.name,
+				`${version.name} not ready: ${ended ?? (error as Error).message}: it is there, at a path of ${tooLong.length} characters, too long for this Windows; its log: ${log}`,
+				[PATH_HINT],
+			);
+		if (error instanceof ServerEnded) {
+			if (endedOnItsAddressFile(log)) {
+				if (!isSecondStart)
+					return startServed(
+						records,
+						version,
+						root,
+						// what it says of its files was said
+						{ ...setting, say: () => {} },
+						true,
+					);
+				throw new VersionServerEnded(
+					version.name,
+					`${version.name} not ready: its server ended twice before it answered, on langgraph's own start, not the version's code: ${ended}; its log: ${log}`,
+					false,
+				);
+			}
+			throw new VersionServerEnded(
+				version.name,
+				`${version.name} not ready: its server ended before it answered${ended ? `: ${ended}` : ""}; its log: ${log}`,
+			);
+		}
+		const why = `${version.name} not ready: ${(error as Error).message}; its log: ${log}`;
+		// an import of its own that leads nowhere is its code failing at load: no install brings it
+		if (
+			error instanceof ModuleMissing &&
+			isItsOwnModule(error.message, [folder, root])
+		)
+			throw new VersionServerEnded(version.name, why);
+		throw new VersionNotReady(
+			version.name,
+			why,
 			error instanceof ModuleMissing ? [INSTALL_HINT] : [],
 		);
 	}
@@ -214,38 +584,44 @@ async function startServed(
 		reused: false,
 		readyMs: Math.round(performance.now() - startedMs),
 		readyLimitMs: setting.readyLimitMs,
+		log,
 	};
 }
 
+/** A module its log says is missing, in that line. */
 class ModuleMissing extends Error {}
 
-const MODULE_MISSING =
-	/^.*(?:ModuleNotFoundError: |Cannot find (?:module|package) ['"]|No module named ['"]).*$/m;
-/** A server that says so and nothing more for so long is not coming: one that only notes it goes on starting. */
-const SILENT_AFTER_MS = 3_000;
+/** V7-4: its server ended before it answered: its code failing at load, said with the error its log ends on. */
+class ServerEnded extends Error {}
 
-/** The line in which a starting server says a module is missing, once it is over or has said nothing since for a while. */
-function missingModuleIn(log: string): (isOver: boolean) => string | undefined {
-	let read = { size: 0, at: performance.now() };
-	return (isOver) => {
-		const { size } = statSync(log);
-		if (size !== read.size) read = { size, at: performance.now() };
-		if (!isOver && performance.now() - read.at < SILENT_AFTER_MS)
-			return undefined;
-		const [line] = MODULE_MISSING.exec(readFileSync(log, "utf8")) ?? [];
-		return line && oneLine(line).trim().slice(0, 300);
-	};
-}
-
-/** Its server ended by its PID tree, only when that PID still runs its command; the port confirmed free; the copies deleted. */
+/** Its server ended by its PID tree, only when that PID still runs its command; the port confirmed free; the copies
+ * deleted. An older gbench's server still serving keeps its copies and its port, said (T117c). */
 export async function stopVersion(
 	records: Records,
 	version: VersionRecord,
 ): Promise<void> {
 	const { pid, port } = version;
-	if (pid && port) await endServer({ name: version.name, pid, port });
-	else if (port) await waitPortFree(port, version.name);
 	const root = runFolderOf(records, version);
+	const { pid: startedPid, since } = recordedStartOf(records, root);
+	const isOlderServer =
+		pid !== undefined &&
+		port !== undefined &&
+		startedPid !== pid &&
+		processIsAlive(pid) &&
+		(await portAnswers(port));
+	// T117c: it still runs from its copies, on its port: neither is taken from under it
+	if (pid && port && isOlderServer) {
+		sayOlderServer(records, root, pid, port);
+		return;
+	}
+	if (pid && port)
+		await endServer({
+			name: version.name,
+			pid,
+			port,
+			...(startedPid === pid ? { since } : {}),
+		});
+	else if (port) await waitPortFree(port, version.name);
 	for (const path of version.copied) {
 		// a copy holding a link is unlinked first: never followed
 		unlinkLinksIn(join(root, path));
@@ -271,11 +647,13 @@ export async function stopSuperseded(
 	return superseded;
 }
 
-/** The server ended by its PID tree, only while that PID still runs the command started on its port; the port then free. */
+/** The server ended by its PID tree, only while that PID is still the process started then; the port then free. */
 async function endServer(server: StartedServer): Promise<void> {
-	const { pid, port } = server;
-	// AGENTS rule 6: a recorded PID ended only while it still runs the command started on that port
-	if (processIsAlive(pid) && isServerOf(pid, port)) await endProcessTree(pid);
+	const { pid, port, since } = server;
+	// AGENTS rule 6, T96 #9: a recorded PID ended only while the system says it started by then, never by a command
+	// line naming the port (any program can name it)
+	if (since !== undefined && isStillStarted(pid, since))
+		await endProcessTree(pid);
 	startedHere.delete(pid);
 	await waitPortFree(port, server.name);
 }
@@ -288,17 +666,13 @@ function waitPortFree(port: number, name: string): Promise<void> {
 	);
 }
 
-function isServerOf(pid: number, port: number): boolean {
-	const line = commandLineOf(pid);
-	return line?.includes(String(port)) ?? false;
-}
-
 /** The version's packages installed; false where it needs none. */
 async function install(
-	name: string,
+	version: VersionRecord,
 	root: string,
 	{ config, inRepo, logsFolder, installLimitMs }: ServeSetting,
 ): Promise<boolean> {
+	const { name } = version;
 	const needed = packagesOnDisk(config, root, inRepo);
 	if (!needed.install) {
 		if (needed.lacking)
@@ -306,25 +680,41 @@ async function install(
 		return false;
 	}
 	const { command, folder } = needed.install;
-	const log = join(logsFolder, `${name}.install.log`);
-	const started = spawnServed(command, join(root, folder), log);
+	const log = join(logsFolder, `${logNameOf(version)}.install.log`);
+	const started = spawnServed(
+		command,
+		join(root, folder),
+		log,
+		serverEnvironment(),
+	);
 	const exitCode = await exitOf(started.child, installLimitMs);
 	if (exitCode === 0) return true;
 	if (exitCode === undefined) await endProcessTree(started.pid);
-	throw new VersionRefused(
-		`${name}'s install, ${installText(needed.install)}, ${exitCode === undefined ? `ran past ${installLimitMs / 1000} s` : `exited ${exitCode}`}; its log: ${log}`,
-		[INSTALL_HINT],
-	);
+	const cause = exitCode === undefined ? undefined : installErrorIn(log);
+	const why = `${name}'s install, ${installText(needed.install)}, ${exitCode === undefined ? `ran past ${installLimitMs / 1000} s` : `exited ${exitCode}`}${cause ? `: ${cause}` : ""}; its log: ${log}`;
+	// a package the registry doesn't have is the version's own to put right: no other install brings it
+	if (cause && saysPackageAbsent(cause))
+		throw new VersionServerEnded(name, why);
+	throw new VersionNotReady(name, why, [INSTALL_HINT]);
 }
+
+/** What puts a path too long for Windows right. */
+const PATH_HINT =
+	"turn on Windows' long paths (LongPathsEnabled), then the line again; or start over under a shorter GBENCH_HOME, whose records are its own";
 
 /** Where another install than the lockfile's is said. */
 const INSTALL_HINT =
 	'another install is named in gbench.json: { "versions": { "install": "<command>" } }';
 
 /** A command of the person's config, in the worktree, detached, its output to `log`; its PID. */
-function spawnServed(command: string, cwd: string, log: string) {
+function spawnServed(
+	command: string,
+	cwd: string,
+	log: string,
+	environment: NodeJS.ProcessEnv,
+) {
 	try {
-		return spawnLogged(command, cwd, log, serverEnvironment());
+		return spawnLogged(command, cwd, log, environment);
 	} catch (error) {
 		throw new VersionRefused((error as Error).message, []);
 	}
@@ -337,6 +727,41 @@ function serverEnvironment(): NodeJS.ProcessEnv {
 			([name]) => !name.startsWith("GBENCH_ANTHROPIC_"),
 		),
 	);
+}
+
+/**
+ * The server's environment with the store hook (store-capture §5): `NODE_OPTIONS` built here from its env file's, as
+ * `langgraph dev` ignores the env file's when the process has one (spike B), the copied file never edited; its lines to
+ * the version's own capture folder, given its own `hook.json`; replays' seeds from the bench's folder.
+ */
+function hookedEnvironment(
+	records: Records,
+	{ name }: VersionRecord,
+	folder: string,
+	{ hook, source }: ServeSetting,
+): NodeJS.ProcessEnv {
+	const captureFolder = versionCaptureFolderOf(records, name);
+	mkdirSync(captureFolder, { recursive: true });
+	// T69: gbench.json is the person's bench setup, read from the caller's checkout, never from the version's alone
+	const { seed } = hookSettingsOf(source.from);
+	writeHookSettings(captureFolder, [folder], seed ? { seed } : {});
+	const env = servedEnvFileOf(folder);
+	let nodeOptions: string;
+	try {
+		nodeOptions = hook.nodeOptionsFor(env.text, env.folder);
+	} catch (error) {
+		// T44: a loader the env file names that is not there refuses before any server starts, never an install's hint
+		throw new VersionRefused(
+			`${name} not ready: NODE_OPTIONS in ${env.file}: ${(error as Error).message}`,
+			[],
+		);
+	}
+	return {
+		...serverEnvironment(),
+		NODE_OPTIONS: nodeOptions,
+		GBENCH_CAPTURE_DIR: captureFolder,
+		GBENCH_STORE_SEEDS: storeSeedsFolderOf(records),
+	};
 }
 
 /** Its exit code, or undefined past `limitMs`. */
@@ -357,10 +782,29 @@ function exitOf(
 	});
 }
 
-async function answersOk(port: number): Promise<boolean> {
+/** Whether the server answers `/ok` before `limitMs`: one that answers late is waited on (busy), one that refuses or has
+ * nothing listening is not. */
+async function answersOkWithin(
+	port: number,
+	limitMs: number,
+): Promise<boolean> {
 	try {
 		const response = await fetch(`${urlOf(port)}/ok`, {
-			signal: AbortSignal.timeout(READY_PROBE_LIMIT_MS),
+			signal: AbortSignal.timeout(Math.max(READY_PROBE_LIMIT_MS, limitMs)),
+		});
+		return response.ok;
+	} catch {
+		return false;
+	}
+}
+
+async function answersOk(
+	port: number,
+	limitMs = READY_PROBE_LIMIT_MS,
+): Promise<boolean> {
+	try {
+		const response = await fetch(`${urlOf(port)}/ok`, {
+			signal: AbortSignal.timeout(limitMs),
 		});
 		return response.ok;
 	} catch {

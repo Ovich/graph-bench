@@ -1,11 +1,8 @@
-// A panel opened or closed, followed by the eye and the keyboard: the row it came from stays where it was, what stays in
-// sight slides to its new place, and the keyboard goes to the head of what opened, or back to the row that had opened it.
+// A panel opened or closed, followed by the eye and the keyboard: the row it came from stays where it was, and the keyboard
+// goes to the head of what opened, or back to the row that had opened it. Nothing slides: the page moves only for the
+// loader and the pulse (tests/conventions/two-motions).
 import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 import type { Pane } from "./panes";
-
-const SLIDE = { duration: 150, easing: "ease-out" };
-/** How far off a panel that was not in sight comes from. */
-const ENTERS_FROM = 40;
 
 /** The row each list has open, by what it is named with there. */
 export interface OpenRows {
@@ -14,8 +11,6 @@ export interface OpenRows {
 }
 
 interface Seen {
-	/** Where each panel in sight stood. */
-	places: Map<string, DOMRect>;
 	/** The rows to hold, each with its place. */
 	rows: { row: Element; panel: Element; top: number }[];
 	/** The list whose row the keyboard goes back to, when it isn't that of what closes. */
@@ -34,41 +29,17 @@ const rowIn = (frame: Element, pane: keyof OpenRows, name?: string) =>
 const headIn = (frame: Element, pane: Pane) =>
 	frame.querySelector<HTMLElement>(`[data-pane="${pane}"] .xp-top`);
 
-const panelsIn = (frame: Element) =>
-	[...frame.querySelectorAll<HTMLElement>("[data-pane]")].filter((each) =>
-		each.checkVisibility(),
-	);
-
-const isStill = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-/** One panel from where it stood to where it stands. */
-function slide(panel: HTMLElement, was: DOMRect | undefined, deeper: boolean) {
-	const is = panel.getBoundingClientRect();
-	const from = (by: number) => `translateX(${by}px)`;
-	if (!was)
-		panel.animate(
-			[
-				{ transform: from(deeper ? ENTERS_FROM : -ENTERS_FROM), opacity: 0 },
-				{ transform: "none", opacity: 1 },
-			],
-			SLIDE,
-		);
-	else if (was.left !== is.left)
-		panel.animate(
-			[{ transform: from(was.left - is.left) }, { transform: "none" }],
-			SLIDE,
-		);
-}
-
 /**
- * Called before a panel opens or closes, with the rows of what is being opened, it sees where everything stands; once the
- * panels have changed, the rest is done. `depth`: how many panels deep the place is; `backTo`: the list that is asked for.
+ * Called before a panel opens or closes, with the rows of what is being opened, it sees where the rows stand; once the
+ * panels have changed, the rest is done. `panes`: the panels open, the deepest last; `backTo`: the list that is asked for.
  */
 export function usePanelTurn(
 	frame: RefObject<HTMLElement | null>,
-	depth: number,
+	panes: readonly Pane[],
 	open: OpenRows,
 ): (opening?: OpenRows, backTo?: keyof OpenRows) => void {
+	const depth = panes.length;
+	const deepest = panes.at(-1) ?? "versions";
 	const seen = useRef<Seen>(undefined);
 	const last = useRef({ depth, open });
 	/** Where the keyboard goes once it is there: a panel's head is drawn when what it holds is read. */
@@ -80,12 +51,6 @@ export function usePanelTurn(
 		const box = frame.current;
 		if (!box) return;
 		seen.current = {
-			places: new Map(
-				panelsIn(box).map((each) => [
-					`${each.dataset.pane}`,
-					each.getBoundingClientRect(),
-				]),
-			),
 			...(backTo ? { backTo } : {}),
 			rows: (["versions", "version"] as const).flatMap((pane) => {
 				const row = rowIn(box, pane, opening[pane] ?? open[pane]);
@@ -116,14 +81,11 @@ export function usePanelTurn(
 			if (row.checkVisibility())
 				panel.scrollTop += row.getBoundingClientRect().top - top;
 		const isDeeper = depth > was.depth;
-		if (before && !isStill())
-			for (const each of panelsIn(box))
-				slide(each, before.places.get(`${each.dataset.pane}`), isDeeper);
 		const list = before?.backTo ?? (depth === 1 ? "versions" : "version");
 		const isAnother = depth > 1 && open.versions !== was.open.versions;
 		goesTo.current =
 			isDeeper || isAnother
-				? () => headIn(box, depth === 3 ? "case" : "version")
+				? () => headIn(box, deepest)
 				: () => rowIn(box, list, was.open[list]) ?? headIn(box, list);
 		// turned from the version's own head: the keyboard is where it was
 		if (isAnother && !isDeeper) {

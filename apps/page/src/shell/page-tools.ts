@@ -1,4 +1,6 @@
-// The page's six tools (one-design#D8: Client, State, Calls, then Graph, Cost, Cache): their tabs in the top bar, `1`–`6` switch them; following never changes the one chosen.
+// The page's tools (one-design#D8: Client, State, Calls, then Graph, Cost, Cache; store-capture: Store): their tabs in the
+// top bar, the same seven for every run from first paint (L-8: a tool with nothing shows its empty state), `1`–`7` switch
+// them; following never changes the one chosen.
 import { useEffect, useState } from "react";
 import { isPageKey } from "../lib/page-key";
 
@@ -8,7 +10,8 @@ export type PageTool =
 	| "graph"
 	| "calls"
 	| "cost"
-	| "cache";
+	| "cache"
+	| "store";
 
 export const PAGE_TOOLS: readonly { tool: PageTool; label: string }[] = [
 	{ tool: "client", label: "Client" },
@@ -17,13 +20,14 @@ export const PAGE_TOOLS: readonly { tool: PageTool; label: string }[] = [
 	{ tool: "graph", label: "Graph" },
 	{ tool: "cost", label: "Cost" },
 	{ tool: "cache", label: "Cache" },
+	{ tool: "store", label: "Store" },
 ];
 
 /** The tool chosen, kept for this tab so a reload restores it (experience-fixes#D16, v2-X10). */
 const CHOSEN_TOOL_KEY = "gbench.tool";
 
 const chosenToolOf = (kept: string | null): PageTool =>
-	PAGE_TOOLS.find((each) => each.tool === kept)?.tool ?? "graph";
+	PAGE_TOOLS.find((each) => each.tool === kept)?.tool ?? "calls";
 
 /** `toolAtLoad`: the tool the URL's hash names, ahead of the one kept, so the hash and the screen agree (v2-F14). */
 export function usePageTool(

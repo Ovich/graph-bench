@@ -1,0 +1,33 @@
+/* what goes on, a row of its own over the panels, told apart by its fill */
+.xp .now-line {
+	display: flex;
+	flex: none;
+	gap: 8px;
+	align-items: center;
+	min-height: 32px;
+	padding: 0 20px;
+	background: var(--sel);
+}
+/* nothing goes on: what is done, what is next */
+.xp .now-line.rest {
+	background: var(--plain);
+}
+/* it stays until the person said something to their agent */
+.xp .now-line.your-turn {
+	background: var(--wait-bg);
+}
+.xp .turn {
+	flex: none;
+	padding: 1px 9px;
+	border-radius: 9px;
+	background: var(--wait);
+	color: var(--bg);
+	font-size: var(--t2);
+	font-weight: 600;
+}
+.now-line .far {
+	color: var(--mute);
+}
+.now-started {
+	flex: none;
+}

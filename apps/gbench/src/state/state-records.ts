@@ -1,7 +1,11 @@
 // The records as `StateSource` (graph-bench-state#D1, #D17): the tables runs/ and discovery/ write, read only.
 import { Cost } from "../cost";
-import type { Records } from "../records";
-import { RUNS_SCAN_MAX } from "./consts";
+import {
+	isSameChannel,
+	type Records,
+	type RecordsReader,
+	SEEDED_STARTED_BY,
+} from "../records";
 import type {
 	CheckpointState,
 	GraphSchemas,
@@ -32,11 +36,18 @@ function readOnce<Key, Value>(
 const runKey = (run: { graphId: string; name: string }) =>
 	`${run.graphId}/${run.name}`;
 
-export function stateSourceOf(context: { records: Records }): StateSource {
+const threadKey = (thread: { graphId: string; threadId: string }) =>
+	`${thread.graphId}/${thread.threadId}`;
+
+/** One run's state alone: its thread's runs are its turns, what they were given and what they cost not read. */
+export function runStateSourceOf(context: {
+	records: RecordsReader;
+}): StateSource {
 	const { records } = context;
 	return {
+		isSameChannel,
 		checkpoints: readOnce(runKey, (run) =>
-			records.state.checkpointsOf(run).map(
+			records.state.checkpointsOf(run, true).map(
 				(row): CheckpointState => ({
 					checkpointId: row.checkpointId,
 					parentId: row.parentId ?? null,
@@ -49,7 +60,7 @@ export function stateSourceOf(context: { records: Records }): StateSource {
 			),
 		),
 		tasks: readOnce(runKey, (run) =>
-			records.state.tasksOf(run).map(
+			records.state.tasksOf(run, true).map(
 				(row): TaskState => ({
 					taskId: row.taskId,
 					namespace: row.namespace,
@@ -70,29 +81,13 @@ export function stateSourceOf(context: { records: Records }): StateSource {
 					}
 				: undefined;
 		},
-		runsOfThread: readOnce(
-			(thread) => `${thread.graphId}/${thread.threadId}`,
-			(thread) =>
-				records.runs
-					.list({ graphId: thread.graphId, limit: RUNS_SCAN_MAX })
-					.filter((run) => run.threadId === thread.threadId)
-					.sort((left, right) => left.startedAt.localeCompare(right.startedAt))
-					.map((run) => {
-						const cost = Cost.ofRun(context, run);
-						return {
-							graphId: run.graphId,
-							name: run.name,
-							threadId: run.threadId,
-							status: run.status,
-							startedAt: run.startedAt,
-							...(run.endedAt ? { endedAt: run.endedAt } : {}),
-							input: run.input,
-							calls: cost.calls,
-							tokens: cost.calls ? cost.input + cost.output : null,
-							costUsd: cost.cost,
-							readShare: cost.calls ? cost.readShare : null,
-						};
-					}),
+		runsOfThread: readOnce(threadKey, (thread) =>
+			records.runs.factsOfThread(thread).map((run) => ({
+				...run,
+				calls: 0,
+				tokens: null,
+				costUsd: null,
+			})),
 		),
 		modelCallSteps: readOnce(runKey, (run) =>
 			records.calls
@@ -101,8 +96,36 @@ export function stateSourceOf(context: { records: Records }): StateSource {
 				.map((call) => ({ node: call.node, step: call.step })),
 		),
 		threadOf: (run) => {
-			const row = records.runs.get(run);
+			const row = records.runs.factsOf(run);
 			return row ? { graphId: row.graphId, threadId: row.threadId } : undefined;
 		},
 	};
 }
+
+export const stateSourceOf = (context: { records: Records }): StateSource => ({
+	...runStateSourceOf(context),
+	runsOfThread: readOnce(threadKey, (thread) =>
+		context.records.runs
+			.ofThread(thread)
+			.sort((left, right) => left.startedAt.localeCompare(right.startedAt))
+			.map((run) => {
+				const cost = Cost.ofRun(context, run);
+				return {
+					graphId: run.graphId,
+					name: run.name,
+					threadId: run.threadId,
+					status: run.status,
+					startedAt: run.startedAt,
+					...(run.endedAt ? { endedAt: run.endedAt } : {}),
+					...(run.startedBy === SEEDED_STARTED_BY
+						? { isSeeded: true as const }
+						: {}),
+					input: run.input,
+					calls: cost.calls,
+					tokens: cost.calls ? cost.input + cost.output : null,
+					costUsd: cost.cost,
+					readShare: cost.calls ? cost.readShare : null,
+				};
+			}),
+	),
+});

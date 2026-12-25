@@ -4,52 +4,44 @@ _This document sets direction. How each step is built is decided in its own plan
 
 ## The problem
 
-On deterministic code, a coding agent can check its own work: a test passes or fails. On an LLM application it cannot. Behaviour varies from run to run. Quality is a judgement. And a prompt change that looks better on one run can be worse across twenty. Seeing an execution is not the gap: LangSmith, LangGraph Studio and tracing tools show it well, and eval frameworks score outputs. The gap is an agent that can **change an LLM application and know, with evidence, whether it got better**, on its own for as long as it takes, while the person who owns the application says what they want to see and what it may cost.
+A developer changes ordinary code, runs the tests, and knows. Change a prompt, a model or a step of an LLM application, and nobody knows. The output differs from run to run, better is a judgement, and the example that convinced you may be the only one that improved. So people ship on impression, or stop touching what works.
+
+Tracing tools show what happened. Eval frameworks score what you prepared in advance. Neither answers the question asked twenty times a day: **I changed this, what did it do?**
 
 ## What graph-bench is
 
-graph-bench is a **local, agent-first bench for making LangGraph applications better**. It is driven by a coding agent through a CLI and a skill. **The agent gets a goal and works until it has an answer or the project's budget is spent; it never waits for the person**, who can look at a page in their browser, steer or step in at any moment, and leave again. It needs no account and no hosted service, and nothing leaves the machine except the model calls the budget pays for.
+graph-bench makes that question cheap to ask and hard to get wrong. It takes what the application really received, runs the code before and the code after on it, and has the two outputs compared by judges who don't know which is which. The answer takes minutes, on the developer's own machine, with no dataset to build first.
 
-No change is kept on impression: every one is a version of the code, measured on the application's own recorded conversations, and good only when the evidence says so. It turns improvement into a loop:
+It is a development tool. An experiment diagnoses the effect of a change, the way a profiler diagnoses a slow function: you reach for it while you work, look, and change something else. A coding agent drives it, through a CLI and a skill. The person says what better means and what it may cost.
 
-- **Observe:** a summary of what ran (cost, failures, variance) first, then targeted drill-down to the step, call or block that matters. Every answer is bounded and every item is addressable, so the agent pays only for the context it needs.
-- **Hypothesise:** the agent reads where the outputs fail, and forms one change.
-- **Try:** the change is a commit. The bench replays the conversations on it and has them judged until it can say, question by question, better, worse, or that it can't tell, and how much could still hide. The bench judges significance; the agent does not eyeball it.
-- **Finish:** the best version is confirmed on conversations held back from the start, and where the person finally sees the result.
-- **Learn:** what was proven, and what failed, becomes knowledge for the next loop.
+## Evidence in proportion to the decision
 
-**The bench doesn't forbid, it tells the truth.** It refuses two things: going over the budget, and anything that would make a result false (a conversation that can't be replayed as it was, files that are no commit, a judge told which side is new). Everything else it says, and the agent decides.
+This is the idea everything else follows from. Checking a fix takes the two cases that were broken. Dropping an idea takes a handful. Shipping a change to every user takes many, and some that nobody tuned on. **Paying for the last kind of evidence to make the first kind of decision is what makes evaluation too slow to use.**
 
-## How an experiment works
+So an experiment has no size. It has a goal, questions and an original, and it grows by **waves**: some recorded cases, then more, if the answer is worth more. What was run is never run again, and each wave makes the whole result surer, the noise band included. It can stop anywhere, and what is in stays true.
 
-**An experiment is one file.** The person's lines come first: what they want to see, the step whose output they finally see, the step to improve. The rest is the agent's: the conversations, the questions a version must win, those that must not get worse, when to stop. Who decided a line is where it stands. To change the experiment, the agent edits the file.
+Most ideas fail. The team that finds the good one is the team that can afford to try many, so the cost of being wrong about an idea is the number this product works to bring down.
 
-A question is asked in one of four ways: which of two outputs is better, yes or no, a grade from 1 to 5 that says what each means, or a check, a program. It is asked at the step being improved, or at the final one.
+## Who decides what
 
-Five commands run it:
+- **The person holds the goal**: what better is, what it may cost, what goes into their code. They work as close as they like, wave by wave with the agent or away until morning. That is theirs to say in a sentence, never a mode to configure.
+- **The skill holds the method**: where to look first, which ideas to try, how many cases, when to drop, repair or go on. Method improves with use, and it bends to the person's way of working, so it is written as text and not built into the program.
+- **The bench holds the facts**: it runs what it is told, compares like with like, counts, and says how sure that is. It has no opinion on what to do next.
 
-1. **`start`** checks the file against what was recorded, replays the original, and tries the judges on it. It also counts the cases where the final step uses something the improved step wrote: improving a step nobody sees the result of is the costliest mistake there is.
-2. **`try`** makes a folder's last commit the next version, replays it, has it judged against the original and the version it was built on, and gives the verdict.
-3. **`show`** and **`why`** go into it: a verdict, one case whole, the model asked why it answered so.
-4. **`finish`** confirms a version on the conversations held back, and writes the report.
+CLI and skill are one product, released together. When something is hard to use, the first question is which of the two should change.
 
-The same line again continues, whatever interrupted it, and every answer ends with the next line to run.
+**The bench doesn't forbid, it tells the truth.** It refuses two things: going over the budget, and what would make a result false (a case that can't be replayed as it was, files that are no commit, a judge told which side is new). Few cases are not a false result. They are a weak one, and it shows.
 
-**The evidence is per question**: how many cases went up and down, read as better, worse, can't tell, or, for what must not get worse, no loss seen. There is no overall winner. A case counts once, as the average of its replays, and the turns of one conversation count as one.
+## Why the answer can be trusted
 
-**Nobody judges their own work.** Fresh judges, one for each file, read the outputs without knowing which side is new. The person can label some pairs on the page when they have time, and the bench then says how far each judge agrees with them; nothing waits for it.
+- **Real inputs.** Cases are recorded from the application's own use, not invented for the test.
+- **The same conditions.** Each version runs from its commit, on the same cases as what it is compared with.
+- **Blind judges.** A fresh one for each file, never the agent that wrote the change.
+- **Noise measured, not assumed.** The original is compared with itself. A difference it could have produced alone is not a difference.
+- **Question by question.** No overall score hides that kindness was traded for speed. "Can't tell" is an answer.
+- **A last check on fresh cases.** An agent that writes both the versions and the questions can end up improving the score instead of the product. Before something ships, the version can be run on cases no version has touched.
 
-**An agent that writes both the versions and the questions could improve the score instead of the product.** What guards against it: the judges are blind; the result is confirmed on conversations never worked on; each further look at them asks for stronger evidence; a question changed on the way counts as another try, and the result is also given under the first questions; and everything decided without the person is marked so, its outputs kept to be judged again.
-
-## How the work is shared
-
-**The person gives the goal and the budget, and decides what goes into their code.** The budget is the project's, set once in their words; what is left pays for any experiment without asking again. A version is a commit beside their code, so an experiment that ends overnight waits for nothing.
-
-**The agent does everything else**, and asks once, at the start, for what only the person can give. How to go on is its own to settle. What is right is not: a case where it is unclear is marked disputed, and the results are given with and without it.
-
-**Working closely is an instruction, not a mode.** "Show me each version before you run it": the agent does so for as long as the person says, and the bench behaves the same.
-
-**The page shows results; doubts are for the agent.** It opens on an overview, and each detail comes on a click. A result that isn't settled is grey, not a sentence.
+**The page shows it, it doesn't explain it.** Criteria, cases, pairs, the interval against the noise band: one look says whether a change did something, one click shows the two outputs. Words that have to be read to understand a result are a fault of the page.
 
 ## Building a graph from scratch
 
@@ -59,9 +51,9 @@ What it does not become: a test suite, CI, a dataset manager, a general-purpose 
 
 ## Principles
 
-1. **The agent never waits.** The measure of every feature is whether it makes the agent's work faster, surer or cheaper, alone for as long as a night.
+1. **Time to an answer.** The measure of every feature is whether it brings the next decision sooner, or makes it surer for the same cost. Nothing is a prerequisite that the question doesn't need.
 2. **Bounded, targeted context.** Overview first, detail on demand, every answer capped and every item addressable. Context is the agent's scarcest resource.
-3. **Evidence decides.** Results are measured, compared under the same conditions (each version at its commit, each conversation with the config it ran with), and judged by the bench. "Can't tell" is an honest answer.
+3. **Evidence informs, people decide.** The bench says what changed and how sure it is. It never stops an experiment, demands more, or declares one finished.
 4. **The person's authority.** The goal, the budget and what goes into their code are always the person's call, made with the evidence in front of them.
 5. **A guest in the project.** gbench discovers what it can, proposes what it cannot do alone, and never writes into the project or starts its servers on its own. Its state lives outside the project and can be removed in one command, and it runs only while it is useful.
 6. **Honest about what it knows.** Every external interface sits behind an adapter. When one changes or a fact cannot be known reliably, the bench says so in a form the agent can act on, never in a guess.
@@ -85,7 +77,7 @@ Each stage answers one question: what stands between the next team and value?
 1. **Foundation:** the bench, its loop, and its distribution on npm with a skill. _(Released as 0.1.0.)_
 2. **Effortless adoption:** any LangGraph project connects with no setup knowledge, and the bench runs cleanly on the person's machine.
 3. **Real applications:** multi-turn conversations and run configuration, worked as naturally as a single run, and recording enough separate ones made easy. This follows adoption immediately, because most production graphs are conversational.
-4. **Experiments that run on their own:** a goal, a budget, one file, and an answer in the morning, for a step or a whole graph. _(In use: `start`, `try`, `show`, `why` and `finish`; blind judges and checks; conversations held back; every project's experiments on one page to come.)_
+4. **Experiments as a daily tool:** a first answer in minutes, wave by wave, for a step or a whole graph, with the person beside the agent or away. _(In use: `start`, `try`, `show`, `why` and `finish`; blind judges and checks. Being built: waves of any size on any recorded case.)_
 5. **A bench that learns:** each project keeps a local knowledge base drawn from its own experiments, positive and negative, from research-proven techniques, and from how the person works. The agent draws on it to propose the next experiment. A question that keeps coming back becomes an evaluation the project keeps, once the person says so and has labelled some answers.
 
 Throughout, releases stay verifiable end to end, and the skill always matches the bench it drives.
@@ -93,6 +85,6 @@ Throughout, releases stay verifiable end to end, and the skill always matches th
 ## What it will not be
 
 - **Not an observability platform.** Seeing is a means; improving with evidence is the end.
-- **Not an optimiser of scores.** The agent works on its own, but toward what the person said they want to see, within their budget, and the outcome is theirs to take.
+- **Not an optimiser of scores.** The agent works toward what the person said they want to see, within their budget, and the outcome is theirs to take.
 - **Not a framework.** It adapts to the application, never the other way round.
 - **Not a hosted service.** It runs where the code runs.

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ProjectConfig } from "../project";
+import type { LangGraphJson } from "../project";
 import { restartLines } from "./restart-lines";
 
 const sources = {
@@ -15,7 +15,7 @@ const sources = {
 const configOf = (
 	language: "js" | "python",
 	folder: string,
-): ProjectConfig => ({
+): LangGraphJson => ({
 	configFile: `${folder}/langgraph.json`,
 	folder,
 	language,
@@ -50,8 +50,21 @@ describe("capture on: the restart, one line per shell", () => {
 		expect(lines).not.toContain("NODE_OPTIONS");
 		expect(lines).toContain("GBENCH_CAPTURE_DIR");
 		expect(lines).toContain(
-			"langgraph dev --no-browser --host 127.0.0.1 --port 2024",
+			"langgraph dev --no-browser --no-reload --host 127.0.0.1 --port 2024",
 		);
+	});
+
+	test("T125: a Python server's restart names --config <full path>, quoted per shell, so a Windows server tells its folder", () => {
+		const [, powershell, cmd, bash] = restartLines(
+			configOf("python", "C:/py app"),
+			sources,
+		);
+		expect(powershell).toEndWith(" --config 'C:/py app/langgraph.json'");
+		expect(cmd).toEndWith(' --config "C:/py app/langgraph.json"');
+		expect(bash).toEndWith(" --config 'C:/py app/langgraph.json'");
+		// a Node server tells its folder by itself: no --config
+		const [, js] = restartLines(configOf("js", "C:/app"), sources);
+		expect(js).not.toContain("--config");
 	});
 
 	test("NODE_OPTIONS keeps the project's own flags, from its env file and from the shell, in every shell's line", () => {

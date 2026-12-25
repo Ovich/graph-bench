@@ -1,8 +1,9 @@
 // A node's output as the person reads it: a messages list as a transcript (role, text, tool calls as chips, tool
-// results folded), its raw JSON behind a toggle; plain text as text; anything else structured in the one JSON viewer the
-// State and Calls tools have, with its folds, copy and raw. Never the stored shape first.
+// results folded), its raw JSON behind a toggle; plain text and a flat output's few texts as text; anything else structured,
+// and JSON in a text, in the one JSON viewer the State and Calls tools have, with its folds, copy and raw. Never the stored shape first.
 import { useState } from "react";
 import { JsonViewer } from "../lib/json-viewer";
+import { jsonInText } from "../lib/read-json";
 import "./readable-output.css";
 
 type Role = "user" | "assistant" | "system" | "tool";
@@ -164,16 +165,6 @@ function Transcript(props: { messages: ReadMessage[] }) {
 	);
 }
 
-/** The last thing a person wrote in a value that holds messages, itself or under one of its keys. */
-export function askedIn(value: unknown): string | undefined {
-	const held = isRecord(value) ? Object.values(value) : [];
-	const messages = [value, ...held].map(messagesOf).find(Boolean) ?? [];
-	return (
-		messages.findLast(({ role, text }) => role === "user" && text)?.text ||
-		undefined
-	);
-}
-
 /** The messages a value is, or holds under its one key: a conversation, read as one. */
 function conversationIn(value: unknown): ReadMessage[] | undefined {
 	const messages = messagesOf(value);
@@ -194,14 +185,55 @@ function besideIt(value: unknown): Record<string, unknown> | undefined {
 	return Object.keys(rest).length ? rest : undefined;
 }
 
-/** A node's output readable: a conversation as one, what stands beside it and its raw JSON in the JSON viewer; text as
- * text; the rest in the JSON viewer, under the node's name. */
+/** A text this long is read as a paragraph, never in a tree's narrow value column (T50). */
+const PROSE_LEAST = 60;
+
+/** JSON a text is, or holds from a line of its own on: never a mark in brackets its words end on. */
+const holdsJson = (text: string) =>
+	/(^|\n)\s*[[{]/.test(text) && jsonInText(text) !== null;
+
+const isNesting = (value: unknown) =>
+	typeof value === "object" && value !== null && Object.keys(value).length > 0;
+
+/** The texts of a flat output by their key, when one of them is prose: read as its words first. One with more nested in it, or JSON in a text, has none: a tree says where each stands (F18). */
+function proseFieldsOf(output: object): { path: string; text: string }[] {
+	const values = Object.entries(output);
+	if (values.some(([, each]) => isNesting(each))) return [];
+	const fields = values.flatMap(([key, text]) =>
+		typeof text === "string"
+			? [{ path: Array.isArray(output) ? `[${key}]` : key, text }]
+			: [],
+	);
+	return fields.some(({ text }) => text.length >= PROSE_LEAST) &&
+		!fields.some(({ text }) => holdsJson(text))
+		? fields
+		: [];
+}
+
+/** A structured output's texts, each under its path; the only one there is, alone. */
+const ProseFields = (props: {
+	fields: readonly { path: string; text: string }[];
+	/** Under its path even alone: it stands beside something else. */
+	isNamed?: boolean;
+}) => (
+	<div className="xd-fields" data-component="ProseFields">
+		{props.fields.map(({ path, text }) => (
+			<div className="xd-field" key={path}>
+				{(props.isNamed || props.fields.length > 1) && <span>{path}</span>}
+				<div className="xd-text xd-prose">{text}</div>
+			</div>
+		))}
+	</div>
+);
+
+/** A node's output readable: a conversation as one, what stands beside it in the JSON viewer; text as text, once, its whole
+ * JSON behind `raw`; the rest in the JSON viewer, under the node's name. */
 export function ReadableOutput(props: { output: unknown; name?: string }) {
 	const [isRaw, setRaw] = useState(false);
 	const { output, name = "output" } = props;
 	const messages = conversationIn(output);
 	const beside = besideIt(output);
-	if (typeof output === "string")
+	if (typeof output === "string" && !holdsJson(output))
 		return (
 			<div className="xd-readable">
 				<div className="xd-text">{output}</div>
@@ -218,7 +250,10 @@ export function ReadableOutput(props: { output: unknown; name?: string }) {
 				<code className="xd-scalar">{String(output)}</code>
 			</div>
 		);
-	if (!messages)
+	const fields =
+		messages || typeof output !== "object" ? [] : proseFieldsOf(output);
+	const fieldsBeside = beside ? proseFieldsOf(beside) : [];
+	if (!messages && !fields.length)
 		return (
 			<div className="xd-readable">
 				<JsonViewer value={output} path={name} openDepth={3} />
@@ -228,11 +263,17 @@ export function ReadableOutput(props: { output: unknown; name?: string }) {
 		<div className="xd-readable">
 			{isRaw ? (
 				<JsonViewer value={output} path={name} openDepth={3} />
-			) : (
+			) : messages ? (
 				<>
 					<Transcript messages={messages} />
-					{beside && <JsonViewer value={beside} path={name} openDepth={3} />}
+					{fieldsBeside.length ? (
+						<ProseFields fields={fieldsBeside} isNamed />
+					) : (
+						beside && <JsonViewer value={beside} path={name} openDepth={3} />
+					)}
 				</>
+			) : (
+				<ProseFields fields={fields} />
 			)}
 			<button
 				type="button"

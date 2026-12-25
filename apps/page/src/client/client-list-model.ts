@@ -1,6 +1,16 @@
 // The Client's three lists as rows (one-design#D3, #D14): IN, OUT and the output, each row addressed as `show` addresses
 // it, and the one filter over their kinds, mismatches, text and payloads.
-import type { ClientMatch, ClientReading } from "@graph-bench/contracts";
+import {
+	byOrder,
+	type ClientMatch,
+	type ClientReading,
+	isJoined,
+	placedOutOf,
+	type RangeClient,
+	type RangeRun,
+} from "@graph-bench/contracts";
+import { runOfAddress } from "../lib/run-address";
+import { matchesFilter } from "../lib/tool-page";
 
 type ListName = "in" | "out" | "output";
 
@@ -108,75 +118,78 @@ function oneLineOf(value: unknown): string {
 	return flat.length > 120 ? `${flat.slice(0, 119)}…` : flat;
 }
 
+/** A row among a range's: its id its address, its times on the outermost run's clock. */
+export interface RangeEventRow extends ClientListRow {
+	/** The run it is of: the outermost, or one that run called. */
+	of: { graphId: string; name: string };
+	/** That one's graph, where another's run called it. */
+	calledGraph?: string;
+}
+
+/** A run's rows with those of the runs it called, each at its time: its own input first, its own output last. */
+export function eventsOfRun(
+	run: RangeRun,
+	readings: RangeClient[],
+): RangeEventRow[] {
+	const from = Date.parse(run.startedAt);
+	const placed = readings.flatMap((reading) => {
+		const called = reading.nestedRun;
+		const of = called ? runOfAddress(called) : run;
+		const later = (Date.parse(reading.startedAt) - from) / 1000;
+		const ended = reading.endedAt
+			? (Date.parse(reading.endedAt) - from) / 1000
+			: Number.POSITIVE_INFINITY;
+		const out = placedOutOf(run, reading);
+		const lists = listsOf(
+			{ ...reading, out: out.map(({ event }) => event) },
+			of,
+		);
+		const at = (row: ClientListRow, order: number, seconds?: number) => ({
+			order,
+			row: {
+				...row,
+				...(seconds !== undefined &&
+					Number.isFinite(seconds) && { atSeconds: seconds }),
+				id: row.address,
+				of: { graphId: of.graphId, name: of.name },
+				...(called && { calledGraph: of.graphId }),
+			} satisfies RangeEventRow,
+		});
+		return [
+			...lists.in.map((row) =>
+				at(row, called ? later : Number.NEGATIVE_INFINITY, later),
+			),
+			...lists.out.map((row, n) => at(row, out[n]?.order ?? later)),
+			...(lists.output
+				? [at(lists.output, called ? ended : Number.POSITIVE_INFINITY, ended)]
+				: []),
+		];
+	});
+	return placed.sort(byOrder).map(({ row }) => row);
+}
+
 interface ClientFilter {
 	kinds: ReadonlySet<string>;
 	mismatchOnly: boolean;
 	query: string;
 }
 
-/** The kinds the OUT rows have, in the order each first appears, with how many rows. */
-export function kindCountsOf(
-	out: ClientListRow[],
-): { kind: string; count: number }[] {
-	const counts = new Map<string, number>();
-	for (const row of out) counts.set(row.kind, (counts.get(row.kind) ?? 0) + 1);
-	return [...counts].map(([kind, count]) => ({ kind, count }));
-}
-
 const payloadTextOf = (row: ClientListRow): string =>
-	JSON.stringify(row.payload ?? null).toLowerCase();
+	JSON.stringify(row.payload ?? null);
 
-export function isShown(row: ClientListRow, filter: ClientFilter): boolean {
+export function isShown(
+	row: ClientListRow & { calledGraph?: string },
+	filter: ClientFilter,
+): boolean {
 	if (filter.kinds.size > 0 && !filter.kinds.has(row.kind)) return false;
 	if (filter.mismatchOnly && row.mismatch === undefined) return false;
-	const typed = filter.query.trim().toLowerCase();
-	if (!typed) return true;
-	const own = [row.node, row.kind, row.summary, row.address]
-		.join(" ")
-		.toLowerCase();
-	return own.includes(typed) || payloadTextOf(row).includes(typed);
-}
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-	typeof value === "object" && value !== null && !Array.isArray(value);
-
-/** What a `change` names: its `channel` field, else the payload's first key (one-design#D4). */
-export function changeTargetOf(payload: unknown): string {
-	if (!isRecord(payload)) return "—";
-	return typeof payload.channel === "string"
-		? payload.channel
-		: (Object.keys(payload)[0] ?? "—");
-}
-
-/** `+4.09s` from the run's start; "—" for an event that was replayed, with no arrival time. */
-export const offsetOf = (atSeconds: number | undefined): string =>
-	atSeconds === undefined ? "—" : `+${atSeconds.toFixed(2)}s`;
-
-/** A row of several events says when its first came, not its last: how long after it the next one came is not known. */
-export const isJoined = (row: ClientListRow): boolean =>
-	(row.fragments ?? 1) > 1 || row.repeats !== undefined;
-
-interface Silence {
-	row: ClientListRow;
-	seconds: number;
-}
-
-/**
- * The longest time with nothing received, when it is known: the times between single events are; after a joined row the
- * time is at most the distance to its first piece. While any such distance is longer, no longest is stated.
- */
-export function longestSilenceOf(out: ClientListRow[]): Silence | undefined {
-	const timed = out.filter((row) => row.atSeconds !== undefined);
-	let known: Silence | undefined;
-	let unknown = 0;
-	for (const [index, row] of timed.entries()) {
-		const before = timed[index - 1];
-		if (!before) continue;
-		const seconds = (row.atSeconds ?? 0) - (before.atSeconds ?? 0);
-		if (isJoined(before)) unknown = Math.max(unknown, seconds);
-		else if (seconds > (known?.seconds ?? 0)) known = { row, seconds };
-	}
-	return known && known.seconds >= unknown ? known : undefined;
+	return matchesFilter(
+		filter.query,
+		`${row.calledGraph ?? ""}.${row.node}`,
+		`${row.kind} ${row.summary}`,
+		row.address,
+		payloadTextOf(row),
+	);
 }
 
 /** Each row's time since the one before it in the whole list; absent after a joined row, where it is not known. */

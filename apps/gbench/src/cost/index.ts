@@ -7,6 +7,9 @@ import type { CallRecord, RunRow } from "../records";
 import {
 	cacheEffectOf,
 	callCostOf,
+	costOfCalls,
+	longerWriteOf,
+	readInsteadOf,
 	runCostOf,
 	usageCostOf,
 	writeCostOf,
@@ -20,7 +23,7 @@ import {
 	projectPricesStampOf,
 } from "./price-table";
 
-export { budgetVerb } from "./budget-verb";
+export { budgetBriefLine, budgetVerb } from "./budget-verb";
 export { usageOfCall } from "./call-pricing";
 export {
 	type CostContext,
@@ -30,19 +33,25 @@ export {
 } from "./cost-lens";
 export type { PriceTable } from "./price-table";
 export {
+	CAP_LINE,
 	type CapRefusal,
 	capGate,
 	capOf,
+	carrySpend,
 	countPurged,
+	countSpendFromNothing,
 	countUnkept,
-	countUnkeptRun,
+	forgetEndedRunDollars,
+	holdRunEstimate,
 	priceItText,
+	type RunHold,
+	raiseLine,
+	recountSeededRuns,
 	runEstimateOf,
 	spendingOf,
 	type UnpricedModels,
 	unpricedModelsOf,
 } from "./spending-cap";
-export { streamDollars } from "./stream-dollars";
 
 /** The shipped table with the project's rows over it; doctor hands only the folder. */
 function table(context: {
@@ -81,12 +90,20 @@ function show(context: CostContext, run: RunRow): VerbAnswer {
 }
 
 /** Pricing many calls against one reading of the table (cache/ prices a run's calls and its double writes). */
-function pricer(context: CostContext) {
+function pricer(context: { records: { project: { folder: string } } }) {
 	const read = table(context);
 	return {
 		ofCall: (call: CallRecord): CallCost => callCostOf(read, call),
 		/** Its cache write alone, priced as written. */
 		ofWrite: (call: CallRecord): number | null => writeCostOf(read, call),
+		/** What reading that many of its tokens instead would have saved. */
+		ofMissed: (
+			call: CallRecord,
+			tokens: { written: number; plain: number },
+		): number | null => readInsteadOf(read, call, tokens),
+		/** What writing that many of its tokens for 1 h costs over 5 min. */
+		ofLongerWrite: (call: CallRecord, tokens: number): number | null =>
+			longerWriteOf(read, call, tokens),
 		/** What the cache saved and the write premium paid, priced as the call. */
 		effectOf: (call: CallRecord) => cacheEffectOf(read, call),
 		/** The model's least cacheable prompt, when the table states it. */
@@ -144,6 +161,8 @@ function mostOfSend(
 }
 
 export const Cost = {
+	/** What priced calls came to together and by node: a run's, or a range's over several graphs. */
+	ofCalls: costOfCalls,
 	countOlder,
 	ofCall,
 	ofUsage,

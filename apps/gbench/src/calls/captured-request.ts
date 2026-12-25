@@ -4,11 +4,7 @@
 import type { CallParameters } from "@graph-bench/contracts";
 import type { Message, Part } from "@graph-bench/langgraph";
 import type { CapturedCallRecord } from "../records";
-
-type Fields = Record<string, unknown>;
-
-const isFields = (value: unknown): value is Fields =>
-	typeof value === "object" && value !== null && !Array.isArray(value);
+import { type Fields, isFields } from "./json-fields";
 
 /** The request's keys that become parts of the call's view; every other key is a parameter shown as sent. */
 const KEYS_SHOWN_ELSEWHERE = new Set([
@@ -31,6 +27,10 @@ export interface CapturedRequest {
 	messages: Message[];
 	/** The tools' definitions as sent. */
 	tools?: unknown[];
+	/** `output_config.format` as sent: the form the answer must have. */
+	format?: unknown;
+	/** The request's own `cache_control`: the API marks its last block. */
+	cacheControl?: unknown;
 	parameters: Pick<
 		CallParameters,
 		"toolChoice" | "thinking" | "effort" | "otherParams"
@@ -115,9 +115,9 @@ export function capturedRequestOf(
 	const other = Object.fromEntries(
 		Object.entries(body).filter(([key]) => !KEYS_SHOWN_ELSEWHERE.has(key)),
 	);
-	const effort = isFields(body.output_config)
-		? body.output_config.effort
-		: undefined;
+	const { effort, format } = isFields(body.output_config)
+		? body.output_config
+		: {};
 	return {
 		...(typeof body.model === "string" ? { model: body.model } : {}),
 		...(typeof body.max_tokens === "number"
@@ -128,6 +128,10 @@ export function capturedRequestOf(
 			: {}),
 		messages: [...system, ...turns],
 		...(Array.isArray(body.tools) ? { tools: body.tools } : {}),
+		...(format === undefined ? {} : { format }),
+		...(body.cache_control === undefined
+			? {}
+			: { cacheControl: body.cache_control }),
 		parameters: {
 			...(body.tool_choice === undefined
 				? {}

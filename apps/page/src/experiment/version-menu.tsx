@@ -42,7 +42,7 @@ export function VersionMenu(props: {
 	const telling = (of: string) => {
 		const show = ({ currentTarget }: { currentTarget: HTMLElement }) => {
 			const { right, top } = currentTarget.getBoundingClientRect();
-			tip.show({ of, left: right + 12, top: top - 2 });
+			tip.show({ of, left: right + 12, top: top - 2 }, currentTarget);
 		};
 		return {
 			onMouseEnter: show,
@@ -77,9 +77,7 @@ export function VersionMenu(props: {
 			</button>
 			{listed.flatMap((version) => {
 				const { name } = version;
-				const place = version.original
-					? undefined
-					: placeOf(experiment, version);
+				const place = placeOf(experiment, version);
 				return place
 					? [
 							<button

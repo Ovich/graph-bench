@@ -1,5 +1,5 @@
-// A criterion by its name, written the same wherever it stands: an identifier, its words joined by hyphens, broken at them
-// where a band is narrow. Pointed at, reached by Tab or touched, the whole question and how it is answered. The records keep
+// A criterion by its name, written the same wherever it stands: an identifier, its words joined by hyphens, never broken
+// over two lines; over the cases' narrow columns its number stands for it. Pointed at, reached by Tab or touched, the whole question and how it is answered. The records keep
 // the name as the experiment's file has it.
 import {
 	type CriterionAsked,
@@ -7,7 +7,6 @@ import {
 	programOf,
 	questionWordsOf,
 } from "@graph-bench/contracts";
-import { Fragment } from "react";
 import { Explained } from "../lib/explained";
 import "./criterion-name.css";
 
@@ -15,15 +14,18 @@ import "./criterion-name.css";
 export const identifierOf = (name: string): string =>
 	name.trim().replace(/\s+/g, "-");
 
-/** An identifier's parts, each ending where a line may. */
-export const partsOf = (name: string): string[] =>
-	identifierOf(name).split(/(?<=-)/);
+/** A character of an identifier's type (12 px mono), in pixels. */
+const CHARACTER = 7.3;
+
+/** How wide an identifier stands on its one line. */
+export const identifierWidthOf = (name: string): number =>
+	Math.ceil(identifierOf(name).length * CHARACTER);
 
 const ANSWERED: Record<CriterionGrader, string> = {
-	pairwise: "Judges pick one of the two",
+	pairwise: "Judges compare two replays",
 	"yes or no": "Judges answer yes or no",
 	single: "Judges grade 1 to 5",
-	programmatic: "Checked by a program",
+	programmatic: "Checked by a script",
 };
 
 /** `Checked by row-length.mjs · 30`: a project's own program by its file, with the limits it is given. */
@@ -36,36 +38,27 @@ export function answeredWordsOf(asked: CriterionAsked): string {
 		: ANSWERED[asked.grader];
 }
 
+/** Who answers it, in a word: how, `answeredWordsOf` says (runs-cases-waves#D39). */
+export const answeredByOf = ({
+	grader,
+}: Pick<CriterionAsked, "grader">): "judge" | "check" =>
+	grader === "programmatic" ? "check" : "judge";
+
+/** A criterion's number before its name, wherever all of them are listed. */
+export const CriterionNumber = ({ n }: { n: number | undefined }) =>
+	n === undefined ? null : <span className="criterion-n">{n}</span>;
+
 export function CriterionName(props: {
 	name: string;
 	/** None once it is asked no more: the name alone. */
 	asked?: CriterionAsked | undefined;
 	/** In a row that is itself pressed: the row has the keyboard. */
 	isInRow?: boolean;
-	/** Its place in the questions in force: said before its name, in its place where there is no room for it, or in its
-	 * tooltip alone. */
-	n?: number | undefined;
-	numberIs?: "before" | "alone" | "told";
+	/** Its number in the results, said in place of its name over a narrow column. */
+	inPlace?: number | undefined;
 }) {
-	const { numberIs = "before" } = props;
-	const { name, asked, n } = props;
-	const shown =
-		numberIs === "alone" && n !== undefined ? (
-			<span className="criterion-n alone">{n}</span>
-		) : (
-			<>
-				{n !== undefined && numberIs === "before" && (
-					<span className="criterion-n">{n}</span>
-				)}
-				{partsOf(name).map((part, at) => (
-					// biome-ignore lint/suspicious/noArrayIndexKey: a name's parts keep their order
-					<Fragment key={at}>
-						{at > 0 && <wbr />}
-						{part}
-					</Fragment>
-				))}
-			</>
-		);
+	const { name, asked } = props;
+	const shown = props.inPlace ?? identifierOf(name);
 	const asks = asked && questionWordsOf(asked);
 	return (
 		<span
@@ -76,12 +69,10 @@ export function CriterionName(props: {
 			{asked ? (
 				<Explained
 					isInControl={props.isInRow}
+					{...(props.inPlace ? { label: identifierOf(name) } : {})}
 					says={
 						<span className="criterion-told">
-							<code>
-								{n !== undefined && `${n} · `}
-								{identifierOf(name)}
-							</code>
+							<code>{identifierOf(name)}</code>
 							{asks && <span>{asks}</span>}
 							<small>{answeredWordsOf(asked)}</small>
 						</span>

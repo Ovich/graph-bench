@@ -16,11 +16,38 @@ export const isFirstAsked = (name: string): boolean => name.endsWith(FIRST);
 const firstOf = ({ rubrics }: ExperimentSetup): RubricCriterion[] =>
 	rubrics && rubrics.length > 1 ? (rubrics[0]?.criteria ?? []) : [];
 
-/** The first questions that are asked otherwise now, or no more, under names of their own. */
+/**
+ * A question as it is read now (T55): through the reader in force for its name, else for its nodes, its program with it;
+ * none, the default reading. A question's first wording never brings back the reader it had then. A check is its own.
+ */
+function readNow(
+	now: readonly RubricCriterion[],
+	question: RubricCriterion,
+): RubricCriterion {
+	if (question.grader === "programmatic") return question;
+	const { reader: _, program: __, ...words } = question;
+	const { reader, program } =
+		now.find((each) => each.name === question.name) ??
+		now.find(
+			(each) =>
+				each.grader !== "programmatic" &&
+				Bun.deepEquals(each.nodes, question.nodes),
+		) ??
+		{};
+	return {
+		...words,
+		...(reader ? { reader } : {}),
+		...(reader && program ? { program } : {}),
+	};
+}
+
+/** The first questions that are asked otherwise now, or no more, under names of their own; a reader alone changes none. */
 export function changedSince(setup: ExperimentSetup): RubricCriterion[] {
-	const now = new Map(setup.rubric.criteria.map((each) => [each.name, each]));
+	const now = setup.rubric.criteria;
+	const byName = new Map(now.map((each) => [each.name, each]));
 	return firstOf(setup)
-		.filter((each) => !Bun.deepEquals(each, now.get(each.name)))
+		.map((each) => readNow(now, each))
+		.filter((each) => !Bun.deepEquals(each, byName.get(each.name)))
 		.map((each) => ({ ...each, name: `${each.name}${FIRST}` }));
 }
 
@@ -39,7 +66,7 @@ export function underFirst(
 	});
 	// those a version was to win on: what it was judged better on then, nobody asked
 	return confirmationOf(
-		found.filter(({ guardrail }) => guardrail === undefined),
+		found.filter(({ guardrail }) => !guardrail),
 		found,
 	);
 }

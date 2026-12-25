@@ -2,9 +2,17 @@
 import { expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { StoreView } from "@graph-bench/contracts";
+import { Calls } from "../calls";
 import { folderWith } from "../calls/capture-fixture-files";
 import { setupOf } from "../records/recorded-fixture";
-import { runDetailResponse, runsResponse, stateOf } from "./read-api";
+import { Runs } from "../runs";
+import {
+	runDetailResponse,
+	runsResponse,
+	stateOf,
+	storeResponse,
+} from "./read-api";
 
 const line = (fields: Record<string, unknown>) =>
 	JSON.stringify({ t: 1, pid: process.pid, ...fields });
@@ -97,6 +105,17 @@ test("a server's capture is off with no hook, loaded before a call, active after
 	expect(captureOf()).toEqual(["active", "proxy"]);
 });
 
+test("T51: a stopped server says no capture state, as doctor says none: never 'no graph call yet' beside its runs", () => {
+	const { records, hookWrote, captureOf, loaded } = attachedFolder();
+	hookWrote(loaded);
+	records.servers.upsert({
+		url: "http://127.0.0.1:2170",
+		language: "python",
+		state: "cant-reach",
+	});
+	expect(captureOf()).toEqual([undefined, undefined]);
+});
+
 test("a server's attach source is served as the page reads it (field-019#D7); the instance serves no sends (key-per-send#1251)", () => {
 	const { records } = folderWith();
 	records.servers.upsert({
@@ -176,4 +195,172 @@ test("the poll counts the experiments for the rail, and says nothing while there
 	expect(poll()).toEqual({ count: 1 });
 	records.experiments.add("two", setupOf());
 	expect(poll()).toEqual({ count: 2 });
+});
+
+test("a run's store answers as show --store reads it: its seed, its writes against it; a run without store calls an empty view, so the page's read never fails; only an unknown run is a 404 (store-capture §5, T32, T65)", async () => {
+	const made = folderWith();
+	const hook = (fields: Record<string, unknown>) =>
+		JSON.stringify({ t: Date.now() - 1000, pid: 5, ...fields });
+	const namespace = ["profile_writes", "u1"];
+	writeFileSync(
+		made.file(5),
+		`${[
+			hook({
+				type: "invoke",
+				entry: "e1",
+				root_run_id: "e1",
+				graph: "intake",
+				input: { userId: "u1" },
+				configurable: {},
+			}),
+			hook({
+				type: "item",
+				hash: "h-w0",
+				namespace,
+				key: "w-0",
+				value: { text: "old" },
+			}),
+			hook({ type: "snapshot", entry: "e1", namespace, items: ["h-w0"] }),
+			hook({
+				type: "store",
+				entry: "e1",
+				node: "write",
+				step: 2,
+				seq: 1,
+				op: "put",
+				namespace,
+				key: "w-0",
+				value: { text: "new" },
+			}),
+		].join("\n")}\n`,
+	);
+	Calls.captured.readNow(made.records, {
+		...made.intake,
+		rootsClosed: (closings: Parameters<typeof Runs.closeEntryRuns>[1]) =>
+			Runs.closeEntryRuns(made.records, closings),
+		keptEntry: (invoked) => Runs.keepEntry(made.records, made.folder, invoked),
+	});
+	const run = made.records.runs.ofRunId("e1");
+	const answer = storeResponse(made.records, {
+		graphId: "intake",
+		run: run?.name ?? "",
+	});
+	expect(answer.status).toBe(200);
+	const view = (await answer.json()) as StoreView;
+	expect(view.seedNamespaces).toEqual([{ namespace, size: 1 }]);
+	expect(view.changes).toEqual([
+		{
+			namespace,
+			key: "w-0",
+			change: "edit",
+			before: { text: "old" },
+			after: { text: "new" },
+		},
+	]);
+	expect(view.ops.map(({ op }) => op)).toEqual(["put"]);
+	expect(
+		storeResponse(made.records, { graphId: "intake", run: "r404" }).status,
+	).toBe(404);
+	made.records.runs.create({
+		graphId: "intake",
+		name: "r9",
+		threadId: "t-r9",
+		runId: "run-r9",
+		startedBy: "bench",
+		byBench: true,
+		worktree: "",
+		commit: "",
+		status: "success",
+	});
+	const plain = storeResponse(made.records, { graphId: "intake", run: "r9" });
+	expect(plain.status).toBe(200);
+	expect(((await plain.json()) as StoreView).ops).toEqual([]);
+});
+
+test("L-7: each graph's runs the app's invocations made are counted, on a server's graph and on one no server gives", () => {
+	const { records, stateNow } = attachedFolder();
+	const ran = (graphId: string, name: string, startedBy: string) =>
+		records.runs.create({
+			graphId,
+			name,
+			runId: `${graphId}-${name}`,
+			threadId: "t",
+			startedBy,
+			byBench: startedBy === "graph-bench",
+			worktree: "",
+			commit: "",
+		});
+	ran("agent", "r1", "app");
+	ran("agent", "r2", "graph-bench");
+	ran("review", "r1", "app");
+	const [server] = stateNow().servers;
+	expect(
+		server?.graphs.map(({ graph_id, runCount, appRunCount }) => [
+			graph_id,
+			runCount,
+			appRunCount,
+		]),
+	).toEqual([["agent", 2, 1]]);
+	expect(
+		stateNow().notAttached.map(({ graph_id, runCount, appRunCount }) => [
+			graph_id,
+			runCount,
+			appRunCount,
+		]),
+	).toEqual([["review", 1, 1]]);
+});
+
+test("each graph says how many of its runs are nested in another graph's run, by that graph, and when its newest began", async () => {
+	const { nestedProject } = await import("../runs/nested-run.fixture");
+	const { records } = nestedProject();
+	const graphs = stateOf({
+		records,
+		discovery: { assistantOf: () => undefined },
+		instance: { port: 0, startedAt: "", version: "" },
+	}).servers.flatMap((server) => server.graphs);
+	const nested = graphs.find((graph) => graph.graph_id === "profile_reading");
+	const root = graphs.find((graph) => graph.graph_id === "intake");
+	expect(nested?.nestedRunCounts).toEqual({ intake: 1 });
+	expect(root?.nestedRunCounts).toBeUndefined();
+	expect(nested?.lastRunAt).toBe(
+		records.runs.list({ graphId: "profile_reading", limit: 1 })[0]?.startedAt,
+	);
+});
+
+test("L-7: a graph the app captured runs of is never its down server's can't-reach: up, as the bench always records", () => {
+	const { records, stateNow } = attachedFolder();
+	records.servers.upsert({
+		url: "http://127.0.0.1:2170",
+		language: "python",
+		state: "cant-reach",
+	});
+	for (const graphId of ["agent", "settle"])
+		records.graphs.upsert({
+			graphId,
+			url: "http://127.0.0.1:2170",
+			language: "python",
+			state: "cant-reach",
+		});
+	const ran = (graphId: string, startedBy: string) =>
+		records.runs.create({
+			graphId,
+			name: "r1",
+			runId: `${graphId}-r1`,
+			threadId: "t",
+			startedBy,
+			byBench: startedBy === "graph-bench",
+			worktree: "",
+			commit: "",
+		});
+	ran("agent", "app");
+	ran("settle", "graph-bench");
+	const statesOf = () =>
+		stateNow().servers.flatMap((server) =>
+			server.graphs.map((graph) => [graph.graph_id, graph.state]),
+		);
+	records.recordings.start();
+	expect(statesOf()).toEqual([
+		["agent", "up"],
+		["settle", "cant-reach"],
+	]);
 });

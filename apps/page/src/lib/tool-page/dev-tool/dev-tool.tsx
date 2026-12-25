@@ -12,6 +12,18 @@ const rowsIn = (root: HTMLElement) =>
 		(row) => row.offsetParent !== null,
 	);
 
+/** The first of these rows the person sees: a long list may be scrolled, and only the part of it in view is drawn. */
+function firstSeen(rows: HTMLElement[]): HTMLElement | undefined {
+	const list = rows[0]?.closest<HTMLElement>(".list");
+	if (!list) return rows[0];
+	const head = list.querySelector<HTMLElement>(".dt-head")?.offsetHeight ?? 0;
+	const box = list.getBoundingClientRect();
+	return (
+		rows.find((row) => row.getBoundingClientRect().top >= box.top + head) ??
+		rows[0]
+	);
+}
+
 /** The focus is nowhere, or on a control of the page's frame (a tab just chosen): the move keys are then the list's. */
 function isFocusElsewhere(tool: HTMLElement | null): boolean {
 	const on = document.activeElement;
@@ -32,17 +44,23 @@ export function DevTool(props: {
 	/** Something is opened beside the rows: the keys then open the row they move to. */
 	followsKeys?: boolean;
 	placeholder: string;
+	/** What is typed, where the page keeps it itself: told by `onFilter`. */
+	filter?: string;
 	onFilter?: (filter: string) => void;
 	onFilterEnter?: () => void;
 	/** After the address: the node chips of Cache. */
 	extra?: ReactNode;
 	className?: string;
 	testId?: string;
-	children: (filter: string) => ReactNode;
+	/** `clear` empties the filter, for a page that says nothing matches. */
+	children: (filter: string, clear: () => void) => ReactNode;
 }) {
-	const [filter, setFilter] = useState("");
-	// biome-ignore lint/correctness/useExhaustiveDependencies: told when what is typed changes, whatever the callback.
-	useEffect(() => props.onFilter?.(filter), [filter]);
+	const [typed, setTyped] = useState("");
+	const filter = props.filter ?? typed;
+	const setFilter = (next: string) => {
+		setTyped(next);
+		props.onFilter?.(next);
+	};
 	const root = useRef<HTMLDivElement>(null);
 	const filterField = useRef<HTMLInputElement>(null);
 	// `/` is the filter's while the tool is shown, wherever the focus is: before the page's address field
@@ -64,9 +82,11 @@ export function DevTool(props: {
 	// The first row is in the Tab order, so the rows are reachable with no click first (roving: focus moves by the keys).
 	useEffect(() => {
 		const rows = root.current ? rowsIn(root.current) : [];
-		for (const row of rows) row.tabIndex = row === rows[0] ? 0 : -1;
+		const first = firstSeen(rows);
+		for (const row of rows) row.tabIndex = row === first ? 0 : -1;
 	});
-	// With no focus anywhere (the page just opened), the move keys take the first row.
+	// With no focus anywhere (the page just opened), the move keys take the first row and open it, as they go on from one
+	// opened (D1-5).
 	useEffect(() => {
 		const onMove = (event: KeyboardEvent) => {
 			if (
@@ -85,12 +105,18 @@ export function DevTool(props: {
 				(row) => row.getAttribute("aria-expanded") === "true",
 			);
 			const next =
-				opened < 0 ? rows[0] : openable[opened + rowStepOf(event.key)];
+				opened < 0
+					? firstSeen(openable.length > 0 ? openable : rows)
+					: openable[opened + rowStepOf(event.key)];
 			if (!next) return;
 			event.preventDefault();
 			next.focus({ preventScroll: opened >= 0 });
 			if (opened >= 0 && next.closest(".split.open")) next.click();
-			else next.scrollIntoView({ block: "nearest" });
+			else {
+				next.scrollIntoView({ block: "nearest" });
+				if (opened < 0 && next.getAttribute("aria-expanded") === "false")
+					next.click();
+			}
 		};
 		window.addEventListener("keydown", onMove);
 		return () => window.removeEventListener("keydown", onMove);
@@ -150,6 +176,18 @@ export function DevTool(props: {
 		if (event.key === "y" && row.dataset.value !== undefined)
 			copyText(row.dataset.value);
 	};
+	const filterInput = (
+		<input
+			ref={filterField}
+			className="dt-q"
+			type="search"
+			placeholder={props.placeholder}
+			title="/ filter · j k move · Enter open · Esc close · c copy address · y copy value"
+			aria-label={props.placeholder}
+			value={filter}
+			onChange={(event) => setFilter(event.currentTarget.value)}
+		/>
+	);
 	return (
 		// biome-ignore lint/a11y/noStaticElementInteractions: the tool's keys act on the focused row (US5)
 		<div
@@ -167,24 +205,19 @@ export function DevTool(props: {
 					{props.facts}
 				</div>
 				{props.extra}
-				<input
-					ref={filterField}
-					className="dt-q"
-					type="search"
-					placeholder={props.placeholder}
-					title="/ filter · j k move · Enter open · Esc close · c copy address · y copy value"
-					aria-label={props.placeholder}
-					value={filter}
-					onChange={(event) => setFilter(event.currentTarget.value)}
-				/>
+				{filterInput}
 			</div>
-			{props.children(filter)}
+			{props.children(filter, () => setFilter(""))}
 		</div>
 	);
 }
 
+/** A path as typed or as shown: `offer.screen`, `offer › screen` and `offer/screen` are one. */
+const plainOf = (text: string) =>
+	text.toLowerCase().replace(/\s*[›/.]\s*/g, " ");
+
 /** Whether a row shows under the filter: any of its texts holds it, case apart. */
 export const matchesFilter = (filter: string, ...texts: string[]): boolean => {
-	const wanted = filter.trim().toLowerCase();
-	return !wanted || texts.some((text) => text.toLowerCase().includes(wanted));
+	const wanted = plainOf(filter).trim();
+	return !wanted || texts.some((text) => plainOf(text).includes(wanted));
 };

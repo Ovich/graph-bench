@@ -4,7 +4,7 @@
 	flex-direction: column;
 	gap: 2px;
 	box-sizing: border-box;
-	padding: 18px 8px;
+	padding: 18px 6px;
 	border-right: 1px solid var(--line);
 	background: var(--bg);
 	overflow: auto;

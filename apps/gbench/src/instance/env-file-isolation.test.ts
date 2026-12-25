@@ -5,7 +5,7 @@ import { afterAll, expect, test } from "bun:test";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { setCap } from "../cost/spending-cap";
-import { FILE, recordConversations } from "../experiment/shop.fixture";
+import { FILE, listOf, recordConversations } from "../experiment/shop.fixture";
 import { git, scratchRepository } from "../lib/git-fixture";
 import { Records } from "../records";
 
@@ -35,7 +35,10 @@ function project() {
 	records.close();
 	writeFileSync(
 		join(graph, "experiment.yaml"),
-		FILE.replaceAll("shop/", "agent_js/"),
+		FILE.replaceAll("shop/", "agent_js/").replace(
+			"  cases: {}\n",
+			listOf(["r1", "r2"], "agent_js"),
+		),
 	);
 	writeFileSync(
 		join(main, "install.mjs"),
@@ -52,6 +55,11 @@ function project() {
 	);
 	git(main, "add", ".");
 	git(main, "commit", "-qm", "config");
+	const version = join(scratch, "v1");
+	git(main, "worktree", "add", "-q", "-b", "v1", version);
+	writeFileSync(join(version, "reply.txt"), "changed");
+	git(version, "add", ".");
+	git(version, "commit", "-qm", "changed");
 	writeFileSync(
 		join(graph, ".env"),
 		"PLANTED=from-the-env-file\nNODE_OPTIONS=--import ./hooks/register.mjs\nGBENCH_ANTHROPIC_API_KEY=planted-not-a-key\n",
@@ -84,7 +92,7 @@ function project() {
 			exit: ran.exitCode,
 		};
 	};
-	return { run, recordsFolder };
+	return { run, recordsFolder, version };
 }
 
 for (const [name, program] of [
@@ -92,13 +100,14 @@ for (const [name, program] of [
 	...(binary ? [["the built binary", [binary]] as const] : []),
 ] as [string, string[]][])
 	test(`${name}: a version's install and server inherit nothing of the .env beside the caller, all of the shell's own`, () => {
-		const { run, recordsFolder } = project();
+		const { run, recordsFolder, version } = project();
 		stops.push(() => {
 			run(program, "--stop");
 		});
+		run(program, "start", "experiment.yaml");
 		// its stand-in server has no step to replay: installed and started is all this asks of it
-		const started = run(program, "start", "experiment.yaml");
-		expect(started.text).toContain("not replayable");
+		const tried = run(program, "try", version, "--cases", "1");
+		expect(tried.text).toContain("not replayable");
 		const [worktree = ""] = readdirSync(join(recordsFolder, "versions")).filter(
 			(name) => name.startsWith("original-"),
 		);
@@ -118,7 +127,7 @@ for (const [name, program] of [
 
 test("from source without the flag, where bun already read the .env: refused with the line to run, nothing started", () => {
 	const { run } = project();
-	const refused = run(["bun", entry], "record", "on");
+	const refused = run(["bun", entry], "record");
 	expect(refused.exit).toBe(2);
-	expect(refused.text).toContain(`bun --no-env-file ${entry} record on`);
+	expect(refused.text).toContain(`bun --no-env-file ${entry} record`);
 });

@@ -8,6 +8,7 @@ import {
 	placeOf,
 } from "../attention";
 import { countOf } from "../lib/amount-words";
+import { LineWithLinks } from "../lib/line-with-links";
 import { localTimeOf } from "../lib/local-time";
 import { isPageKey } from "../lib/page-key";
 import { Pulse } from "../lib/pulse";
@@ -61,21 +62,22 @@ const lookByKind: Record<
 	{
 		who: string;
 		whoClass: string;
-		line: (row: ActivityRow) => string;
+		line: (row: ActivityRow) => ReactNode;
 		result: (row: ActivityRow) => string;
 	}
 > = {
-	// A verb row: the command the agent ran, its result the effect (v4-F16, prototype v17's Activity).
+	// A verb row: what the agent's act gave, in results words; never its command (T26 item 4, V2-18).
 	verb: {
 		who: "agent",
 		whoClass: "ag",
-		line: (row) => `$ ${row.command ?? "gbench"}`,
-		result: wordsOf,
+		line: wordsOf,
+		result: () => "",
 	},
 	event: {
 		who: "bench",
 		whoClass: "ag bench",
-		line: (row) => row.text,
+		// T151b: what the bench said once (a gather's index address among it) stays here, its addresses links
+		line: (row) => <LineWithLinks line={row.text} />,
 		result: () => "",
 	},
 };
@@ -152,6 +154,8 @@ export function ActivityPanel(props: {
 	newSeen: Record<string, true>;
 	/** The human goes where an act was. */
 	onGo: (place: PageAddress) => void;
+	/** `n`: the newest place (G-6), the newest line's when the shell knows none. */
+	onGoNewest: (newestLine: PageAddress | undefined) => void;
 	/** A ring for each act the page learns of. */
 	beat: number;
 	stopped: boolean;
@@ -165,7 +169,7 @@ export function ActivityPanel(props: {
 	const newest = useCalm(lines.at(-1), LINE_STANDS_MS);
 	const place = newest && placeOf(newest.row);
 	const go = useRef<() => void>(() => undefined);
-	go.current = () => place && props.onGo(place);
+	go.current = () => props.onGoNewest(place);
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
 			if (event.defaultPrevented || !isPageKey(event)) return;
@@ -204,7 +208,9 @@ export function ActivityPanel(props: {
 					<button
 						type="button"
 						className="lastcmd"
-						title={`go there (${NEWEST_ACT_KEY})`}
+						// a description of the newest act: one line, read whole in the list
+						data-long=""
+						title="go there"
 						data-testid="activity-last"
 						onClick={() => props.onGo(place)}
 					>
@@ -212,7 +218,7 @@ export function ActivityPanel(props: {
 						{wordsOf(newest.row)}
 					</button>
 				) : (
-					<span className="lastcmd" data-testid="activity-last">
+					<span className="lastcmd" data-long="" data-testid="activity-last">
 						{open
 							? countOf(lines.length, "line")
 							: newest
@@ -230,7 +236,7 @@ export function ActivityPanel(props: {
 					</span>
 					<kbd>g</kbd> graphs <kbd>/</kbd> <span className="finds">find</span>
 					<span className="goes">address</span> <kbd>a</kbd> activity{" "}
-					<kbd>{NEWEST_ACT_KEY}</kbd> newest act <kbd>{FOLD_RAIL_KEY}</kbd> menu
+					<kbd>{NEWEST_ACT_KEY}</kbd> newest <kbd>{FOLD_RAIL_KEY}</kbd> menu
 				</span>
 			</div>
 			{open && (

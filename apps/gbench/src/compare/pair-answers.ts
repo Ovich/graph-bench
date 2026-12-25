@@ -8,10 +8,12 @@ import type {
 } from "@graph-bench/contracts";
 import type {
 	ComparisonRecord,
+	DrawnPair,
 	JudgedSide,
 	JudgementRecord,
-	Records,
+	RecordsReader,
 } from "../records";
+import { pairsRead, withItself } from "./drawn-pairs";
 import { answersNameOf } from "./judge-files";
 
 /** Where an answer lands: its pair, and its side there (or the pair itself, for a pick). */
@@ -23,7 +25,7 @@ interface Landing {
 
 /** Where each answer of the comparison lands, and the pairs every judge's item is on, by its key (`<from>\n<item>`). */
 function landingsOf(comparison: ComparisonRecord) {
-	const { pairs, files } = comparison.setup;
+	const { pairs, alone = [], files } = comparison.setup;
 	const bySample = new Map<string, Landing[]>();
 	const land = (sample: string, landing: Landing) =>
 		bySample.set(sample, [...(bySample.get(sample) ?? []), landing]);
@@ -32,6 +34,7 @@ function landingsOf(comparison: ComparisonRecord) {
 		land(pair.a, { pair: pair.id, side: isShared ? "both" : "a" });
 		if (!isShared) land(pair.b, { pair: pair.id, side: "b" });
 	}
+	for (const { sample } of alone) land(sample, { pair: sample, side: "a" });
 	const byItem = new Map<string, Landing[]>();
 	for (const file of files)
 		for (const item of file.items) {
@@ -65,9 +68,9 @@ function sidesOfSamples(landings: Landing[]): Landing[] {
 	}));
 }
 
-/** Every answer of the comparison, by pair. */
-function answersByPair(
-	records: Pick<Records, "comparisons">,
+/** Every answer of the comparison, by pair: read once for all of them. */
+export function answersByPair(
+	records: Pick<RecordsReader, "comparisons">,
 	comparison: ComparisonRecord,
 ): Map<string, PairJudgement[]> {
 	const graderOf = new Map(
@@ -96,13 +99,35 @@ function answersByPair(
 	return byPair;
 }
 
-/** One pair's answers, every one; undefined when the comparison has no such pair. */
+/**
+ * The cases a version was judged on whose line was taken out of the experiment's file since, by name, whichever of its
+ * comparisons judged them: counted nowhere, and what is left was chosen after a verdict (runs-page, Cases are named).
+ */
+export function judgedTakenOut(
+	records: Pick<RecordsReader, "comparisons">,
+	experiment: number,
+	version: string,
+): string[] {
+	const names = records.comparisons.of(experiment).flatMap((listed) => {
+		const { a, b, pairs } = listed.setup;
+		const drawn = records.comparisons.drawn(listed.n);
+		if (b !== version || a === b || !drawn) return [];
+		const counted = new Set(pairs.map(({ id }) => id));
+		const gone = drawn.setup.pairs.filter(({ id }) => !counted.has(id));
+		if (!gone.length) return [];
+		const answered = answersByPair(records, drawn);
+		return gone.flatMap((pair) => (answered.has(pair.id) ? [pair.case] : []));
+	});
+	return [...new Set(names)];
+}
+
+/** One pair's answers, or those on a replay left alone, by its id, every one; undefined when the comparison has no such pair. */
 export function pairAnswersOf(
-	records: Pick<Records, "comparisons">,
+	records: Pick<RecordsReader, "comparisons">,
 	comparison: ComparisonRecord,
 	pairId: string,
 ): PairJudgement[] | undefined {
-	if (!comparison.setup.pairs.some((each) => each.id === pairId))
+	if (!pairsRead(comparison.setup).some((each) => each.id === pairId))
 		return undefined;
 	return answersByPair(records, comparison).get(pairId) ?? [];
 }
@@ -131,26 +156,35 @@ function summaryOf(
 		...(a === undefined ? {} : { a }),
 		...(b === undefined ? {} : { b }),
 		...(aShare === undefined ? {} : { bShare: 1 - aShare }),
-		...(ordersDisagree(picks) ? { ordersDisagree: true as const } : {}),
+		...ordersOf(picks),
 	};
 }
 
-/** Picks made with the first version shown first and with it shown second that do not say the same. */
-function ordersDisagree(picks: PairJudgement[]): boolean {
-	const shownFirst = (side: "a" | "b") =>
-		meanOf(
+/** The second version's share of the picks with it shown first and shown second, where both were asked (T146); the two
+ * not saying the same: the pair's two judgments disagreed. */
+export function ordersOf(
+	picks: PairJudgement[],
+): Pick<PairReadingSummary, "orders" | "ordersDisagree"> {
+	const bShareShown = (first: "a" | "b") => {
+		const aShare = meanOf(
 			picks
-				.filter((each) => each.shownFirst === side)
+				.filter((each) => each.shownFirst === first)
 				.map((each) => each.value),
 		);
-	const aFirst = shownFirst("a");
-	const bFirst = shownFirst("b");
-	return aFirst !== undefined && bFirst !== undefined && aFirst !== bFirst;
+		return aShare === undefined ? undefined : 1 - aShare;
+	};
+	const bFirst = bShareShown("b");
+	const bSecond = bShareShown("a");
+	if (bFirst === undefined || bSecond === undefined) return {};
+	return {
+		...(bFirst !== bSecond ? { ordersDisagree: true as const } : {}),
+		orders: { bFirst, bSecond },
+	};
 }
 
 /** The questions still with the judges, by pair: `<pair>\n<reading>`. */
 function pendingIn(
-	records: Pick<Records, "comparisons">,
+	records: Pick<RecordsReader, "comparisons">,
 	comparison: ComparisonRecord,
 ): Set<string> {
 	const keyOf = (each: { from: string; item: string }) =>
@@ -172,14 +206,27 @@ function pendingIn(
 }
 
 /** Every pair of the comparison with its answers summed per reading, in the draw's order. */
-export function pairRowsOf(
-	records: Pick<Records, "comparisons">,
+export const pairRowsOf = (
+	records: Pick<RecordsReader, "comparisons">,
 	comparison: ComparisonRecord,
+): PairRow[] => rowsOn(records, comparison, comparison.setup.pairs);
+
+/** The same of each replay left alone, by its id: nothing on a question side by side, which has no other to show beside it. */
+export const aloneRowsOf = (
+	records: Pick<RecordsReader, "comparisons">,
+	comparison: ComparisonRecord,
+): PairRow[] =>
+	rowsOn(records, comparison, (comparison.setup.alone ?? []).map(withItself));
+
+function rowsOn(
+	records: Pick<RecordsReader, "comparisons">,
+	comparison: ComparisonRecord,
+	pairs: readonly DrawnPair[],
 ): PairRow[] {
 	const { criteria } = comparison.setup;
 	const byPair = answersByPair(records, comparison);
 	const pending = pendingIn(records, comparison);
-	return comparison.setup.pairs.map((pair) => {
+	return pairs.map((pair) => {
 		const answers = byPair.get(pair.id) ?? [];
 		return {
 			id: pair.id,

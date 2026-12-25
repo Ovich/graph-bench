@@ -4,12 +4,18 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { missingText, type RubricCriterion } from "@graph-bench/contracts";
+import {
+	missingText,
+	type RubricCriterion,
+	type StoreLine,
+} from "@graph-bench/contracts";
 import { selfCommand } from "../lib/self-command";
 import type { JudgeFileRecord, SampleRecord } from "../records";
 import { drawComparison } from "./comparison-draw";
 import { comparisonState } from "./comparison-state";
+import { handedOutAsOf } from "./hand-outs";
 import { answersNameOf } from "./judge-files";
+import { storeViewOf } from "./store-view";
 import { verdictsOf } from "./verdicts";
 
 /** 12 cases, 3 samples each. */
@@ -34,10 +40,10 @@ const samplesOf = (version: string): SampleRecord[] =>
 /** What every draw is given beside its samples. */
 const ASKED = {
 	experiment: 1,
-	set: "tuning" as const,
+	isConfirming: false,
 	a: "old",
 	b: "new",
-	bar: { confidence: 0.95, least: 6, tried: 1, rubric: 1 },
+	bar: { confidence: 0.95, tried: 1, rubric: 1 },
 	threads: Object.fromEntries(
 		Array.from({ length: 12 }, (_, at) => [`c${at}`, `t${at}`]),
 	),
@@ -115,7 +121,9 @@ test("single: at most 30 outputs a file, whichever version's first; a self-check
 	const idsOf = (file?: Of<"single">) => file?.items.map(({ id }) => id) ?? [];
 	expect(again?.again).toBe(true);
 	expect(idsOf(again)).not.toEqual(idsOf(once));
-	expect(idsOf(again).sort()).toEqual(idsOf(once).sort());
+	// a case's third has none beside it: read once (runs-cases-waves#D29)
+	const beside = once?.items.filter(({ samples: [id] }) => !id?.endsWith("/2"));
+	expect(idsOf(again).sort()).toEqual(beside?.map(({ id }) => id).sort() ?? []);
 });
 
 test("a failed sample is the worst there is on every criterion, no judge asked: its pair lost, the lowest grade, the check failed", () => {
@@ -179,7 +187,7 @@ test("a failed sample is the worst there is on every criterion, no judge asked: 
 	});
 });
 
-test("a version that gives nothing where the original answered counts as failed, however: an empty output, the reader, a check that breaks on it", () => {
+test("a version that gives nothing on some cases where the original answered counts as failed there: the reader leaves it out, a check breaks on it", () => {
 	const home = mkdtempSync(join(tmpdir(), "gbench-nothing-"));
 	mkdirSync(join(home, "readers"));
 	mkdirSync(join(home, "checks"));
@@ -220,8 +228,8 @@ test("a version that gives nothing where the original answered counts as failed,
 			},
 			scripts: { recordsFolder: home, self: selfCommand() },
 		});
-	for (const reader of ["lines", undefined]) {
-		const { setup, judgements } = draw(reader);
+	{
+		const { setup, judgements } = draw("lines");
 		// the judges found the new one better wherever they read both
 		const answers = setup.files.flatMap((file) =>
 			file.grader === "pairwise"
@@ -253,11 +261,12 @@ test("a version that gives nothing where the original answered counts as failed,
 		);
 		// it broke on the original too
 		expect(setup.checksFailed).toEqual([
-			expect.stringMatching(/^shape throws: TypeError.*\(6 samples\)$/),
+			expect.stringMatching(/^shape throws: TypeError.*\(6 replays\)$/),
 		]);
 		const { missing, failures } = comparisonState(
 			{
 				comparisons: { judgements: () => [], of: () => [] },
+				meta: { get: () => undefined },
 				experiments: { get: () => undefined },
 				versions: { get: () => undefined },
 				samples: { headsNamed: () => [] },
@@ -265,10 +274,179 @@ test("a version that gives nothing where the original answered counts as failed,
 			{ n: 1, at: "", setup },
 		);
 		expect(missing?.map(missingText)).toEqual([
-			"tone: 2 of 12 cases missing, neither side usable",
-			"facts: 2 of 12 cases missing, neither side usable",
-			"shape: 2 of 12 cases missing, neither side usable",
+			"tone: 2 of 12 cases not tried, neither side usable",
+			"facts: 2 of 12 cases not tried, neither side usable",
+			"shape: 2 of 12 cases not tried, neither side usable",
 		]);
 		expect(failures).toMatchObject([{ version: "new", failed: 9, of: 36 }]);
+	}
+});
+
+/** The samples with what each gave in place of its output. */
+const givenBy = (version: string, of: (at: number) => unknown) =>
+	samplesOf(version).map((sample, at) => ({
+		...sample,
+		nodes: [{ node: "reply", output: of(at) }],
+	}));
+const shortCheck: RubricCriterion = {
+	name: "short",
+	asks: "Short?",
+	grader: "programmatic",
+	nodes: ["reply"],
+	check: "words 1-9",
+};
+
+test("an empty output is judged as it is, on either side, by a check as by a judge; empty on both, the pair is out", () => {
+	const { setup, judgements, texts } = drawComparison({
+		...ASKED,
+		criteria: [...criteria, shortCheck],
+		// nothing of the original on its first sample, of the version on its second, of either on the third
+		samples: {
+			a: givenBy("old", (at) => (at === 0 || at === 2 ? "" : `old ${at}`)),
+			b: givenBy("new", (at) => (at === 1 || at === 2 ? "" : `new ${at}`)),
+		},
+	});
+	expect(setup.failed).toBeUndefined();
+	expect(judgements.filter(({ from }) => from !== "checks")).toEqual([]);
+	const asked = filesOf(setup.files, "pairwise").flatMap((file) =>
+		file.items.map(({ pair }) => pair),
+	);
+	expect(asked).toContain("p1");
+	expect(asked).toContain("p2");
+	expect(asked).not.toContain("p3");
+	expect([...texts.values()].join()).toContain("(empty)");
+	const marked = (id: string) =>
+		judgements.find(({ from, item }) => from === "checks" && item === id);
+	expect(marked("exp:1/c0/old/0")).toMatchObject({
+		value: 0,
+		why: "0 words, 1-9 asked",
+	});
+	expect(marked("exp:1/c0/new/1")).toMatchObject({ value: 0 });
+	expect(marked("exp:1/c0/new/0")).toMatchObject({ value: 1 });
+	expect(marked("exp:1/c0/new/2")).toBeUndefined();
+	expect(new Set(setup.leftOut.map(({ sample }) => sample))).toEqual(
+		new Set(["exp:1/c0/old/2", "exp:1/c0/new/2"]),
+	);
+});
+
+test("a reader or a check that finds nothing in any output of one side, though they hold something, gives no verdict", () => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-silent-"));
+	mkdirSync(join(home, "readers"));
+	mkdirSync(join(home, "checks"));
+	writeFileSync(
+		join(home, "readers", "lines.mjs"),
+		"export default ({ nodes }) => nodes[0].output.lines ?? '';",
+	);
+	writeFileSync(
+		join(home, "checks", "shape.mjs"),
+		"export const nodes = ['reply']; export default ({ nodes }) => nodes[0].output.lines ? { pass: true } : null;",
+	);
+	const draw = (of: (at: number) => unknown) => {
+		const { setup, judgements } = drawComparison({
+			...ASKED,
+			criteria: [
+				...criteria.map((each) => ({ ...each, reader: "lines" })),
+				{ ...shortCheck, name: "shape", check: "shape" },
+			],
+			samples: {
+				a: givenBy("old", (at) => ({ lines: `old ${at}` })),
+				b: givenBy("new", of),
+			},
+			scripts: { recordsFolder: home, self: selfCommand() },
+		});
+		return { setup, judgements, verdicts: verdictsOf(setup, judgements) };
+	};
+	// a new shape neither reads
+	const renamed = draw((at) => ({ sentences: `new ${at}` }));
+	expect(renamed.judgements).toEqual([]);
+	expect(renamed.setup.files).toEqual([]);
+	for (const verdict of renamed.verdicts)
+		expect(verdict).toMatchObject({
+			standing: "nothing to read",
+			n: 0,
+			noVerdict: expect.stringMatching(
+				/^the (reader lines|check shape) finds nothing in any output of new, though they hold something/,
+			),
+		});
+	// it reads one of them: what it finds nothing in is that output's own doing
+	const once = draw((at) => (at ? { sentences: `new ${at}` } : { lines: "a" }));
+	expect(once.setup.silent).toBeUndefined();
+	// nothing there at all: judged as it is
+	const empty = draw(() => ({}));
+	expect(empty.setup.silent).toBeUndefined();
+	expect(filesOf(empty.setup.files, "pairwise").length).toBeGreaterThan(0);
+});
+
+/** Each reply of a judge file as its judge reads it: its id, then its lines, label and text, in their order. */
+function shownRepliesOf(text: string): Map<string, [string, string][]> {
+	const replies = new Map<string, [string, string][]>();
+	let lines: [string, string][] = [];
+	for (const line of text.split("\n")) {
+		if (/^[pr]-[0-9a-f]{8}$/.test(line)) {
+			lines = [];
+			replies.set(line, lines);
+		} else if (/^ {2}\S.*:$/.test(line)) lines.push([line.slice(2, -1), ""]);
+		else if (line.startsWith("    ") && lines.length) {
+			const last = lines[lines.length - 1] as [string, string];
+			last[1] = last[1] ? `${last[1]}\n${line.slice(4)}` : line.slice(4);
+		}
+	}
+	return replies;
+}
+
+test("T143: an item's hand-out hashes the very lines its file shows, pairwise, single and with a store read", () => {
+	const read = {
+		type: "store",
+		entry: "e1",
+		node: "reply",
+		step: 1,
+		seq: 1,
+		op: "get",
+		namespace: ["cv"],
+		key: "u1",
+		result: { namespace: ["cv"], key: "u1", value: { text: "Rust" } },
+	} as StoreLine;
+	const store = storeViewOf(
+		{
+			namespaces: [["cv"]],
+			items: [{ namespace: ["cv"], key: "u1", value: { text: "Rust" } }],
+		},
+		[read],
+	);
+	for (const withStore of [false, true]) {
+		const samples = (version: string) =>
+			samplesOf(version).map((sample) =>
+				withStore ? { ...sample, store } : sample,
+			);
+		const { setup, texts } = drawComparison({
+			...ASKED,
+			criteria,
+			samples: { a: samples("old"), b: samples("new") },
+		});
+		const caseOfPair = new Map(setup.pairs.map((pair) => [pair.id, pair.case]));
+		let checked = 0;
+		for (const file of setup.files) {
+			const question = criteria.find((each) => each.name === file.reading);
+			const shown = shownRepliesOf(texts.get(file.path) ?? "");
+			if (!question) continue;
+			for (const item of file.items) {
+				const caseName =
+					"pair" in item
+						? caseOfPair.get(item.pair)
+						: item.samples[0]?.split("/")[1];
+				const lines = shown.get(item.id) ?? [];
+				expect(lines.some(([label]) => label === "store read")).toBe(withStore);
+				expect(item.handedOutAs).toBe(
+					handedOutAsOf(
+						question,
+						caseName ?? "",
+						lines,
+						file.grader === "single" && file.again === true,
+					),
+				);
+				checked++;
+			}
+		}
+		expect(checked).toBe(72 + 72);
 	}
 });

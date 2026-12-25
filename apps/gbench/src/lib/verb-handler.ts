@@ -16,8 +16,12 @@ export interface VerbContext<R> {
 	/** key-per-send#1251: a `resend`'s key from the calling shell and its command as typed, for that act only; never stored. */
 	send?: SendKey;
 	command?: string;
-	/** How long a `resend` holds its answer, in a test; its own bound otherwise. */
+	/** How long a `resend`, or an experiment's line, holds its answer, in a test; its own bound otherwise. */
 	boundMs?: number;
+	/** How often an experiment's line held says where its work is, in a test; each minute otherwise (T116b). */
+	progressEveryMs?: number;
+	/** The folder the command was typed in; absent, the project's: what `pathFromCaller` makes a printed path relative to. */
+	callerFolder?: string;
 	/** Lines an answer ends with, said by what it read on the way (`@last` of another checkout). */
 	notes?: string[];
 	/** A line its caller shows at once, before the answer; absent where the caller waits for the answer alone. */
@@ -29,15 +33,12 @@ export interface VerbContext<R> {
 	/** The checkouts using the bench, when an instance serves them. */
 	checkouts?: {
 		several(): boolean;
-		/** Whether the checkout uses the bench now: after its `--stop`, nothing of it is recorded until it does again. */
-		uses(folder: string): boolean;
-		/** Whether another checkout in use than `folder` has the graph up: it is the project's, so it is served still. */
-		isUpElsewhere(folder: string, graphId: string): boolean;
 		/** The checkout a server is attached from. */
 		ownerOf(url: string): string | undefined;
 	};
-	/** The instance stays up until this work ends, its verb answered or not; absent outside an instance. */
-	holdFor?: (work: Promise<unknown>) => void;
+	/** The instance stays up until this work ends, its verb answered or not; absent outside an instance. `isSending`: a
+	 * stop asked meanwhile waits for it, unless false. */
+	holdFor?: (work: Promise<unknown>, isSending?: boolean) => void;
 }
 
 export type VerbHandler<R> = (

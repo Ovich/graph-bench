@@ -55,22 +55,35 @@ function freed(result: PurgeOlderResult): number {
 		: 0;
 }
 
-/** One line for a purge's results: "removed N recordings · freed X MB", and what failed or was skipped. */
+/** One line for a purge's results: "removed N runs · freed X MB", and what failed or was skipped. */
 export function purgeWords(answer: PurgeOlderAnswer): string {
-	let recordings = 0;
+	let runs = 0;
 	let bytes = 0;
 	const failed: string[] = [];
 	let skipped = 0;
 	for (const result of answer.results) {
-		if ("recordings" in result) {
-			recordings += result.recordings;
+		if ("runs" in result) {
+			runs += result.runs;
 			bytes += freed(result);
 		} else if ("skipped" in result) skipped++;
 		else failed.push(`${result.key}: ${result.error}`);
 	}
 	return [
-		`removed ${recordings} recording${recordings === 1 ? "" : "s"} · freed ${sizeWords(bytes)}`,
+		`removed ${runs} run${runs === 1 ? "" : "s"} · freed ${sizeWords(bytes)}`,
 		...(skipped ? [`${skipped} from a newer gbench skipped`] : []),
 		...failed,
 	].join(" · ");
+}
+
+/** How old the listing shown is (T127 round 2): when the page read it, and in its title how far a size may lag. */
+export function listedAgeWords(readAt: number): {
+	words: string;
+	title: string;
+} {
+	const time = new Date(readAt).toLocaleTimeString("en-GB", { hour12: false });
+	return {
+		words: `read ${time}`,
+		title:
+			"the index reads the projects every 15 s; a size on disk is measured at most 30 s before",
+	};
 }

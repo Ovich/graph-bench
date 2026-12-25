@@ -11,15 +11,27 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { RubricCriterion } from "@graph-bench/contracts";
+import type {
+	ComparisonState,
+	RubricCriterion,
+	StoreLine,
+} from "@graph-bench/contracts";
 import { selfCommand } from "../lib/self-command";
-import { type ComparisonRecord, Records, type SampleRecord } from "../records";
+import {
+	type ComparisonRecord,
+	LINE_MARKS,
+	Records,
+	type SampleRecord,
+} from "../records";
 import { marksOf } from "./checks";
 import type { JudgedExperiment } from "./comparison-for";
 import { showComparisonAnswer } from "./comparison-show";
+import { comparisonLines } from "./comparison-state";
 import { Compare, readTextsOf, shareOf } from "./index";
+import { JUDGE_FILE_MOST_BYTES, judgeFilePartsOn } from "./judge-files";
 import { pairRowsOf } from "./pair-answers";
 import { samplesRead } from "./sample-reading";
+import { storeViewOf } from "./store-view";
 
 const clock = () => new Date("2026-12-18T12:00:00Z");
 
@@ -57,13 +69,13 @@ function benchWith(criteria: RubricCriterion[], cases = CASES) {
 		criteria,
 		rubric: 1,
 		versions: [{ name: "original", original: true }, { name: "v2" }],
-		cases: { tuning: cases, test: ["held"] },
-		replays: 1,
+		askedOn: () => new Map(cases.map((name) => [name, 1])),
 		samplesOf: (version) => samples.filter((each) => each.version === version),
 	};
 	return {
 		records,
 		experiment,
+		cases,
 		add: (sample: SampleRecord) => {
 			samples.push(sample);
 			records.samples.add(sample);
@@ -87,7 +99,7 @@ function answerEvery(
 	says: (text: string, path: string) => string = () => "yes",
 ) {
 	for (const file of setup.files) {
-		if (existsSync(file.answers)) continue;
+		if (file.reused || existsSync(file.answers)) continue;
 		const text = readFileSync(file.path, "utf8");
 		const firstOf = new Map(
 			file.grader === "pairwise"
@@ -98,12 +110,14 @@ function answerEvery(
 			file.grader === "pairwise"
 				? [...text.matchAll(/^(p-[0-9a-f]{8})$/gm)].map(([, pair = ""]) => ({
 						pair,
+						read: "whole",
 						why: "stub",
 						pick: pick(firstOf.get(pair) as "a" | "b"),
 					}))
 				: [...text.matchAll(/^(r-[0-9a-f]{8})\n {2}output:\n {4}(.*)$/gm)].map(
 						([, reply, shown = ""]) => ({
 							reply,
+							read: "whole",
 							why: "stub",
 							grade: grade(shown),
 							answer: says(shown, file.path),
@@ -148,7 +162,7 @@ function withEveryCase(
 	bench: ReturnType<typeof benchWith>,
 	replyOf = (name: string) => `warm reply ${name}`,
 ) {
-	for (const name of bench.experiment.cases.tuning) {
+	for (const name of bench.cases) {
 		bench.add(sampleOf(`exp:1/${name}/original/1`, { draft: `plain ${name}` }));
 		bench.add(sampleOf(`exp:1/${name}/v2/1`, { draft: replyOf(name) }));
 	}
@@ -231,6 +245,79 @@ test("a check declares its nodes and gets them with the sources and the case's r
 	expect(shareOf((share as { why: string }).why)).toEqual({ right: 2, of: 3 });
 });
 
+/** Two judges, one an order, the first answered alone: what the pairwise question then counts. */
+function firstOrderIn(pick: (first: "a" | "b") => string) {
+	const bench = benchWith([pairwise, yesOrNo, words]);
+	withEveryCase(bench);
+	const drawn = bench.draw();
+	const [firstOrder, secondOrder] = drawn.setup.files.filter(
+		({ reading }) => reading === "tone",
+	);
+	if (!firstOrder || !secondOrder) throw new Error("no two orders drawn");
+	const withFiles = (files: ComparisonRecord["setup"]["files"]) => ({
+		...drawn,
+		setup: { ...drawn.setup, files },
+	});
+	const { meta } = bench.records;
+	return {
+		tone: () => bench.verdicts(drawn).find(({ reading }) => reading === "tone"),
+		others: () =>
+			bench.verdicts(drawn).filter(({ reading }) => reading !== "tone"),
+		firstAnswers: () => answerEvery(withFiles([firstOrder]), pick),
+		allAnswer: () => answerEvery(drawn, pick),
+		/** The line at work asks the judges of these comparisons. */
+		lineJudges: (...comparisons: number[]) =>
+			meta.set(LINE_MARKS.judgedFor, JSON.stringify(comparisons)),
+		/** The second order's file handed to three judges, the last one's time over. */
+		giveUpSecond: () =>
+			meta.set(
+				LINE_MARKS.handedOut,
+				JSON.stringify([[secondOrder.path, { at: 0, times: 3 }]]),
+			),
+		drawn,
+	};
+}
+
+test.each([
+	["a tie", () => "tie", { value: 0.5 }],
+	["a win", picksV2, { value: 1 }],
+] as const)(
+	"SH-13: %s in one order counts nothing until the pair's other order is in",
+	(_, pick, winRate) => {
+		const { drawn, ...pair } = firstOrderIn(pick);
+		pair.lineJudges(drawn.n);
+		const checked = pair.others();
+		pair.firstAnswers();
+		expect(pair.tone()).toMatchObject({
+			answered: { count: 6, of: 12 },
+			n: 0,
+			deltas: [],
+			standing: "not judged yet",
+		});
+		expect(pair.tone()?.winRate).toBeUndefined();
+		// a check and a yes or no have no second order: as they were
+		expect(pair.others()).toEqual(checked);
+		pair.allAnswer();
+		expect(pair.tone()).toMatchObject({ n: 6, winRate });
+	},
+);
+
+test("SH-13: a pair whose other order never comes counts on the one it has: its file given up, or its comparison left behind", () => {
+	const { drawn, ...pair } = firstOrderIn(() => "tie");
+	pair.lineJudges(drawn.n);
+	pair.firstAnswers();
+	expect(pair.tone()?.n).toBe(0);
+	pair.giveUpSecond();
+	expect(pair.tone()?.n).toBe(6);
+
+	const { drawn: left, ...behind } = firstOrderIn(() => "tie");
+	behind.lineJudges(left.n);
+	behind.firstAnswers();
+	expect(behind.tone()?.n).toBe(0);
+	behind.lineJudges(left.n + 1);
+	expect(behind.tone()?.n).toBe(6);
+});
+
 test("a judge file holds the step's outputs whole, never what the step was given, and the answer's shape, never a value to copy", () => {
 	const bench = benchWith([pairwise, single, yesOrNo]);
 	const given = { question: "the whole state the node was given" };
@@ -289,7 +376,7 @@ test("pairs both ways round with the win rate's interval and each case's differe
 	expect(tone?.winRate?.value).toBe(1);
 	// 6 of 6 at 95 %: t(5) 2.571 over 6, as a rate
 	expect(tone?.winRate?.low).toBeCloseTo(1 - 2.571 / 12, 3);
-	expect(tone?.guardrail).toBe("no drop seen");
+	expect(tone?.guardrail).toBe(true);
 	expect(tone?.deltas).toHaveLength(6);
 	expect(facts?.difference?.value).toBe(2);
 	expect(facts?.standing).toBe("better");
@@ -304,11 +391,18 @@ test("pairs both ways round with the win rate's interval and each case's differe
 	const { records } = bench;
 	const shown = (address: string) =>
 		showComparisonAnswer({ records } as never, address).text;
-	expect(shown("compare:1")).toContain("tone (pairwise, draft): v2 better");
-	expect(shown("compare:1/p1")).toContain("tone · a shown first: v2 · stub");
+	expect(shown("compare:1")).toContain("tone (judge, draft): v2 better");
+	expect(shown("compare:1/p1")).toContain(
+		"tone · a shown first: v2 better · stub",
+	);
 	const [row] = pairRowsOf(records, drawn);
 	expect(row?.readings).toEqual([
-		{ reading: "tone", grader: "pairwise", bShare: 1 },
+		{
+			reading: "tone",
+			grader: "pairwise",
+			bShare: 1,
+			orders: { bFirst: 1, bSecond: 1 },
+		},
 		{ reading: "facts", grader: "single", a: 3, b: 5 },
 		{ reading: "warm", grader: "yes or no", a: 0, b: 1 },
 		{
@@ -320,14 +414,13 @@ test("pairs both ways round with the win rate's interval and each case's differe
 	]);
 });
 
-test("worse on every case breaches what must not worsen; a judge that picks by place contradicts itself on every pair", () => {
+test("worse on every case is worse; a judge that picks by place contradicts itself on every pair", () => {
 	const bench = benchWith([pairwise]);
 	withEveryCase(bench);
 	const drawn = bench.draw();
 	answerEvery(drawn, (first) => (first === "a" ? "A" : "B"));
 	const [tone] = bench.verdicts(drawn);
 	expect(tone?.standing).toBe("worse");
-	expect(tone?.guardrail).toBe("breached");
 	expect(tone?.deltas.map((each) => each.delta)).toEqual(CASES.map(() => -1));
 	const other = benchWith([pairwise]);
 	withEveryCase(other);
@@ -338,6 +431,8 @@ test("worse on every case breaches what must not worsen; a judge that picks by p
 	expect(rows).toHaveLength(6);
 	expect(rows.every((row) => row.readings[0]?.ordersDisagree)).toBe(true);
 	expect(rows[0]?.readings[0]?.bShare).toBe(0.5);
+	// T146: each order's pick, the first slot's every time
+	expect(rows[0]?.readings[0]?.orders).toEqual({ bFirst: 1, bSecond: 0 });
 });
 
 test("the original against itself: a pair the other way round, a grade and an answer asked twice; a yes and a no never agree", () => {
@@ -350,7 +445,9 @@ test("the original against itself: a pair the other way round, a grade and an an
 			bench.add(
 				sampleOf(`exp:1/${name}/original/${k}`, { draft: `text ${name} ${k}` }),
 			);
-	const drawn = bench.draw("original", "original");
+	const drawn = bench.draw("original", "original", {
+		askedOn: () => new Map(bench.cases.map((name) => [name, 2])),
+	});
 	expect(namesIn(drawn)).toContain("single-facts-1-again.txt");
 	answerEvery(
 		drawn,
@@ -398,6 +495,33 @@ test("drawn again in place until a judge answers it; after that new samples make
 	expect(existsSync(file?.path ?? "")).toBe(true);
 });
 
+test("T99: a redraw keeps none of the old draw's own answers, a failed sample's among them: the new draw's alone count", () => {
+	const bench = benchWith([pairwise]);
+	withEveryCase(bench);
+	const first = bench.draw();
+	const old = (from: string) => ({
+		from,
+		item: `old-${from}`,
+		reading: "tone",
+		value: 0,
+		why: "the old draw's",
+	});
+	bench.records.comparisons.judged(first.n, [
+		old("failed"),
+		old("settled"),
+		old("checks"),
+	]);
+	bench.add(sampleOf("exp:1/c1/original/2", { draft: "plain again" }));
+	bench.add(sampleOf("exp:1/c1/v2/2", { draft: "warm again" }));
+	const redrawn = bench.draw();
+	expect(redrawn.n).toBe(first.n);
+	expect(
+		bench.records.comparisons
+			.judgements(redrawn.n)
+			.filter(({ item }) => item.startsWith("old-")),
+	).toEqual([]);
+});
+
 test("a question changed asks about itself alone: what judges answered on the same pairs by the same question is kept", () => {
 	const bench = benchWith([pairwise, single]);
 	withEveryCase(bench);
@@ -423,39 +547,7 @@ test("a question changed asks about itself alone: what judges answered on the sa
 	);
 });
 
-test("the looks at what is held back: how many there are, how many are taken and left", () => {
-	const said = (heldBack: number, looksTaken: number) =>
-		Compare.settlesText({
-			workedOn: 12,
-			heldBack,
-			looksTaken,
-			canWin: false,
-		}).split(" · ")[1];
-	expect(said(6, 0)).toBe("6 held back: one confirmation");
-	expect(said(6, 1)).toBe("6 held back: one confirmation, taken: none left");
-	expect(said(8, 1)).toBe("8 held back: 3 confirmations, 1 taken: 2 left");
-	expect(said(8, 4)).toBe("8 held back: 3 confirmations, 3 taken: none left");
-});
-
-test("how many versions a few conversations are enough for, and what the next one needs", () => {
-	const said = (conversations: number, tried = 0) =>
-		Compare.fewText({ conversations, more: 3, tried }).split(
-			/, and confirming|\. From/,
-		)[0];
-	expect([6, 7, 8, 9, 10, 11].map((each) => said(each))).toEqual([
-		"6 conversations, none held back: enough for one version; a second needs 7",
-		"7 conversations, none held back: enough for 3 versions; a 4th needs 8 conversations",
-		"8 conversations, none held back: enough for 6 versions; a 7th needs 9 conversations",
-		"9 conversations, none held back: enough for 12 versions; a 13th needs 10 conversations",
-		"10 conversations, none held back: enough for 25 versions; a 26th needs 11 conversations",
-		"11 conversations, none held back: enough for 51 versions; a 52nd needs 12 conversations",
-	]);
-	expect(said(10, 2)).toBe(
-		"10 conversations, none held back: enough for 25 versions; 2 were tried",
-	);
-});
-
-test("what cases can settle: two that agree settle nothing, five are too few, six wins read better, every pair alike is tied", () => {
+test("what cases can settle: two that agree settle nothing, five wins and six read better, every pair alike is tied", () => {
 	const standingOn = (count: number) => {
 		const bench = benchWith([pairwise], CASES.slice(0, count));
 		withEveryCase(bench);
@@ -464,9 +556,9 @@ test("what cases can settle: two that agree settle nothing, five are too few, si
 		return bench.verdicts(drawn)[0];
 	};
 	const two = standingOn(2);
-	expect(two?.standing).toBe("too few cases");
+	expect(two?.standing).toBe("no clear difference");
 	expect(two?.winRate).toMatchObject({ value: 1, low: 0 });
-	expect(standingOn(5)).toMatchObject({ standing: "too few cases", needed: 6 });
+	expect(standingOn(5)?.standing).toBe("better");
 	expect(standingOn(6)?.standing).toBe("better");
 	const alike = benchWith([pairwise]);
 	withEveryCase(alike, (name) => `plain ${name}`);
@@ -474,13 +566,15 @@ test("what cases can settle: two that agree settle nothing, five are too few, si
 	expect(drawn.setup.files).toEqual([]);
 	const [tied] = alike.verdicts(drawn);
 	expect(tied).toMatchObject({ identical: 6, standing: "tied" });
-	expect(tied?.winRate).toBeUndefined();
+	expect(tied?.winRate).toMatchObject({ value: 0.5 });
 });
 
 test("a case a version has no sample of, or fewer than asked, is said with the comparison", () => {
 	const bench = benchWith([words]);
 	withEveryCase(bench);
-	const more = { replays: 2, cases: { tuning: [...CASES, "c7"], test: [] } };
+	const more = {
+		askedOn: () => new Map([...CASES, "c7"].map((name) => [name, 2])),
+	};
 	const { n } = bench.draw("original", "v2", more);
 	expect(Compare.stateOf(bench.records, n)?.missing).toEqual(
 		["original", "v2"].map((version) => ({
@@ -522,4 +616,529 @@ test("references change what checks answer, never what a judge reads", () => {
 	expect(readFileSync(drawn.setup.files[0]?.path ?? "", "utf8")).not.toContain(
 		"reference",
 	);
+});
+
+/** A text of about `bytes`, in lines a judge's reader keeps whole. */
+const textOf = (word: string, bytes: number) =>
+	Array.from({ length: Math.ceil(bytes / 100) }, (_, at) =>
+		`${word} ${at} `.padEnd(99, "x"),
+	).join("\n");
+
+/** Every file of a comparison as written: each part, by path. */
+const writtenParts = ({ setup }: ComparisonRecord) =>
+	setup.files.flatMap((file) =>
+		judgeFilePartsOn(file.path).map((path) => ({
+			path,
+			text: readFileSync(path, "utf8"),
+		})),
+	);
+
+test("T49: a 3 MB set of outputs is handed out in files a judge reads whole, as many pairs as fit, every pair in one", () => {
+	const cases = Array.from({ length: 125 }, (_, at) => `c${at}`);
+	const bench = benchWith([pairwise], cases);
+	for (const name of cases) {
+		bench.add(
+			sampleOf(`exp:1/${name}/original/1`, {
+				draft: textOf(`plain-${name}`, 12_000),
+			}),
+		);
+		bench.add(
+			sampleOf(`exp:1/${name}/v2/1`, { draft: textOf(`warm-${name}`, 12_000) }),
+		);
+	}
+	const drawn = bench.draw();
+	const written = writtenParts(drawn);
+	expect(
+		written.reduce((sum, { text }) => sum + text.length, 0),
+	).toBeGreaterThan(3_000_000);
+	for (const { text } of written)
+		expect(Buffer.byteLength(text)).toBeLessThanOrEqual(JUDGE_FILE_MOST_BYTES);
+	expect(written.some(({ path }) => path.includes(".part-"))).toBe(false);
+	const perFile = drawn.setup.files.map((file) => file.items.length);
+	expect(Math.max(...perFile)).toBe(3);
+	expect(Math.min(...perFile)).toBeGreaterThanOrEqual(1);
+	expect(perFile.reduce((sum, n) => sum + n, 0)).toBe(2 * cases.length);
+	expect(written[0]?.text.split("\n")[0]).toContain('"read":"whole"');
+});
+
+test("T49: a 200 kB pair is split into numbered parts, all named in the first, each read whole", () => {
+	const bench = benchWith([pairwise], ["c1"]);
+	bench.add(
+		sampleOf("exp:1/c1/original/1", { draft: textOf("plain", 100_000) }),
+	);
+	bench.add(sampleOf("exp:1/c1/v2/1", { draft: textOf("warm", 100_000) }));
+	const drawn = bench.draw();
+	const [file] = drawn.setup.files;
+	const parts = judgeFilePartsOn(file?.path ?? "");
+	expect(parts.length).toBe(3);
+	const texts = parts.map((path) => readFileSync(path, "utf8"));
+	for (const text of texts)
+		expect(Buffer.byteLength(text)).toBeLessThanOrEqual(JUDGE_FILE_MOST_BYTES);
+	expect(texts[0]).toContain("This file comes in 3 parts");
+	for (const path of parts) expect(texts[0]).toContain(path);
+	expect(texts[2]).toContain("part 3 of 3");
+	const whole = texts.join("\n");
+	expect(whole).toContain("plain 999 ");
+	expect(whole).toContain("warm 999 ");
+	expect(whole).toContain(file?.items[0]?.id ?? "?");
+});
+
+test("T49: an answer read partly is not counted; its item is handed out again in a smaller file, counted once read whole", () => {
+	const bench = benchWith([pairwise]);
+	withEveryCase(bench);
+	const drawn = bench.draw();
+	const [file] = drawn.setup.files;
+	if (file?.grader !== "pairwise") throw new Error("no pairwise file");
+	const [partly, ...rest] = file.items;
+	writeFileSync(
+		file.answers,
+		[
+			{ pair: partly?.id, read: "partial", why: "stub", pick: "A" },
+			...rest.map(({ id }) => ({
+				pair: id,
+				read: "whole",
+				why: "stub",
+				pick: "A",
+			})),
+		]
+			.map((each) => JSON.stringify(each))
+			.join("\n"),
+	);
+	Compare.readJudgesNow(bench.records);
+	const state = Compare.stateOf(bench.records, drawn.n);
+	expect(state?.handedSmaller).toBe(1);
+	const smaller = state?.files.find((each) => each.path.includes("-smaller-1"));
+	expect(smaller).toMatchObject({ items: 1, answered: 0 });
+	expect(state?.files.find((each) => each.path === file.path)).toMatchObject({
+		items: rest.length,
+		answered: rest.length,
+	});
+	const record = bench.records.comparisons.get(drawn.n);
+	const moved = record?.setup.files.find((each) => each.path === smaller?.path);
+	if (moved?.grader !== "pairwise") throw new Error("no smaller file");
+	expect(moved.items[0]).toMatchObject({
+		pair: partly?.pair,
+		first: partly?.first,
+	});
+	const text = readFileSync(moved.path, "utf8");
+	expect(text).toContain(moved.items[0]?.id ?? "?");
+	expect(text.match(/^p-[0-9a-f]{8}$/gm)).toHaveLength(1);
+	writeFileSync(
+		moved.answers,
+		JSON.stringify({
+			pair: moved.items[0]?.id,
+			read: "whole",
+			why: "stub",
+			pick: "B",
+		}),
+	);
+	const [tone] = bench.verdicts(drawn);
+	// the first order's file whole: its five, and the one moved
+	expect(tone?.answered.count).toBe(file.items.length);
+	expect(
+		comparisonLines(
+			Compare.stateOf(bench.records, drawn.n) as ComparisonState,
+		).join("\n"),
+	).toContain(
+		"1 answer read partly: handed out again smaller; only whole reads are counted",
+	);
+});
+
+test("T97 #6: a smaller hand-out keeps the pair's store read before its outputs", () => {
+	const bench = benchWith([pairwise], ["c1"]);
+	const read = {
+		type: "store",
+		entry: "e1",
+		node: "draft",
+		step: 1,
+		seq: 1,
+		op: "get",
+		namespace: ["cv"],
+		key: "u1",
+		result: { namespace: ["cv"], key: "u1", value: { text: "Rust" } },
+	} as StoreLine;
+	const store = storeViewOf(
+		{
+			namespaces: [["cv"]],
+			items: [{ namespace: ["cv"], key: "u1", value: { text: "Rust" } }],
+		},
+		[read],
+	);
+	for (const [version, draft] of [
+		["original", "plain"],
+		["v2", "warm"],
+	])
+		bench.add({
+			...sampleOf(`exp:1/c1/${version}/1`, { draft }),
+			store,
+		});
+	const drawn = bench.draw();
+	const [file] = drawn.setup.files;
+	writeFileSync(
+		file?.answers ?? "",
+		JSON.stringify({
+			pair: file?.items[0]?.id,
+			read: "partial",
+			why: "stub",
+			pick: "A",
+		}),
+	);
+	Compare.readJudgesNow(bench.records);
+	const moved = bench.records.comparisons
+		.get(drawn.n)
+		?.setup.files.find((each) => each.smaller === 1);
+	const text = readFileSync(moved?.path ?? "", "utf8");
+	expect(text.match(/### store read/g)).toHaveLength(1);
+	expect(text).toContain('["cv"] "u1": {"text":"Rust"}');
+	expect(text.indexOf("store read")).toBeLessThan(text.indexOf("output A:"));
+});
+
+test("T49: an item still read partly after the last smaller hand-out is never counted, and said with the read: to name", () => {
+	const bench = benchWith([pairwise]);
+	withEveryCase(bench);
+	const drawn = bench.draw();
+	const answerPartly = (path: string) => {
+		const record = bench.records.comparisons.get(drawn.n);
+		const file = record?.setup.files.find((each) => each.path === path);
+		const [item] = file?.items ?? [];
+		writeFileSync(
+			file?.answers ?? "",
+			JSON.stringify({
+				pair: item?.id,
+				read: "partial",
+				why: "long",
+				pick: "A",
+			}),
+		);
+		Compare.readJudgesNow(bench.records);
+	};
+	let path = drawn.setup.files[0]?.path ?? "";
+	for (const round of [1, 2, 3]) {
+		answerPartly(path);
+		path = path.replace(/\.txt$/, `-smaller-${round}.txt`);
+		expect(existsSync(path)).toBe(true);
+	}
+	answerPartly(path);
+	const state = Compare.stateOf(bench.records, drawn.n);
+	expect(state?.unreadWhole).toHaveLength(1);
+	expect(state?.files.find((each) => each.path === path)).toMatchObject({
+		items: 0,
+	});
+	const [tone] = bench.verdicts(drawn);
+	expect(tone?.answered.of).toBe(11);
+	expect(comparisonLines(state as ComparisonState).join("\n")).toContain(
+		`1 item couldn't be read whole: not counted (tone: ${state?.unreadWhole?.[0]?.case}); name a read: for "tone"`,
+	);
+});
+
+/** The judgments not counted now, all questions together. */
+const judgmentsNotCounted = (
+	...of: Parameters<typeof Compare.notCountedNow>
+): number =>
+	Compare.notCountedNow(...of).reduce((sum, { asked }) => sum + asked, 0);
+
+test("T49 item 5: a comparison judged before whole reads is drawn again on its samples, no earlier judging of them; its answers kept", () => {
+	const bench = benchWith([pairwise]);
+	withEveryCase(bench);
+	const first = bench.draw();
+	answerEvery(first, picksV2);
+	bench.verdicts(first);
+	const judged = bench.records.comparisons
+		.judgements(first.n)
+		.filter((each) => each.from.endsWith(".jsonl")).length;
+	expect(judged).toBe(12);
+	// as drawn before T49
+	const { wholeReads: _, ...before } = first.setup;
+	bench.records.comparisons.refiled(first.n, before);
+	expect(
+		judgmentsNotCounted(bench, bench.experiment, {
+			a: "original",
+			b: "v2",
+		}),
+	).toBe(12);
+	const again = bench.draw();
+	expect(again.n).toBe(first.n + 1);
+	expect(again.setup.wholeReads).toBe(true);
+	expect(again.setup.judging).toBeUndefined();
+	expect(bench.records.comparisons.judgements(first.n)).toHaveLength(judged);
+	expect(
+		judgmentsNotCounted(bench, bench.experiment, {
+			a: "original",
+			b: "v2",
+		}),
+	).toBe(0);
+	expect(bench.draw().n).toBe(again.n);
+});
+
+test("T55: judgments drawn through another reading than now are not counted: drawn again, asked again on the same samples", () => {
+	const bench = benchWith([pairwise]);
+	withEveryCase(bench);
+	mkdirSync(join(bench.records.project.recordsFolder, "readers"));
+	writeFileSync(
+		join(bench.records.project.recordsFolder, "readers", "own.mjs"),
+		'export default ({ nodes: [{ output }] }) => "read: " + output;',
+	);
+	const first = bench.draw();
+	answerEvery(first, picksV2);
+	bench.verdicts(first);
+	const read = { criteria: [{ ...pairwise, reader: "own" }] };
+	const of = { a: "original", b: "v2" };
+	const experiment = { ...bench.experiment, ...read };
+	expect(judgmentsNotCounted(bench, experiment, of)).toBe(12);
+	const again = bench.draw("original", "v2", read);
+	expect(again.n).toBe(first.n + 1);
+	expect(again.setup.criteria[0]?.reader).toBe("own");
+	expect(
+		again.setup.readTexts?.every(({ text }) => text.startsWith("read: ")),
+	).toBe(true);
+	expect(judgmentsNotCounted(bench, experiment, of)).toBe(0);
+	// the setup, readable beside the hand-outs
+	expect(
+		readFileSync(join(again.setup.folder, "comparison.md"), "utf8"),
+	).toContain(
+		`# compare-${again.n}: original against v2, the cases worked on, 6 replays\n\n- tone (judge, draft): read through the reader own`,
+	);
+});
+
+/** T143: the judgments a draw now hands out again, of all it holds, by question. */
+const reaskedNow = (...of: Parameters<typeof Compare.notCountedNow>) =>
+	Compare.notCountedNow(...of).map(({ now, asked, of: all }) => ({
+		question: now.name,
+		asked,
+		of: all,
+	}));
+
+/** The items a comparison's judges still have to answer. */
+const leftToAnswer = (
+	bench: ReturnType<typeof benchWith>,
+	drawn: ComparisonRecord,
+) =>
+	Compare.waitingFiles(bench.records, drawn).reduce(
+		(sum, { left }) => sum + left,
+		0,
+	);
+
+/** A reader of the project's own, by a bare name, in the records folder. */
+function ownReader(bench: ReturnType<typeof benchWith>, body: string) {
+	const folder = join(bench.records.project.recordsFolder, "readers");
+	mkdirSync(folder, { recursive: true });
+	writeFileSync(
+		join(folder, "own.mjs"),
+		`export default ({ nodes: [{ output }] }) => ${body};`,
+	);
+}
+
+/** Changes the outputs of v2 on c1 and c2 alone. */
+const TWO_CHANGED =
+	'output === "warm reply c1" || output === "warm reply c2" ? "changed " + output : output';
+
+test("T143: a reader change that alters 2 outputs of 12 re-asks those 2 alone; the others keep their answers", () => {
+	const bench = benchWith([{ ...single, reader: "own", program: "one" }]);
+	withEveryCase(bench);
+	ownReader(bench, "output");
+	const first = bench.draw();
+	answerEvery(first, picksV2, (shown) => (shown.startsWith("warm") ? 5 : 3));
+	const [judged] = bench.verdicts(first);
+	expect(judged?.standing).toBe("better");
+	ownReader(bench, TWO_CHANGED);
+	const changed = { criteria: [{ ...single, reader: "own", program: "two" }] };
+	const of = { a: "original", b: "v2" };
+	expect(reaskedNow(bench, { ...bench.experiment, ...changed }, of)).toEqual([
+		{ question: "facts", asked: 2, of: 12 },
+	]);
+	const again = bench.draw("original", "v2", changed);
+	expect(again.n).toBe(first.n + 1);
+	expect(leftToAnswer(bench, again)).toBe(2);
+	answerEvery(again, picksV2, (shown) => (shown.includes("warm") ? 5 : 3));
+	// the grades kept are those given: the same per case
+	expect(bench.verdicts(again)[0]).toMatchObject({
+		answered: { count: 12, of: 12 },
+		deltas: judged?.deltas,
+	});
+	expect(leftToAnswer(bench, again)).toBe(0);
+});
+
+test("T143: a pairwise question re-asks the pairs whose outputs changed, in both orders, and keeps the rest", () => {
+	const bench = benchWith([{ ...pairwise, reader: "own", program: "one" }]);
+	withEveryCase(bench);
+	ownReader(bench, "output");
+	const first = bench.draw();
+	answerEvery(first, picksV2);
+	const [judged] = bench.verdicts(first);
+	expect(judged?.standing).toBe("better");
+	ownReader(bench, TWO_CHANGED);
+	const changed = {
+		criteria: [{ ...pairwise, reader: "own", program: "two" }],
+	};
+	expect(
+		reaskedNow(
+			bench,
+			{ ...bench.experiment, ...changed },
+			{
+				a: "original",
+				b: "v2",
+			},
+		),
+	).toEqual([{ question: "tone", asked: 4, of: 12 }]);
+	const again = bench.draw("original", "v2", changed);
+	expect(leftToAnswer(bench, again)).toBe(4);
+	answerEvery(again, picksV2);
+	// each kept pick read on the version it picked, whichever way round it was shown
+	expect(bench.verdicts(again)[0]).toMatchObject({
+		answered: { count: 12, of: 12 },
+		deltas: judged?.deltas,
+		winRate: { value: 1 },
+	});
+});
+
+test("T143: identical hand-outs of another experiment are not shared; a reworded question re-asks all its outputs", () => {
+	const bench = benchWith([single]);
+	withEveryCase(bench);
+	const first = bench.draw();
+	answerEvery(first);
+	bench.verdicts(first);
+	const other = bench.draw("original", "v2", { n: 2 });
+	expect(other.setup.experiment).toBe(2);
+	expect(leftToAnswer(bench, other)).toBe(12);
+	const reworded = {
+		criteria: [{ ...single, asks: "Is every figure backed?" }],
+		rubric: 2,
+	};
+	expect(
+		reaskedNow(
+			bench,
+			{ ...bench.experiment, ...reworded },
+			{
+				a: "original",
+				b: "v2",
+			},
+		),
+	).toEqual([{ question: "facts", asked: 12, of: 12 }]);
+	expect(leftToAnswer(bench, bench.draw("original", "v2", reworded))).toBe(12);
+});
+
+/** A comparison as drawn before T143: no item records its hand-out; `unrecorded` drops what such a draw may also lack. */
+function asDrawnBeforeT143(
+	bench: ReturnType<typeof benchWith>,
+	{ n }: ComparisonRecord,
+	unrecorded: readonly ("readTexts" | "storeReads")[] = [],
+) {
+	const { setup } = bench.records.comparisons.get(n) ?? {};
+	if (!setup) throw new Error(`no compare-${n}`);
+	const files = setup.files.map((file) => ({
+		...file,
+		items: file.items.map(({ handedOutAs: _, ...item }) => item),
+	})) as typeof setup.files;
+	const before = { ...setup, files };
+	for (const each of unrecorded) delete before[each];
+	bench.records.comparisons.refiled(n, before);
+}
+
+test("T143b: a single question drawn before T143, every input recorded, re-asks only the outputs a reader change altered", () => {
+	const bench = benchWith([{ ...single, reader: "own", program: "one" }]);
+	withEveryCase(bench);
+	ownReader(bench, "output");
+	const first = bench.draw();
+	answerEvery(first, picksV2, (shown) => (shown.startsWith("warm") ? 5 : 3));
+	const [judged] = bench.verdicts(first);
+	asDrawnBeforeT143(bench, first);
+	ownReader(bench, TWO_CHANGED);
+	const changed = { criteria: [{ ...single, reader: "own", program: "two" }] };
+	const of = { a: "original", b: "v2" };
+	expect(reaskedNow(bench, { ...bench.experiment, ...changed }, of)).toEqual([
+		{ question: "facts", asked: 2, of: 12 },
+	]);
+	const again = bench.draw("original", "v2", changed);
+	expect(leftToAnswer(bench, again)).toBe(2);
+	answerEvery(again, picksV2, (shown) => (shown.includes("warm") ? 5 : 3));
+	expect(bench.verdicts(again)[0]).toMatchObject({
+		answered: { count: 12, of: 12 },
+		deltas: judged?.deltas,
+	});
+});
+
+test("T143b: a pairwise question drawn before T143 re-asks only the pairs whose outputs changed, each kept pick on its version", () => {
+	const bench = benchWith([pairwise]);
+	withEveryCase(bench);
+	const first = bench.draw();
+	answerEvery(first, picksV2);
+	const [judged] = bench.verdicts(first);
+	asDrawnBeforeT143(bench, first);
+	const changed = { criteria: [{ ...pairwise, reader: "own" }] };
+	ownReader(bench, TWO_CHANGED);
+	const of = { a: "original", b: "v2" };
+	// a reader now: the outputs unchanged are shown alike, no store read either way (the samples hold none)
+	expect(reaskedNow(bench, { ...bench.experiment, ...changed }, of)).toEqual([
+		{ question: "tone", asked: 4, of: 12 },
+	]);
+	const again = bench.draw("original", "v2", changed);
+	answerEvery(again, picksV2);
+	expect(bench.verdicts(again)[0]).toMatchObject({
+		answered: { count: 12, of: 12 },
+		deltas: judged?.deltas,
+		winRate: { value: 1 },
+	});
+});
+
+test("T143b: drawn before T143 without the texts its judges read, nothing is reused: every output re-asked", () => {
+	const bench = benchWith([{ ...single, reader: "own", program: "one" }]);
+	withEveryCase(bench);
+	ownReader(bench, "output");
+	const first = bench.draw();
+	answerEvery(first);
+	bench.verdicts(first);
+	asDrawnBeforeT143(bench, first, ["readTexts"]);
+	const changed = { criteria: [{ ...single, reader: "own", program: "two" }] };
+	expect(
+		reaskedNow(
+			bench,
+			{ ...bench.experiment, ...changed },
+			{ a: "original", b: "v2" },
+		),
+	).toEqual([{ question: "facts", asked: 12, of: 12 }]);
+});
+
+test("T143b: drawn before T143, a pair shown with its store read is reused only where the read was recorded", () => {
+	const read = {
+		type: "store",
+		entry: "e1",
+		node: "draft",
+		step: 1,
+		seq: 1,
+		op: "get",
+		namespace: ["cv"],
+		key: "u1",
+		result: { namespace: ["cv"], key: "u1", value: { text: "Rust" } },
+	} as StoreLine;
+	const store = storeViewOf(
+		{
+			namespaces: [["cv"]],
+			items: [{ namespace: ["cv"], key: "u1", value: { text: "Rust" } }],
+		},
+		[read],
+	);
+	const of = { a: "original", b: "v2" };
+	const reaskedWithout = (unrecorded: "storeReads"[]) => {
+		const bench = benchWith([pairwise]);
+		for (const name of bench.cases)
+			for (const [version, draft] of [
+				["original", `plain ${name}`],
+				["v2", `warm reply ${name}`],
+			])
+				bench.add({
+					...sampleOf(`exp:1/${name}/${version}/1`, { draft }),
+					store,
+				});
+		const first = bench.draw();
+		answerEvery(first, picksV2);
+		bench.verdicts(first);
+		asDrawnBeforeT143(bench, first, unrecorded);
+		const criteria: RubricCriterion[] = [{ ...pairwise, program: "two" }];
+		const rubric = { rubric: 2, criteria };
+		return reaskedNow(bench, { ...bench.experiment, ...rubric }, of);
+	};
+	expect(reaskedWithout([])).toEqual([{ question: "tone", asked: 0, of: 12 }]);
+	expect(reaskedWithout(["storeReads"])).toEqual([
+		{ question: "tone", asked: 12, of: 12 },
+	]);
 });

@@ -1,21 +1,21 @@
-// An experiment as it stands: its file's lines, its cases on either side, what its replays cost. One runs at a time.
-import {
-	CONFIDENCE,
-	type ExperimentState,
-	leastCasesAt,
-	type StepName,
-	tuningConfidence,
-} from "@graph-bench/contracts";
-import { Cases } from "../cases";
+// An experiment as it stands: its file's lines, its cases, what its replays cost. One runs at a time.
+import type { ExperimentState, WorkOn } from "@graph-bench/contracts";
 import type { JudgedExperiment } from "../compare";
-import { plural } from "../lib/plural";
 import type {
-	ComparisonRecord,
 	ExperimentRecord,
 	Records,
+	RecordsReader,
 	SampleRecord,
 } from "../records";
 import { rubricsOf } from "./rubric-history";
+import {
+	addedByWave,
+	confirmedByWave,
+	confirmingOn,
+	pickedOf,
+	wantedOf,
+	wavesAsShown,
+} from "./waves";
 
 export const experimentAddress = (n: number): string => `exp:${n}`;
 
@@ -24,23 +24,19 @@ export const ownPrefix = (n: number): string => `${experimentAddress(n)}/`;
 
 /** The version the others are measured from. */
 export const originalIn = (
-	records: Records,
+	records: RecordsReader,
 	{ setup }: Pick<ExperimentRecord, "setup">,
 ): string =>
 	setup.versions.find((name) => records.versions.get(name)?.original) ??
 	"original";
 
-/** The chances a version had to read better by luck, as its bar counts them: `2 versions and 1 change of the questions`. */
-export function triedText({
-	tried,
-	rubric,
-}: Pick<ComparisonRecord["setup"], "tried" | "rubric">): string {
-	const changes = rubric - 1;
-	return [
-		plural(tried, "version"),
-		...(changes ? [`${plural(changes, "change")} of the questions`] : []),
-	].join(" and ");
-}
+/** What a version is judged against: the original, or the version its last `try` named. */
+export const referenceOf = (
+	records: RecordsReader,
+	experiment: Pick<ExperimentRecord, "setup">,
+	version: string,
+): string =>
+	experiment.setup.asked?.[version]?.against ?? originalIn(records, experiment);
 
 /** The experiment a version was tried in: the running one, else the newest that holds it. */
 export function experimentOfVersion(
@@ -63,11 +59,13 @@ export const experimentOfFile = (
 ): ExperimentRecord | undefined =>
 	records.experiments.list().find(({ setup }) => setup.file.path === path);
 
-export const stepText = ({ graph, step }: StepName) => `${graph}/${step}`;
+/** <graph>/<step>; a whole graph, <graph>. */
+export const stepText = ({ graph, step }: WorkOn) =>
+	step ? `${graph}/${step}` : graph;
 
 /** What its own replays cost, and how many it holds of its own and reused. */
-function spendOf(records: Records, { n }: ExperimentRecord) {
-	const held = records.experiments.held(n);
+function spendOf(records: RecordsReader, { n }: ExperimentRecord) {
+	const held = records.experiments.heldEver(n);
 	const own = records.samples.headsNamed(
 		held
 			.map((each) => each.sampleId)
@@ -80,19 +78,12 @@ function spendOf(records: Records, { n }: ExperimentRecord) {
 }
 
 export function stateOf(
-	records: Records,
+	records: RecordsReader,
 	experiment: ExperimentRecord,
 ): ExperimentState {
 	const { n, setup } = experiment;
-	const { cases, versions } = setup;
+	const { versions } = setup;
 	const { read } = setup.file;
-	const tried = versions.filter(
-		(name) => !records.versions.get(name)?.original,
-	).length;
-	const counted = (set: readonly string[], confidence: number) => ({
-		...Cases.countedOf(Cases.named(records, set)),
-		needed: leastCasesAt(confidence),
-	});
 	return {
 		n,
 		address: experimentAddress(n),
@@ -105,25 +96,14 @@ export function stateOf(
 		...(read.goodEnough ? { goodEnough: read.goodEnough } : {}),
 		by: read.by,
 		disputed: read.disputed,
-		cases: {
-			tuning: counted(
-				cases.tuning,
-				tuningConfidence(cases.test !== undefined, tried),
-			),
-			...(cases.test ? { test: counted(cases.test, CONFIDENCE) } : {}),
-		},
 		versions: versions.map((name) => {
 			const { commit = "", original = false } =
 				records.versions.get(name) ?? {};
-			const on = setup.setAside?.includes(name)
-				? comparisonsOf(records, n, name).at(-1)?.setup.rubric
-				: null;
 			// what is pinned now may be another experiment's
 			return {
 				name,
 				commit: original ? setup.original : commit,
 				original,
-				...(on !== null ? { setAside: on ? { rubric: on } : {} } : {}),
 			};
 		}),
 		rubric: setup.rubric,
@@ -133,19 +113,20 @@ export function stateOf(
 	};
 }
 
-/** Experiment `n`'s samples on one version, those reused from another experiment included; those made to confirm it apart. */
+/** Experiment `n`'s samples on one version, those reused from another experiment included. */
 export function samplesOf(
 	records: Records,
 	n: number,
 	version: string,
-	isFresh = false,
+	/** One case's alone. */
+	caseName?: string,
 ): SampleRecord[] {
-	const fresh = new Set(records.experiments.get(n)?.setup.fresh);
 	return records.experiments
 		.held(n)
 		.filter(
 			(each) =>
-				each.version === version && fresh.has(each.sampleId) === isFresh,
+				each.version === version &&
+				(caseName === undefined || each.caseName === caseName),
 		)
 		.flatMap((each) => {
 			const sample = records.samples.get(each.sampleId);
@@ -153,16 +134,28 @@ export function samplesOf(
 		});
 }
 
-/** A version's comparisons with the original on the cases worked on, oldest first. */
-const comparisonsOf = (records: Records, n: number, version: string) =>
-	records.comparisons
-		.of(n)
+/** A version's comparisons with what it is judged against on the cases worked on, oldest first. */
+export const comparisonsOf = (
+	records: Records,
+	experiment: Pick<ExperimentRecord, "n" | "setup">,
+	version: string,
+) => {
+	const reference = referenceOf(records, experiment, version);
+	return records.comparisons
+		.of(experiment.n)
 		.filter(
 			({ setup }) =>
-				setup.b === version &&
-				!setup.set &&
-				records.versions.get(setup.a)?.original,
+				setup.b === version && !setup.isConfirming && setup.a === reference,
 		);
+};
+
+/** The questions a version's results were last judged on, by their number; none while it has none. */
+export const judgedOnOf = (
+	records: Records,
+	experiment: ExperimentRecord,
+	version: string,
+): number | undefined =>
+	comparisonsOf(records, experiment, version).at(-1)?.setup.rubric;
 
 /** The experiment as compare/ is handed it; `references` as its file holds them now. */
 export function judgedOf(
@@ -178,9 +171,35 @@ export function judgedOf(
 			name,
 			...(records.versions.get(name)?.original ? { original: true } : {}),
 		})),
-		cases: setup.cases,
+		askedOn: (version, { b, isConfirming }) =>
+			isConfirming ? confirmingOn(setup, b) : wantedOf(setup, version),
+		askedByWave: ({ b, isConfirming }) =>
+			wavesAsShown(
+				setup,
+				isConfirming ? confirmedByWave(setup, b) : addedByWave(setup, b),
+			),
+		pickedBy: (version) => pickedOf(setup, version),
 		...(references ? { references } : {}),
-		replays: setup.replays,
-		samplesOf: (version, isFresh) => samplesOf(records, n, version, isFresh),
+		samplesOf: (version) => samplesOf(records, n, version),
+	};
+}
+
+/**
+ * X-1: the commit an experiment is measured from, and the commits of the original's replays each version was judged
+ * against in it: one, its pin, unless baselines were mixed.
+ */
+export function originalsOf(
+	records: Records,
+	experiment: ExperimentRecord,
+): { original: string; judgedAgainst: Record<string, string[]> } {
+	const { n, setup } = experiment;
+	const original = originalIn(records, experiment);
+	const commits = [
+		...new Set(samplesOf(records, n, original).map(({ commit }) => commit)),
+	];
+	const judged = setup.versions.filter((name) => name !== original);
+	return {
+		original: setup.original,
+		judgedAgainst: Object.fromEntries(judged.map((name) => [name, commits])),
 	};
 }

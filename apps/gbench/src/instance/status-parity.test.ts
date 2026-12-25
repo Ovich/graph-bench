@@ -1,0 +1,2111 @@
+// T126: the page's status is the CLI's own: for each fact both say, the value the page renders from `/api/state`'s
+// `status` is the line bare `gbench` prints. A new disagreement adds a row here.
+import { Database } from "bun:sqlite";
+import { afterEach, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import {
+	type CallRow,
+	type CliStatus,
+	type ComparisonDetail,
+	columnDecimalsOf,
+	columnDollarsText,
+	disagreedCountOf,
+	disagreedCountWords,
+	disagreedWordsOf,
+	type ExperimentLine,
+	identicalOutputsWordsOf,
+	type LabDetail,
+	labMatchLineOf,
+	type OverviewVerdict,
+	type PairReadingSummary,
+	type ProjectSpending,
+	pythonStoreGapOf,
+	type RangeStoreTotals,
+	type RunDetail,
+	type RunListing,
+	type RunStatus,
+	type StoreLine,
+	type StoreOp,
+	type StoreView,
+	spendKeptWordsOf,
+	tryCostWordsOf,
+} from "@graph-bench/contracts";
+import { Calls } from "../calls";
+import { folderWith as folderWith2, NOW } from "../calls/capture-fixture-files";
+import { captureHookPaths } from "../capture";
+import { storeViewLines, storeViewOf } from "../compare";
+import { callCostText, costText } from "../cost";
+import { setCap } from "../cost/spending-cap";
+import { Discovery, notAgentServerNext } from "../discovery";
+import { doctor, doctorText } from "../doctor";
+import { labVerb } from "../lab";
+import { Recording } from "../recording";
+import { Records } from "../records";
+import { Runs } from "../runs";
+import { nestedProject } from "../runs/nested-run.fixture";
+import { runStoreOf } from "../runs/run-store";
+import { Checkouts } from "./checkouts";
+import { cliStatusOf, pageCliStatusOf } from "./cli-status";
+import { serveAgent } from "./fixtures/agent-server";
+import { purgeVerb } from "./purge-verb";
+import {
+	callsResponse,
+	labResponse,
+	runDetailResponse,
+	runsResponse,
+	stateOf,
+	storeResponse,
+} from "./read-api";
+import { startServerWatch } from "./server-watch";
+import { type InstanceContext, verbRoutes } from "./verb-routes";
+
+const stops: (() => unknown)[] = [];
+afterEach(() => {
+	for (const stop of stops.splice(0)) stop();
+});
+
+function contextAt(folder: string): InstanceContext {
+	const home = mkdtempSync(join(tmpdir(), "gbench-parity-"));
+	const records = Records.open(folder, { home, clock: () => new Date() });
+	stops.push(() => records.close());
+	return {
+		folder,
+		clock: () => new Date(),
+		authHeader: undefined,
+		records,
+		defaultServers: [],
+		runningServers: () => Promise.resolve([]),
+	};
+}
+
+const folderWith = (config?: string) => {
+	const folder = join(mkdtempSync(join(tmpdir(), "gbench-parity-")), "app");
+	mkdirSync(folder);
+	if (config) writeFileSync(join(folder, "langgraph.json"), config);
+	return folder;
+};
+
+/** Bare gbench's text and the page's status, read at once. */
+async function both(context: InstanceContext, args: string[] = []) {
+	const brief = await verbRoutes.brief(context, {
+		verb: "brief",
+		args,
+		flags: {},
+		folder: context.folder,
+	});
+	// the servers as they answer now, as the brief asks them; the poll's are the watch's, as fresh within its grace
+	const status: CliStatus = cliStatusOf(
+		context,
+		await Discovery.open(context.records, context).viewNow(),
+	);
+	return { lines: brief.text.split("\n"), status, next: brief.next };
+}
+
+/** One fact: what the page shows is a line, or the end of a line, the CLI prints. */
+const parity = (lines: string[], fact: string, shown: string | undefined) => {
+	expect({ fact, shown }).toEqual({ fact, shown: expect.any(String) });
+	expect({
+		fact,
+		said: lines.some((line) => line.trim().endsWith(shown as string)),
+	}).toEqual({ fact, said: true });
+};
+
+test("T126 parity: recording, store capture, each server's state and capture, as bare gbench says them", async () => {
+	const server = serveAgent("agent");
+	stops.push(server.stop);
+	const context = contextAt(
+		folderWith('{"node_version":"22","graphs":{"agent":"./g.ts:graph"}}'),
+	);
+	const off = await both(context, [server.url]);
+	parity(off.lines, "store capture", off.status.storeCapture);
+	const words = off.status.servers[server.url];
+	parity(off.lines, "server state", words?.state);
+	parity(off.lines, "server capture", words?.capture);
+	context.records.recordings.start();
+	const on = await both(context);
+	expect(on.status.recording).toBe(Recording.briefLine(context.records));
+	expect(on.status.recording).toStartWith("runs of app kept");
+	parity(on.lines, "runs kept", on.status.recording);
+	server.stop();
+	const gone = await both(context);
+	parity(gone.lines, "server gone", gone.status.servers[server.url]?.state);
+	// IS-3: down, what it served when last seen, never "not served now"
+	expect(gone.status.servers[server.url]?.notServed).toBeUndefined();
+	parity(
+		gone.lines,
+		"last seen serving",
+		gone.status.servers[server.url]?.lastSeen,
+	);
+	// the time of its last answer, in the page's own words: seconds ago, whenever its last run was
+	const { lastSeenAt = "" } = gone.status.servers[server.url] ?? {};
+	expect(Date.now() - Date.parse(lastSeenAt)).toBeLessThan(30_000);
+	expect(on.status.servers[server.url]?.lastSeenAt).toBeUndefined();
+}, 30_000);
+
+test("T126 parity: an app project with no run says the brief's app project line", async () => {
+	const context = contextAt(folderWith());
+	const { lines, status } = await both(context);
+	parity(lines, "app project", status.appProject);
+});
+
+test("an app that runs with the hook and has made no run is said running, with nothing left to connect", async () => {
+	const saved = process.env.GBENCH_HOME;
+	process.env.GBENCH_HOME = mkdtempSync(join(tmpdir(), "gbench-parity-"));
+	try {
+		const context = contextAt(folderWith());
+		const stopped = await both(context);
+		expect(stopped.next).toContain("gbench capture on");
+		const loaded = join(
+			dirname(dirname(captureHookPaths().nodeHook)),
+			"loaded",
+		);
+		mkdirSync(loaded, { recursive: true });
+		// this test's own process, as a `gbench record` started it
+		const mark = join(loaded, String(process.pid));
+		writeFileSync(
+			mark,
+			`${process.pid} ${Math.round(Date.now() - process.uptime() * 1000)} ${context.records.project.captureFolder}\n${context.folder}`,
+		);
+		const { lines, status, next } = await both(context);
+		expect(status.appProject).toContain("the app is running, no run yet");
+		parity(lines, "app project", status.appProject);
+		expect(next).toEqual(["gbench"]);
+		rmSync(mark);
+		expect((await both(context)).status).toEqual(stopped.status);
+	} finally {
+		if (saved === undefined) delete process.env.GBENCH_HOME;
+		else process.env.GBENCH_HOME = saved;
+	}
+});
+
+/** The page's Store view model (apps/page/src/store/store-rows.ts), loaded by its path: this package's typecheck stays
+ * its own, the page's needing the DOM's. */
+type PageStoreTotals = Pick<
+	RangeStoreTotals,
+	"ops" | "kinds" | "searchedOutside"
+>;
+interface PageStore {
+	storeRowsOf(view: StoreView): { kind: string }[];
+	storeCountsOf(totals: PageStoreTotals): {
+		changed: number;
+		changeKinds: string;
+	};
+	opRowsOf(view: StoreView, rows: unknown[]): { op: StoreOp }[];
+	opLeadOf(op: StoreOp): string;
+	kindCountsOf(counts: object): { kind: string; count: number }[];
+	seedWordsOf(view: StoreView): string;
+}
+const pageStoreAt = join(
+	import.meta.dir,
+	"..",
+	"..",
+	"..",
+	"page",
+	"src",
+	"store",
+	"store-rows.ts",
+);
+
+test("T128 parity: the Store view, the CLI's show --store against the page's Store tool, read from the same StoreView", async () => {
+	const ns = ["profile_writes", "u1"];
+	const head = { node: "n", step: 1 } as const;
+	// a nested graph's calls took seq 3 and 4: the root's numbering jumps, in both
+	const view = storeViewOf(
+		{
+			namespaces: [ns, ["documents"]],
+			items: [{ namespace: ns, key: "w-0", value: 1 }],
+		},
+		[
+			{
+				...head,
+				seq: 1,
+				op: "get",
+				namespace: ns,
+				key: "w-0",
+				result: { namespace: ns, key: "w-0", value: 1 },
+			},
+			{ ...head, seq: 2, op: "put", namespace: ns, key: "w-0", value: 1 },
+			{ ...head, seq: 5, op: "put", namespace: ns, key: "w-2", value: 2 },
+			{
+				...head,
+				seq: 6,
+				op: "search",
+				namespace: ["notes"],
+				result: [{ namespace: ["notes"], key: "n", value: 0 }],
+				miss: true,
+			},
+		] as StoreLine[],
+	);
+	const {
+		kindCountsOf,
+		opLeadOf,
+		opRowsOf,
+		seedWordsOf,
+		storeCountsOf,
+		storeRowsOf,
+	} = (await import(pageStoreAt)) as PageStore;
+	const lines = storeViewLines(view);
+	const rows = storeRowsOf(view);
+	const { storeTotalsOf } = (await import(
+		pageStoreAt.replace("store-rows.ts", "store-totals.fixture.ts")
+	)) as { storeTotalsOf(view: StoreView): PageStoreTotals };
+	const totals = storeTotalsOf(view);
+	const counts = storeCountsOf(totals);
+	// the calls and their numbers
+	const cliNumbers = lines
+		.filter((line) => /^ {2}\d+ n@/.test(line))
+		.map((line) => {
+			const [n, , op] = line.trim().split(" ");
+			return `${n} ${op}`;
+		});
+	expect(opRowsOf(view, rows).map((each) => opLeadOf(each.op))).toEqual(
+		cliNumbers,
+	);
+	// the changes: every write by what it did (SH3-14), the chips' numbers too; one put back as it was leaves no item changed
+	expect(lines).toContain(
+		`changes (${counts.changed}): ${counts.changeKinds} · 1 item left changed`,
+	);
+	expect(counts.changeKinds).toBe("1 added, 1 edited");
+	expect(kindCountsOf(totals.kinds)).toEqual([
+		{ kind: "added", count: 1 },
+		{ kind: "edited", count: 1 },
+		{ kind: "read", count: 2 },
+	]);
+	// the searches outside the seed
+	expect(lines).toContain(
+		`searched outside the seed (${totals.searchedOutside}):`,
+	);
+	// the seed
+	expect(lines[0]).toStartWith(`seed: ${seedWordsOf(view)}`);
+});
+
+test("T127 parity: a nested run's origin and call count, and a lab's tries, as the CLI's show says them", async () => {
+	const { records, folder } = nestedProject();
+	const context: InstanceContext = {
+		folder,
+		clock: () => new Date(),
+		authHeader: undefined,
+		records,
+		defaultServers: [],
+		runningServers: () => Promise.resolve([]),
+	};
+	const shown = async (address: string) =>
+		(
+			await verbRoutes.show(context, {
+				verb: "show",
+				args: [address],
+				flags: {},
+				folder,
+			})
+		).text;
+	const listed = (await runsResponse(
+		records,
+		new URL("http://localhost/api/runs"),
+	).json()) as RunListing[];
+	const nested = listed.find((run) => run.graphId === "profile_reading");
+	const root = listed.find((run) => run.graphId === "intake");
+	// the page's origin words end the CLI's started line: "…, nested in intake/r1"
+	expect(await shown("profile_reading/r1")).toContain(
+		`nested in ${nested?.nestedIn?.graphId}/${nested?.nestedIn?.name}`,
+	);
+	// the count the picker lists is the count the CLI's show says
+	expect(await shown("intake/r1")).toContain(
+		`${root?.calls} model call${root?.calls === 1 ? "" : "s"}`,
+	);
+	// a lab's tries: every try the CLI's show lists, the page's read serves, its failure in the same words
+	records.labs.create({
+		name: "pace",
+		source: { from: "new" },
+		folder: join(folder, "pace"),
+	});
+	records.variants.add({
+		name: "pace",
+		lab: "pace",
+		snapshot: "s",
+		changes: [],
+	});
+	for (let n = 1; n <= 5; n++)
+		records.tries.add({
+			variant: "pace",
+			round: 1,
+			n,
+			kind: "try",
+			status: n === 2 ? "failed" : "answered",
+			cost: n === 2 ? null : 0.00001,
+			sentMs: n,
+			...(n === 2
+				? { error: "429 rate_limit_error: slow down" }
+				: { response: { content: [{ type: "text", text: `answer ${n}` }] } }),
+		} as never);
+	const cli = (await shown("v:pace")).split("\n");
+	const lab = (await labResponse(records, "pace").json()) as LabDetail;
+	const tries = lab.rounds.flatMap((round) => round.tries);
+	expect(tries.map((each) => each.address)).toEqual(
+		cli.flatMap((line) => /^\s+(v:pace\/t:\d+)\s/.exec(line)?.[1] ?? []),
+	);
+	for (const each of tries.filter((one) => one.error))
+		expect(cli.some((line) => line.includes(each.error as string))).toBe(true);
+}, 30_000);
+
+test("V4-4 parity: a try billed but unanswered, its estimate said alike by show v:, show t:n and the page's read", async () => {
+	const { records, folder } = nestedProject();
+	const context: InstanceContext = {
+		folder,
+		clock: () => new Date(),
+		authHeader: undefined,
+		records,
+		defaultServers: [],
+		runningServers: () => Promise.resolve([]),
+	};
+	const shown = async (address: string) =>
+		(
+			await verbRoutes.show(context, {
+				verb: "show",
+				args: [address],
+				flags: {},
+				folder,
+			})
+		).text;
+	records.labs.create({
+		name: "held",
+		source: { from: "new" },
+		folder: join(folder, "held"),
+	});
+	records.variants.add({
+		name: "held",
+		lab: "held",
+		snapshot: "s",
+		changes: [],
+	});
+	records.tries.add({
+		variant: "held",
+		round: 1,
+		n: 1,
+		kind: "try",
+		status: "failed",
+		cost: 0.00018,
+		estimated: true,
+		sentMs: 1,
+		error: "0 timeout_error: no answer in 60 s",
+	});
+	const lab = (await labResponse(records, "held").json()) as LabDetail;
+	const [held] = lab.rounds.flatMap((round) => round.tries);
+	expect(held?.estimated).toBe(true);
+	const words = tryCostWordsOf(held as NonNullable<typeof held>);
+	expect(words).toBe("about $0.00018, by estimate");
+	expect(await shown("v:held")).toContain(words);
+	expect(await shown("v:held/t:1")).toContain(words);
+}, 30_000);
+
+test("V5-m7 parity: a lab's match line, said alike by show lab: and the page's read, before a send and after", async () => {
+	const { records, folder } = nestedProject();
+	const context: InstanceContext = {
+		folder,
+		clock: () => new Date(),
+		authHeader: undefined,
+		records,
+		defaultServers: [],
+		runningServers: () => Promise.resolve([]),
+	};
+	const matchLines = async (name: string) => {
+		const cli = (
+			await verbRoutes.show(context, {
+				verb: "show",
+				args: [`lab:${name}`],
+				flags: {},
+				folder,
+			})
+		).text
+			.split("\n")
+			.find((line) => line.startsWith("match: "));
+		const page = labMatchLineOf(
+			(await labResponse(records, name).json()) as LabDetail,
+		);
+		return { cli, page };
+	};
+	const labWith = async (name: string, match?: LabDetail["match"]) => {
+		await labVerb(context, {
+			verb: "lab",
+			args: [],
+			flags: { new: name },
+			folder,
+		});
+		if (match)
+			records.variants.add({
+				name,
+				lab: name,
+				snapshot: "s",
+				changes: [],
+				match,
+			});
+	};
+	await labWith("unsent");
+	await labWith("hand", {
+		verdict: "nothing to compare",
+		why: "a lab written new",
+	});
+	await labWith("short", { verdict: "differs", byTokens: 76 });
+	for (const [name, words] of [
+		["unsent", "match: not sent yet"],
+		["hand", "match: nothing to compare: a lab written new"],
+		["short", "match: differs by 76 tokens"],
+	] as const) {
+		const { cli, page } = await matchLines(name);
+		expect(page).toStartWith(words);
+		expect(cli).toBe(page);
+	}
+}, 30_000);
+
+/** The page's experiment panel and stage, loaded by path: gbench's typecheck never takes in the page's DOM files. */
+const pageExperimentAt = (file: string) =>
+	join(import.meta.dir, "..", "..", "..", "page", "src", "experiment", file);
+
+test("T132 parity: store capture with a gbench record app and with a hooked server: on in bare gbench, the page and doctor alike", async () => {
+	const saved = process.env.GBENCH_HOME;
+	process.env.GBENCH_HOME = mkdtempSync(join(tmpdir(), "gbench-parity-home-"));
+	const app = Bun.spawn(["bun", "-e", "setInterval(() => {}, 1000)"], {
+		windowsHide: true,
+	});
+	stops.push(() => app.kill());
+	try {
+		const context = contextAt(
+			folderWith('{"node_version":"22","graphs":{"agent":"./g.ts:graph"}}'),
+		);
+		const loaded = (build: string) => {
+			const folder = join(
+				process.env.GBENCH_HOME as string,
+				"capture",
+				build,
+				"loaded",
+			);
+			mkdirSync(folder, { recursive: true });
+			return folder;
+		};
+		const off = await both(context);
+		parity(off.lines, "store capture, nothing hooked", off.status.storeCapture);
+		expect(off.status.storeCapture).toStartWith("store capture: off");
+		// an app a gbench record runs, on an older build's hook: its load mark names this project's capture folder
+		writeFileSync(
+			join(loaded("0.0.1-0123456789ab"), String(app.pid)),
+			`${process.pid} ${Date.now()} ${context.records.project.captureFolder}`,
+		);
+		const withApp = await both(context);
+		expect(withApp.status.storeCapture).toBe("store capture: on");
+		parity(
+			withApp.lines,
+			"store capture, a record's app",
+			withApp.status.storeCapture,
+		);
+		expect(withApp.status.recording).not.toContain("(no hooked app running)");
+		// doctor reads the records' home the context opened, the same capture folder
+		const home = dirname(
+			dirname(dirname(context.records.project.recordsFolder)),
+		);
+		expect(doctorText(await doctor(context.folder, { home }))).toContain(
+			"store capture: on",
+		);
+		// the app ended; a server here loading the hook (this process, on another build's hook) holds it on
+		app.kill();
+		await app.exited;
+		const server = serveAgent("agent");
+		stops.push(server.stop);
+		writeFileSync(join(loaded("0.0.2-0123456789ab"), String(process.pid)), "");
+		const withServer = await both(context, [server.url]);
+		expect(withServer.status.storeCapture).toBe("store capture: on");
+		parity(
+			withServer.lines,
+			"store capture, a hooked server",
+			withServer.status.storeCapture,
+		);
+	} finally {
+		if (saved === undefined) delete process.env.GBENCH_HOME;
+		else process.env.GBENCH_HOME = saved;
+	}
+}, 60_000);
+
+test("V3-9 parity: a server on a 0.2.x hook is named with one restart line in bare gbench, the page and doctor alike", async () => {
+	const server = serveAgent("agent");
+	stops.push(server.stop);
+	const context = contextAt(
+		folderWith('{"node_version":"22","graphs":{"agent":"./g.ts:graph"}}'),
+	);
+	// this process as the server's, hooked by 0.2.2: its load line names no hook version, and it called the graph
+	const captureFolder = context.records.project.captureFolder;
+	mkdirSync(captureFolder, { recursive: true });
+	const line = (fields: object) =>
+		`${JSON.stringify({ t: Date.now(), pid: process.pid, ...fields })}\n`;
+	writeFileSync(
+		join(captureFolder, `${process.pid}.jsonl`),
+		line({
+			type: "status",
+			phase: "load",
+			runtime: "node v24.0.0",
+			cwd: context.folder,
+			dispatcher: true,
+		}) + line({ type: "start", id: "c1", assistant_id: "a1" }),
+	);
+	const { lines, status } = await both(context, [server.url]);
+	const words = status.servers[server.url]?.capture;
+	parity(lines, "server capture, a 0.2.x hook", words);
+	expect(words).toContain("a hook from an older build: restart the server: ");
+	expect(words).toContain(`--port ${new URL(server.url).port}`);
+	// the 0.2.x hook has no store capture: never said on beside it
+	parity(lines, "store capture, a 0.2.x hook", status.storeCapture);
+	expect(status.storeCapture).not.toStartWith("store capture: on");
+	const home = dirname(dirname(dirname(context.records.project.recordsFolder)));
+	const said = doctorText(await doctor(context.folder, { home }));
+	expect(said).toContain(words as string);
+	expect(said).not.toContain("store capture: on");
+	expect(said).not.toContain("gbench record gbench record");
+	expect(said.match(/restart the server/g)?.length).toBe(1);
+}, 30_000);
+
+test("V2-8 parity: a recorded run's nested calls and its delete, numbered and changed alike in show --store and the Store tool", async () => {
+	const made = folderWith2();
+	const ns = ["profile_writes", "u1"];
+	const at = (fields: object) =>
+		JSON.stringify({ t: NOW - 1000, pid: 5, ...fields });
+	const invoked = (entry: string, graph: string, extra: object = {}) =>
+		at({
+			type: "invoke",
+			entry,
+			root_run_id: "e1",
+			graph,
+			input: { userId: "u1" },
+			configurable: {},
+			...extra,
+		});
+	const store = (
+		entry: string,
+		seq: number,
+		op: string,
+		key: string,
+		more: object = {},
+	) =>
+		at({
+			type: "store",
+			entry,
+			node: entry === "e1" ? "intake" : "profile_written",
+			step: seq,
+			seq,
+			op,
+			namespace: ns,
+			key,
+			...more,
+		});
+	const w0 = { field: "duty", text: "Stocked shelves" };
+	writeFileSync(
+		made.file(5),
+		`${[
+			invoked("e1", "intake_js"),
+			at({ type: "item", hash: "h-w0", namespace: ns, key: "w-0", value: w0 }),
+			at({ type: "snapshot", entry: "e1", namespace: ns, items: ["h-w0"] }),
+			store("e1", 1, "get", "w-0", {
+				result: { namespace: ns, key: "w-0", value: w0 },
+			}),
+			store("e1", 2, "put", "w-0", { value: w0 }),
+			invoked("e2", "profile_reading_js", { parentEntry: "e1" }),
+			store("e2", 3, "get", "w-0", {
+				result: { namespace: ns, key: "w-0", value: w0 },
+			}),
+			store("e2", 4, "put", "w-1", { value: { text: "a" } }),
+			store("e2", 5, "put", "w-2", { value: { text: "b" } }),
+			store("e2", 6, "delete", "w-1"),
+			store("e1", 7, "delete", "w-0"),
+		].join("\n")}\n`,
+	);
+	Calls.captured.readNow(made.records, {
+		...made.intake,
+		keptCall: (call: Parameters<typeof Runs.keepAppRun>[2]) =>
+			Runs.keepAppRun(made.records, made.folder, call, false),
+		rootsClosed: (closings: Parameters<typeof Runs.closeEntryRuns>[1]) =>
+			Runs.closeEntryRuns(made.records, closings),
+		keptEntry: (invoked: Parameters<typeof Runs.keepEntry>[2]) =>
+			Runs.keepEntry(made.records, made.folder, invoked),
+	});
+	const root = made.records.entries.get("e1");
+	const row = root && made.records.runs.ofRunId(root.runId);
+	const view = row && runStoreOf(made.records, row)?.view;
+	if (!view) throw new Error("no recorded store");
+	const { opLeadOf, opRowsOf, storeRowsOf } = (await import(
+		pageStoreAt
+	)) as PageStore;
+	const lines = storeViewLines(view);
+	const cliCalls = lines
+		.filter((line) => /^ {2}\d+ \S+@\d+ /.test(line))
+		.map((line) => {
+			const [n, , op] = line.trim().split(" ");
+			return `${n} ${op}`;
+		});
+	// the nested graph's calls among the root's: 1 to 7, the delete last, in both
+	expect(cliCalls).toEqual([
+		"1 get",
+		"2 put",
+		"3 get",
+		"4 put",
+		"5 put",
+		"6 delete",
+		"7 delete",
+	]);
+	const rows = storeRowsOf(view);
+	expect(opRowsOf(view, rows).map((each) => opLeadOf(each.op))).toEqual(
+		cliCalls,
+	);
+	// w-0, written back as it was then deleted: removed, in both
+	expect(lines).toContain(
+		`  remove ${JSON.stringify(ns)} "w-0" (was ${JSON.stringify(w0)})`,
+	);
+	expect(
+		rows.find((each) => (each as { key?: string }).key === "w-0")?.kind,
+	).toBe("removed");
+	expect(
+		rows.find((each) => (each as { key?: string }).key === "w-2")?.kind,
+	).toBe("added");
+});
+test("V2-3 parity: the page's status, read as /api/state reads it through the checkouts, says a hooked server's capture as bare gbench does", async () => {
+	const saved = process.env.GBENCH_HOME;
+	process.env.GBENCH_HOME = mkdtempSync(join(tmpdir(), "gbench-parity-home-"));
+	try {
+		const page = contextAt(
+			folderWith('{"node_version":"22","graphs":{"agent":"./g.ts:graph"}}'),
+		);
+		const checkouts: Checkouts = new Checkouts(page, (context, isFirst) =>
+			startServerWatch(context, undefined, {
+				attaches: true,
+				defaults: () => !checkouts.several(),
+				isFirst,
+			}),
+		);
+		// left before the records close
+		stops.unshift(() => checkouts.leaveAll());
+		checkouts.resume(page.folder);
+		const server = serveAgent("agent");
+		stops.push(server.stop);
+		// this process serves it, on a build's hook: its load mark
+		const loaded = join(
+			process.env.GBENCH_HOME as string,
+			"capture",
+			"0.0.2-0123456789ab",
+			"loaded",
+		);
+		mkdirSync(loaded, { recursive: true });
+		writeFileSync(join(loaded, String(process.pid)), "");
+		const brief = await checkouts.answer(page.folder, "brief", (context) =>
+			verbRoutes.brief(context, {
+				verb: "brief",
+				args: [server.url],
+				flags: {},
+				folder: page.folder,
+			}),
+		);
+		const said = pageCliStatusOf(checkouts).servers[server.url];
+		expect(said?.capture).toStartWith("capture on");
+		parity(
+			brief.text.split("\n"),
+			"a hooked server's capture row",
+			said?.capture,
+		);
+		parity(brief.text.split("\n"), "its state", said?.state);
+	} finally {
+		if (saved === undefined) delete process.env.GBENCH_HOME;
+		else process.env.GBENCH_HOME = saved;
+	}
+}, 60_000);
+test("round 2 parity: the stage's words and judge files waiting as the brief says them (V2-28, V2-29); can't tell in the CLI's word (V2-30)", async () => {
+	const { shopWith } = await import("../experiment/shop.fixture");
+	const { Overview } = await import("../experiment/overview");
+	const { Compare } = await import("../compare");
+	const shop = shopWith({ conversations: 24 });
+	await shop.start();
+	const line = shop.tryIt(shop.worktree("a", "Monday it comes, thank you"));
+	for (let i = 0; i < 300; i++) {
+		await Bun.sleep(20);
+		const running = shop.records.experiments.running();
+		if (running && Compare.filesToJudge(shop.records, running.n).length) break;
+	}
+	const stage = Overview.of(shop.records).experiments[0]?.stage;
+	const brief = Overview.briefLines(shop.records);
+	// its time so far stands between the two
+	expect(brief.join("\n")).toContain(`: ${stage?.words} · `);
+	parity(brief, "its judge files waiting", stage?.waiting);
+	expect(stage?.words).toStartWith("judging v1");
+	await shop.judged(line);
+	const { resultOf } = (await import(
+		pageExperimentAt("verdict-figures.ts")
+	)) as { resultOf: (verdict: { standing: string }) => { word: string } };
+	const { standingWordOf } = await import("@graph-bench/contracts");
+	expect(resultOf({ standing: "no clear difference" }).word).toBe(
+		standingWordOf({ standing: "no clear difference" } as never),
+	);
+}, 60_000);
+
+test("m8: bare gbench with judge files waiting has the judging agent's line first in its next", async () => {
+	const { shopWith } = await import("../experiment/shop.fixture");
+	const { Compare } = await import("../compare");
+	const shop = shopWith({ conversations: 24 });
+	await shop.start();
+	const line = shop.tryIt(shop.worktree("a", "Monday it comes, thank you"));
+	for (let i = 0; i < 300; i++) {
+		await Bun.sleep(20);
+		const running = shop.records.experiments.running();
+		if (running && Compare.filesToJudge(shop.records, running.n).length) break;
+	}
+	const brief = await verbRoutes.brief(
+		{
+			...shop.context,
+			defaultServers: [],
+			runningServers: () => Promise.resolve([]),
+		} as InstanceContext,
+		{ verb: "brief", args: [], flags: {}, folder: shop.folder },
+	);
+	expect(brief.next[0]).toBe("gbench judge");
+	await shop.judged(line);
+}, 60_000);
+
+test("round 2 e2e: an app project with a server attached is said as bare gbench says it: no app project line", async () => {
+	const server = serveAgent("agent");
+	stops.push(server.stop);
+	const context = contextAt(folderWith());
+	const { lines, status } = await both(context, [server.url]);
+	expect(lines.some((line) => line.startsWith("app project:"))).toBe(false);
+	expect(status.appProject).toBeUndefined();
+});
+
+test("SH3-3 parity: the stage the page reads is the brief's, in the experiment's own numbering, no stale stop once the files are answered", async () => {
+	const { shopWith, FILE, answerJudgeFile } = await import(
+		"../experiment/shop.fixture"
+	);
+	const { Overview } = await import("../experiment/overview");
+	const { Halts } = await import("../experiment/halts");
+	const { judgeVerbOf } = await import("../experiment/judge-verb");
+	const { Compare } = await import("../compare");
+	const { experimentsOverviewResponse } = await import("./experiments-route");
+	const shop = shopWith({ conversations: 24 });
+	await shop.start();
+	await shop.judged(
+		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
+	);
+	const other = join(shop.folder, "other.yaml");
+	shop.write(FILE, other);
+	await shop.start({}, other);
+	const stopped = await shop.tryIt(shop.worktree("b", "it comes Monday"));
+	Halts.note(shop.records, "try", stopped);
+	const handed = await judgeVerbOf({ answerMs: 500, startMs: 100 })(
+		shop.context,
+	);
+	for (const file of (handed.data as { files?: string[] }).files ?? [])
+		answerJudgeFile(file);
+	Compare.readJudgesNow(shop.records);
+	const page = (await experimentsOverviewResponse(shop.records).json()) as {
+		experiments: { n: number; stage: { words: string; halt?: unknown } }[];
+	};
+	const shown = page.experiments.find((each) => each.n === 2);
+	expect(shown?.stage.halt).toBeUndefined();
+	parity(
+		Overview.briefLines(shop.records),
+		"the running experiment's stage, in its own numbering",
+		shown?.stage.words,
+	);
+}, 60_000);
+
+/** The page's own rule for a graph's mark and its words. */
+const pageMarkRule = () =>
+	import(
+		join(import.meta.dir, "../../../page/src/shell/graph-mark-words.ts")
+	) as Promise<{
+		graphMarkOf: (
+			graph: { graph_id: string; lastRunFailed?: true },
+			marks: Record<string, string>,
+		) => string | undefined;
+		graphMarkWordsOf: (
+			mark: string,
+			graph: { name: string },
+			notServed: Set<string>,
+		) => string;
+	}>;
+
+/** What a page opened now says of each graph's mark: its state and every Activity row, as it reads them. */
+async function pageMarksOf(records: Records): Promise<Record<string, string>> {
+	const { graphMarkOf, graphMarkWordsOf } = await pageMarkRule();
+	const { servers, notAttached } = stateOf({
+		records,
+		discovery: Discovery.open(records, {
+			authHeader: undefined,
+			clock: () => new Date(),
+		}),
+		instance: { port: 0, startedAt: "", version: "" },
+	});
+	const marks: Record<string, string> = {};
+	for (const { graphId, mark } of records.activity.since(0, 1_000)) {
+		if (!graphId || mark === undefined) continue;
+		if (mark === null) delete marks[graphId];
+		else marks[graphId] = mark;
+	}
+	const said: Record<string, string> = {};
+	for (const graph of [
+		...servers.flatMap(({ graphs }) => graphs),
+		...(notAttached ?? []),
+	]) {
+		const mark = graphMarkOf(graph, marks);
+		if (mark) said[graph.graph_id] = graphMarkWordsOf(mark, graph, new Set());
+	}
+	return said;
+}
+
+/** A run the app's hook recorded, `minute` minutes in. */
+const captured = (
+	records: Records,
+	graphId: string,
+	minute: number,
+	status: RunStatus,
+) => {
+	const at = (seconds: number) =>
+		new Date(Date.UTC(2026, 11, 23, 10, minute, seconds)).toISOString();
+	const run = { graphId, name: `r${minute}` };
+	records.runs.create({
+		...run,
+		threadId: `t-${graphId}`,
+		runId: `${graphId}-${minute}`,
+		startedBy: "app",
+		byBench: false,
+		worktree: "",
+		commit: "",
+		status,
+		startedAt: at(0),
+	});
+	if (status !== "running") records.runs.update(run, { endedAt: at(30) });
+};
+
+test("F17: a graph marked down by a server that stopped for good, an older build's mark, then run by the app: no mark once its runs succeed, nothing typed; the server says its silence", async () => {
+	const context = contextAt(folderWith());
+	const { records } = context;
+	const url = "http://localhost:59999";
+	records.servers.upsert({ url, language: "js", state: "cant-reach" });
+	const older = new Database(
+		join(records.project.recordsFolder, "records.sqlite"),
+	);
+	for (const graphId of ["ran", "failed_once", "never_ran"]) {
+		records.graphs.upsert({
+			graphId,
+			url,
+			language: "js",
+			state: "cant-reach",
+		});
+		older.run(
+			"INSERT INTO activity (at, kind, act, graph_id, mark, text) VALUES ('2026-12-20T10:00:00.000Z', 'event', 0, ?, 'down', ?)",
+			[graphId, `can't reach ${url}`],
+		);
+	}
+	older.close();
+	captured(records, "ran", 1, "success");
+	captured(records, "ran", 2, "success");
+	captured(records, "failed_once", 1, "error");
+	expect(await pageMarksOf(records)).toEqual({
+		failed_once: "last run failed",
+	});
+	captured(records, "failed_once", 2, "success");
+	expect(await pageMarksOf(records)).toEqual({});
+	const { lines, status } = await both(context);
+	parity(lines, "its server's silence", status.servers[url]?.state);
+	expect(status.servers[url]?.state).toContain("can't reach");
+}, 30_000);
+
+test("F17: the mark is the last finished run's: a run cut, lost, waiting or going on is no failure and clears none; a timeout is one; the last to end decides, not the last to start", async () => {
+	const { records } = contextAt(folderWith());
+	for (const [graphId, statuses] of Object.entries({
+		cut_last: ["success", "cut"],
+		running_last: ["success", "running"],
+		lost_last: ["success", "unknown"],
+		waiting_last: ["success", "interrupted"],
+		failed_then_cut: ["error", "cut"],
+		failed_then_running: ["error", "running"],
+		timed_out: ["success", "timeout"],
+		healed: ["error", "timeout", "success"],
+	} as Record<string, RunStatus[]>))
+		for (const [minute, status] of statuses.entries())
+			captured(records, graphId, minute, status);
+	captured(records, "failed_late", 1, "error");
+	captured(records, "failed_late", 2, "success");
+	records.runs.update(
+		{ graphId: "failed_late", name: "r1" },
+		{ endedAt: "2026-12-23T10:05:00.000Z" },
+	);
+	expect(await pageMarksOf(records)).toEqual({
+		failed_then_cut: "last run failed",
+		failed_then_running: "last run failed",
+		timed_out: "last run failed",
+		failed_late: "last run failed",
+	});
+});
+
+test("SH3-13 parity: a hooked server with no capture file yet, its capture line one in bare gbench, doctor and the page's header (/api/state)", async () => {
+	const saved = process.env.GBENCH_HOME;
+	process.env.GBENCH_HOME = mkdtempSync(join(tmpdir(), "gbench-parity-home-"));
+	try {
+		const context = contextAt(
+			folderWith('{"node_version":"22","graphs":{"agent":"./g.ts:graph"}}'),
+		);
+		const server = serveAgent("agent");
+		stops.push(server.stop);
+		// this process serves it, on a build's hook: its load mark, and no graph call in its process yet
+		const loaded = join(
+			process.env.GBENCH_HOME as string,
+			"capture",
+			"0.0.2-0123456789ab",
+			"loaded",
+		);
+		mkdirSync(loaded, { recursive: true });
+		writeFileSync(join(loaded, String(process.pid)), "");
+		const { lines, status } = await both(context, [server.url]);
+		const { serverCaptureWordsOf } = (await import(
+			join(
+				import.meta.dir,
+				"..",
+				"..",
+				"..",
+				"page",
+				"src",
+				"shell",
+				"server-capture-words.ts",
+			)
+		)) as {
+			serverCaptureWordsOf: (server: {
+				capture?: string;
+			}) => string | undefined;
+		};
+		// the page's header reads /api/state's server fields: a hooked server with no capture file yet, as the brief reads it
+		const served = stateOf({
+			records: context.records,
+			discovery: Discovery.open(context.records, context),
+			instance: { port: 0, startedAt: "", version: "" },
+		}).servers.find((each) => each.url === server.url);
+		expect(served?.capture).toBe("loaded");
+		const page = serverCaptureWordsOf(served ?? {});
+		const cli = status.servers[server.url]?.capture;
+		expect(cli).toStartWith(page as string);
+		parity(lines, "a hooked server's capture line", cli);
+		const home = dirname(
+			dirname(dirname(context.records.project.recordsFolder)),
+		);
+		const told = doctorText(await doctor(context.folder, { home }));
+		expect(told).toContain(page as string);
+		for (const said of [cli, told, page])
+			expect(said).not.toContain("no graph call yet");
+	} finally {
+		if (saved === undefined) delete process.env.GBENCH_HOME;
+		else process.env.GBENCH_HOME = saved;
+	}
+}, 60_000);
+
+test("V3-1 parity: a graph up whose last run failed, its mark said 'last run failed' on the page, its server up as the CLI's show says", async () => {
+	const server = serveAgent("agent");
+	stops.push(server.stop);
+	const context = contextAt(
+		folderWith('{"node_version":"22","graphs":{"agent":"./g.ts:graph"}}'),
+	);
+	const { records } = context;
+	// attached by bare gbench, as the walk did
+	await both(context, [server.url]);
+	// its last run ended in error: its runs say it (F17)
+	records.runs.create({
+		graphId: "agent",
+		name: "r1",
+		threadId: "t1",
+		runId: "r1",
+		startedBy: "graph-bench",
+		byBench: true,
+		worktree: "",
+		commit: "",
+		status: "error",
+		startedAt: new Date().toISOString(),
+	});
+	records.activity.add({
+		kind: "event",
+		act: false,
+		graphId: "agent",
+		text: "run agent/r1 failed: RuntimeError",
+		mark: null,
+	});
+	const { lines, status } = await both(context);
+	expect(await pageMarksOf(records)).toEqual({ agent: "last run failed" });
+	parity(lines, "its server up", status.servers[server.url]?.state);
+	const shown = (
+		await verbRoutes.show(context, {
+			verb: "show",
+			args: ["agent"],
+			flags: {},
+			folder: context.folder,
+		})
+	).text;
+	expect(shown.split("\n")[0]).toMatch(/\bup$/);
+}, 30_000);
+
+test("D1-2 parity: a try stopped on judge files no agent took stands on the version it tried, never the original; show's state word is the page's, stopped", async () => {
+	const { shopWith } = await import("../experiment/shop.fixture");
+	const { showExperiment } = await import("../experiment/show-verb");
+	const { Overview } = await import("../experiment/overview");
+	const { Halts } = await import("../experiment/halts");
+	const shop = shopWith({ conversations: 24 });
+	await shop.start();
+	// no judging agent: the try stops after the shop's wait, its files left to judge
+	const stopped = await shop.tryIt(shop.worktree("a", "it comes Monday"));
+	Halts.note(shop.records, "try", stopped);
+	const [experiment] = Overview.of(shop.records).experiments;
+	const halted = experiment?.versions.filter((each) => each.stage?.halt);
+	expect(halted?.map(({ name }) => name)).toEqual(["v1"]);
+	expect(experiment?.stage?.halt).toBeDefined();
+	const shown = showExperiment(shop.context, {
+		verb: "show",
+		args: [],
+		flags: {},
+		folder: shop.folder,
+	}).text;
+	// one state word: the page's stage says stopped, show's head the same
+	expect(shown.split("\n")[0]).toMatch(/^exp:1 stopped: /);
+	// the brief says it in the same word, with the cause the page's stage holds
+	const brief = Overview.briefLines(shop.records).join("\n");
+	expect(brief).toContain("experiment exp:1 stopped: ");
+	expect(brief).toContain(`${experiment?.stage?.halt?.cause}`);
+	// V5-m12: stopped said once, by the state word
+	expect(
+		brief
+			.split("\n")
+			.find((line) => line.startsWith("experiment exp:1"))
+			?.match(/\bstopped\b/g)?.length,
+	).toBe(1);
+}, 60_000);
+
+test("V5-2 parity: a version address its experiment doesn't hold, said alike by show and the page's version place (/api/experiments)", async () => {
+	const { shopWith, FILE } = await import("../experiment/shop.fixture");
+	const { showAnyVerb } = await import("./verb-forms");
+	const { experimentsOverviewResponse } = await import("./experiments-route");
+	const { versionMissOf } = await import("@graph-bench/contracts");
+	const shop = shopWith({ conversations: 24 });
+	await shop.start();
+	await shop.judged(
+		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
+	);
+	const other = join(shop.folder, "other.yaml");
+	shop.write(FILE, other);
+	await shop.start({}, other);
+	const page = (await experimentsOverviewResponse(shop.records).json()) as {
+		experiments: Parameters<typeof versionMissOf>[0][];
+	};
+	for (const [n, typed] of [
+		[2, "v1"],
+		[1, "v7"],
+	] as const) {
+		const shown = page.experiments.find((each) => each.n === n);
+		if (!shown) throw new Error(`no exp:${n} on the page`);
+		const said = await showAnyVerb(shop.context, {
+			verb: "show",
+			args: [`exp:${n}/${typed}`],
+			flags: {},
+			folder: shop.folder,
+		});
+		parity(
+			[said.text.split("\n")[0] ?? ""],
+			`exp:${n}/${typed} not held`,
+			versionMissOf(shown, typed),
+		);
+	}
+}, 60_000);
+
+test("SH3-10 parity: a comparison before judging, each question's result on the page in the words show says it under", async () => {
+	const { shopWith } = await import("../experiment/shop.fixture");
+	const { showExperiment } = await import("../experiment/show-verb");
+	const { Compare } = await import("../compare");
+	const shop = shopWith({ conversations: 24 });
+	await shop.start();
+	const line = shop.tryIt(shop.worktree("a", "Monday it comes, thank you"));
+	let state: ReturnType<typeof Compare.stateOf>;
+	for (let i = 0; i < 300 && !state; i++) {
+		await Bun.sleep(20);
+		const running = shop.records.experiments.running();
+		if (!running) continue;
+		const comparison = shop.records.comparisons.of(running.n).at(-1);
+		if (
+			comparison?.setup.b === "v1" &&
+			Compare.filesToJudge(shop.records, running.n).length
+		)
+			state = Compare.stateOf(shop.records, comparison.n);
+	}
+	if (!state) throw new Error("no comparison waiting for its judges");
+	const shown = showExperiment(shop.context, {
+		verb: "show",
+		args: ["v1"],
+		flags: {},
+		folder: shop.folder,
+	}).text.split("\n");
+	const { NOT_JUDGED } = await import("@graph-bench/contracts");
+	const { resultOf } = (await import(
+		pageExperimentAt("verdict-figures.ts")
+	)) as { resultOf: (verdict: object) => { word: string } };
+	/** What a line says of a question, after its name and who answers it. */
+	const saysOf = (line: string, reading: string) =>
+		["judge", "check"]
+			.map((by) => line.split(` ${reading} (${by}): `)[1])
+			.find(Boolean);
+	/** The label show says a question under (`not judged`, `same`), and its text after the name. */
+	const cliOf = (reading: string) => {
+		const at = shown.findIndex(
+			(each) =>
+				saysOf(each, reading) !== undefined ||
+				(each.startsWith("  not judged ") &&
+					each.trim().split(/ {2,}/)[1]?.split(", ").includes(reading)),
+		);
+		const label = shown
+			.slice(0, at + 1)
+			.map((each) => /^ {2}(\S.*?) {2,}/.exec(each)?.[1])
+			.findLast(Boolean);
+		return { label, text: saysOf(shown[at] ?? "", reading) };
+	};
+	const unjudged = state.verdicts.filter(
+		(each) => each.standing === "not judged yet",
+	);
+	expect(unjudged.length).toBeGreaterThan(0);
+	for (const verdict of state.verdicts) {
+		const cli = cliOf(verdict.reading);
+		const page =
+			verdict.standing === "not judged yet"
+				? NOT_JUDGED
+				: resultOf(verdict).word;
+		// V6-1: one not judged yet is named under show's `not judged`, the page's words the same
+		expect({ reading: verdict.reading, page }).toEqual({
+			reading: verdict.reading,
+			page: cli.label as string,
+		});
+	}
+	await shop.judged(line);
+}, 60_000);
+
+test("V3-3 parity: a server that flapped, a check answered after another marked it down: bare gbench, the records doctor and the page read, and the graph's mark agree it is up", async () => {
+	const agent = serveAgent("agent");
+	stops.push(agent.stop);
+	// the agent server behind a door that answers /ok as the flap did: once late, three times failing, then at once
+	let oks: number | undefined;
+	const door = Bun.serve({
+		hostname: "127.0.0.1",
+		port: 0,
+		async fetch(request) {
+			const { pathname, search } = new URL(request.url);
+			if (pathname === "/ok" && oks !== undefined) {
+				oks += 1;
+				if (oks === 1) await Bun.sleep(600);
+				else if (oks <= 4) return new Response("down", { status: 500 });
+			}
+			return fetch(`${agent.url}${pathname}${search}`, {
+				method: request.method,
+				headers: request.headers,
+				body: request.method === "GET" ? undefined : await request.text(),
+			});
+		},
+	});
+	stops.push(() => door.stop(true));
+	const url = `http://127.0.0.1:${door.port}`;
+	const context = contextAt(
+		folderWith('{"node_version":"22","graphs":{"agent":"./g.ts:graph"}}'),
+	);
+	const { records } = context;
+	await both(context, [url]);
+	const discovery = Discovery.open(records, context);
+	oks = 0;
+	// the watch's check, sent first and answered last; briefs' sent after it find the server failing, then down
+	const watched = discovery.check(url);
+	await Bun.sleep(50);
+	for (const _ of [1, 2, 3])
+		await discovery.check(url, Number.MAX_SAFE_INTEGER);
+	expect(records.servers.list().find((row) => row.url === url)?.state).toBe(
+		"unhealthy",
+	);
+	await watched;
+	const { lines, status } = await both(context);
+	parity(lines, "its server up", status.servers[url]?.state);
+	// what doctor reads as "the running bench says", and the page's server, from the same records
+	expect(records.servers.list().find((row) => row.url === url)?.state).toBe(
+		"up",
+	);
+	const served = stateOf({
+		records,
+		discovery,
+		instance: { port: 0, startedAt: "", version: "" },
+	}).servers.find((each) => each.url === url);
+	expect(served?.up).toBe(true);
+	expect(await pageMarksOf(records)).toEqual({ agent: "new" });
+}, 30_000);
+
+test("V9-2 parity: a server that answers 403 to everything: bare gbench, doctor and the page read it answers, but is not an Agent Server, and doctor's next fits a server that answers", async () => {
+	const agent = serveAgent("agent");
+	stops.push(agent.stop);
+	// the agent server behind a door that, once told to, refuses every request
+	let refusing = false;
+	const door = Bun.serve({
+		hostname: "127.0.0.1",
+		port: 0,
+		async fetch(request) {
+			if (refusing) return new Response("forbidden", { status: 403 });
+			const { pathname, search } = new URL(request.url);
+			return fetch(`${agent.url}${pathname}${search}`, {
+				method: request.method,
+				headers: request.headers,
+				body: request.method === "GET" ? undefined : await request.text(),
+			});
+		},
+	});
+	stops.push(() => door.stop(true));
+	const url = `http://127.0.0.1:${door.port}`;
+	const context = contextAt(
+		folderWith('{"node_version":"22","graphs":{"agent":"./g.ts:graph"}}'),
+	);
+	const { records } = context;
+	await both(context, [url]);
+	const discovery = Discovery.open(records, context);
+	refusing = true;
+	for (const _ of [1, 2, 3])
+		await discovery.check(url, Number.MAX_SAFE_INTEGER);
+	expect(records.servers.list().find((row) => row.url === url)?.state).toBe(
+		"not-agent-server",
+	);
+	const { lines, status } = await both(context);
+	const cli = status.servers[url]?.state;
+	expect(cli).toContain("answers, but is not an Agent Server");
+	expect(lines.join("\n")).not.toContain("can't reach");
+	parity(lines, "its server answers, not as an Agent Server", cli);
+	const home = dirname(dirname(dirname(records.project.recordsFolder)));
+	const report = await doctor(context.folder, { url, home });
+	const text = doctorText(report);
+	expect(text).toContain("answers, but is not an Agent Server");
+	expect(report.next).toEqual([notAgentServerNext(url), "gbench"]);
+	const { stateWords } = (await import(
+		join(
+			import.meta.dir,
+			"..",
+			"..",
+			"..",
+			"page",
+			"src",
+			"shell",
+			"serving-state-words.tsx",
+		)
+	)) as { stateWords: (state: string, url: string) => unknown };
+	expect(stateWords("not-agent-server", url)).toBe(cli);
+}, 30_000);
+
+test("V3-13 parity, F17: a graph with runs whose server stopped answering: the silence is said of the server, never a mark on the graph", async () => {
+	const agent = serveAgent("agent");
+	stops.push(agent.stop);
+	// the agent server behind a door whose /ok fails once told to, as a server busy restarting
+	let failing = false;
+	const door = Bun.serve({
+		hostname: "127.0.0.1",
+		port: 0,
+		async fetch(request) {
+			const { pathname, search } = new URL(request.url);
+			if (pathname === "/ok" && failing)
+				return new Response("down", { status: 500 });
+			return fetch(`${agent.url}${pathname}${search}`, {
+				method: request.method,
+				headers: request.headers,
+				body: request.method === "GET" ? undefined : await request.text(),
+			});
+		},
+	});
+	stops.push(() => door.stop(true));
+	const url = `http://127.0.0.1:${door.port}`;
+	const context = contextAt(
+		folderWith('{"node_version":"22","graphs":{"agent":"./g.ts:graph"}}'),
+	);
+	const { records } = context;
+	await both(context, [url]);
+	records.runs.create({
+		graphId: "agent",
+		name: "r1",
+		threadId: "t1",
+		runId: "r1",
+		startedBy: "graph-bench",
+		byBench: true,
+		worktree: "",
+		commit: "",
+		status: "success",
+		startedAt: new Date().toISOString(),
+	});
+	const discovery = Discovery.open(records, context);
+	failing = true;
+	for (const _ of [1, 2, 3])
+		await discovery.check(url, Number.MAX_SAFE_INTEGER);
+	const { lines, status } = await both(context);
+	const cli = status.servers[url]?.state;
+	expect(cli).not.toMatch(/\bup$/);
+	parity(lines, "its server not up", cli);
+	// the silence is its server's: the graph keeps the mark its attach gave it
+	expect(await pageMarksOf(records)).toEqual({ agent: "new" });
+}, 30_000);
+
+test("V4-1 parity: a Python graph's store gap said alike by show --store, the page's store read, record's pool line and doctor", async () => {
+	const context = contextAt(
+		folderWith(
+			'{"python_version":"3.11","graphs":{"agent_py":"./agent.py:graph"}}',
+		),
+	);
+	const { records } = context;
+	records.runs.create({
+		graphId: "agent_py",
+		name: "r1",
+		runId: "py-run-1",
+		threadId: "t",
+		startedBy: "graph-bench",
+		byBench: true,
+		worktree: "",
+		commit: "",
+	});
+	const gap = pythonStoreGapOf(["agent_py"]);
+	const shown = await verbRoutes.show(context, {
+		verb: "show",
+		args: ["agent_py/r1"],
+		flags: { store: true },
+		folder: context.folder,
+	});
+	expect(shown.text).toContain(gap);
+	// the page's Store tool says the view's `uncaptured`, never "No store call in this run."
+	const view = (await storeResponse(records, {
+		graphId: "agent_py",
+		run: "r1",
+	}).json()) as StoreView;
+	expect(view.uncaptured).toBe(gap);
+	const pooled = Recording.poolGraphsOf(records).find(
+		(row) => row.graph === "agent_py",
+	);
+	expect(pooled?.unkept?.why).toBe(gap);
+	const home = dirname(dirname(dirname(records.project.recordsFolder)));
+	expect(doctorText(await doctor(context.folder, { home }))).toContain(gap);
+}, 30_000);
+
+test("V3-2c parity: a server set for capture on this build's hook whose process never loaded it, said alike in bare gbench, doctor and the page's header (/api/state), never 'capture on'", async () => {
+	const saved = process.env.GBENCH_HOME;
+	process.env.GBENCH_HOME = mkdtempSync(join(tmpdir(), "gbench-parity-home-"));
+	try {
+		const folder = folderWith(
+			'{"node_version":"22","graphs":{"agent":"./g.ts:graph"}}',
+		);
+		const context = contextAt(folder);
+		// the env file names a marking build's hook; this process serves the server and left no load mark
+		const hookFile = join(
+			process.env.GBENCH_HOME as string,
+			"capture",
+			"0.0.2-0123456789ab",
+			"node",
+			"capture.mjs",
+		).replaceAll("\\", "/");
+		writeFileSync(
+			join(folder, ".env"),
+			`NODE_OPTIONS=--import "file:///${hookFile}"\nGBENCH_CAPTURE_DIR=${context.records.project.captureFolder}\n`,
+		);
+		const server = serveAgent("agent");
+		stops.push(server.stop);
+		const { lines, status } = await both(context, [server.url]);
+		const { serverCaptureWordsOf } = (await import(
+			join(
+				import.meta.dir,
+				"..",
+				"..",
+				"..",
+				"page",
+				"src",
+				"shell",
+				"server-capture-words.ts",
+			)
+		)) as {
+			serverCaptureWordsOf: (server: {
+				capture?: string;
+			}) => string | undefined;
+		};
+		const served = stateOf({
+			records: context.records,
+			discovery: Discovery.open(context.records, context),
+			instance: { port: 0, startedAt: "", version: "" },
+		}).servers.find((each) => each.url === server.url);
+		expect(served?.capture).toBe("not-loaded");
+		const page = serverCaptureWordsOf(served ?? {});
+		const cli = status.servers[server.url]?.capture;
+		expect(cli).toStartWith(page as string);
+		parity(lines, "a server that never loaded the hook", cli);
+		const home = dirname(
+			dirname(dirname(context.records.project.recordsFolder)),
+		);
+		const told = doctorText(await doctor(context.folder, { home }));
+		expect(told).toContain(page as string);
+		expect(page).toBe(
+			"capture set, but this server never loaded the hook: restart it with the hook's variables set",
+		);
+		for (const said of [cli, told, page])
+			expect(said).not.toContain("capture on · no graph call");
+	} finally {
+		if (saved === undefined) delete process.env.GBENCH_HOME;
+		else process.env.GBENCH_HOME = saved;
+	}
+}, 60_000);
+
+test("final-walk parity: the budget's spend, kept after purges or counted from $0 since purge --all, said alike by bare gbench and the page (/api/state)", async () => {
+	const context = contextAt(folderWith());
+	setCap(context.records, 5, "five dollars", "2026-12-22T20:00:00.000Z");
+	const pageState = () =>
+		stateOf({
+			records: context.records,
+			discovery: Discovery.open(context.records, context),
+			instance: { port: 0, startedAt: "", version: "" },
+		});
+	const said = async () => {
+		const { lines } = await both(context);
+		const { spending } = pageState();
+		const words = spendKeptWordsOf(spending as ProjectSpending);
+		parity(lines, "the budget's spend", words);
+		return words;
+	};
+	expect(await said()).toBe("kept after purges");
+	await purgeVerb(context, {
+		verb: "purge",
+		args: [],
+		flags: { all: true, ok: "delete it all" },
+		folder: context.folder,
+	});
+	expect(pageState().spending?.countedFrom).toEqual(expect.any(String));
+	expect(await said()).toBe("counted from $0 since purge --all");
+});
+
+test("V5-4 parity: a result on five cases, said by show and on the page (/api/experiments) from the same numbers: how its replays went, its score and interval", async () => {
+	const { shopWith } = await import("../experiment/shop.fixture");
+	const { showExperiment } = await import("../experiment/show-verb");
+	const { experimentsOverviewResponse } = await import("./experiments-route");
+	const shop = shopWith({ conversations: 5 });
+	await shop.start();
+	await shop.judged(
+		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
+	);
+	const shown = showExperiment(shop.context, {
+		verb: "show",
+		args: ["v1"],
+		flags: {},
+		folder: shop.folder,
+	}).text.split("\n");
+	const page = (await experimentsOverviewResponse(shop.records).json()) as {
+		experiments: {
+			comparisons: { b: string; set?: string; verdicts: OverviewVerdict[] }[];
+		}[];
+	};
+	const verdicts =
+		page.experiments[0]?.comparisons.findLast(
+			(each) => each.b === "v1" && !each.set,
+		)?.verdicts ?? [];
+	const { questionWordOf, scoreRangeWordsOf } = await import(
+		"@graph-bench/contracts"
+	);
+	expect(verdicts.length).toBeGreaterThan(0);
+	for (const verdict of verdicts) {
+		const { better = 0, same = 0, worse = 0 } = verdict.went ?? {};
+		expect(better + same + worse).toBe(15);
+		const said = shown.find((each) => each.includes(` ${verdict.reading} (`));
+		expect(said).toContain(
+			`worse ${worse} · same ${same} · better ${better} · 15 replays · ${scoreRangeWordsOf(verdict)}`,
+		);
+		expect(verdict.standing).not.toBe("not judged yet");
+		expect(questionWordOf(verdict)).toBeString();
+	}
+}, 60_000);
+
+test("C3-2-13 parity: a version that gave the original's outputs: show and the page's verdict (/api/experiments) carry the same count, said in the one sentence", async () => {
+	const { shopWith, MODEL } = await import("../experiment/shop.fixture");
+	const { showExperiment } = await import("../experiment/show-verb");
+	const { experimentsOverviewResponse } = await import("./experiments-route");
+	const shop = shopWith();
+	await shop.start();
+	// reply.txt changed, the words said not: the version's outputs are the original's
+	await shop.judged(
+		shop.tryIt(shop.worktree("a", `thank you, it comes Monday by ${MODEL}`)),
+	);
+	const shown = showExperiment(shop.context, {
+		verb: "show",
+		args: ["v1"],
+		flags: {},
+		folder: shop.folder,
+	}).text;
+	const page = (await experimentsOverviewResponse(shop.records).json()) as {
+		experiments: {
+			comparisons: { b: string; set?: string; verdicts: OverviewVerdict[] }[];
+		}[];
+	};
+	const verdicts =
+		page.experiments[0]?.comparisons.findLast(
+			(each) => each.b === "v1" && !each.set,
+		)?.verdicts ?? [];
+	const same = verdicts.filter((each) => each.identicalCases);
+	expect(same.map((each) => each.reading)).toEqual(["says when", "kind"]);
+	for (const verdict of same)
+		expect(verdict.identicalCases).toEqual({ count: 6, of: 6 });
+	expect(shown).toContain(
+		`\n  ${identicalOutputsWordsOf({ count: 6, of: 6 }, "the original")}\n`,
+	);
+}, 60_000);
+
+test("V5-9 parity: a try that gave up on its judge files, no judging agent: the experiment page says them waiting as bare gbench does", async () => {
+	const { shopWith } = await import("../experiment/shop.fixture");
+	const { Overview } = await import("../experiment/overview");
+	const { experimentsOverviewResponse } = await import("./experiments-route");
+	const shop = shopWith({ conversations: 24 });
+	await shop.start();
+	// no judging agent: the try stops after the shop's wait, its files left to judge
+	await shop.tryIt(shop.worktree("a", "Monday it comes, thank you"));
+	const page = (await experimentsOverviewResponse(shop.records).json()) as {
+		experiments: (ExperimentLine & { versions: unknown[] })[];
+	};
+	const [line] = page.experiments;
+	if (!line) throw new Error("no experiment");
+	// nothing under way and no halt: the waiting files alone keep the stage in the row
+	expect({ doing: line.doing, halt: line.stage?.halt }).toEqual({
+		doing: undefined,
+		halt: undefined,
+	});
+	expect(line.stage?.waiting).toMatch(
+		/^\d+ judge files? waiting( \(4 of original, 4 of v1\))?: gbench judge$/,
+	);
+	const brief = Overview.briefLines(shop.records);
+	expect(brief.join("\n")).toContain(
+		`stopped: ${line.stage?.words.replace(", stopped", "")} · `,
+	);
+	parity(brief, "its judge files waiting", line.stage?.waiting);
+}, 60_000);
+
+test("V4-5 parity: the seed's counts, an item taken under a subtree among them, said alike by show --store and the page's Store facts, its list adding up to its count", async () => {
+	const view = storeViewOf(
+		{
+			namespaces: [["profile", "u1"], ["documents"]],
+			items: [
+				{ namespace: ["profile", "u1"], key: "note", value: 1 },
+				{ namespace: ["profile", "thread", "conv-2"], key: "offer", value: 2 },
+			],
+		},
+		[],
+	);
+	const { seedWordsOf } = (await import(pageStoreAt)) as PageStore;
+	const lines = storeViewLines(view);
+	expect(lines[0]).toBe(`seed: ${seedWordsOf(view)}`);
+	expect(seedWordsOf(view)).toBe("3 namespaces, 2 items");
+	const listed = lines.slice(1, 1 + view.seedNamespaces.length);
+	expect(listed).toContain('  ["profile","thread","conv-2"] 1 item');
+	expect(view.seedNamespaces.reduce((sum, { size }) => sum + size, 0)).toBe(
+		view.seed.length,
+	);
+});
+
+test("V3-10 parity: a run's and a call's cost said alike by show --cost and the page's columns (Calls, Cost, Cache): `< $0.0001` under a hundredth of a cent, two figures above", () => {
+	for (const amount of [0.000005, 0.000014, 0.00003, 0.0001, 0.00015]) {
+		const page = columnDollarsText(amount, columnDecimalsOf([amount]));
+		expect(page).toBe(costText(amount));
+		expect(page).toBe(
+			callCostText({ cost: amount } as Parameters<typeof callCostText>[0]),
+		);
+	}
+	expect(
+		columnDollarsText(0.000014, columnDecimalsOf([0.000014, 0.00003])),
+	).toBe(costText(0.000014));
+});
+
+test("T144, V5-m6, T150 parity: judging's count, rate and time left, from the records' times, said alike by the brief (try's progress the same stage words), show exp:N and the page's stage (/api/experiments), read at other moments", async () => {
+	const { setSystemTime } = await import("bun:test");
+	const { shopWith, answerJudgeFile } = await import(
+		"../experiment/shop.fixture"
+	);
+	const { Overview } = await import("../experiment/overview");
+	const { judgeVerbOf } = await import("../experiment/judge-verb");
+	const { Compare } = await import("../compare");
+	const { experimentsOverviewResponse } = await import("./experiments-route");
+	const shop = shopWith({ conversations: 24 });
+	await shop.start();
+	const line = shop.tryIt(shop.worktree("a", "Monday it comes, thank you"));
+	let files: string[] = [];
+	for (let i = 0; i < 300 && !files.length; i++) {
+		await Bun.sleep(20);
+		const running = shop.records.experiments.running();
+		files = running ? Compare.filesToJudge(shop.records, running.n) : [];
+	}
+	await judgeVerbOf({ answerMs: 500, startMs: 100 })(shop.context);
+	// read from the judge files drawn, on the fixture's clock its records keep
+	const t0 = Date.parse(
+		Overview.stageNow(shop.records)?.times?.at(-1)?.startedAt as string,
+	);
+	const said: string[] = [];
+	try {
+		// a judge file answered every 40 s, the stage read at each: the rate comes once a minute of answers tells it
+		for (const [at, file] of files.slice(0, -1).entries()) {
+			setSystemTime(new Date(t0 + (at + 1) * 40_000));
+			answerJudgeFile(file);
+			Compare.readJudgesNow(shop.records);
+			said.push(Overview.stageNow(shop.records)?.words ?? "");
+		}
+		const page = (await experimentsOverviewResponse(shop.records).json()) as {
+			experiments: {
+				stage: {
+					words: string;
+					waiting?: string;
+					times?: { left?: { words: string; how: string } }[];
+				};
+			}[];
+		};
+		const stage = page.experiments.at(-1)?.stage;
+		const words = stage?.words;
+		expect(said[0]).toMatch(/^judging v1 · \d+ of \d+ replays judged, /);
+		expect(words).toMatch(
+			/^judging v1 · \d+ of \d+ replays judged, (about \d+ min|under a minute) left$/,
+		);
+		// T150: the page's tooltip words, the stage's own time left and how it was told
+		const left = stage?.times?.at(-1)?.left;
+		expect(words).toEndWith(`, ${left?.words}`);
+		expect(left?.how).toMatch(
+			/^\d+ replays? to judge, at [\d.]+ answers a minute \(/,
+		);
+		// V5-m6: the CLI read half a minute after the page, at the same count, says the same
+		setSystemTime(new Date(Date.now() + 30_000));
+		const brief = Overview.briefLines(shop.records).find((line) =>
+			line.startsWith("experiment exp:"),
+		);
+		const escaped = (text = "") =>
+			text.replace(/[.*+?^${}()|[\]\\/~]/g, "\\$&");
+		// the brief: the stage's words, its time so far (T149), its judge files waiting
+		expect(brief).toMatch(
+			new RegExp(
+				`^experiment exp:\\d+ running: ${escaped(words)} · (under a minute|\\d+ min|\\d+ h( \\d+ min)?) so far · ${escaped(stage?.waiting)}$`,
+			),
+		);
+		// show exp:N says the same time left, with how it was told
+		const { showExperiment } = await import("../experiment/show-verb");
+		const shown = showExperiment(shop.context, {
+			verb: "show",
+			args: [],
+			flags: {},
+			folder: shop.folder,
+		}).text;
+		expect(shown).toContain(` · ${left?.words}: ${left?.how}`);
+	} finally {
+		setSystemTime();
+	}
+	for (const file of files.slice(-1)) answerJudgeFile(file);
+	await line;
+}, 60_000);
+
+test("V3-4 parity: a hooked server's capture line names its hook's build alike in bare gbench, the page's status and doctor", async () => {
+	const saved = process.env.GBENCH_HOME;
+	process.env.GBENCH_HOME = mkdtempSync(join(tmpdir(), "gbench-parity-home-"));
+	try {
+		const context = contextAt(
+			folderWith('{"node_version":"22","graphs":{"agent":"./g.ts:graph"}}'),
+		);
+		// the server is this process's: it carries this build's hook load mark, as a hooked server's does
+		const loaded = join(
+			dirname(dirname(captureHookPaths().nodeHook)),
+			"loaded",
+		);
+		mkdirSync(loaded, { recursive: true });
+		writeFileSync(join(loaded, String(process.pid)), "");
+		const server = serveAgent("agent");
+		stops.push(server.stop);
+		const { lines, status } = await both(context, [server.url]);
+		const cli = status.servers[server.url]?.capture;
+		expect(cli).toEndWith(" · this build");
+		parity(lines, "a hooked server's capture", cli);
+		const home = dirname(
+			dirname(dirname(context.records.project.recordsFolder)),
+		);
+		const told = doctorText(await doctor(context.folder, { home }));
+		expect(told.split("\n").map((line) => line.trim())).toContain(
+			cli as string,
+		);
+	} finally {
+		if (saved === undefined) delete process.env.GBENCH_HOME;
+		else process.env.GBENCH_HOME = saved;
+	}
+}, 60_000);
+
+test("V3-6 parity: a Python project's store capture line says the store hook's gap alike in bare gbench's header, the page's status and doctor", async () => {
+	const context = contextAt(
+		folderWith(
+			'{"python_version":"3.11","graphs":{"agent_py":"./agent.py:graph"}}',
+		),
+	);
+	const gap = pythonStoreGapOf(["agent_py"]);
+	const { lines, status } = await both(context);
+	expect(lines[0]).toEndWith(` · ${gap}`);
+	expect(lines[0]).toEndWith(status.storeCapture);
+	const home = dirname(dirname(dirname(context.records.project.recordsFolder)));
+	const told = doctorText(await doctor(context.folder, { home }));
+	expect(told.split("\n")).toContain(status.storeCapture);
+}, 30_000);
+
+test("F-status: bare gbench exits 5 while an attached server can't be reached, as doctor does, and offers doctor, never a re-attach of it", async () => {
+	const server = serveAgent("agent");
+	const folder = folderWith(
+		'{"node_version":"22","graphs":{"agent":"./g.ts:graph"}}',
+	);
+	const first = contextAt(folder);
+	const home = dirname(dirname(dirname(first.records.project.recordsFolder)));
+	const brief = (context: InstanceContext, args: string[] = []) =>
+		verbRoutes.brief(context, {
+			verb: "brief",
+			args,
+			flags: {},
+			folder,
+		});
+	expect((await brief(first, [server.url])).exit).toBe(0);
+	server.stop();
+	first.records.close();
+	// a bench started since: no answer of it remembered, so it is said can't reach, not reloading
+	const records = Records.open(folder, { home, clock: () => new Date() });
+	stops.push(() => records.close());
+	const down = await brief({ ...first, records });
+	expect(down.exit).toBe(5);
+	expect(down.next).not.toContain(`gbench attach ${server.url}`);
+	expect(down.next).toContain(`gbench doctor --url ${server.url}`);
+	expect((await doctor(folder, { home })).anyServerDown).toBe(true);
+}, 30_000);
+
+test("CL-1 parity: a version mid-replay is named one way, the experiment's own: bare gbench, the page's experiment and its version's stage track, show exp:N, a held line's said words, the version's show", async () => {
+	const { shopWith, FILE } = await import("../experiment/shop.fixture");
+	const { Overview } = await import("../experiment/overview");
+	const { experimentsOverviewResponse } = await import("./experiments-route");
+	const { inOwnNumbers } = await import("../experiment");
+	const shop = shopWith({ conversations: 6 });
+	await shop.start();
+	await shop.judged(shop.tryIt(shop.worktree("a", "Monday it comes")));
+	await shop.judged(shop.tryIt(shop.worktree("b", "it comes on Monday")));
+	const other = join(shop.folder, "other.yaml");
+	shop.write(FILE, other);
+	await shop.start({}, other);
+	// the project keeps it as v3, exp:2 tried it first: v1 there (T16)
+	let brief: string[] = [];
+	let page: Response | undefined;
+	let experimentShow: Promise<string> | undefined;
+	// a held line (`try --wait`, `working`) says the stage's words through the verb's own numbering
+	const heldSaid: string[] = [];
+	const { answerOf } = await import("../lib/verb-answers");
+	const heldLine = inOwnNumbers(async (context) => {
+		context.say?.(Overview.stageNow(shop.records)?.words ?? "");
+		return answerOf(context, "try", "", [], 0);
+	});
+	const showOf = (args: string[]) =>
+		verbRoutes
+			.show(shop.context as InstanceContext, {
+				verb: "show",
+				args,
+				flags: {},
+				folder: shop.folder,
+			})
+			.then((answer) => answer.text);
+	shop.ways.onReplay = () => {
+		if (page) return;
+		const words = Overview.stageNow(shop.records)?.words ?? "";
+		if (
+			!words.startsWith("replaying v") ||
+			words.startsWith("replaying v1 · 0 ")
+		)
+			return;
+		brief = Overview.briefLines(shop.records);
+		page = experimentsOverviewResponse(shop.records);
+		experimentShow = showOf(["exp:2"]);
+		void heldLine(
+			{ ...shop.context, say: (line: string) => heldSaid.push(line) },
+			{ verb: "try", args: [], flags: {}, folder: shop.folder },
+		);
+	};
+	await shop.judged(shop.tryIt(shop.worktree("c", "it comes Monday, thanks")));
+	const pageRead = (await (page as Response).json()) as {
+		experiments: {
+			n: number;
+			stage?: { words: string };
+			versions: {
+				name: string;
+				progress?: unknown;
+				stage?: { words: string };
+			}[];
+		}[];
+	};
+	const experiment = pageRead.experiments.find((each) => each.n === 2);
+	const words = experiment?.stage?.words;
+	expect(words).toStartWith("replaying v1 · ");
+	parity(
+		brief,
+		"the version being replayed, in its experiment's numbering",
+		words,
+	);
+	expect(brief.join("\n")).not.toContain("v3");
+	// the version's own stage track on the page, under its own name: the one in progress (W-16: the others keep where
+	// their records stand)
+	const track = experiment?.versions.find((each) => each.progress);
+	expect(track?.name).toBe("v1");
+	expect(track?.stage?.words).toStartWith("replaying v1 · ");
+	expect(heldSaid).toHaveLength(1);
+	expect(heldSaid[0]).toStartWith("replaying v1 · ");
+	expect(await experimentShow).toContain("now: replaying v1 · ");
+	// the name the status line said opens that version, said as the status line says it
+	const version = await showOf(["v1"]);
+	expect(version).toContain("v1");
+	expect(version).not.toMatch(/\bv3\b/);
+}, 60_000);
+
+test("W-3b parity: a stage of replays counts those in, never those in flight; once it has not moved for a minute, those in flight beside it, alike in bare gbench and the page", async () => {
+	const { setSystemTime } = await import("bun:test");
+	const { shopWith } = await import("../experiment/shop.fixture");
+	const { Overview } = await import("../experiment/overview");
+	const { experimentsOverviewResponse } = await import("./experiments-route");
+	const shop = shopWith({ conversations: 6 });
+	await shop.start();
+	// the original's replays are in with a first version's
+	await shop.judged(shop.tryIt(shop.worktree("z", "Monday it comes")));
+	// each replay of the version waits to be let through: those let through are in, the others in flight
+	const gates: (() => void)[] = [];
+	const made = shop.ways.sender;
+	shop.ways.sender = (records, reach) => {
+		const sender = made?.(records, reach) as NonNullable<typeof made> extends (
+			...args: never[]
+		) => infer S
+			? S
+			: never;
+		return {
+			...sender,
+			replay: async (...args: Parameters<typeof sender.replay>) => {
+				await new Promise<void>((pass) => gates.push(pass));
+				return sender.replay(...args);
+			},
+		};
+	};
+	const inFlightOf = async (count: number) => {
+		for (let i = 0; i < 300 && gates.length < count; i++) await Bun.sleep(10);
+		expect(gates.length).toBe(count);
+	};
+	const line = shop.judged(
+		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
+	);
+	try {
+		// the first alone, then four at once
+		await inFlightOf(1);
+		gates.shift()?.();
+		await inFlightOf(4);
+		gates.shift()?.();
+		gates.shift()?.();
+		await inFlightOf(4);
+		const stage = () => Overview.of(shop.records).experiments[0]?.stage;
+		// T150: the time left, from the records' times of the 3 in
+		const counted = stage()?.words ?? "";
+		expect(counted).toMatch(
+			/^replaying v2 · 3 of 18 replays, (about \d+ min|under a minute) left$/,
+		);
+		setSystemTime(new Date(Date.now() + 2 * 60_000));
+		// D4-2: none in for 2 min, its time left is stale and goes; those in flight for as long (no progress only at 3)
+		const words = `${counted.replace(/, (about \d+ min|under a minute) left$/, "")} · 4 in flight for 2 min`;
+		const page = (await experimentsOverviewResponse(shop.records).json()) as {
+			experiments: { stage: { words: string } }[];
+		};
+		expect(page.experiments[0]?.stage.words.startsWith(words)).toBe(true);
+		// the brief: the page's words, then the stage's time so far (T149)
+		const brief = Overview.briefLines(shop.records).find((each) =>
+			each.startsWith("experiment exp:"),
+		);
+		expect({
+			fact: "a stage's replays in, those in flight beside them",
+			said: brief?.includes(`: ${page.experiments[0]?.stage.words} · `),
+		}).toEqual({
+			fact: "a stage's replays in, those in flight beside them",
+			said: true,
+		});
+		expect(brief).toMatch(/ so far$/);
+	} finally {
+		setSystemTime();
+		for (;;) {
+			for (const pass of gates.splice(0)) pass();
+			const settled = await Promise.race([
+				line.then(() => true),
+				Bun.sleep(20).then(() => false),
+			]);
+			if (settled) break;
+		}
+	}
+}, 60_000);
+
+test("T146 parity: where a pair's two judgments disagreed, show v1 counts it per question as the page's pairs (/api/comparisons) do, and show <case> names the two picks as the page's split cell does", async () => {
+	const { shopWith } = await import("../experiment/shop.fixture");
+	const { showExperiment } = await import("../experiment/show-verb");
+	const { comparisonDetailResponse } = await import("./comparison-route");
+	// judges that pick the output shown first where they see nothing between the two: `kind` ties, so its two judgments disagree
+	const shop = shopWith({ conversations: 12, firstOnTie: true });
+	await shop.start();
+	await shop.judged(
+		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
+	);
+	const show = (address: string) =>
+		showExperiment(shop.context, {
+			verb: "show",
+			args: [address],
+			flags: {},
+			folder: shop.folder,
+		}).text.split("\n");
+	const comparison = shop.records.comparisons
+		.of(1)
+		.findLast((each) => each.setup.b === "v1");
+	const detail = (await comparisonDetailResponse(
+		shop.records,
+		String(comparison?.n),
+	).json()) as ComparisonDetail;
+	const kind = disagreedCountOf(detail.pairs, "kind");
+	expect(kind.disagreed).toBeGreaterThan(0);
+	const versionLine = show("v1").find((each) =>
+		each.includes(" kind (judge): "),
+	);
+	parity(
+		[versionLine ?? ""],
+		"kind's disagreed count",
+		disagreedCountWords(kind) ?? "",
+	);
+	// a question whose judgments never disagreed says nothing of it, on either side
+	expect(disagreedCountWords(disagreedCountOf(detail.pairs, "says when"))).toBe(
+		undefined,
+	);
+	expect(show("v1").join("\n")).not.toMatch(
+		/says when \(judge\): [^\n]*disagreed/,
+	);
+	const split = detail.pairs.find((row) =>
+		row.readings.some((each) => each.reading === "kind" && each.ordersDisagree),
+	);
+	const reading = split?.readings.find((each) => each.reading === "kind");
+	if (!split || !reading) throw new Error("no pair whose judgments disagreed");
+	const { pairAnswerOf } = (await import(
+		pageExperimentAt("pair-answer.ts")
+	)) as {
+		pairAnswerOf: (
+			reading: PairReadingSummary,
+			a: string,
+			b: string,
+		) => { title: string };
+	};
+	const disagreed = disagreedWordsOf(reading, detail.a, detail.b);
+	expect(disagreed).toBeDefined();
+	expect(pairAnswerOf(reading, detail.a, detail.b).title).toContain(
+		`${disagreed}`,
+	);
+	// V6-3: the two picks said once, in the one order, never also as a list that reads like a ranking
+	expect(
+		show(`v1/${split.case}`).find((each) => each.includes(" kind: ")),
+	).toMatch(new RegExp(`^ {2}kind: ${disagreed}( · |$)`));
+}, 60_000);
+
+test("L-6, L-13 parity: a nested run and the run it is nested in lead to each other, the CLI's lines and --json as the page's reads", async () => {
+	const { records, folder } = nestedProject();
+	const context: InstanceContext = {
+		folder,
+		clock: () => new Date(),
+		authHeader: undefined,
+		records,
+		defaultServers: [],
+		runningServers: () => Promise.resolve([]),
+	};
+	const shown = (address: string) =>
+		verbRoutes.show(context, {
+			verb: "show",
+			args: [address],
+			flags: { json: true },
+			folder,
+		});
+	// the outer run's call made in the nested run names that run: the page's row, the CLI's line
+	const rows = (await callsResponse(records, {
+		graphId: "intake",
+		run: "r1",
+	}).json()) as CallRow[];
+	expect(rows.map((row) => [row.address, row.nestedRun])).toEqual([
+		["intake/r1/0001", "profile_reading/r1"],
+	]);
+	const outer = await shown("intake/r1");
+	expect(outer.text).toContain("0001");
+	expect(
+		outer.text
+			.split("\n")
+			.find(
+				(each) =>
+					each.includes(" 0001 ") || each.trimStart().startsWith("0001"),
+			),
+	).toContain("in profile_reading/r1");
+	// the nested run names the run it is in and the call there: the page's detail, the CLI's show and its --json
+	const detail = (await runDetailResponse(
+		records,
+		"profile_reading",
+		"r1",
+	).json()) as RunDetail;
+	expect(detail.nestedIn).toMatchObject({
+		graphId: "intake",
+		name: "r1",
+		call: "intake/r1/0001",
+	});
+	const nested = await shown("profile_reading/r1");
+	// the started line stays whole, as the flows read it; the call under it
+	expect(nested.text).toMatch(/, nested in intake\/r1$/m);
+	expect(nested.text).toContain("nested at the call intake/r1/0001");
+	expect((nested.data as { parent?: unknown }).parent).toEqual({
+		graph: "intake",
+		run: "r1",
+		call: "intake/r1/0001",
+	});
+	// the graph's list: each nested run's row names its parent, as the picker's row does
+	const listed = (await runsResponse(
+		records,
+		new URL("http://localhost/api/runs?graphId=profile_reading"),
+	).json()) as RunListing[];
+	const graph = await shown("profile_reading");
+	const row = graph.text
+		.split("\n")
+		.find((each) => each.includes("profile_reading/r1"));
+	expect(row).toContain(
+		`in ${listed[0]?.nestedIn?.graphId}/${listed[0]?.nestedIn?.name}`,
+	);
+	expect(
+		(graph.data as { runs: { name: string; parent?: unknown }[] }).runs.map(
+			(each) => [each.name, each.parent],
+		),
+	).toEqual([["r1", { graph: "intake", run: "r1" }]]);
+}, 30_000);
+
+test("L-7 parity: a graph the app captured runs of, its attached server down, is served by the app in show as in the page's menu, never its server's can't-reach", async () => {
+	const { records, folder } = nestedProject();
+	for (const list of [records.servers, records.graphs] as const)
+		(list.upsert as (row: object) => void)({
+			url: "http://localhost:2024",
+			graphId: "profile_reading",
+			language: "python",
+			state: "cant-reach",
+		});
+	const context: InstanceContext = {
+		folder,
+		clock: () => new Date(),
+		authHeader: undefined,
+		records,
+		defaultServers: [],
+		runningServers: () => Promise.resolve([]),
+	};
+	const shown = await verbRoutes.show(context, {
+		verb: "show",
+		args: ["profile_reading"],
+		flags: {},
+		folder,
+	});
+	expect(shown.text.split("\n")[0]).toBe(
+		"profile_reading  python  served by the app (no graph server)",
+	);
+	expect(shown.text).not.toContain("can't reach");
+	expect(shown.text).not.toContain("localhost:2024");
+	// the page's menu puts it under the app by the same count, never in its down server's state
+	const graph = stateOf({
+		records,
+		discovery: Discovery.open(records, context),
+		instance: { port: 0, startedAt: "", version: "" },
+	})
+		.servers.flatMap((each) => each.graphs)
+		.find((each) => each.graph_id === "profile_reading");
+	expect(graph?.appRunCount).toBeGreaterThan(0);
+	expect(graph?.state).not.toBe("cant-reach");
+}, 30_000);

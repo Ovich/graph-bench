@@ -1,0 +1,364 @@
+/* StageTrack: five segments, done in --ok, the one under way in the accent by its share (amber only while waiting), a
+   halt in --err, those to come hollow; then its words. */
+.stage {
+	display: inline-grid;
+	max-width: 100%;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: 9px;
+	align-items: center;
+	vertical-align: middle;
+	color: var(--mute);
+	font-size: var(--t2);
+	font-variant-numeric: tabular-nums;
+}
+/* across a row, its track in the row's middle whether its words take one line or two */
+.dg-across > .stage {
+	display: grid;
+}
+.stage.waiting {
+	color: var(--wait);
+}
+.stage.halt {
+	color: var(--err);
+}
+.stage.end {
+	color: var(--ok);
+}
+/* whole words: a line too long wraps, never cut (T50, T65) */
+.stage-words {
+	line-height: 1.25;
+	overflow-wrap: break-word;
+}
+.stage-track {
+	display: grid;
+	grid-template-columns: repeat(5, 14px);
+	gap: 2px;
+}
+.stage-track i,
+.stage-steps i {
+	height: 4px;
+	border-radius: 2px;
+	box-shadow: inset 0 0 0 1px var(--faint);
+}
+.stage-track i.done,
+.stage-steps .done i {
+	background: var(--ok);
+	box-shadow: none;
+}
+.stage-track i.halt {
+	background: var(--err);
+	box-shadow: none;
+}
+.stage-track i.now,
+.stage-steps :is(.now, .halt) i {
+	--tone: var(--acc);
+	box-shadow: inset 0 0 0 1px var(--tone);
+	background: linear-gradient(var(--tone), var(--tone)) no-repeat;
+	background-size: var(--share) 100%;
+	transition: background-size 0.25s;
+}
+.stage-steps .halt i {
+	--tone: var(--err);
+}
+.waiting .stage-track i.now,
+.stage-steps.waiting .now i {
+	--tone: var(--wait);
+}
+/* StageSteps: the five named at a version's head */
+.stage-steps {
+	display: grid;
+	/* as wide as each has to say, none under its longest word or its time while the panel has the room */
+	grid-template-columns:
+		minmax(min(38px, 12%), 0.8fr) minmax(min(58px, 18%), 0.95fr)
+		minmax(min(54px, 17%), 1.2fr) minmax(min(72px, 22%), 1.55fr)
+		minmax(min(90px, 28%), 1fr);
+	gap: 2px;
+	margin: 4px 0 8px;
+	font-size: var(--t2);
+	font-variant-numeric: tabular-nums;
+}
+.stage-steps.own {
+	grid-template-columns: none;
+	grid-auto-columns: minmax(0, 1fr);
+	grid-auto-flow: column;
+}
+/* to come: its outline alone, what it is in quiet words */
+.stage-steps > .next {
+	background: none;
+	outline: 1px dashed var(--line2);
+	outline-offset: -3px;
+}
+.stage-steps > .next:hover {
+	box-shadow: none;
+}
+.stage-steps .next b {
+	color: var(--mute);
+}
+/* the room of the bar it will have: the strip is as high with none begun */
+.stage-steps .next .count {
+	margin-bottom: 18px;
+	/* off its outline, where a begun one's words may use the box's whole width */
+	margin-right: 0;
+}
+.stage-steps > div {
+	position: relative;
+	display: grid;
+	/* one column as wide as the box: a time line longer than it never widens what is under it; the room left over goes to
+	   the count, so that names, counts and bars are each level from one box to the next */
+	grid-template: auto 1fr auto / minmax(0, 1fr);
+	gap: 2px;
+	min-width: 0;
+	padding: 6px min(8px, 8%) 3px;
+	background: var(--bg);
+	container: step / inline-size;
+	cursor: default;
+}
+.stage-steps > div:hover {
+	box-shadow: inset 0 0 0 1px var(--line2);
+}
+.stage-steps > div:first-child {
+	border-radius: var(--r) 0 0 var(--r);
+}
+.stage-steps > div:last-child {
+	border-radius: 0 var(--r) var(--r) 0;
+}
+.stage-steps b,
+.stage-steps .count {
+	color: var(--faint);
+	line-height: 1.5;
+	overflow-wrap: break-word;
+	/* its words may end at the box's own edge: whole at 1024 where the letters are drawn wider, as on Linux */
+	margin-right: calc(-1 * min(8px, 8%));
+}
+/* a step's count, `—` until it starts, and its time under it: two lines kept from the first frame, nothing moves (T64) */
+.stage-steps .count {
+	min-height: 3em;
+}
+.stage-steps b {
+	font-weight: 500;
+}
+.stage-steps i {
+	display: block;
+	align-self: end;
+	height: 3px;
+	margin: 7px 0 8px;
+	/* what a stop left of it, in no colour: under way and stopped have their own */
+	background: linear-gradient(var(--faint), var(--faint)) no-repeat;
+	background-size: var(--share) 100%;
+}
+.stage-steps :is(.done, .now, .halt) b {
+	color: var(--ink);
+}
+.stage-steps .done .count {
+	color: var(--ok);
+}
+/* the app, seen and not there now: nothing done, nothing wrong */
+.stage-steps .away b {
+	color: var(--ink);
+}
+.stage-steps .away .count {
+	color: var(--mute);
+}
+.stage-steps > .now {
+	background: var(--sel);
+}
+.stage-steps .now .count {
+	color: var(--acc);
+}
+.stage-steps.waiting > .now {
+	background: var(--wait-bg);
+}
+.stage-steps.waiting .now .count {
+	color: var(--wait);
+}
+.stage-steps .halt {
+	background: var(--err-bg);
+}
+.stage-steps .halt .count {
+	color: var(--err);
+}
+/* StageTime (T149): the stage's time in the second line its count keeps; quiet, one line */
+.stage-time {
+	display: block;
+	color: var(--faint);
+	font-size: var(--t1);
+	line-height: calc(var(--t2) * 1.5);
+	white-space: nowrap;
+}
+.stage-steps .now .stage-time {
+	color: var(--mute);
+}
+.stage-time .short {
+	display: none;
+}
+@container step (max-width: 130px) {
+	.stage-time .long {
+		display: none;
+	}
+	.stage-time .short {
+		display: inline;
+	}
+}
+@container step (max-width: 100px) {
+	.stage-time {
+		white-space: normal;
+	}
+}
+/* StageTip (T149, T150): a stage's times whole, on hover, Tab and a tap; the time left's how it is computed */
+.stage-tip {
+	position: absolute;
+	z-index: 5;
+	top: calc(100% + 6px);
+	left: 0;
+	display: none;
+	width: max-content;
+	max-width: 300px;
+	padding: 8px 10px;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	background: var(--bg2);
+	box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
+	color: var(--ink);
+	font-size: var(--t2);
+	font-weight: 400;
+	line-height: 1.5;
+	white-space: normal;
+	cursor: auto;
+}
+.stage-steps > div:nth-child(n + 4) .stage-tip {
+	right: 0;
+	left: auto;
+}
+.stage-tip dl {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	gap: 1px 12px;
+	margin: 0;
+}
+.stage-tip dl > div {
+	display: contents;
+}
+.stage-tip dt {
+	color: var(--faint);
+}
+.stage-tip dd {
+	margin: 0;
+}
+.stage-tip-title {
+	margin-bottom: 3px;
+	font-weight: 600;
+}
+/* its judgments, added up: its figures one under the other, a line over the total */
+.stage-tip .stage-tip-sum {
+	margin-top: 5px;
+	padding-top: 5px;
+	border-top: 1px solid var(--line);
+	font-variant-numeric: tabular-nums;
+}
+.stage-tip-sum dd {
+	text-align: right;
+}
+.stage-tip-sum > .is > * {
+	border-top: 1px solid var(--line2);
+	color: var(--ink);
+}
+.stage-tip-why {
+	margin: 5px 0 0;
+	padding-top: 5px;
+	border-top: 1px solid var(--line);
+	color: var(--mute);
+}
+:is(.stage-steps > div:focus-visible, .stage-steps > div.open) > .stage-tip {
+	display: block;
+}
+@media (hover: hover) {
+	.stage-steps > div:hover > .stage-tip {
+		display: block;
+	}
+}
+/* the phone: the five stacked, one a row, the name left, count and time right, the bar under it; nothing cut */
+@media (max-width: 640px) {
+	.stage-steps,
+	.stage-steps.own {
+		grid-auto-flow: row;
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.stage-steps > div {
+		grid-template-columns: minmax(0, 1fr) auto;
+		column-gap: 12px;
+		align-items: start;
+		padding: 7px 10px 8px;
+	}
+	.stage-steps > div:first-child {
+		border-radius: var(--r) var(--r) 0 0;
+	}
+	.stage-steps > div:last-child {
+		border-radius: 0 0 var(--r) var(--r);
+	}
+	.stage-steps .count {
+		min-height: 0;
+		text-align: right;
+	}
+	.stage-steps :is(i, .wave-segments) {
+		grid-column: 1 / -1;
+	}
+	.stage-steps > div .stage-tip,
+	.stage-steps > div:nth-child(n + 4) .stage-tip {
+		right: auto;
+		left: 10px;
+		max-width: calc(100% - 20px);
+	}
+}
+.stage-cause {
+	color: var(--err);
+}
+/* D5-2: the words that name a log, its path in their tooltip */
+.stage-log {
+	text-decoration: underline dotted;
+	cursor: help;
+}
+.stage-who {
+	color: var(--ink);
+	font-weight: 500;
+}
+@media (prefers-reduced-motion: reduce) {
+	.stage-track i.now,
+	.stage-steps .now i {
+		transition: none;
+	}
+}
+.pair-halt {
+	margin: 0 0 10px;
+	font-size: var(--t2);
+	line-height: 1.5;
+}
+/* VersionFold: the version's panel folded beside a case, its name and the button that opens it again */
+.xp-fold-strip {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	align-items: center;
+	min-width: 0;
+	padding: 12px 0;
+	background: var(--bg);
+}
+.xp-fold-strip button,
+.xp-fold-button {
+	min-width: 28px;
+	min-height: 28px;
+}
+.xp-fold-strip button {
+	border: 0;
+	border-radius: var(--r);
+	background: none;
+	color: var(--acc);
+	cursor: pointer;
+}
+.xp-fold-strip code {
+	font-weight: 600;
+	writing-mode: vertical-rl;
+	transform: rotate(180deg);
+}
+.xp-fold-button {
+	white-space: nowrap;
+}

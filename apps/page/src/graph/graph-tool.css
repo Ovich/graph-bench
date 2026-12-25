@@ -37,20 +37,27 @@
 .graph-picture .node.from-run rect {
 	stroke-dasharray: 3 3;
 }
-.graph-picture .node.ran rect {
+.graph-picture :is(.node, .subgraph).ran rect {
 	stroke: var(--ok);
 }
-.graph-picture .node.running rect {
+.graph-picture :is(.node, .subgraph).running rect {
 	stroke: var(--acc);
 	stroke-width: 2;
-	animation: node-pulse 1s infinite;
 }
-.graph-picture .node.interrupted rect {
+/* the live pulse at a running node's corner: its ring may leave the box */
+.graph-picture .node-live {
+	overflow: visible;
+}
+.graph-picture .node-live .pulse {
+	display: block;
+	margin: 2px;
+}
+.graph-picture :is(.node, .subgraph).interrupted rect {
 	stroke: var(--wait);
 	stroke-width: 2;
 	fill: color-mix(in srgb, var(--wait) 12%, var(--card));
 }
-.graph-picture .node.failed rect {
+.graph-picture :is(.node, .subgraph).failed rect {
 	stroke: var(--err);
 	stroke-width: 2;
 }
@@ -64,11 +71,6 @@
 }
 .graph-picture .arrowhead {
 	fill: var(--line2);
-}
-@keyframes node-pulse {
-	50% {
-		stroke-opacity: 0.4;
-	}
 }
 .wait {
 	border-left: 2px solid var(--wait);
@@ -337,12 +339,12 @@
 	border-top: 1px solid var(--line);
 }
 @container list (min-width: 1000px) {
-	.graph-body {
+	.graph-body:has(> .graph-side) {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 		grid-template-rows: minmax(0, 1fr);
 	}
-	.graph-pane {
+	.graph-body:has(> .graph-side) > .graph-pane {
 		border-right: 1px solid var(--line);
 	}
 	.graph-pane > .graph-view {
@@ -380,6 +382,14 @@
 	border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
 	outline: 0;
 	cursor: pointer;
+	container: task-line / inline-size;
+}
+/* a phone's width: the timeline names its 0 and its span only, the marks between would be drawn over each other (D1-9) */
+@container task-line (max-width: 400px) {
+	.clock-axis i:not(:first-of-type),
+	.clock-grid:not(:first-of-type) {
+		display: none;
+	}
 }
 .task-line.head {
 	position: sticky;
@@ -461,6 +471,20 @@
 .task-lane button.failed {
 	background: var(--err);
 }
+/* where it began is all that is known: no bar */
+.task-lane button.no-end {
+	min-width: 5px;
+	background: none;
+	box-shadow: inset 0 0 0 1px var(--mute);
+}
+/* its step's time, not its own: the outline alone */
+.task-lane button.step-time {
+	background: none;
+	box-shadow: inset 0 0 0 1px var(--mute);
+}
+.task-lane button.failed.step-time {
+	box-shadow: inset 0 0 0 1px var(--err);
+}
 .task-lane button.later {
 	opacity: 0.28;
 }
@@ -533,4 +557,188 @@
 			);
 		gap: 0 9px;
 	}
+}
+/* The range: its graphs in a line, and under it the runs of the one shown beside its drawing. */
+.graph-line {
+	display: flex;
+	flex: none;
+	align-items: center;
+	overflow-x: auto;
+	padding: 10px 20px 0;
+	scrollbar-width: none;
+	white-space: nowrap;
+}
+.graph-line small {
+	margin-left: 4px;
+	color: var(--faint);
+	font: var(--t2) / 20px var(--sans);
+	font-variant-numeric: tabular-nums;
+}
+.graph-line span > small {
+	margin: 0 6px 0 12px;
+}
+.graph-line button {
+	padding: 4px 10px;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	color: var(--mute);
+	font: 500 12px / 20px var(--mono);
+	cursor: pointer;
+}
+.graph-line button:hover {
+	background: var(--hov);
+}
+.graph-line button[aria-pressed="true"] {
+	background: var(--sel);
+	color: var(--ink);
+}
+.graph-line .gmark {
+	margin-left: 6px;
+}
+.graph-range {
+	display: flex;
+	flex: 1;
+	min-height: 0;
+}
+.graph-drawn {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+}
+.graph-runs {
+	flex: none;
+	width: 216px;
+	overflow: auto;
+	margin-top: 8px;
+	padding: 0 8px 16px 12px;
+	border-right: 1px solid var(--line);
+}
+.graph-runs-head {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	display: flex;
+	justify-content: space-between;
+	padding: 6px 8px;
+	background: var(--card);
+	color: var(--faint);
+	font: var(--t2) / 20px var(--sans);
+}
+.graph-runs-head button,
+.graph-runs-earlier {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--acc);
+	font: inherit;
+	cursor: pointer;
+}
+.graph-runs-head button:disabled {
+	color: var(--faint);
+	cursor: default;
+}
+.graph-runs-earlier {
+	padding: 4px 8px;
+	font: var(--t2) / 20px var(--sans);
+}
+.graph-run {
+	display: flex;
+	gap: 10px;
+	box-sizing: border-box;
+	width: 100%;
+	height: 26px;
+	padding: 3px 8px;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	color: var(--mute);
+	font: var(--t2) / 20px var(--sans);
+	font-variant-numeric: tabular-nums;
+	text-align: left;
+	white-space: nowrap;
+	cursor: pointer;
+	/* hundreds of them: those out of view are not laid out */
+	content-visibility: auto;
+	contain-intrinsic-size: auto 26px;
+}
+.graph-run:hover {
+	background: var(--hov);
+}
+.graph-run[aria-pressed="true"] {
+	background: var(--sel);
+}
+.graph-run:focus-visible {
+	outline: none;
+	box-shadow: inset 0 0 0 2px var(--acc);
+}
+.graph-run code {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	color: var(--ink);
+	font: 600 12px / 20px var(--mono);
+	text-overflow: ellipsis;
+}
+.graph-run.still code {
+	color: var(--faint);
+	font-weight: 400;
+}
+.node-sum {
+	margin: 0;
+	padding: 12px 18px;
+	font: var(--t3) / 20px var(--sans);
+}
+.node-sum > div {
+	display: grid;
+	grid-template-columns: 150px minmax(0, 1fr);
+	padding: 5px 0;
+	border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+}
+.node-sum dt {
+	color: var(--mute);
+}
+.node-sum dd {
+	display: flex;
+	gap: 14px;
+	margin: 0;
+	font-variant-numeric: tabular-nums;
+}
+.step-list {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+}
+.step-list .dt-row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 130px 130px 80px 80px;
+	gap: 0 14px;
+	box-sizing: border-box;
+	height: 26px;
+	line-height: 25px;
+}
+.step-list .r {
+	text-align: right;
+}
+/* with no task to list under it or beside it, the drawing has the whole room */
+.graph-body:not(:has(> .graph-side)) > .graph-pane,
+.graph-body:not(:has(> .graph-side)) > .graph-pane > .graph-view {
+	flex: 1 1 0;
+}
+/* days are said: the runs' column makes room for them */
+.graph-runs:has(.with-day) {
+	width: 264px;
+}
+/* nothing drawn: the run's tasks have the whole room under what is said, and their names */
+.graph-body.undrawn:has(> .graph-side) {
+	display: flex;
+}
+.graph-body.undrawn:has(> .graph-side) > .graph-pane {
+	flex: none;
+	border-right: 0;
+}
+.graph-body.undrawn .task-line {
+	grid-template-columns: minmax(200px, 340px) minmax(0, 1fr);
 }

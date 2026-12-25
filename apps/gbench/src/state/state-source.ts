@@ -50,9 +50,19 @@ export interface RunOnThread extends RunRef {
 	tokens: number | null;
 	costUsd: number | null;
 	readShare?: number | null;
+	/** SH3-5: run by `run --seed` on the bench's own server of the original: its thread is not the project's server's */
+	isSeeded?: true;
 }
 
 export interface StateSource {
+	/** Whether two states hold the same in a channel, told without reading it; undefined when it cannot be. */
+	isSameChannel?(
+		before: object,
+		after: object,
+		channel: string,
+	): boolean | undefined;
+	/** A run's own steps say which channels were written, not what: a day of runs has thousands. */
+	marksOnly?: true;
 	checkpoints(run: RunRef): CheckpointState[];
 	tasks(run: RunRef): TaskState[];
 	schemas(graphId: string): GraphSchemas | undefined;

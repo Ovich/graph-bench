@@ -7,6 +7,7 @@ import { Cost, capOf } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
+import { isRateLimited } from "../lib/rate-limit";
 import { benchKeyMissing } from "../lib/send-key";
 import { refused } from "../lib/verb-answers";
 import { type LabRecord, type Records, Records as RecordsOf } from "../records";
@@ -197,7 +198,7 @@ function rowLine(row: Row): string {
 			: "",
 	].filter(Boolean);
 	const n = row.answered + row.failed + row.sending + row.notSent;
-	return `${row.lab}  v:${row.variant}  round ${row.round}  ${n} samples: ${parts.join(", ")}${row.error ? `  ${row.error}` : ""}`;
+	return `${row.lab}  v:${row.variant}  round ${row.round}  ${plural(n, "sample")}: ${parts.join(", ")}${row.error ? `  ${row.error}` : ""}`;
 }
 
 // ── a batch ──────────────────────────────────────────────────────────────
@@ -239,13 +240,8 @@ interface Batch {
 }
 
 /** In memory: the batches that run, and those that ended until an answer has said each variant's row. */
-const memory = new WeakMap<Records, Set<Batch>>();
-function batchesOf(records: Records): Set<Batch> {
-	const project = RecordsOf.ofProject(records);
-	const held = memory.get(project) ?? new Set();
-	memory.set(project, held);
-	return held;
-}
+const batchesOf = (records: Records): Set<Batch> =>
+	RecordsOf.memoryOf(records, "lab batches", () => new Set<Batch>());
 const isFor = ({ labs }: Batch, variants: ReadonlySet<string>): boolean =>
 	[...labs.values()].some(
 		({ planned, told }) => !told && variants.has(planned),
@@ -262,8 +258,8 @@ function told(records: Records, variants: ReadonlySet<string>): void {
 
 /** Why the API will answer no other lab now; undefined when only this one failed. */
 function stopOf({ tries }: RoundOutcome): Stop | undefined {
-	const status = tries.find((each) =>
-		[401, 429, 529].includes(each.answer.status),
+	const status = tries.find(
+		({ answer }) => answer.status === 401 || isRateLimited(answer.status),
 	)?.answer.status;
 	return status === undefined
 		? undefined
@@ -624,7 +620,7 @@ function drySaid(
 	const variants = labs.map(({ plan }) => `v:${plan.name}`);
 	return tagAnswer(context, of, {
 		head: [
-			`would send ${tries} samples on ${plural(labs.length, "lab")}${sendable ? `, ${agreed.words}` : ""}`,
+			`would send ${plural(tries, "sample")} on ${plural(labs.length, "lab")}${sendable ? `, ${agreed.words}` : ""}`,
 			`requests: ${variants.join(", ")}`,
 		],
 		...(sendable ? { agreed } : {}),
@@ -699,7 +695,7 @@ export async function sentTagged(
 	const short = rows.some((row) => !row.variant || row.answered === 0);
 	return tagAnswer(context, of, {
 		head: [
-			`${wordsOf(of)}: ${labs.length} labs, ${n} samples each, ${agreed.words}`,
+			`${wordsOf(of)}: ${plural(labs.length, "lab")}, ${plural(n, "sample")} each, ${agreed.words}`,
 			...(batch.ended ? [] : [stillLine(toGo, labs.length)]),
 		],
 		agreed,
@@ -823,7 +819,7 @@ export async function finishedTagged(
 		head: [
 			...(agreed
 				? [
-						`${wordsOf(of)}: ${labs.length} labs, to ${n} samples each, ${agreed.words}`,
+						`${wordsOf(of)}: ${plural(labs.length, "lab")}, to ${plural(n, "sample")} each, ${agreed.words}`,
 					]
 				: []),
 			...(cut

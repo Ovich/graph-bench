@@ -9,7 +9,7 @@ import { runningServers } from "../discovery/running-servers";
 import { scratchRepository } from "../lib/git-fixture";
 import type { VerbContext } from "../lib/verb-handler";
 import { Records } from "../records";
-import { runVerb, waitVerb } from "../runs";
+import { runVerb, showVerb, waitVerb } from "../runs";
 import { Checkouts } from "./checkouts";
 import { serveAgent } from "./fixtures/agent-server";
 import { devServer } from "./fixtures/dev-server-process";
@@ -104,6 +104,9 @@ function served() {
 	};
 }
 
+/** The person's yes a graph's first run needs with no cap set (CLI decision 2): these servers are stand-ins, $0. */
+const STAND_IN_OK = "a stand-in server, nothing paid";
+
 const stateOf = (records: Records, url: string) =>
 	records.servers.list().find((server) => server.url === url)?.state;
 
@@ -118,7 +121,9 @@ test("a server stopped while no bench ran is not up in the first brief, nor in t
 	expect(stateOf(second.records, server.url)).toBe("up");
 	const told = await second.brief();
 	expect(told.text).toContain(`can't reach ${server.url}`);
-	expect(told.text).toContain("not served now: agent");
+	// IS-3: down, it calls no graph not served: what it served when last seen, no time this bench could not know
+	expect(told.text).not.toContain("not served now");
+	expect(told.text).toContain("  last seen serving 1 graph\n");
 	second.stop();
 	const third = start();
 	third.records.servers.upsert({
@@ -129,6 +134,29 @@ test("a server stopped while no bench ran is not up in the first brief, nor in t
 	third.checkouts.resume(third.records.project.folder);
 	await third.checkouts.checked();
 	expect(stateOf(third.records, server.url)).toBe("cant-reach");
+}, 30_000);
+
+test("V1-22: the brief's envelope carries what its text says of capture: each served server's state, the store's idle reason", async () => {
+	const server = serveAgent("agent");
+	stops.push(server.stop);
+	const folder = scratchFolder();
+	const first = bench(folder).start();
+	await first.brief(undefined, [server.url]);
+	first.records.recordings.start();
+	writeFileSync(join(folder, "gbench.json"), '{"tags": 7}');
+	const told = await first.brief();
+	const data = told.data as {
+		servers: { url: string; capture?: { kind: string } }[];
+		recording: { on: boolean; storeIdle?: string };
+	};
+	expect(told.text).toContain("capture off");
+	expect(data.servers.find(({ url }) => url === server.url)?.capture).toEqual({
+		kind: "off",
+	});
+	expect(data.recording.storeIdle).toContain("tags is the path of a program");
+	expect(told.text).toContain(
+		`store capture idle: ${data.recording.storeIdle}`,
+	);
 }, 30_000);
 
 test("a server back since the last bench is up in the first brief, and a run is not refused", async () => {
@@ -205,6 +233,8 @@ test("a server that stops between two briefs, or hangs, is never up in the next 
 	const answer = await told;
 	expect(answer.text).toContain(`${url}  js  does not answer now`);
 	expect(answer.next.join()).not.toContain("gbench run");
+	// V8-10: its read is the next line, never only the person's yes
+	expect(answer.next).toContain(`gbench doctor --url ${url}`);
 }, 30_000);
 
 test("the one server a checkout runs is attached by itself and said so; another checkout's never, at a default address either", async () => {
@@ -284,7 +314,7 @@ test("a run whose server has just stopped says it can't be reached, not that it 
 		runVerb(context, {
 			verb: "run",
 			args: ["agent"],
-			flags: {},
+			flags: { ok: STAND_IN_OK },
 			inputText: "{}",
 			folder,
 		}),
@@ -306,7 +336,8 @@ test("several servers of one checkout are named, none attached; one whose folder
 	const { brief, records } = bench(main, { runningServers: found }).start();
 	const told = await brief();
 	expect(told.text).toContain("several servers run from this checkout");
-	expect(told.text).toContain(`${two.url}  ${join("packages", "graph")}`);
+	// T47: a printed path has forward slashes on every OS
+	expect(told.text).toContain(`${two.url}  packages/graph`);
 	expect([...told.next].sort()).toEqual(
 		[`gbench attach ${one.url}`, `gbench attach ${two.url}`].sort(),
 	);
@@ -330,13 +361,13 @@ test("a version's server run from this checkout, and any while GBENCH_NO_DISCOVE
 	expect((await brief()).text).toContain("nothing attached");
 	delete process.env.GBENCH_NO_DISCOVER;
 	records.versions.put({
-		name: "v2",
+		name: "v1",
 		ref: "main",
 		commit: "c",
 		worktree: main,
 		original: false,
 	});
-	records.versions.serving("v2", {
+	records.versions.serving("v1", {
 		port: Number(new URL(server.url).port),
 		pid: 1,
 		copied: [],
@@ -369,7 +400,7 @@ test("a run asked while the watch's last check said its server is down asks it a
 		runVerb(context, {
 			verb: "run",
 			args: ["agent"],
-			flags: {},
+			flags: { ok: STAND_IN_OK },
 			inputText: "{}",
 			folder,
 		}),
@@ -391,7 +422,7 @@ test("a run whose stream is read is waited on, never said unreachable by the wat
 			(verb === "run" ? runVerb : waitVerb)(context, {
 				verb,
 				args,
-				flags,
+				flags: verb === "run" ? { ok: STAND_IN_OK, ...flags } : flags,
 				inputText: "{}",
 				folder,
 			}),
@@ -411,6 +442,36 @@ test("a run whose stream is read is waited on, never said unreachable by the wat
 	// its end read before the records close
 	expect((await ask("wait", ["agent/r1"], { for: "10" })).exit).toBe(0);
 }, 30_000);
+
+test("CLI decision 6: run --label X while X runs waits on X, never starting it again; exit 3 names the wait", async () => {
+	const server = serveAgent("agent", { holds: true });
+	stops.push(server.stop);
+	const folder = scratchFolder();
+	const { brief, checkouts, records } = bench(folder).start();
+	await brief(undefined, [server.url]);
+	records.recordings.start();
+	const run = (flags: Record<string, string | boolean>) =>
+		checkouts.answer(folder, "run", (context) =>
+			runVerb(context, {
+				verb: "run",
+				args: ["agent"],
+				flags: { ok: STAND_IN_OK, ...flags },
+				inputText: "{}",
+				folder,
+			}),
+		);
+	const started = await run({ label: "x", background: true });
+	expect(started.exit).toBe(3);
+	expect(started.next).toContain("gbench wait agent/x");
+	const again = run({ label: "x" });
+	await Bun.sleep(500);
+	server.release();
+	expect(await again).toMatchObject({ kind: "wait", exit: 0 });
+	expect(server.runCount()).toBe(1);
+	// ended, the label is taken: refused, as ever
+	expect((await run({ label: "x" })).exit).toBe(2);
+	expect(server.runCount()).toBe(1);
+}, 60_000);
 
 test("a run whose stream breaks before its first part, its server answering, says so with the cause, never can't reach", async () => {
 	const { createServer } = await import("node:http");
@@ -441,7 +502,7 @@ test("a run whose stream breaks before its first part, its server answering, say
 		runVerb(context, {
 			verb: "run",
 			args: ["agent"],
-			flags: {},
+			flags: { ok: STAND_IN_OK },
 			inputText: "{}",
 			folder,
 		}),
@@ -468,7 +529,7 @@ test("a run waited on while its server answers its liveness late ends as it ends
 			(verb === "run" ? runVerb : waitVerb)(context, {
 				verb,
 				args,
-				flags,
+				flags: verb === "run" ? { ok: STAND_IN_OK, ...flags } : flags,
 				inputText: "{}",
 				folder,
 			}),
@@ -486,3 +547,32 @@ test("a run waited on while its server answers its liveness late ends as it ends
 	expect(answer.exit).toBe(0);
 	server.busy(false);
 }, 40_000);
+
+test("T24b V1-32: show of a graph whose server is down says so in words, never the state's token", async () => {
+	const server = serveAgent("agent");
+	stops.push(server.stop);
+	const folder = scratchFolder();
+	const { brief, checkouts, records } = bench(folder).start();
+	await brief(undefined, [server.url]);
+	for (const list of [records.servers, records.graphs] as const)
+		for (const row of list.list())
+			(list.upsert as (row: object) => void)({ ...row, state: "cant-reach" });
+	const shown = await checkouts.answer(folder, "show", (context) =>
+		showVerb(context, { verb: "show", args: ["agent"], flags: {}, folder }),
+	);
+	expect(shown.text).toContain(
+		`agent  ${server.url}  js  can't reach its server now`,
+	);
+	expect(shown.text).not.toContain("cant-reach");
+}, 30_000);
+
+test("T15: the brief's first next: is never a paid run: a served graph's first input is shown before any run", async () => {
+	const server = serveAgent("agent");
+	stops.push(server.stop);
+	const folder = scratchFolder();
+	const { brief, records } = bench(folder).start();
+	records.recordings.start();
+	const answer = await brief(undefined, [server.url]);
+	expect(answer.next[0]).toBe("gbench show agent --input-example");
+	expect(answer.next.join()).not.toContain("gbench run");
+}, 30_000);

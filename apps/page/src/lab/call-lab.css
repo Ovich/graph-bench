@@ -164,6 +164,12 @@
 	text-align: right;
 	white-space: nowrap;
 }
+/* at a phone's width the list's numbers stay in its card: where a lab came from and when go (D1-7) */
+@media (max-width: 640px) {
+	.lab-list :is(th, td):is(:nth-child(2), :nth-child(6)) {
+		display: none;
+	}
+}
 .lab-empty {
 	display: grid;
 	gap: 4px;
@@ -172,4 +178,19 @@
 	padding: 24px;
 	text-align: center;
 	font-size: var(--t2);
+}
+.lab-round {
+	display: grid;
+	gap: 6px;
+}
+.lab-tries td:first-child {
+	width: 1%;
+	white-space: nowrap;
+}
+.lab-tries td:nth-child(2) {
+	white-space: nowrap;
+}
+.lab-tries .lab-failed {
+	color: var(--err);
+	white-space: normal;
 }

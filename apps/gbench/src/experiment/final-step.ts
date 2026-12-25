@@ -58,10 +58,9 @@ function isChangedBy(
 ): boolean {
 	const samples = samplesOf(records, experiment.n, version);
 	if (useOf(samples, step).seen) return true;
-	const original = originalIn(records, experiment);
 	const isJudgedOtherwise = records.comparisons
 		.of(experiment.n)
-		.filter(({ setup }) => setup.a === original && setup.b === version)
+		.filter(({ setup }) => setup.b === version)
 		.some(({ n }) =>
 			Compare.stateOf(records, n)?.verdicts.some(
 				({ nodes, standing }) =>
@@ -110,7 +109,7 @@ export function finalUseOf(
 		return original.length
 			? {
 					text: `${step} ran on none of these cases: nothing improved here is seen there`,
-					doubt: "record conversations that come to it",
+					doubt: "record runs that come to it",
 				}
 			: undefined;
 	const text = `${seen} of ${plural(of, "case")} where what ${own} writes reaches ${step}`;
@@ -121,7 +120,7 @@ export function finalUseOf(
 	if (seen)
 		return {
 			text: isProgram
-				? `${text}, a program: only its output tells what it uses`
+				? `${text}, a script: only its output tells what it uses`
 				: text,
 		};
 	const before = Map.groupBy(original, (each) => each.caseName);

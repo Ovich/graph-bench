@@ -15,3 +15,9 @@ export const SWITCH_SAID_S = 20;
 export const SERVER_STATE_FOLDER = ".langgraph_api";
 /** The name the pinned original takes (node-replay#D2). */
 export const ORIGINAL_NAME = "original";
+/** Inside the project's capture folder, each version server's own (store-capture §5): `versions/<version>/`. */
+export const VERSIONS_CAPTURE_FOLDER = "versions";
+/** Inside the project's records folder, the replays' seed files (store-capture §5). */
+export const STORE_SEEDS_FOLDER = "store-seeds";
+/** A seeded run's replay id begins so (CLI decision 10): its invoke is kept as an entry of its own run, never a sample's. */
+export const SEEDED_RUN_PREFIX = "seeded-run:";

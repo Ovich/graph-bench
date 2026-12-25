@@ -1,7 +1,7 @@
 // NEW-12: the state write first, a goto when no edge reaches the node, refused naming both when neither does.
 import { expect, test } from "bun:test";
 import type { CaseRecord } from "../records";
-import { ReplayRefused } from "./replay-refused";
+import { ReplayEnded } from "./replay-ended";
 import { replayStartOf } from "./replay-start";
 
 const routed: CaseRecord = {
@@ -44,7 +44,7 @@ test("neither path reaches the node: refused before any spend, both named", () =
 		try {
 			replayStartOf(found, next, "v2");
 		} catch (error) {
-			if (error instanceof ReplayRefused) return error;
+			if (error instanceof ReplayEnded) return error;
 		}
 		throw new Error("not refused");
 	};
@@ -53,6 +53,6 @@ test("neither path reaches the node: refused before any spend, both named", () =
 		"not replayable: written as route, routed_js on v2 runs next check, not reply; a goto to reply would run check with it",
 	);
 	expect(refusalOf(nested, []).message).toBe(
-		"not replayable: written as plan, routed_js on v2 runs next nothing, not research; a goto reaches no node inside the subgraph research",
+		"not replayable: written as plan, routed_js on v2 runs next nothing, not research; a goto reaches no step inside the subgraph research",
 	);
 });

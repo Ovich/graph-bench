@@ -27,7 +27,7 @@ function longestLowStretch(calls: CallRow[], under: number) {
 
 export function CostStrip(props: {
 	calls: CallRow[];
-	picked?: string;
+	picked?: string | null;
 	onPick: (number: string) => void;
 }) {
 	const { ref, width } = useWidth<HTMLDivElement>();

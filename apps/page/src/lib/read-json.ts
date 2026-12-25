@@ -15,33 +15,50 @@ export async function readJson<T>(
 			return { problem: `${response.status} ${await response.text()}` };
 		return { value: (await response.json()) as T };
 	} catch (error) {
-		return { problem: String(error) };
+		// the bench away: said in words, never the browser's error; an abort is the caller's own
+		return {
+			problem:
+				(error as Error).name === "AbortError" ? String(error) : NO_ANSWER,
+		};
 	}
 }
+
+/** A read the bench did not answer at all, as a failed read says it. */
+const NO_ANSWER = "no answer from the bench";
 
 export interface RepeatedRead {
 	again(): void;
 	stop(): void;
 }
 
+/** A path is read this often at most: a line at work writes many times a second, and answering a page never slows it
+ * (AGENTS.md rule 0f, F41). */
+const READ_EVERY_MS = 1_000;
+
 /**
- * One path read at each `again`, one read at a time: what is asked while one is in flight is one more read after it.
+ * One path read at each `again`, one read at a time and `everyMs` apart: what is asked meanwhile is one more read after it.
  * A failed read keeps the last good value.
  */
 export function repeatedRead<T>(
 	path: string,
 	onReading: (reading: JsonReading<T>) => void,
+	everyMs: number = READ_EVERY_MS,
 ): RepeatedRead {
 	const stopped = new AbortController();
-	let inFlight = false;
+	let isReading = false;
+	let nextAt = 0;
 	let due = false;
 	let held: JsonReading<T> | undefined;
 	const again = async () => {
 		due = true;
-		if (inFlight) return;
-		inFlight = true;
+		if (isReading) return;
+		isReading = true;
 		while (due) {
+			const early = nextAt - performance.now();
+			if (early > 0) await new Promise((wait) => setTimeout(wait, early));
+			if (stopped.signal.aborted) return;
 			due = false;
+			nextAt = performance.now() + everyMs;
 			const answer = await readJson<T>(path, stopped.signal);
 			if (stopped.signal.aborted) return;
 			held =
@@ -50,7 +67,7 @@ export function repeatedRead<T>(
 					: answer;
 			onReading(held);
 		}
-		inFlight = false;
+		isReading = false;
 	};
 	return { again, stop: () => stopped.abort() };
 }

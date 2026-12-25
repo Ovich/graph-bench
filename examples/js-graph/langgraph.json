@@ -5,7 +5,10 @@
     "research_js": "./src/research/graph.ts:graph",
     "review_js": "./src/review/graph.ts:graph",
     "nested_js": "./src/nested/graph.ts:graph",
-    "routed_js": "./src/routed/graph.ts:graph"
+    "routed_js": "./src/routed/graph.ts:graph",
+    "deep_js": "./src/deep/graph.ts:graph",
+    "intake_js": "./src/intake/graph.ts:graph",
+    "profile_reading_js": "./src/intake/profile-reading.ts:graph"
   },
   "env": ".env",
   "dependencies": ["."],

@@ -2,6 +2,7 @@
 // threads; start a run's stream, join it again by its last event id; list and read runs; an interrupt and its resume.
 import { type ServerConnection, ServerRefused } from "../agent-server";
 import {
+	RUNS_LIST_PAGE,
 	RUNS_REQUEST_TIMEOUT_MS,
 	THREADS_SEARCH_LIMIT_DEFAULT,
 } from "./consts";
@@ -31,6 +32,8 @@ export interface ThreadTask {
 	path?: unknown[];
 	/** `{channel: value}` as the task wrote it, when the server gives it. */
 	result?: unknown;
+	/** A subgraph task's own state, read with `subgraphs`; none before it has a checkpoint. */
+	state?: ThreadState | null;
 }
 
 /** `/threads/{id}/state` and each entry of its history: a checkpoint's values and what runs next. */
@@ -99,9 +102,11 @@ export type RunStart = {
 	metadata: Record<string, unknown>;
 	interruptBefore?: string[];
 	interruptAfter?: string[];
-	/** run-config#1254: the run's config, its `configurable` as the case gives it. */
-	config?: { configurable: Record<string, unknown> };
-	/** Ends the stream's read; the run itself goes on (`on_disconnect: continue`). */
+	/** run-config#1254: the run's config, its `configurable` as the case gives it; T139: its recursion limit as recorded. */
+	config?: { configurable: Record<string, unknown>; recursion_limit?: number };
+	/** What becomes of the run once nobody reads its stream: it goes on, unless this says cancel. */
+	onDisconnect?: "cancel" | "continue";
+	/** Ends the stream's read; the run itself does as `onDisconnect` says. */
 	signal?: AbortSignal;
 } & (
 	| { input: unknown }
@@ -136,14 +141,19 @@ async function requestJson(
 const threadPath = (threadId: string) =>
 	`/threads/${encodeURIComponent(threadId)}`;
 
-/** `metadata.graph_id` lets the thread's state be written before any run on it (run-node#1247). */
+/** `metadata.graph_id` lets the thread's state be written before any run on it (run-node#1247); a thread id given is
+ * taken, the thread kept as it is when the server holds it already. */
 async function create(
 	server: ServerConnection,
 	metadata?: Record<string, unknown>,
+	threadId?: string,
 ): Promise<Thread> {
 	return (await requestJson(server, "/threads", {
 		method: "POST",
-		body: metadata ? { metadata } : {},
+		body: {
+			...(metadata ? { metadata } : {}),
+			...(threadId ? { thread_id: threadId, if_exists: "do_nothing" } : {}),
+		},
 	})) as Thread;
 }
 
@@ -178,10 +188,12 @@ async function get(
 async function state(
 	server: ServerConnection,
 	threadId: string,
+	/** `subgraphs`: each pending subgraph task's own state too, at any depth. */
+	opts: { subgraphs?: boolean } = {},
 ): Promise<ThreadState> {
 	return (await requestJson(
 		server,
-		`${threadPath(threadId)}/state`,
+		`${threadPath(threadId)}/state${opts.subgraphs ? "?subgraphs=true" : ""}`,
 	)) as ThreadState;
 }
 
@@ -277,6 +289,13 @@ async function* streamOf(
 		await response.body.cancel();
 		throw new ServerRefused(path, response.status);
 	}
+	// a queued run sends nothing until a worker takes it; its id is in the headers, so a slow start is never a lost run
+	const runId =
+		init.method === "POST"
+			? /\/runs\/([^/]+)$/.exec(response.contentLocation ?? "")?.[1]
+			: undefined;
+	if (runId)
+		yield { event: "metadata", namespace: [], data: { run_id: runId } };
 	try {
 		for await (const event of serverSentEventsOf(response.body))
 			yield streamPartOf(event);
@@ -296,7 +315,7 @@ function start(
 		stream_mode: run.streamMode,
 		stream_subgraphs: run.streamSubgraphs,
 		stream_resumable: run.streamResumable,
-		on_disconnect: "continue",
+		on_disconnect: run.onDisconnect ?? "continue",
 		metadata: run.metadata,
 		...(run.interruptBefore ? { interrupt_before: run.interruptBefore } : {}),
 		...(run.interruptAfter ? { interrupt_after: run.interruptAfter } : {}),
@@ -329,11 +348,23 @@ function join(
 
 export const RunStream = { start, join };
 
+/** Every run of a thread, oldest first, each once. */
 async function list(
 	server: ServerConnection,
 	threadId: string,
 ): Promise<Run[]> {
-	return (await requestJson(server, `${threadPath(threadId)}/runs`)) as Run[];
+	const runs = new Map<string, Run>();
+	for (let offset = 0; ; offset += RUNS_LIST_PAGE) {
+		const page = (await requestJson(
+			server,
+			`${threadPath(threadId)}/runs?limit=${RUNS_LIST_PAGE}&offset=${offset}`,
+		)) as Run[];
+		for (const run of page) runs.set(run.run_id, run);
+		if (page.length < RUNS_LIST_PAGE) break;
+	}
+	return [...runs.values()]
+		.reverse()
+		.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
 }
 
 async function getRun(
@@ -357,16 +388,22 @@ export type PendingInterrupt =
 /**
  * Read from the thread, never the run, whose status stays `success` (#1128): the thread is `interrupted`;
  * a task holding an interrupt is dynamic, else the next node waits on a static one.
+ * A `Command(goto=Send(node, …))` run on a thread whose state was written asks with no task in the state on LangGraph
+ * Python (the Send is a pending write the state's tasks never read): its interrupt is only the thread's, at `gotoNode`.
  */
 export function pendingInterruptOf(
-	thread: Pick<Thread, "status">,
+	thread: Pick<Thread, "status" | "interrupts">,
 	threadState: Pick<ThreadState, "next" | "tasks">,
+	gotoNode?: string,
 ): PendingInterrupt | undefined {
 	if (thread.status !== "interrupted") return undefined;
 	const asking = threadState.tasks.find((task) => task.interrupts.length > 0);
 	const first = asking?.interrupts[0];
 	if (asking && first)
 		return { kind: "dynamic", node: asking.name, value: first.value };
+	const askedOnThread = Object.values(thread.interrupts ?? {}).flat()[0];
+	if (gotoNode !== undefined && askedOnThread)
+		return { kind: "dynamic", node: gotoNode, value: askedOnThread.value };
 	const node = threadState.next[0];
 	return node === undefined ? undefined : { kind: "static", node };
 }

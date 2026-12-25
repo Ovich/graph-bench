@@ -1,10 +1,15 @@
 // Discovery's own memory over the records (plan §3 discovery): the servers, their graphs and their reachability.
 
-import { APP_RUNS_URL, type GraphMark } from "@graph-bench/contracts";
+import {
+	type ActivityMark,
+	APP_RUNS_URL,
+	isAppServer,
+} from "@graph-bench/contracts";
 import {
 	AgentServer,
 	AssistantsRefused,
 	type Graph,
+	SCHEMAS_READ_LIMIT_MS,
 	type ServerConnection,
 	type ServerInfo,
 	type Unreachable,
@@ -22,8 +27,10 @@ import {
 	namedByLocalhost,
 	ownServers,
 	type RunningServer,
+	recordServedServers,
 	runningServers,
 } from "./running-servers";
+import { notAnsweringWords, unreachableWords } from "./unreachable-words";
 
 /** What discovery reads and writes in the records (records/ is the only store; discovery keeps no file). */
 export interface DiscoveryRecords {
@@ -71,6 +78,7 @@ export interface DiscoveryRecords {
 			},
 		): void;
 	};
+	structures: Pick<Records["structures"], "keep">;
 	activity: {
 		add(row: {
 			kind: "verb" | "event";
@@ -79,7 +87,7 @@ export interface DiscoveryRecords {
 			run?: string;
 			text: string;
 			/** The mark the row sets on its graph (D28); null clears it. */
-			mark?: GraphMark | null;
+			mark?: ActivityMark | null;
 		}): number;
 	};
 }
@@ -117,35 +125,38 @@ type DetachOutcome =
 	| { kind: "detached"; what: string; graphIds: string[] }
 	| { kind: "unknown-target"; attached: string[] };
 
-/** A typed server address against a recorded URL: either as written, or the same host and port under any scheme-less form. */
-function sameServerUrl(recorded: string, typed: string): boolean {
-	const bare = (url: string) =>
-		url
-			.trim()
-			.replace(/^https?:\/\//, "")
-			.replace(/\/+$/, "");
-	return (
-		bare(recorded) === bare(typed) || recorded.endsWith(`:${typed.trim()}`)
-	);
+/** A server address's host and port, with or without its scheme; undefined for one that is not an address. */
+function hostAndPort(
+	address: string,
+): { host: string; port: string } | undefined {
+	const bare = address
+		.trim()
+		.replace(/^https?:\/\//, "")
+		.replace(/\/+$/, "");
+	try {
+		const { hostname, port } = new URL(`http://${bare}`);
+		return { host: hostname, port };
+	} catch {
+		return undefined;
+	}
 }
 
-/** `localhost` names whichever loopback answers, so a typed `localhost:<port>` is the server already recorded at 127.0.0.1 or [::1] on that port. */
-function localhostAlias(a: string, b: string): boolean {
-	const parts = (url: string) => {
-		try {
-			const { hostname, port } = new URL(url);
-			return { host: hostname, port };
-		} catch {
-			return undefined;
-		}
-	};
-	const x = parts(a);
-	const y = parts(b);
-	if (!x || !y || x.port !== y.port || x.host === y.host) return false;
-	const loopback = ["127.0.0.1", "[::1]"];
+const LOOPBACK_LITERALS = ["127.0.0.1", "[::1]"];
+
+/**
+ * The one comparison of server addresses (CI-1): a typed or found address against a recorded URL, the same server when
+ * written alike under any scheme, typed as its bare port, or on the same port with `localhost` on one side and a loopback
+ * literal on the other, `localhost` naming whichever loopback answers. Two literals stay two servers (T91, field-019#D17).
+ */
+export function isSameAgentServer(recorded: string, typed: string): boolean {
+	if (recorded.endsWith(`:${typed.trim()}`)) return true;
+	const left = hostAndPort(recorded);
+	const right = hostAndPort(typed);
+	if (!left || !right || left.port !== right.port) return false;
+	if (left.host === right.host) return true;
 	return (
-		(x.host === "localhost" && loopback.includes(y.host)) ||
-		(y.host === "localhost" && loopback.includes(x.host))
+		(left.host === "localhost" && LOOPBACK_LITERALS.includes(right.host)) ||
+		(right.host === "localhost" && LOOPBACK_LITERALS.includes(left.host))
 	);
 }
 
@@ -209,8 +220,9 @@ function bySafeGraphId(graphs: Graph[]): { safe: Graph[]; unsafe: string[] } {
 	return { safe, unsafe };
 }
 
+/** V9-2: a server that answers, unhealthy or not as an Agent Server, is never read as silence. */
 function probeOutcomeOf(why: Unreachable["why"]): ProbeOutcome {
-	return why === "unhealthy" ? "unhealthy" : "silent";
+	return why === "unhealthy" || why === "not-agent-server" ? why : "silent";
 }
 
 /** The servers and graphs one instance attached, their state kept in the records and in memory. */
@@ -236,13 +248,17 @@ export class AttachedServers {
 		private readonly headers: Record<string, string>,
 		private readonly now: () => number,
 		private readonly defaultServers: readonly string[] = DEFAULT_SERVERS,
-		private readonly isUpElsewhere: (graphId: string) => boolean = () => false,
 		/** The mark its recorded runs give a graph: waiting, running, or none. */
-		private readonly runsMarkOf: (graphId: string) => GraphMark | null = () =>
-			null,
+		private readonly runsMarkOf: (
+			graphId: string,
+		) => ActivityMark | null = () => null,
 		/** The project's folder in this checkout, and the dev servers running on the machine. */
 		private readonly folder = "",
 		private readonly running: () => Promise<RunningServer[]> = runningServers,
+		/** The default addresses as `localhost` names them where it reaches one server: what listens now decides. */
+		private readonly byLocalhost: (
+			addresses: readonly string[],
+		) => Promise<string[]> = namedByLocalhost,
 	) {}
 
 	/** The watch's state of a server; at the instance's start, the one the records kept (R1). */
@@ -257,10 +273,13 @@ export class AttachedServers {
 		return fromRecord;
 	}
 
-	/** The connection to the server a graph is attached from, its auth header included; undefined for an unknown graph. */
+	/**
+	 * The connection to the server a graph is attached from, its auth header included; undefined for an unknown graph and
+	 * for an app's (app-project#1261): `app:/…` is asked of a machine named app, where the network has one.
+	 */
 	connectionOf(graphId: string): ServerConnection | undefined {
 		const row = this.graphRow(graphId);
-		return row ? this.connectionTo(row.url) : undefined;
+		return row && !isAppServer(row) ? this.connectionTo(row.url) : undefined;
 	}
 
 	connectionTo(url: string): ServerConnection {
@@ -346,6 +365,14 @@ export class AttachedServers {
 		};
 	}
 
+	/** A server that answered, under the URL it is already recorded at when that is the same server (CI-1). */
+	private asRecorded(found: ServerInfo): ServerInfo {
+		const recorded = this.recordedServerUrls().find((url) =>
+			isSameAgentServer(url, found.url),
+		);
+		return recorded ? { ...found, url: recorded } : found;
+	}
+
 	/** The attached graph an assistant belongs to, as its server last listed it. */
 	graphOfAssistant(assistantId: string): string | undefined {
 		for (const [graphId, assistant] of this.assistantByGraph)
@@ -371,11 +398,9 @@ export class AttachedServers {
 		});
 		if (!found.ok)
 			return { kind: "unreachable", tried: found.tried, why: found.why };
-		const alias = this.recordedServerUrls().find((url) =>
-			localhostAlias(url, found.info.url),
-		);
-		const server = alias ? { ...found.info, url: alias } : found.info;
 		const read = await readGraphs(found.connection);
+		// named after the read: the watch may have renamed this server's row (by `localhost`) while it waited (CI-1)
+		const server = this.asRecorded(found.info);
 		this.reachabilityByUrl.set(server.url, {
 			kind: "up",
 			answeredAt: this.now(),
@@ -454,7 +479,7 @@ export class AttachedServers {
 			});
 		}
 		this.alsoServesByUrl.set(server.url, refused);
-		await this.recordSchemas(
+		this.recordSchemas(
 			found.connection,
 			attachable.map((graph) => graph.graph_id),
 		);
@@ -463,19 +488,23 @@ export class AttachedServers {
 		return { kind: "attached", server, attached, refused, unsafe };
 	}
 
-	/** Each graph's schemas as its server gives them, into the records (graph-bench-state#D1); one unread is left as it was. */
-	private async recordSchemas(
-		connection: ServerConnection,
-		graphIds: string[],
-	) {
-		await Promise.all(
-			graphIds.map(async (graphId) => {
+	/**
+	 * Each graph's schemas as its server gives them, into the records (graph-bench-state#D1); one unread is left as it was.
+	 * Read after attach answers, one graph at a time, each waited on (T34): a JS server infers an Annotation graph's
+	 * schemas in a worker per read, so reads at once, or cut short and sent again, stack gigabytes on the person's server.
+	 */
+	private recordSchemas(connection: ServerConnection, graphIds: string[]) {
+		void this.recordStructures(graphIds);
+		const waited = { ...connection, readLimitMs: SCHEMAS_READ_LIMIT_MS };
+		void (async () => {
+			for (const graphId of graphIds) {
 				const assistantId = this.assistantByGraph.get(graphId);
-				if (!assistantId) return;
-				const read = await AgentServer.schemas(connection, assistantId).catch(
+				if (!assistantId) continue;
+				const read = await AgentServer.schemas(waited, assistantId).catch(
 					() => undefined,
 				);
-				if (read)
+				if (!read) continue;
+				try {
 					this.records.state.setSchemas(graphId, {
 						inputSchema: read.input_schema,
 						outputSchema: read.output_schema,
@@ -483,8 +512,29 @@ export class AttachedServers {
 						configSchema: read.config_schema,
 						contextSchema: read.context_schema,
 					});
-			}),
-		);
+				} catch {
+					return; // the records closed while it read: the next attach reads them again
+				}
+			}
+		})();
+	}
+
+	/** Each graph's definition as its server draws it, both forms, into the records; one unread is left as it was. */
+	async recordStructures(graphIds: string[]): Promise<void> {
+		for (const graphId of graphIds) {
+			const assistantId = this.assistantByGraph.get(graphId);
+			const connection = this.connectionOf(graphId);
+			if (!assistantId || !connection) continue;
+			const drawn = (xray: boolean) =>
+				AgentServer.graph(connection, assistantId, { xray });
+			try {
+				const [xray, flat] = [await drawn(true), await drawn(false)];
+				const at = new Date(this.now()).toISOString();
+				this.records.structures.keep(graphId, { xray, flat }, at);
+			} catch {
+				// not drawn, or the records closed while it read: the next attach or return reads it again
+			}
+		}
 	}
 
 	/** Re-point one graph to another server, its history kept (D1). */
@@ -494,8 +544,8 @@ export class AttachedServers {
 		const found = await AgentServer.connect(address, { headers: this.headers });
 		if (!found.ok)
 			return { kind: "unreachable", tried: found.tried, why: found.why };
-		const server = found.info;
 		const read = await readGraphs(found.connection);
+		const server = this.asRecorded(found.info);
 		if (read.kind === "needs-credentials")
 			return { kind: "needs-credentials", server };
 		if (read.kind === "failed")
@@ -540,7 +590,7 @@ export class AttachedServers {
 			state: "up",
 		};
 		this.records.graphs.upsert(row);
-		await this.recordSchemas(found.connection, [graphId]);
+		this.recordSchemas(found.connection, [graphId]);
 		if (leftUrl !== undefined && leftUrl !== server.url)
 			this.dropIfEmpty(leftUrl);
 		// D28, D1: a re-point is an attach, its graph an act (v2-F5)
@@ -599,7 +649,7 @@ export class AttachedServers {
 			};
 		}
 		const url = this.recordedServerUrls().find((known) =>
-			sameServerUrl(known, target),
+			isSameAgentServer(known, target),
 		);
 		if (url === undefined)
 			return { kind: "unknown-target", attached: this.recordedServerUrls() };
@@ -655,7 +705,6 @@ export class AttachedServers {
 	}
 
 	private async checked(url: string, question: number): Promise<Reachability> {
-		const previous = this.reachabilityOf(url);
 		const probed = await AgentServer.probe(this.connectionTo(url));
 		let outcome: ProbeOutcome = probed.ok
 			? "answered"
@@ -667,15 +716,22 @@ export class AttachedServers {
 			read = await readGraphs(probed.connection);
 			if (read.kind === "needs-credentials") outcome = "needs-credentials";
 		}
+		if (
+			outcome === "silent" &&
+			nextReachability(this.reachabilityOf(url), outcome, this.now()).kind !==
+				"up"
+		) {
+			const movedTo = await this.followMovedServer(url);
+			if (movedTo) return this.reachabilityOf(movedTo);
+		}
+		// V3-3: the state as it is now, after every wait: a check sent alongside may have changed it since this one
+		// began, and a step from what it was then records no change the records have not seen
+		const previous = this.reachabilityOf(url);
 		const reached = nextReachability(previous, outcome, this.now());
 		const next =
 			outcome === "answered" && reached.kind === "up"
 				? { ...reached, question }
 				: reached;
-		if (!probed.ok && outcome === "silent" && next.kind !== "up") {
-			const movedTo = await this.followMovedServer(url);
-			if (movedTo) return this.reachabilityOf(movedTo);
-		}
 		this.reachabilityByUrl.set(url, next);
 		if (next.kind !== previous.kind) this.recordChange(url, previous, next);
 		if (read?.kind === "read" && probed.ok)
@@ -767,23 +823,17 @@ export class AttachedServers {
 		const graphs = this.graphRows().filter(
 			(graph) => graph.url === url && graph.state !== "gone",
 		);
-		// one row per graph, so each is marked (R2); a server with no graph (needs credentials) gets one row
+		// one row per graph (R2), none of them a mark: a server's silence is the server's to say (F17); a server with no graph (needs credentials) gets one row
 		if (graphs.length === 0)
 			this.records.activity.add({ kind: "event", act: false, text });
 		for (const graph of graphs) {
-			// answering again clears what the server's silence marked, never a thread that waits or a run under way
-			const mark =
-				next.kind === "up" ? this.runsMarkOf(graph.graphId) : markOf(next);
 			this.records.activity.add({
 				kind: "event",
 				act: false,
 				graphId: graph.graphId,
 				text,
-				// the mark is the project's graph's: not down while another checkout's server has it up
-				...(mark === undefined ||
-				(mark === "down" && this.isUpElsewhere(graph.graphId))
-					? {}
-					: { mark }),
+				// answering again says what its runs left it: an older build's silence hid a thread that waits
+				...(next.kind === "up" ? { mark: this.runsMarkOf(graph.graphId) } : {}),
 			});
 		}
 	}
@@ -798,10 +848,12 @@ export class AttachedServers {
 		// a server that was down announces each graph it serves again (c1-F9: the state passed, not a flag)
 		const cameBack = previous.kind !== "up";
 		const alsoServes: Array<{ graphId: string; attachedFrom: string }> = [];
+		// read once: the watch reconciles every server each second (T19)
+		const rows = new Map(this.graphRows().map((row) => [row.graphId, row]));
 		// SECURITY.md: a graph_id no command line carries is never attached, by the watch either
 		for (const graph of bySafeGraphId(served).safe) {
 			this.assistantByGraph.set(graph.graph_id, graph.assistant_id);
-			const known = this.graphRow(graph.graph_id);
+			const known = rows.get(graph.graph_id);
 			if (known && known.url !== url) {
 				alsoServes.push({ graphId: graph.graph_id, attachedFrom: known.url });
 				continue;
@@ -824,8 +876,17 @@ export class AttachedServers {
 					...(known ? {} : { mark: this.runsMarkOf(graph.graph_id) ?? "new" }),
 				});
 		}
+		// a server that was down, or serves a new graph, may serve another definition of it: a dev server restarts on a change
+		void this.recordStructures(
+			served
+				.map(({ graph_id }) => graph_id)
+				.filter((id) => {
+					const known = rows.get(id);
+					return (known?.url ?? url) === url && (cameBack || !known);
+				}),
+		);
 		const servedIds = new Set(served.map((graph) => graph.graph_id));
-		for (const row of this.graphRows())
+		for (const row of rows.values())
 			if (
 				row.url === url &&
 				row.state !== "gone" &&
@@ -855,12 +916,19 @@ export class AttachedServers {
 		if (!running) return { own: [], unknown: [] };
 		const own = ownServers(this.folder, running);
 		const others = running.flatMap((each) => (each.folder ? each.urls : []));
-		const free = this.defaultServers.filter(
-			(address) => !others.some((url) => sameServerUrl(url, address)),
+		// named first, then held against the others: `[::1]:2024` named `localhost` reaches another folder's server on
+		// 127.0.0.1:2024 as well (T91)
+		const named = own.length
+			? []
+			: await this.byLocalhost(this.defaultServers).catch(() => [
+					...this.defaultServers,
+				]);
+		const free = named.filter(
+			(address) => !others.some((url) => isSameAgentServer(url, address)),
 		);
 		const addresses = own.length
 			? own.flatMap(({ urls }) => urls.slice(0, 1))
-			: await namedByLocalhost(free).catch(() => free);
+			: free;
 		if (own.length === 1 || (own.length === 0 && withDefaults))
 			await Promise.allSettled(
 				addresses.map((address) =>
@@ -876,20 +944,7 @@ export class AttachedServers {
 	}
 }
 
-/** The mark a server that stops answering sets on its graphs (D12, D28): down, none while reloading. */
-function markOf(next: Reachability): GraphMark | undefined {
-	switch (next.kind) {
-		case "up":
-		case "reloading":
-			return undefined;
-		case "cant-reach":
-		case "unhealthy":
-		case "needs-credentials":
-			return "down";
-	}
-}
-
-function changeText(
+export function changeText(
 	url: string,
 	previous: Reachability,
 	next: Reachability,
@@ -899,15 +954,29 @@ function changeText(
 			return previous.kind === "needs-credentials"
 				? `${url} answers with credentials`
 				: `${url} back`;
+		// as bare gbench says it then (round 2), never words of its own
 		case "reloading":
-			return `${url} reloading`;
+			return `${url} ${notAnsweringWords.reloading}`;
 		case "cant-reach":
-			return `can't reach ${url}`;
+			return `${notAnsweringWords.cantReach(url)} · if it does not come back on its own, ask your agent to start it again`;
 		case "unhealthy":
 			return `${url} unhealthy: restart it in its project; the bench sees it come back`;
+		case "not-agent-server":
+			return `${url} ${unreachableWords["not-agent-server"]}`;
 		case "needs-credentials":
 			return `${url} needs credentials`;
 	}
+}
+
+/** The servers a `gbench record` of this folder runs, beside those the command lines tell, each port once (T84). */
+async function withRecordServed(
+	running: RunningServer[],
+	folder: string | undefined,
+): Promise<RunningServer[]> {
+	const recorded = folder ? await recordServedServers(folder) : [];
+	const portOf = ({ urls }: RunningServer) => urls[0]?.replace(/.*:/, "");
+	const ports = new Set(recorded.map(portOf));
+	return [...running.filter((each) => !ports.has(portOf(each))), ...recorded];
 }
 
 const discoveryByRecords = new WeakMap<DiscoveryRecords, AttachedServers>();
@@ -921,7 +990,6 @@ export function openDiscovery(
 		defaultServers?: readonly string[];
 		runningServers?: () => Promise<RunningServer[]>;
 		folder?: string;
-		checkouts?: { isUpElsewhere(folder: string, graphId: string): boolean };
 	},
 ): AttachedServers {
 	const known = discoveryByRecords.get(records);
@@ -934,14 +1002,14 @@ export function openDiscovery(
 		headers,
 		() => opts.clock().getTime(),
 		opts.defaultServers,
-		(graphId) =>
-			opts.checkouts?.isUpElsewhere(opts.folder ?? "", graphId) ?? false,
 		(graphId) => graphMarkNow(records, { graphId, name: "" }),
 		opts.folder,
 		async () => {
 			// a version's server runs from a checkout too, and is never the project's
 			const ports = records.versions.list().map(({ port }) => `:${port}`);
-			const running = await (opts.runningServers ?? runningServers)();
+			const running = opts.runningServers
+				? await opts.runningServers()
+				: await withRecordServed(await runningServers(), opts.folder);
 			return running.filter(
 				({ urls }) => !ports.some((port) => urls[0]?.endsWith(port)),
 			);

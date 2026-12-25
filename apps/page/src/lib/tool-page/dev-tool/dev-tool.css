@@ -163,7 +163,7 @@
 }
 .nodef select {
 	height: 28px;
-	max-width: 170px;
+	max-width: 230px;
 	padding: 0 6px;
 	border: 1px solid var(--line2);
 	border-radius: var(--r);
@@ -213,4 +213,15 @@
 .list .dt-head,
 .list .dt-row {
 	margin: 0 -8px;
+}
+/* a phone's width: the facts a line of their own, the pills, the switch and the filter wrapping under them, never
+   drawn over each other nor cut (SH3-6) */
+@media (max-width: 600px) {
+	.dt-bar {
+		flex-wrap: wrap;
+		row-gap: 8px;
+	}
+	.dt-bar > .facts {
+		flex: 1 0 100%;
+	}
 }

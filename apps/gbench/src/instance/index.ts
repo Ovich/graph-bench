@@ -7,69 +7,100 @@ import { dirname, parse } from "node:path";
 import {
 	EXIT,
 	type InstancePing,
+	type InvokeLine,
+	type InvokeOutputLine,
+	type StepLine,
 	VERB_LINES,
 	type VerbAnswer,
 	type VerbLine,
 	type VerbName,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import { Calls } from "../calls";
-import { Cost } from "../cost";
+import { Cache } from "../cache";
+import {
+	Calls,
+	type RootClosing,
+	type RootEnd,
+	type SeededRoot,
+} from "../calls";
+import { Capture } from "../capture";
+import { Cost, carrySpend, recountSeededRuns } from "../cost";
 import { AUTH_ENV, Discovery } from "../discovery";
+import { Experiment } from "../experiment";
 import { waitUntil } from "../lib/bounded-wait";
+import { homeHubUrlOf } from "../lib/home-hub";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
-import { plural } from "../lib/plural";
 import { processIsAlive } from "../lib/process-alive";
+import { keepProcessAlive } from "../lib/process-fault";
+import { processTable } from "../lib/process-table";
 import { commandLineOf, endProcessTree } from "../lib/process-tree";
 import { checkoutOf, mainFolderOf } from "../lib/repository";
 import { isCompiled, selfCommand } from "../lib/self-command";
 import { goesOn } from "../lib/verb-table";
+import { GBENCH_VERSION } from "../lib/version";
 import { Project } from "../project";
-import { Records, RecordsTooNew, type UpgradeCopy } from "../records";
+import { Recording } from "../recording";
+import {
+	type CapturedCallCreation,
+	type GatheredCheckouts,
+	Records,
+	RecordsTooNew,
+} from "../records";
 import { Runs } from "../runs";
-import { GBENCH_VERSION } from "../version";
 import { Versions } from "../versions";
 import {
 	answerOfBusy,
 	endUnansweringInstance,
 	InstanceBusy,
 	InstanceSending,
+	InstanceUpgrading,
+	isBenchProcess,
 	liveInstancePid,
-	notEndedWords,
+	PreviousInstanceWontStop,
 	type UnansweringStop,
 } from "./busy-instance";
-import { writeCaptureHookFiles } from "./capture-hook-files";
 import { Checkouts, type CheckoutUse } from "./checkouts";
 import {
 	INSTANCE_BUSY_WAIT_MS,
-	INSTANCE_BUSY_WAIT_VERB_MS,
 	INSTANCE_REQUEST_TIMEOUT_MS,
 	INSTANCE_START_LIMIT_MS,
 	INSTANCE_STOP_LIMIT_MS,
+	INSTANCE_UPGRADE_WAIT_MS,
+	INSTANCE_WAITS_LIMIT_MS,
+	KEEP_HOOK_SETTINGS_EVERY_MS,
 	START_LOCK_STALE_MS,
 	VERB_BOUND_DEFAULT_S,
 	VERB_BOUND_MAX_S,
 	VERB_HOLD_MARGIN_S,
 	WORK_HOLD_MS,
 } from "./consts";
-import { freePortFrom, hashedPort } from "./folder-port";
+import { freePortFrom, hashedPort, portIsFree } from "./folder-port";
+import { exitWithinBound } from "./instance-exit";
 import {
 	benchHomeFolder,
+	busyWithOf,
 	canonicalFolder,
 	type InstanceRecord,
 	lastCheckoutOf,
 	projectFolderOf,
 	readInstanceRecord,
 	releaseStartLock,
+	startFaultOf,
 	takeStartLock,
+	type UpgradeAtWork,
+	upgradeAtWork,
+	writeBusyWith,
 	writeInstanceRecord,
+	writeStartFault,
 } from "./instance-record";
 import { compareVersions, InstanceTooNew, sameBuild } from "./instance-version";
 import { startJudgeWatch } from "./judge-watch";
 import { type InstanceLifetime, Lifetime } from "./lifetime";
 import { type StopAnswer, type StopAsked, servePage } from "./page-server";
-import { labsBeforeBlocksOf, moveLabsAside } from "./recorded-files";
+import { moveLabsAside } from "./recorded-files";
 import { startServerWatch } from "./server-watch";
+import { dropUnusedOnDisk } from "./unused-on-disk";
+import { upgradeLines } from "./upgrade-words";
 import type { InstanceContext } from "./verb-routes";
 
 /** The hidden verb the detached child runs. */
@@ -82,18 +113,23 @@ async function instanceAnswers(record: InstanceRecord): Promise<boolean> {
 /** The instance's ping when it answers as this folder's, else null; the hub lists projects with it (index#1242 B2). */
 export async function pingOf(
 	record: InstanceRecord,
+	/** A busy instance's lag: a wait for one answers as late as the wait's bound (T38). */
+	timeoutMs = INSTANCE_REQUEST_TIMEOUT_MS,
 ): Promise<InstancePing | null> {
 	try {
 		const response = await fetch(
 			`http://127.0.0.1:${record.port}/_instance/ping`,
 			{
 				headers: { authorization: `Bearer ${record.secret}` },
-				signal: AbortSignal.timeout(INSTANCE_REQUEST_TIMEOUT_MS),
+				signal: AbortSignal.timeout(timeoutMs),
 			},
 		);
 		if (!response.ok) return null;
 		const ping = (await response.json()) as InstancePing;
-		return ping.folder === record.folder ? ping : null;
+		// its secret answered: the recorded process, whatever name the folder it opened in place goes by
+		return ping.folder === record.folder || ping.pid === record.pid
+			? ping
+			: null;
 	} catch {
 		return null;
 	}
@@ -160,36 +196,99 @@ interface RunningInstance {
 	takenPort?: number;
 	/** The older version this CLI stopped before starting its own (graph-bench-connect#D9). */
 	replacedVersion?: string;
-	/** Older records this start upgraded, kept as they were. */
-	upgradeCopy?: UpgradeCopy;
+	/** The checkouts' records this start gathered into the project's (T15b). */
+	gathered?: GatheredCheckouts;
 }
 
 /** How often a command looks again while another replaces the instance. */
 const REPLACING_RETRY_MS = 250;
+/** P-2: how long after a start the project's calls are read ahead: its own intake and the first brief go first. */
+const READ_AHEAD_AFTER_START_MS = 3_000;
 
 /** Before 0.1.1 the ping carried no version: such an instance is older than any CLI that reads it. */
 const VERSION_BEFORE_PING_CARRIED_IT = "0.1.0";
 
+/** How long a busy instance is waited for now: its bound, within what is left until `waitsEndAt`. */
+const busyWaitLeft = (waitsEndAt: number) =>
+	Math.max(1, Math.min(INSTANCE_BUSY_WAIT_MS, waitsEndAt - performance.now()));
+
+/** How long another gbench's start is waited for now (T115b): its bound, within what is left until `waitsEndAt`. */
+const startWaitLeft = (waitsEndAt: number) =>
+	Math.max(
+		1,
+		Math.min(INSTANCE_START_LIMIT_MS, waitsEndAt - performance.now()),
+	);
+
+/** How long a bench upgrading its records is waited for now (UP-1), in a command whose other waits end at `waitsEndAt`. */
+const upgradeWaitLeft = (waitsEndAt: number) =>
+	waitsEndAt -
+	INSTANCE_WAITS_LIMIT_MS +
+	INSTANCE_UPGRADE_WAIT_MS -
+	performance.now();
+
+const isBenchOf = (folder: string, pid: number, since: number): boolean =>
+	isBenchProcess(
+		processTable([pid]).find((row) => row.pid === pid),
+		{ folder, since },
+		SERVE_VERB,
+	);
+
+/** The recorded bench while its port is not open yet, its records being opened (UP-3): never stopped, nor a second one
+ * started beside it; an earlier build upgrades them without a word. */
+const openingPidOf = (record: InstanceRecord): number | null =>
+	record.pid !== null &&
+	processIsAlive(record.pid) &&
+	portIsFree(record.port) &&
+	isBenchOf(record.folder, record.pid, Date.parse(record.startedAt ?? ""))
+		? record.pid
+		: null;
+
+/** Waits for the upgrade this folder's bench is making: true once it is over, false when it makes none. */
+async function upgradeWaited(
+	canonical: string,
+	waitsEndAt: number,
+): Promise<boolean> {
+	const upgrade = upgradeAtWork(canonical);
+	if (!upgrade) return false;
+	// killed as it upgraded, its pid another program's since: no bench is at work
+	if (!isBenchOf(canonical, upgrade.pid, upgrade.since)) {
+		writeBusyWith(canonical, null);
+		return false;
+	}
+	while (upgradeAtWork(canonical)?.pid === upgrade.pid) {
+		if (upgradeWaitLeft(waitsEndAt) <= 0) throw new InstanceUpgrading(upgrade);
+		await Bun.sleep(UPGRADE_LOOK_MS);
+	}
+	return true;
+}
+const UPGRADE_LOOK_MS = 100;
+
 /**
  * The folder's instance, of this CLI's version (graph-bench-connect#D9, #D21): equal joins; an older instance is
  * stopped as `--stop` does and this CLI's started; a newer one throws `InstanceTooNew`. One that lives and does not
- * answer is busy, not absent: waited for up to `busyWaitMs`, with no start lock taken, then judged as any other.
+ * answer is busy, not absent: waited for, with no start lock taken, then judged as any other. Every wait ends by
+ * `waitsEndAt`, the one deadline of the command (T38).
  */
 async function runningInstance(
 	folder: string,
-	busyWaitMs: number,
-	giveUpAt = performance.now() + busyWaitMs + INSTANCE_STOP_LIMIT_MS,
+	waitsEndAt = performance.now() + INSTANCE_WAITS_LIMIT_MS,
 ): Promise<RunningInstance> {
 	const canonical = projectFolderOf(folder);
 	const record = readInstanceRecord(canonical);
-	if (record === null || record.pid === null) return runningOrStarted(folder);
+	if (record === null || record.pid === null)
+		return runningOrStarted(folder, waitsEndAt);
 	let ping = await pingOf(record);
 	if (ping === null) {
 		const livePid = liveInstancePid(record);
-		if (livePid === null) return runningOrStarted(folder);
-		ping = await answerOfBusy(record, livePid, pingOf, busyWaitMs);
+		if (livePid === null) return runningOrStarted(folder, waitsEndAt);
+		ping = await answerOfBusy(
+			record,
+			livePid,
+			pingOf,
+			busyWaitLeft(waitsEndAt),
+		);
 		// its process ended meanwhile: what runs now is read afresh
-		if (ping === null) return runningInstance(folder, busyWaitMs, giveUpAt);
+		if (ping === null) return runningInstance(folder, waitsEndAt);
 	}
 	const instanceVersion = ping.version ?? VERSION_BEFORE_PING_CARRIED_IT;
 	const order = compareVersions(GBENCH_VERSION, instanceVersion);
@@ -199,26 +298,40 @@ async function runningInstance(
 		return { record, started: false };
 	// one command replaces it; the others, and one that comes to it late, read afresh what runs
 	if (!takeStartLock(canonical, START_LOCK_STALE_MS)) {
-		if (performance.now() > giveUpAt)
-			throw new InstanceBusy(record.pid, record.port);
+		if (performance.now() > waitsEndAt)
+			throw new InstanceBusy(
+				record.pid,
+				record.port,
+				busyWithOf(canonical, record.pid),
+			);
 		await Bun.sleep(REPLACING_RETRY_MS);
-		return runningInstance(folder, busyWaitMs, giveUpAt);
+		return runningInstance(folder, waitsEndAt);
 	}
 	try {
 		if (readInstanceRecord(canonical)?.pid === record.pid) {
 			const stopped = await stop(folder, { isReplacing: true });
 			if (stopped.kind === "sending") throw new InstanceSending(stopped.for);
-			if (stopped.kind === "not-ended") throw new Error(notEndedWords(stopped));
-			return {
-				...(await startHoldingLock(canonical, folder)),
-				replacedVersion:
-					order === 0 ? `build ${ping.build ?? "unknown"}` : instanceVersion,
-			};
+			const replacedVersion =
+				order === 0 ? `build ${ping.build ?? "unknown"}` : instanceVersion;
+			// IS-2: asked, then ended by its tree, it still runs: that one process named, never a broken bench
+			if (stopped.kind === "not-ended")
+				throw new PreviousInstanceWontStop(
+					stopped.pid,
+					order === 0 ? replacedVersion : `version ${instanceVersion}`,
+					stopped.reason,
+				);
+			const started = await startHoldingLock(canonical, folder, waitsEndAt);
+			// T151b: said by this command, and an Activity row for the page, whoever ran it
+			Records.sayInActivity(
+				Records.recordsFolderOf(canonical),
+				restartedLineOf(replacedVersion),
+			);
+			return { ...started, replacedVersion };
 		}
 	} finally {
 		releaseStartLock(canonical);
 	}
-	return runningInstance(folder, busyWaitMs, giveUpAt);
+	return runningInstance(folder, waitsEndAt);
 }
 
 /** A recorded instance that was stopped (pid null) is not pinged: a foreign program on its port may hold the ping to its timeout (v3-F10). */
@@ -230,29 +343,70 @@ async function recordedRunning(
 }
 
 /** The folder's instance, started when none answers (grounding#D26). */
-async function runningOrStarted(folder: string): Promise<RunningInstance> {
+async function runningOrStarted(
+	folder: string,
+	waitsEndAt: number,
+): Promise<RunningInstance> {
 	const canonical = projectFolderOf(folder);
 	const running = await recordedRunning(readInstanceRecord(canonical));
 	if (running) return { record: running, started: false };
+	if (await upgradeWaited(canonical, waitsEndAt))
+		return runningInstance(folder, waitsEndAt);
 	if (!takeStartLock(canonical, START_LOCK_STALE_MS)) {
-		// Another gbench is starting this folder's instance: join it once it answers (grounding#D26).
-		await waitUntil(
-			async () => {
-				const starting = readInstanceRecord(canonical);
-				return starting !== null && (await instanceAnswers(starting));
-			},
-			INSTANCE_START_LIMIT_MS,
-			"the instance another gbench is starting",
+		// Another gbench is starting this folder's instance: join it once it answers (grounding#D26), within the
+		// command's one deadline (T38); not answering by then, it is busy, even before its process is recorded (T115b)
+		await waitedOrBusy(
+			canonical,
+			waitUntil(
+				async () => {
+					if (upgradeAtWork(canonical)) return true;
+					const starting = readInstanceRecord(canonical);
+					return starting !== null && (await instanceAnswers(starting));
+				},
+				startWaitLeft(waitsEndAt),
+				"the instance another gbench is starting",
+			),
+			{ isJoining: true },
 		);
+		if (upgradeAtWork(canonical)) return runningInstance(folder, waitsEndAt);
 		return {
 			record: readInstanceRecord(canonical) as InstanceRecord,
 			started: false,
 		};
 	}
 	try {
-		return await startHoldingLock(canonical, folder);
+		return await startHoldingLock(canonical, folder, waitsEndAt);
 	} finally {
 		releaseStartLock(canonical);
+	}
+}
+
+/**
+ * A wait for this folder's instance to answer, run out while its process lives: busy, the same line run again, never a
+ * broken bench told to `--stop` the person's running capture (T102).
+ */
+async function waitedOrBusy(
+	canonical: string,
+	waiting: Promise<void>,
+	{ isJoining = false }: { isJoining?: boolean } = {},
+): Promise<void> {
+	try {
+		await waiting;
+	} catch (error) {
+		const upgrade = upgradeAtWork(canonical);
+		if (upgrade) throw new InstanceUpgrading(upgrade);
+		const record = readInstanceRecord(canonical);
+		if (record?.pid != null && processIsAlive(record.pid))
+			throw new InstanceBusy(
+				record.pid,
+				record.port,
+				busyWithOf(canonical, record.pid),
+			);
+		// T115b, T117c: another gbench's start, its process not recorded yet (or not even its record): busy, the same
+		// line joins it, never broken
+		if (isJoining && (record === null || record.pid === null))
+			throw new InstanceBusy(null, record?.port ?? null);
+		throw error;
 	}
 }
 
@@ -260,25 +414,55 @@ async function runningOrStarted(folder: string): Promise<RunningInstance> {
 async function startHoldingLock(
 	canonical: string,
 	folder: string,
+	waitsEndAt: number,
 ): Promise<RunningInstance> {
 	const recorded = readInstanceRecord(canonical);
 	const running = await recordedRunning(recorded);
 	if (running) return { record: running, started: false };
-	const livePid = liveInstancePid(recorded);
+	const livePid =
+		liveInstancePid(recorded) ?? (recorded && openingPidOf(recorded));
 	if (
 		recorded &&
 		livePid !== null &&
-		(await answerOfBusy(recorded, livePid, pingOf, INSTANCE_BUSY_WAIT_MS))
+		(await answerOfBusy(recorded, livePid, pingOf, busyWaitLeft(waitsEndAt)))
 	)
 		return { record: recorded, started: false };
+	// records of a newer gbench refuse the start now, by their class, never after the start's wait (V2-15)
+	Records.readFor(canonical, {}, () => {});
 	// None runs (never started, stopped, or a stale pid): start on the recorded port, else the folder's, else the next free.
 	const preferredPort =
 		recorded?.port ?? hashedPort(canonical, benchHomeFolder());
 	const port = freePortFrom(preferredPort);
-	// before the instance opens them, so a copy that cannot be made refuses the command, and one made is said by it
-	const upgradeCopy = Records.copyBeforeUpgrade(canonical);
+	// T15b: a bench an earlier build runs on one of this project's checkouts' records is replaced, as an older one here is
+	for (const { folder: earlier, pid } of Records.earlierBenchesOf(canonical)) {
+		const replaced = readInstanceRecord(earlier);
+		if (replaced?.pid === pid)
+			await stopRecorded(replaced, earlier, { isReplacing: true });
+	}
+	const sharedRoot = Project.sharedRootOf(canonical);
+	if (sharedRoot)
+		Records.tellSharedRootHome(
+			canonical,
+			{},
+			sharedRoot,
+			homeHubUrlOf(benchHomeFolder()),
+		);
+	// the records earlier builds kept per checkout gathered into the project's first, copied whole before any moves; at
+	// the root of several servers (the index opening its earlier shared home) none: each server is a project (T68c)
+	const gathered =
+		Project.several(canonical).length > 1
+			? undefined
+			: Records.gatherCheckouts(
+					canonical,
+					{ clock: () => new Date() },
+					carrySpend,
+					Recording.retireCaptureFolder,
+					Versions.dropVersionsFolder,
+				);
+	// T63: the homes a person loses nothing with go, said once by whoever reads this one next
+	Records.dropEmptyHomes(canonical, {}, Versions.dropVersionsFolder);
+	const isUpgrading = Records.pendingUpgrade(canonical) !== undefined;
 	const checkout = canonicalFolder(folder);
-	Records.keepPlace(checkout, benchHomeFolder());
 	const record: InstanceRecord = {
 		folder: canonical,
 		repository: checkoutOf(checkout)?.main,
@@ -294,23 +478,43 @@ async function startHoldingLock(
 	record.pid = spawnDetached(canonical, checkout);
 	record.startedAt = new Date().toISOString();
 	writeInstanceRecord(record);
-	await waitUntil(
-		() => instanceAnswers(record),
-		INSTANCE_START_LIMIT_MS,
-		`the instance on port ${port}`,
+	const started = record.pid;
+	await waitedOrBusy(
+		canonical,
+		waitUntil(
+			async () => {
+				if (await instanceAnswers(record)) return true;
+				// it ended before it answered: said with its last words, never after the whole wait
+				if (!processIsAlive(started)) throw startFaultOf(canonical, started);
+				return false;
+			},
+			// T117c: its own start gets its whole bound, as INSTANCE_REACH_LIMIT_MS budgets it after the waits and a stop;
+			// alive past it, busy (T102)
+			isUpgrading
+				? Math.max(UPGRADE_SAID_WITHIN_MS, upgradeWaitLeft(waitsEndAt))
+				: INSTANCE_START_LIMIT_MS,
+			`the instance on port ${port}`,
+		),
 	);
 	return {
 		record,
 		started: true,
-		...(upgradeCopy ? { upgradeCopy } : {}),
+		...(gathered ? { gathered } : {}),
 		takenPort: port === preferredPort ? undefined : preferredPort,
 	};
 }
 
+/** By when an instance started on older records says it upgrades them. */
+const UPGRADE_SAID_WITHIN_MS = 5_000;
+
+/** The line that says an older instance was replaced (graph-bench-connect#D9). */
+const restartedLineOf = (replacedVersion: string) =>
+	`restarted this folder's instance (was ${replacedVersion})`;
+
 /** The line that says a start, and a taken port when the instance moved (see-graph#D11, v3-F10). */
 function startedLine(running: RunningInstance): string {
 	if (running.replacedVersion !== undefined)
-		return `restarted this folder's instance (was ${running.replacedVersion}); the page: ${pageUrlOf(running.record)}`;
+		return `${restartedLineOf(running.replacedVersion)}; the page: ${pageUrlOf(running.record)}`;
 	const moved =
 		running.takenPort === undefined
 			? ""
@@ -318,34 +522,19 @@ function startedLine(running: RunningInstance): string {
 	return `bench started on 127.0.0.1:${running.record.port}${moved}; the page: ${pageUrlOf(running.record)}`;
 }
 
-/** What a person knows their records by, of the tables an upgrade drops or clears. */
-const LOST_WORDS = [
-	["runs", "run"],
-	["experiments", "experiment"],
-	["comparisons", "comparison"],
-	["grades", "grade"],
-] as const;
+/** T15b: the earlier benches a gather waits on; one done is said by whoever reads next, never here (T56). */
+const notGatheredLines = ({ gathered }: RunningInstance): string[] =>
+	gathered && "waitingOn" in gathered
+		? [
+				`records of ${gathered.waitingOn.map(({ folder, pid }) => `${folder} (its bench, pid ${pid}, still runs)`).join(", ")} not gathered into this project yet: still at work, they were left running; start this one again once they are done`,
+			]
+		: [];
 
-/** The lines of an upgrade that dropped rows: where they are, as they were, and what is shown of them no more. */
-function upgradeLines({ upgradeCopy }: RunningInstance): string[] {
-	if (!upgradeCopy) return [];
-	const { fromSchema, path, lost } = upgradeCopy;
-	const labs = labsBeforeBlocksOf(dirname(path));
-	const gone = LOST_WORDS.flatMap(([table, word]) =>
-		lost[table] ? [plural(lost[table], word)] : [],
-	);
-	const named = [gone.slice(0, -1).join(", "), gone.at(-1)]
-		.filter(Boolean)
-		.join(" and ");
-	return [
-		`records upgraded from schema ${fromSchema}; as they were: ${path}${fromSchema < 8 && existsSync(labs) ? `, their lab folders: ${labs}` : ""}`,
-		...(named
-			? [`its ${named} can't be shown any more: that file keeps them`]
-			: []),
-	];
-}
-
-async function startOrJoin(folder: string): Promise<{
+async function startOrJoin(
+	folder: string,
+	/** The command's one deadline for its waits (T38); a test gives a short one. */
+	waitsEndAt?: number,
+): Promise<{
 	port: number;
 	/** The page's plain address (index#1242 A). */
 	url: string;
@@ -354,10 +543,10 @@ async function startOrJoin(folder: string): Promise<{
 	restarted?: string;
 	/** Set when the folder's port was taken and the instance moved: the line that says so (v3-F10). */
 	portMoved?: string;
-	/** Says an upgrade that dropped rows, and where they are kept; empty for none. */
-	upgraded: string[];
+	/** Says the checkouts' records a busy bench of their own keeps from being gathered; empty for none. */
+	notGathered: string[];
 }> {
-	const running = await runningInstance(folder, INSTANCE_BUSY_WAIT_MS);
+	const running = await runningInstance(folder, waitsEndAt);
 	return {
 		port: running.record.port,
 		url: pageUrlOf(running.record),
@@ -365,12 +554,12 @@ async function startOrJoin(folder: string): Promise<{
 		restarted:
 			running.replacedVersion === undefined
 				? undefined
-				: `restarted this folder's instance (was ${running.replacedVersion})`,
+				: restartedLineOf(running.replacedVersion),
 		portMoved:
 			running.takenPort === undefined
 				? undefined
 				: `port ${running.takenPort} was taken by another program: the bench moved to ${running.record.port}`,
-		upgraded: upgradeLines(running),
+		notGathered: notGatheredLines(running),
 	};
 }
 
@@ -409,9 +598,17 @@ function recordsRefusal(
 	}
 }
 
-/** The answer, each line said before it written to stderr as it comes: a paid send's are read before it ends. */
-async function answerIn(response: Response): Promise<VerbAnswer> {
+/**
+ * The answer, each line said before it written to stderr as it comes: a paid send's are read before it ends. The
+ * answer's first line, said already (`try`'s head), is not printed twice where a person sees both streams (V1-4); read
+ * by a script or an agent, the answer stays whole on stdout (V1-59).
+ */
+export async function answerIn(
+	response: Response,
+	isOneScreen = Boolean(process.stdout.isTTY && process.stderr.isTTY),
+): Promise<VerbAnswer> {
 	let held = "";
+	const said = new Set<string>();
 	const decoder = new TextDecoder();
 	for await (const chunk of response.body as ReadableStream<Uint8Array>) {
 		held += decoder.decode(chunk, { stream: true });
@@ -419,7 +616,13 @@ async function answerIn(response: Response): Promise<VerbAnswer> {
 		held = lines.pop() ?? "";
 		for (const text of lines) {
 			const line = JSON.parse(text) as VerbLine;
-			if ("answer" in line) return line.answer;
+			if ("answer" in line) {
+				const [first = "", ...rest] = line.answer.text.split("\n");
+				return isOneScreen && said.has(first)
+					? { ...line.answer, text: rest.join("\n") }
+					: line.answer;
+			}
+			said.add(line.say);
 			process.stderr.write(`${line.say}\n`);
 		}
 	}
@@ -434,7 +637,7 @@ async function call(
 ): Promise<VerbAnswer> {
 	const refusal = recordsRefusal(folder, verb);
 	if (refusal) return refusal;
-	const running = await runningInstance(folder, INSTANCE_BUSY_WAIT_VERB_MS);
+	const running = await runningInstance(folder);
 	const { record } = running;
 	const response = await fetch(
 		`http://127.0.0.1:${record.port}/_instance/verb/${verb}`,
@@ -454,24 +657,38 @@ async function call(
 			`the instance on port ${record.port} refused ${verb} (${response.status}): run gbench --stop, then gbench`,
 		);
 	const answer = await answerIn(response);
-	if (!running.started) return answer;
-	return {
-		...answer,
-		text: [startedLine(running), ...upgradeLines(running), answer.text].join(
-			"\n",
-		),
-	};
+	// UP-2: the first answer after an upgrade says what it did, whichever command started the bench; never a judging
+	// agent's, whose words end with it (UP-4)
+	const upgraded =
+		verb === "judge"
+			? undefined
+			: Records.takeSaidByAnyAnswer(Records.recordsFolderOf(record.folder));
+	const saidFirst = [
+		...(running.started
+			? [startedLine(running), ...notGatheredLines(running)]
+			: []),
+		...(upgraded ? [upgraded] : []),
+	];
+	return saidFirst.length
+		? { ...answer, text: [...saidFirst, answer.text].join("\n") }
+		: answer;
 }
 
 /** What `gbench --stop` did: asked the instance to stop, ended its process when it no longer answered, or neither. */
-export type StopOutcome =
+export type StopOutcome = (
 	| { kind: "none" }
 	| { kind: "stopped" }
 	/** This checkout's use ended; the bench stays up for the others. */
 	| { kind: "in-use"; by: CheckoutUse[] }
 	/** A replacement only: the work a stop would cut, and the checkouts it is for. */
 	| { kind: "sending"; for: string[] }
-	| UnansweringStop;
+	/** It is opening its records, upgrading them when it says so (UP-3): left to finish. */
+	| { kind: "opening"; pid: number; upgrade?: UpgradeAtWork }
+	| UnansweringStop
+) & {
+	/** How many version servers it ended itself, their bench killed before it could. */
+	serversEnded?: number;
+};
 
 /**
  * Asks the instance to stop until its process has ended: silence is not an end, a busy one is silent too and still
@@ -487,7 +704,10 @@ async function endedWhenAsked(
 	do {
 		answer = await fetch(`http://127.0.0.1:${record.port}/_instance/stop`, {
 			method: "POST",
-			headers: { authorization: `Bearer ${record.secret}` },
+			headers: {
+				authorization: `Bearer ${record.secret}`,
+				"content-type": "application/json",
+			},
 			body: JSON.stringify(asked),
 			signal: AbortSignal.timeout(INSTANCE_REQUEST_TIMEOUT_MS),
 		})
@@ -510,7 +730,44 @@ async function stop(
 ): Promise<StopOutcome> {
 	const canonical = projectFolderOf(folder);
 	const record = readInstanceRecord(canonical);
-	if (!record) return { kind: "none" };
+	const outcome: StopOutcome = record
+		? await stopRecorded(record, canonical, {
+				...options,
+				checkout: canonicalFolder(folder),
+			})
+		: { kind: "none" };
+	// the bench that replaces one ends them as it starts
+	const isLeftToUs =
+		!options.isReplacing &&
+		(outcome.kind === "none" || outcome.kind === "ended");
+	const serversEnded = isLeftToUs ? await endServersOfKilled(canonical) : 0;
+	return serversEnded ? { ...outcome, serversEnded } : outcome;
+}
+
+/** SH-4: a killed bench ends none of its version servers, and a stop starts no bench that would: it ends them, how many. */
+async function endServersOfKilled(canonical: string): Promise<number> {
+	if (recordsRefusal(canonical)) return 0;
+	const left = Records.readFor(canonical, {}, ({ versions }) =>
+		versions
+			.list()
+			.flatMap(({ pid }) => (pid && processIsAlive(pid) ? [pid] : [])),
+	);
+	if (!left?.length) return 0;
+	const records = Records.open(canonical, { clock: () => new Date() });
+	try {
+		await Versions.endServersLeft(records);
+	} finally {
+		records.close();
+	}
+	return left.filter((pid) => !processIsAlive(pid)).length;
+}
+
+/** The instance `record` names stopped: asked, or its own recorded process ended when it lives on its port silent. */
+async function stopRecorded(
+	record: InstanceRecord,
+	canonical: string,
+	options: { isReplacing?: boolean; checkout?: string },
+): Promise<StopOutcome> {
 	if (
 		(options.isReplacing && liveInstancePid(record) !== null) ||
 		(await instanceAnswers(record)) ||
@@ -518,15 +775,19 @@ async function stop(
 	) {
 		const { ended, answer } = await endedWhenAsked(
 			record,
-			options.isReplacing
+			options.isReplacing || !options.checkout
 				? { isReplacing: true }
-				: { checkout: canonicalFolder(folder) },
+				: { checkout: options.checkout },
 		);
 		if (answer?.usedBy?.length) return { kind: "in-use", by: answer.usedBy };
 		if (!ended && answer?.sending?.length)
 			return { kind: "sending", for: answer.sending };
 		if (!ended && record.pid === null)
 			throw new Error("gave up waiting for the instance to stop");
+		// IS-1: the one a newer build replaces, still up at the limit (a version server's restart loop held it), is ended
+		// by its tree once its command line proves it is this folder's bench; the replacement then goes on
+		if (!ended && record.pid !== null && options.isReplacing)
+			return endedByForce(record, record.pid, canonical);
 		if (!ended && record.pid !== null)
 			return {
 				kind: "not-ended",
@@ -539,10 +800,22 @@ async function stop(
 	// Alive on its port but silent (a busy instance, field-019#D18): the bench ends its own recorded process.
 	const livePid = liveInstancePid(record);
 	if (livePid === null) {
+		const pid = openingPidOf(record);
+		if (pid !== null)
+			return { kind: "opening", pid, upgrade: upgradeAtWork(canonical) };
 		writeInstanceRecord({ ...record, pid: null, startedAt: null });
 		return { kind: "none" };
 	}
-	const outcome = await endUnansweringInstance(livePid, canonical, SERVE_VERB, {
+	return endedByForce(record, livePid, canonical);
+}
+
+/** The recorded instance's tree ended, only while `pid` is still this folder's bench; its record then says stopped. */
+async function endedByForce(
+	record: InstanceRecord,
+	pid: number,
+	canonical: string,
+): Promise<UnansweringStop> {
+	const outcome = await endUnansweringInstance(pid, canonical, SERVE_VERB, {
 		commandLineOf,
 		endProcessTree,
 	});
@@ -561,22 +834,51 @@ async function answersOnceFree(record: InstanceRecord): Promise<boolean> {
 	);
 }
 
+/** How the folder's instance stands, as doctor says it: answering (in how long), busy (alive on its port, silent), or not running. */
+export type InstanceStanding =
+	| {
+			port: number;
+			state: "running";
+			pid: number;
+			answeredMs: number;
+			authHeader: boolean;
+			fault?: string;
+	  }
+	| { port: number; state: "busy"; pid: number; busyWith?: string }
+	| { port: number; state: "upgrading"; upgrade: UpgradeAtWork }
+	| { port: number; state: "not-running"; stoppedIdle?: true };
+
 /** Never starts one: what doctor reports. */
-async function read(folder: string): Promise<{
-	port: number;
-	running: boolean;
-	authHeader?: boolean;
-} | null> {
+async function read(folder: string): Promise<InstanceStanding | null> {
 	const record = readInstanceRecord(projectFolderOf(folder));
 	if (!record) return null;
+	const askedAt = performance.now();
 	const ping = await pingOf(record);
-	return ping
-		? {
-				port: record.port,
-				running: true,
-				authHeader: ping.authHeader,
-			}
-		: { port: record.port, running: false };
+	if (ping)
+		return {
+			port: record.port,
+			state: "running",
+			pid: ping.pid,
+			answeredMs: performance.now() - askedAt,
+			authHeader: ping.authHeader,
+			...(ping.fault ? { fault: ping.fault } : {}),
+		};
+	const upgrade = upgradeAtWork(record.folder);
+	if (upgrade) return { port: record.port, state: "upgrading", upgrade };
+	const pid = liveInstancePid(record);
+	if (pid === null)
+		return {
+			port: record.port,
+			state: "not-running",
+			...(record.stoppedIdle ? { stoppedIdle: true } : {}),
+		};
+	const busyWith = busyWithOf(record.folder, pid);
+	return {
+		port: record.port,
+		state: "busy",
+		pid,
+		...(busyWith ? { busyWith } : {}),
+	};
 }
 
 export const Instance = {
@@ -587,9 +889,6 @@ export const Instance = {
 	recordsRefusal,
 	/** The folder that holds the bench's `projects/`, its instance records and its notes (`~/.graph-bench`). */
 	home: benchHomeFolder,
-	/** Which records a folder opens, and the earlier ones of its repository left as they are. */
-	placeOf: (folder: string) =>
-		Records.placeOf(canonicalFolder(folder), benchHomeFolder()),
 	lastCheckoutOf,
 	/** Whether a bench was ever started for this folder, in this checkout or another: its instance record is kept. */
 	wasStartedIn: (folder: string): boolean => {
@@ -603,15 +902,56 @@ export const Instance = {
 		}
 	},
 };
-export { InstanceBusy, InstanceSending, notEndedWords } from "./busy-instance";
-export { captureHookPaths, writeCaptureHookFiles } from "./capture-hook-files";
-export { InstanceTooNew } from "./instance-version";
+export { bareBriefData } from "./bare-brief-data";
+export {
+	InstanceBusy,
+	InstanceSending,
+	InstanceUpgrading,
+	liveInstancePid,
+	notEndedWords,
+} from "./busy-instance";
+export { INSTANCE_REACH_LIMIT_MS } from "./consts";
+export { projectFolderOf, upgradeWords } from "./instance-record";
+export { compareVersions, InstanceTooNew, sameBuild } from "./instance-version";
+export { stopAnswerOf } from "./stop-answer";
+export { goesAt } from "./unused-on-disk";
+export { verbFailureAnswer } from "./verb-failure-answer";
 
 /** The detached child's body: serve the project's page on its recorded port until stopped, for the checkout that starts it first. */
 export function serveInstance(canonical: string, startedFrom: string): void {
 	const record = readInstanceRecord(canonical);
 	if (!record) throw new Error(`no instance record for ${canonical}`);
-	writeCaptureHookFiles();
+	keepProcessAlive();
+	const upgrade = Records.pendingUpgrade(canonical);
+	// said beside its record until it answers: a command it keeps waiting says what for
+	writeBusyWith(
+		canonical,
+		upgrade ? { schemas: upgrade } : "starting: reading its records",
+	);
+	// what it was busy with never outlives it
+	process.on("exit", () => writeBusyWith(canonical, null));
+	try {
+		// said by whoever starts it: a copy that cannot be made refuses the start, nothing changed
+		const upgradeCopy = Records.copyBeforeUpgrade(canonical);
+		serveStarted(canonical, startedFrom, record);
+		if (upgrade && upgradeCopy)
+			for (const line of upgradeLines(upgradeCopy, upgrade))
+				Records.sayOnce(dirname(upgradeCopy.path), line, "any answer");
+		writeBusyWith(canonical, null);
+	} catch (error) {
+		// a start it could not make is said to whoever waits on it (V2-15)
+		writeStartFault(canonical, error);
+		process.exit(1);
+	}
+}
+
+/** The instance's start past its busy line: its records opened, its watches and its page served. */
+function serveStarted(
+	canonical: string,
+	startedFrom: string,
+	record: InstanceRecord,
+): void {
+	Capture.installHook();
 	const clock = () => new Date();
 	const verbContext: InstanceContext = {
 		folder: canonical,
@@ -624,19 +964,32 @@ export function serveInstance(canonical: string, startedFrom: string): void {
 	// the blocks upgrade cleared the rows (recording-storage#1241), kept in its copy: their lab folders are kept beside it
 	if (verbContext.records.clearedBeforeBlocks)
 		moveLabsAside(verbContext.records);
+	void Versions.endServersLeft(verbContext.records);
+	dropUnusedOnDisk(verbContext);
+	recountSeededRuns(verbContext.records);
+	verbContext.records.saySeedsFromReadsOnce();
+	verbContext.records.recordings.start();
 	let stopping = false;
 	const stopServing = async () => {
 		if (stopping) return;
 		stopping = true;
 		lifetime.stop();
 		judges.stop();
-		// GUI-3: the version servers it started end with it, never left serving
-		await Versions.stop(
-			{ records: verbContext.records, folder: canonical },
-			"all",
-		).catch(() => {});
-		server.stop(true);
-		process.exit(0);
+		intake.stop();
+		verbContext.records.recordings.stop();
+		// GUI-3: the version servers it started end with it, never left serving; IS-1: their trees first, none started
+		// again by a line mid-loop, and the process gone within its bound whatever the rest does
+		await exitWithinBound({
+			endServers: () => Versions.endServersForInstanceStop(verbContext.records),
+			tidy: async () => {
+				await Versions.stop(
+					{ records: verbContext.records, folder: canonical },
+					"all",
+				);
+				server.stop(true);
+			},
+			exit: () => process.exit(0),
+		});
 	};
 	// graph-bench-connect#D3: unused, the instance stops itself, its pid cleared as `gbench --stop` does (§5)
 	const lifetime = Lifetime.start(verbContext, {
@@ -644,11 +997,26 @@ export function serveInstance(canonical: string, startedFrom: string): void {
 			checkouts
 				.contexts()
 				.some((each) => !Discovery.open(each.records, each).isEmpty()),
+		// with no experiment running, a version's server is a run's of the person's own
+		keptServers: {
+			areUp: () =>
+				Versions.isKeepingServers(verbContext.records) &&
+				verbContext.records.experiments.running() !== undefined,
+			areInUse: () =>
+				Experiment.isAtWork(verbContext.records) ||
+				Versions.isRunOnServers(verbContext.records),
+			stop: () => void Versions.stopServersUnused(verbContext.records),
+		},
 		onIdle: () => {
 			checkouts.leaveAll();
 			const current = readInstanceRecord(canonical);
 			if (current?.secret === record.secret)
-				writeInstanceRecord({ ...current, pid: null, startedAt: null });
+				writeInstanceRecord({
+					...current,
+					pid: null,
+					startedAt: null,
+					stoppedIdle: true,
+				});
 			void stopServing();
 		},
 	});
@@ -668,41 +1036,103 @@ export function serveInstance(canonical: string, startedFrom: string): void {
 	// a folder's instance starts only once the one before has ended: nothing it was sending can still be answered
 	verbContext.records.tries.cutSending();
 	checkouts.resume(startedFrom);
-	// what a server wrote while no bench ran is the project's, whichever checkout starts this one
-	Calls.captured.readEvery(verbContext.records, clock);
+	// what a server wrote while no bench ran is read at once, whichever checkout starts this one
+	const intake = startProjectIntake({ ...verbContext, folder: startedFrom });
+	// P-2: the first run the page opens finds the project's calls read; a slice at a time, after the start's own reads
+	// (a read ahead cut by the instance's end, its records closed, reads nothing more: the next view reads them)
+	setTimeout(
+		() => void Cache.readAhead(verbContext).catch(() => undefined),
+		READ_AHEAD_AFTER_START_MS,
+	).unref();
+	// T81: stopped by a signal, it ends its version servers as `--stop` does; each leads a process group of its own
+	for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"] as const)
+		process.once(signal, () => void stopServing());
 }
 
-/** What runs for one checkout while it uses the bench: its capture files read in, its attached servers watched. */
+/**
+ * How the project's capture files are taken in (T15b: every checkout's hook writes in one folder): each call, each
+ * invocation, made a run of the checkout its file's process ran in, at that checkout's commit.
+ */
+function intakeOf({ records, folder, clock }: InstanceContext) {
+	// app-project#1261: no langgraph.json, an app project: its runs are made from its captured calls, nothing attached
+	const isApp = Project.isApp(folder);
+	const key = Records.keyOf(folder);
+	const checkoutOf = (file: string) => {
+		const checkout = Calls.captured.checkoutOf(file, key);
+		const at = existsSync(checkout) ? checkout : folder;
+		return { at, records: Records.at(records, at) };
+	};
+	// store-capture §3, project mode: any project takes the app's invocations of its served graphs as runs
+	return {
+		folder: records.project.captureFolder,
+		clock,
+		isGone: Capture.writerIsGone,
+		...(isApp
+			? {
+					app: {
+						kept: (call: CapturedCallCreation, file: string) => {
+							const checkout = checkoutOf(file);
+							Runs.keepAppRun(checkout.records, checkout.at, call);
+						},
+					},
+				}
+			: {
+					keptCall: (call: CapturedCallCreation, file: string) => {
+						const checkout = checkoutOf(file);
+						Runs.keepAppRun(checkout.records, checkout.at, call, false);
+					},
+				}),
+		keptEntry: (line: InvokeLine, file: string, seeded?: SeededRoot) => {
+			const checkout = checkoutOf(file);
+			Runs.keepEntry(checkout.records, checkout.at, line, seeded);
+		},
+		keptOutput: (line: InvokeOutputLine, file: string) =>
+			Runs.keepEntryOutput(checkoutOf(file).records, line),
+		keptStep: (line: StepLine, file: string) =>
+			Runs.keepEntryStep(checkoutOf(file).records, line),
+		touchedRoots: (
+			roots: ReadonlySet<string>,
+			ended: ReadonlyMap<string, RootEnd>,
+		) => Recording.tagEntries(records, roots, ended),
+		rootsClosed: (closings: RootClosing[], file: string) =>
+			Runs.closeEntryRuns(checkoutOf(file).records, closings),
+	};
+}
+
+/** The project's capture folder read in every second (T15b: every checkout's hook writes there), `hook.json` kept current. */
+function startProjectIntake(context: InstanceContext) {
+	const { records } = context;
+	// a capture folder an earlier owner-only cut left unreadable: repaired once, before the intake reads it
+	repairUnreadableFolder(records.project.captureFolder);
+	let hookSettingsAt = Number.NEGATIVE_INFINITY;
+	return Calls.captured.startIntake(records, {
+		...intakeOf(context),
+		beforeRead: () => {
+			if (performance.now() - hookSettingsAt < KEEP_HOOK_SETTINGS_EVERY_MS)
+				return;
+			hookSettingsAt = performance.now();
+			Recording.keepHookSettings(records);
+		},
+	});
+}
+
+/** What runs for one checkout while it uses the bench: its attached servers watched. */
 function startCheckoutWatch(
 	context: InstanceContext,
 	isFirst: boolean,
 	lifetime: InstanceLifetime,
 ) {
-	const { records, folder, clock } = context;
-	// a capture folder an earlier owner-only cut left unreadable: repaired once, before the intake reads it
-	repairUnreadableFolder(records.project.captureFolder);
+	const { folder } = context;
 	// a model priced since: what its answers cost is in no spend yet
 	Cost.countOlder(context);
-	// app-project#1261: no langgraph.json, an app project: its runs are made from its captured calls, nothing attached
-	const app = Project.isApp(folder);
-	const intake = Calls.captured.startIntake(records, {
-		folder: records.project.captureFolder,
-		clock,
-		...(app && {
-			app: { kept: (call) => Runs.keepAppRun(records, folder, call) },
-		}),
-	});
 	const watch = startServerWatch(context, lifetime, {
-		attaches: !app,
+		attaches: !Project.isApp(folder),
 		// whose server answers at a default address is not known once several checkouts use the bench
 		defaults: () => !context.checkouts?.several(),
 		isFirst,
 	});
 	return {
 		startAttached: watch.startAttached,
-		stop: () => {
-			intake.stop();
-			watch.stop();
-		},
+		stop: () => watch.stop(),
 	};
 }

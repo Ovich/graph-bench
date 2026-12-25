@@ -1,6 +1,6 @@
 // A graph's mark as its recorded runs give it (D4, D28): what a run leaves behind, and what a server that answers again
 // finds, so no server's coming or going hides a thread that waits.
-import type { GraphMark } from "@graph-bench/contracts";
+import type { ActivityMark } from "@graph-bench/contracts";
 import type { Records } from ".";
 
 const RUNS_SCAN_MAX = 10_000;
@@ -8,20 +8,13 @@ const RUNS_SCAN_MAX = 10_000;
 const ACTIVITY_LOOKBACK = 2_000;
 
 /**
- * The graph's strongest mark once a run left it (R22, D4, D28): its server down, another thread interrupted,
+ * The graph's strongest mark once a run left it (R22, D4, D28): another thread interrupted,
  * another run running, else cleared.
  */
 export function graphMarkNow(
 	records: Records,
 	leaving: { graphId: string; name: string; threadId?: string },
-): GraphMark | null {
-	const state = records.graphs.get(leaving.graphId)?.state;
-	if (
-		state === "cant-reach" ||
-		state === "unhealthy" ||
-		state === "needs-credentials"
-	)
-		return "down";
+): ActivityMark | null {
 	const others = records.runs
 		.list({ graphId: leaving.graphId, limit: RUNS_SCAN_MAX })
 		.filter((run) => run.name !== leaving.name)

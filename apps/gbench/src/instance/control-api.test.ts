@@ -4,11 +4,13 @@ import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { VerbAnswer, VerbRequest } from "@graph-bench/contracts";
+import { freeLoopbackPort } from "../lib/free-port";
 import { Records } from "../records";
 import { isAct } from "./control-api";
 import { servePage } from "./page-server";
 
-const port = 4182;
+// a port the system gives: two suites at once never share one
+const port = freeLoopbackPort();
 const secret = "test-secret";
 const home = mkdtempSync(join(tmpdir(), "gbench-control-"));
 const folder = join(home, "project");
@@ -40,7 +42,10 @@ test("a verb of a later sprint's form answers not yet, exit 2, and writes its Ac
 	};
 	const response = await fetch(`http://127.0.0.1:${port}/_instance/verb/show`, {
 		method: "POST",
-		headers: { authorization: `Bearer ${secret}` },
+		headers: {
+			authorization: `Bearer ${secret}`,
+			"content-type": "application/json",
+		},
 		body: JSON.stringify(request),
 	});
 	const answer = (await response.json()) as VerbAnswer;
@@ -60,4 +65,14 @@ test("a lab verb is an act when its answer says it acted, whatever its exit; nev
 	expect(isAct("resend", answered(0))).toBe(false);
 	expect(isAct("lab", answered(2))).toBe(false);
 	expect(isAct("run", answered(0))).toBe(true);
+	// V1-55: the agent's own acts on an experiment, done, under way still or failed; never a refusal nor a reading
+	for (const verb of ["start", "try", "finish"] as const) {
+		expect(isAct(verb, answered(0))).toBe(true);
+		expect(isAct(verb, answered(3))).toBe(true);
+		expect(isAct(verb, answered(1))).toBe(true);
+		expect(isAct(verb, answered(2))).toBe(false);
+	}
+	expect(isAct("attach", answered(1))).toBe(false);
+	expect(isAct("show", answered(0))).toBe(false);
+	expect(isAct("judge", answered(0))).toBe(false);
 });

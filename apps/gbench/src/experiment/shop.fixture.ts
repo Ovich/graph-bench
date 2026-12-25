@@ -1,20 +1,22 @@
 // A made-up shop for the tests of an experiment: a git repository whose one step writes a reply, its recorded
 // conversations, a sender that "replays" what a commit's `reply.txt` says, and judges that answer by a fixed rule. No
 // server, no model, $0.
-import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+
+import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { VerbAnswer } from "@graph-bench/contracts";
 import { setCap } from "../cost/spending-cap";
+import { git } from "../lib/git-fixture";
 import type { VerbContext } from "../lib/verb-handler";
 import { type CaseRecord, Records, type SampleRecord } from "../records";
-import { ReplayCrashed } from "../replay/replay-refused";
+import { ReplayEnded } from "../replay";
 import { finishVerbOf } from "./finish-verb";
 import { judgeVerbOf } from "./judge-verb";
 import type { ReplaySender } from "./replays";
-import { startVerbOf } from "./start-verb";
+import { startVerb } from "./start-verb";
 import { tryVerbOf } from "./try-verb";
+import { casesDrawn } from "./waves";
 import type { Ways } from "./working";
 
 export const MODEL = "claude-haiku-5-5";
@@ -25,7 +27,7 @@ export const FILE = `person:
   final: shop/send
   work_on: shop/write
 agent:
-  cases: { recording: 1 }
+  cases: {}
   better:
     says when: Which reply tells the customer sooner when the order arrives?
   must not worsen:
@@ -35,25 +37,26 @@ agent:
   safe to replay: [write, send]
 `;
 
-const git = (folder: string, ...words: string[]) => {
-	const ran = spawnSync(
-		"git",
-		["-C", folder, "-c", "user.email=t@t", "-c", "user.name=t", ...words],
-		{ encoding: "utf8", windowsHide: true },
-	);
-	if (ran.status !== 0) throw new Error(ran.stderr);
-	return ran.stdout.trim();
-};
-
 /** What each question's stand-in judge likes, by the text alone: the same output is judged the same wherever it is. */
+const saysWhen = (text: string) =>
+	text.includes("Monday") ? -text.indexOf("Monday") : -99;
+const kind = (text: string) => (text.match(/thank|sorry/gi) ?? []).length;
+const facts = (text: string) => Number(!text.includes("10 %"));
 const LIKES: Record<string, (text: string) => number> = {
-	"says when": (text) =>
-		text.includes("Monday") ? -text.indexOf("Monday") : -99,
-	kind: (text) => (text.match(/thank|sorry/gi) ?? []).length,
-	facts: (text) => Number(!text.includes("10 %")),
+	"says when": saysWhen,
+	kind,
+	facts,
+	// the same questions under names as long as a real project's: the page's specs read how wide a criterion's name is
+	"clear-to-trade-recruiter": saysWhen,
+	"recruiter-would-rather-receive": kind,
+	"claims-shown-not-asserted": facts,
 };
 
-export function answerJudgeFile(path: string): void {
+/** `firstOnTie`: a judge that, seeing nothing between the two, picks the one shown first (T146). */
+export function answerJudgeFile(
+	path: string,
+	{ firstOnTie = false }: { firstOnTie?: boolean } = {},
+): void {
 	const text = readFileSync(path, "utf8");
 	const likes =
 		LIKES[/^criterion: ([^:(]+?)(?: \(first\))?:/m.exec(text)?.[1] ?? ""];
@@ -66,14 +69,16 @@ export function answerJudgeFile(path: string): void {
 		const apart = likes(a) - likes(b);
 		return {
 			pair,
+			read: "whole",
 			why: "by rule",
-			pick: apart ? (apart > 0 ? "A" : "B") : "tie",
+			pick: apart ? (apart > 0 ? "A" : "B") : firstOnTie ? "A" : "tie",
 		};
 	});
 	const replies = [
 		...text.matchAll(/^(r-[0-9a-f]{8})\n {2}output:\n {4}(.*)$/gm),
 	].map(([, reply, shown = ""]) => ({
 		reply,
+		read: "whole",
 		why: "by rule",
 		answer: likes(shown) ? "yes" : "no",
 		grade: likes(shown) ? 5 : 2,
@@ -84,15 +89,18 @@ export function answerJudgeFile(path: string): void {
 	);
 }
 
+type Said = (caseName: string, version: string) => string | undefined;
+
 export interface Shop {
 	folder: string;
 	records: Records;
 	context: VerbContext<Records>;
 	/** The records closed, their file changed, and opened again. */
 	reopened: (change: (file: string) => void) => void;
-	/** The experiment's file, and the same written anew. */
+	/** The experiment's file, and the same written anew: `cases: {}` in it becomes the list of the runs recorded, `r1` filled
+	 * by `shop/r1` and so on. */
 	path: string;
-	write: (text: string) => void;
+	write: (text: string, to?: string) => void;
 	/** A worktree whose step answers this; `null`: it throws. Its last commit says what it is. */
 	worktree: (name: string, reply: string | null, from?: string) => string;
 	/** The same in a checkout there is, the shop's own too: its next commit. */
@@ -102,24 +110,37 @@ export interface Shop {
 		flags?: Record<string, string | boolean>,
 		file?: string,
 	) => Promise<VerbAnswer>;
+	/** With no `cases` said and none used yet, on the first six. */
 	tryIt: (
 		worktree: string,
 		flags?: Record<string, string | boolean>,
 	) => Promise<VerbAnswer>;
-	/** With no worktree: the experiment ends with what was learnt. */
-	finish: (worktree?: string) => Promise<VerbAnswer>;
+	/** The experiment ends with what was learnt. */
+	finish: () => Promise<VerbAnswer>;
+	/** `finish <version> --confirm`, on so many cases no version has run on. */
+	confirm: (worktree: string, cases?: string) => Promise<VerbAnswer>;
 	/** A judging agent until nothing is left: the files it was given. */
 	judging: () => Promise<string[]>;
 	/** Both at once, as an agent sends them. */
 	judged: (line: Promise<VerbAnswer>) => Promise<VerbAnswer>;
-	/** More conversations, in a recording of their own. */
-	record: (count: number, threadOf?: (n: number) => string) => void;
-	/** The cases worked on, by name. */
+	/** More runs, each a case the file lists from then on where it can be replayed; `commit`, the one they ran on. */
+	record: (
+		count: number,
+		threadOf?: (n: number) => string,
+		commit?: string,
+		/** Played in an app whose capture is off: no model call of them is kept. */
+		isCaptureOff?: boolean,
+	) => void;
+	/** The cases its versions were asked to run on, by name. */
 	cases: () => string[];
 	/** The ids replayed so far, in order. */
 	sent: string[];
 	ways: Ways & {
 		onReplay?: (id: string) => void;
+		/** Why a case crashes on a version; none: it runs. */
+		crashOn?: Said;
+		/** What a replay of a version costs; `PRICE`, as recorded, unless told. */
+		costOf?: (version: string) => number;
 		/** What the last step makes of a reply, and whether it was seen using its words; as it sends it, unless told. */
 		sendOf?: (reply: string) => { output: unknown; isUsing: boolean };
 	};
@@ -131,19 +152,39 @@ export interface ShopMade {
 	/** The runs where the step called no model. */
 	silent?: readonly number[];
 	threadOf?: (n: number) => string;
+	/** Its stand-in judges pick the output shown first where they see nothing between the two. */
+	firstOnTie?: boolean;
+	/** When its records' clock starts, a second a record from there: a fixed morning, unless a page watched live needs now. */
+	clockFrom?: number;
+	/** Its records' clock whole, in place of `clockFrom`'s: the system's, for a test that moves it (D4-2). */
+	clock?: () => Date;
 }
 
 const PRICE = 0.01;
 
-export function shopWith({
-	conversations = 12,
-	dollars = 50,
-	silent = [],
-	threadOf = (n) => `thread-${n}`,
-}: ShopMade = {}): Shop {
-	const root = mkdtempSync(join(tmpdir(), "gbench-shop-"));
-	const folder = join(root, "shop");
-	mkdirSync(folder);
+const threadOfItsOwn = (n: number): string => `thread-${n}`;
+
+/** `cases: {}`, as `FILE` has it. */
+const NO_LIST = "  cases: {}\n";
+
+/** Runs listed as cases, each by its run's name. */
+export const listOf = (runs: readonly string[], graph = "shop"): string =>
+	runs.length
+		? [
+				"  cases:",
+				...runs.map(
+					(run) =>
+						`    ${run}: { shows: "what ${run} asked", run: ${graph}/${run} }`,
+				),
+				"",
+			].join("\n")
+		: NO_LIST;
+
+let repository: string | undefined;
+/** The shop's repository at its first commit, made once and copied for each shop: git's own processes are most of a test. */
+function repositoryMade(): string {
+	if (repository) return repository;
+	const folder = mkdtempSync(join(tmpdir(), "gbench-shop-made-"));
 	writeFileSync(join(folder, "reply.txt"), "thank you, it comes Monday");
 	writeFileSync(
 		join(folder, "gbench.json"),
@@ -152,14 +193,46 @@ export function shopWith({
 	git(folder, "init", "-q", "-b", "main");
 	git(folder, "add", ".");
 	git(folder, "commit", "-qm", "the shop");
+	repository = folder;
+	return folder;
+}
+
+export function shopWith({
+	conversations = 12,
+	dollars = 50,
+	silent = [],
+	threadOf = threadOfItsOwn,
+	firstOnTie = false,
+	clockFrom = Date.parse("2026-12-19T10:00:00Z"),
+	clock: clockGiven,
+}: ShopMade = {}): Shop {
+	const root = mkdtempSync(join(tmpdir(), "gbench-shop-"));
+	const folder = join(root, "shop");
+	cpSync(repositoryMade(), folder, { recursive: true });
+	// a graph nothing is recorded of is known by the config that serves it
+	if (!conversations) {
+		writeFileSync(
+			join(folder, "langgraph.json"),
+			JSON.stringify({ graphs: { shop: "./shop.ts:graph" } }),
+		);
+		git(folder, "add", ".");
+		git(folder, "commit", "-q", "--amend", "--no-edit");
+	}
 	let second = 0;
-	const clock = () =>
-		new Date(Date.parse("2026-12-19T10:00:00Z") + second++ * 1000);
+	const clock = clockGiven ?? (() => new Date(clockFrom + second++ * 1000));
 	let records = Records.open(folder, { home: root, clock });
 	recordConversations(records, conversations, { silent, threadOf });
 	if (dollars) setCap(records, dollars, "go on", clock().toISOString());
 	const path = join(folder, "experiment.yaml");
-	const write = (text: string) => writeFileSync(path, text);
+	const listed = runsFrom(1, conversations).filter(
+		(run) => !silent.some((n) => run === `r${n}`),
+	);
+	let list = listOf(listed);
+	const write = (text: string, to = path) =>
+		writeFileSync(
+			to,
+			text.replace(NO_LIST, () => list),
+		);
 	write(FILE);
 	const context: VerbContext<Records> = {
 		folder,
@@ -175,6 +248,8 @@ export function shopWith({
 		senderOf(records, sent, {
 			...(through ? { through } : {}),
 			onReplay: (id) => ways.onReplay?.(id),
+			crashOn: (...on) => ways.crashOn?.(...on),
+			paidOn: (version) => ways.costOf?.(version) ?? PRICE,
 			sendOf: (reply) =>
 				ways.sendOf?.(reply) ?? { output: `${reply}, the shop`, isUsing: true },
 		});
@@ -191,13 +266,13 @@ export function shopWith({
 	});
 	const judging = async () => {
 		const given: string[] = [];
-		const judge = judgeVerbOf({ answerMs: 2_000, startMs: 150 });
+		const judge = judgeVerbOf({ answerMs: 2_000, startMs: 150, pollMs: 5 });
 		for (;;) {
 			const answer = await judge(context);
 			const { files } = (answer.data ?? {}) as { files?: string[] };
 			for (const file of files ?? []) {
 				given.push(file);
-				answerJudgeFile(file);
+				answerJudgeFile(file, { firstOnTie });
 			}
 			if (!files && answer.exit === 0) return given;
 		}
@@ -229,28 +304,56 @@ export function shopWith({
 			git(worktree, "commit", "-qam", `it says: ${reply}`);
 		},
 		start: (flags, file = path) =>
-			startVerbOf(ways)(context, request("start", file, flags)),
-		tryIt: (made, flags) =>
-			tryVerbOf(ways)(context, request("try", made, flags)),
-		finish: (made) => finishVerbOf(ways)(context, request("finish", made)),
+			startVerb(context, request("start", file, flags)),
+		tryIt: (made, flags = {}) => {
+			const [newest] = records.experiments.list();
+			const isFirst = newest && !casesDrawn(newest.setup).length;
+			return tryVerbOf(ways)(
+				context,
+				request("try", made, {
+					...(isFirst && !flags.only ? { cases: "6" } : {}),
+					...flags,
+				}),
+			);
+		},
+		finish: () => finishVerbOf(ways)(context, request("finish")),
+		confirm: (made, cases) =>
+			finishVerbOf(ways)(
+				context,
+				request("finish", made, { confirm: true, ...(cases ? { cases } : {}) }),
+			),
 		judging,
-		record: (count, threadOf) => {
+		record: (count, threadOf, commit, isCaptureOff) => {
 			records.recordings.stop();
 			const first = records.runs.list({ limit: 1_000 }).length;
 			recordConversations(records, count, {
 				first,
 				...(threadOf ? { threadOf } : {}),
+				...(commit ? { commit } : {}),
+				...(isCaptureOff ? { isCaptureOff } : {}),
 			});
+			// a run without its model calls can't be a case
+			if (isCaptureOff) return;
+			const before = list;
+			listed.push(...runsFrom(first + 1, count));
+			list = listOf(listed);
+			writeFileSync(
+				path,
+				readFileSync(path, "utf8").replace(before, () => list),
+			);
 		},
 		cases: () => {
-			const { tuning } = records.experiments.list()[0]?.setup.cases ?? {};
-			return tuning ?? [];
+			const [newest] = records.experiments.list();
+			return newest ? casesDrawn(newest.setup) : [];
 		},
 		judged: async (line) => (await Promise.all([line, judging()]))[0],
 		sent,
 		ways,
 	};
 }
+
+const runsFrom = (first: number, count: number): string[] =>
+	Array.from({ length: count }, (_, at) => `r${first + at}`);
 
 /** What each step wrote, as recorded. */
 const RESULTS: Record<string, unknown> = {
@@ -266,22 +369,33 @@ export function recordConversations(
 	{
 		graph = "shop",
 		silent = [],
-		threadOf = (n: number) => `thread-${n}`,
+		threadOf = threadOfItsOwn,
 		first = 0,
 		config = CONFIG,
+		commit = "",
+		isCaptureOff = false,
+		askedOf = (n) => `question of r${n}`,
 	}: Pick<ShopMade, "silent" | "threadOf"> & {
 		graph?: string;
 		/** What they ran with; null: nothing. */
 		config?: Record<string, unknown> | null;
 		/** How many runs there are before. */
 		first?: number;
+		commit?: string;
+		isCaptureOff?: boolean;
+		/** What the n-th asked; its own words unless told. */
+		askedOf?: (n: number) => string;
 	} = {},
 ): void {
 	records.recordings.start();
-	for (let n = first + 1; n <= first + count; n++)
+	// the last first: r1 is the newest of them
+	for (let n = first + count; n > first; n--)
 		recordRun(records, { graphId: graph, name: `r${n}` }, threadOf(n), {
-			isCalling: !silent.includes(n),
+			isCalling: !silent.includes(n) && !isCaptureOff,
+			byBench: !isCaptureOff,
+			topic: askedOf(n),
 			config,
+			commit,
 		});
 }
 
@@ -291,21 +405,31 @@ function recordRun(
 	threadId: string,
 	{
 		isCalling,
+		byBench,
+		topic,
 		config,
-	}: { isCalling: boolean; config: Record<string, unknown> | null },
+		commit,
+	}: {
+		isCalling: boolean;
+		byBench: boolean;
+		topic: string;
+		config: Record<string, unknown> | null;
+		commit: string;
+	},
 ): void {
 	records.runs.create({
 		...run,
 		runId: `run-${run.name}`,
 		threadId,
-		startedBy: "graph-bench",
-		byBench: true,
+		startedBy: byBench ? "graph-bench" : "unknown",
+		byBench,
 		worktree: "",
-		commit: "",
+		commit,
+		input: { topic },
 		...(config ? { config } : {}),
 	});
 	records.runs.update(run, { status: "success" } as never);
-	const asked = { topic: `question of ${run.name}` };
+	const asked = { topic };
 	const states = [{}, asked, { ...asked, reply: "x" }];
 	["plan", "write", "send"].forEach((node, step) => {
 		records.state.addCheckpoint(run, {
@@ -346,6 +470,9 @@ function recordRun(
 		} as never);
 }
 
+/** What each commit says, whatever its folder holds since; a commit's words never change. */
+const replies = new Map<string, string>();
+
 /** The worktree's own words as the step's output; an empty `reply.txt` throws, as code that fails does. */
 function senderOf(
 	records: Records,
@@ -353,15 +480,17 @@ function senderOf(
 	{
 		through,
 		onReplay,
+		crashOn,
+		paidOn,
 		sendOf,
 	}: {
 		through?: string;
 		onReplay: (id: string) => void;
+		crashOn: Said;
+		paidOn: (version: string) => number;
 		sendOf: (reply: string) => { output: unknown; isUsing: boolean };
 	},
 ): ReplaySender {
-	// what its commit says, whatever its folder holds since
-	const replies = new Map<string, string>();
 	const replyOf = (version: string) => {
 		const commit = records.versions.get(version)?.commit ?? "";
 		const reply =
@@ -402,20 +531,37 @@ function senderOf(
 						step: "write",
 						model,
 						usage: {},
-						cost: model.endsWith("-next") ? null : PRICE,
+						cost: model.endsWith("-next") ? null : paidOn(version),
 						cache: { read: 0, write: 0 },
 						response: { content: reply },
 					},
+					// T48: a call the API refused (429) before the one that answered: no usage, not billed
+					...(model.endsWith("-refused")
+						? [
+								{
+									node: "write",
+									step: "write",
+									model: MODEL,
+									usage: null,
+									cost: null,
+									cache: { read: 0, write: 0 },
+								},
+							]
+						: []),
 				],
-				cost: PRICE,
+				cost: paidOn(version),
 				cache: { read: 0, write: 0 },
 				ms: 1,
 			};
-			if (reply) return sample;
-			throw new ReplayCrashed("it failed", [], {
-				...sample,
-				failed: "Error: no reply.txt",
-			});
+			const crash = crashOn(found.name, version);
+			if (reply && !crash) return sample;
+			throw new ReplayEnded(
+				{
+					kind: "crashed",
+					sample: { ...sample, failed: crash ?? "Error: no reply.txt" },
+				},
+				"it failed",
+			);
 		},
 		estimate: () => ({ cost: PRICE, unpricedModels: [] }),
 	};

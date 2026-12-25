@@ -3,13 +3,31 @@
 
 import { Database } from "bun:sqlite";
 import { expect, spyOn, test } from "bun:test";
-import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	renameSync,
+	rmSync,
+	utimesSync,
+	writeFileSync,
+} from "node:fs";
 import { basename, join } from "node:path";
+import { folderHash } from "../lib/folder-hash";
 import { folderSize } from "../lib/folder-size";
 import { scratchRepository } from "../lib/git-fixture";
 import { checkoutOf } from "../lib/repository";
+import { sizeWords } from "../lib/size-words";
+import { Project } from "../project";
 import { Records } from "../records";
-import { byProjectName, forgetSizes, listProjects } from "./projects";
+import { Hub } from ".";
+import { deleteHome } from "./hub-actions";
+import { hubUrlOf } from "./hub-record";
+import {
+	byProjectName,
+	forgetSizes,
+	listProjects,
+	projectsFolder,
+} from "./projects";
 import { projectsText } from "./projects-text";
 import { testHome } from "./test-homes";
 
@@ -232,7 +250,10 @@ test("a project whose repository is gone keeps its name; one with no repository 
 test("a known size is given at once and read again behind it; only a home never read is waited for", async () => {
 	forgetSizes();
 	const home = testHome();
-	home.project("eta", { pid: null });
+	const { key } = home.project("eta", { pid: null });
+	mkdirSync(join(projectsFolder(home.benchHome), key, "capture"), {
+		recursive: true,
+	});
 	let now = 0;
 	let bytes = 1_000;
 	let walks = 0;
@@ -240,22 +261,212 @@ test("a known size is given at once and read again behind it; only a home never 
 	const deps = {
 		answers: async () => false,
 		clock: () => now,
-		sizeOf: async () => {
+		// the home's capture folder is the one walked here; the rest measures nothing
+		sizeOf: async (dir: string) => {
+			if (basename(dir) !== "capture") return 0;
 			walks++;
-			if (walks > 2) await walked.promise;
+			if (walks > 1) await walked.promise;
 			return bytes;
 		},
 	};
 	const first = await listProjects(home.benchHome, deps);
-	expect(first.projects[0]?.bytes).toBe(1_000);
+	expect(first.projects[0]?.split?.captures).toBe(1_000);
 	now += 31_000;
 	bytes = 2_000;
 	// the walk behind it holds on: the listing answers with the size it knew
 	const stale = await listProjects(home.benchHome, deps);
-	expect(stale.projects[0]?.bytes).toBe(1_000);
+	expect(stale.projects[0]?.split?.captures).toBe(1_000);
+	expect(stale.projects[0]?.bytes).toBe(first.projects[0]?.bytes);
 	walked.resolve();
-	await Bun.sleep(0);
-	expect((await listProjects(home.benchHome, deps)).projects[0]?.bytes).toBe(
-		2_000,
+	// the walk behind ends: the home's entries read and summed after the held folder
+	await Bun.sleep(50);
+	const read = (await listProjects(home.benchHome, deps)).projects[0];
+	expect(read?.split?.captures).toBe(2_000);
+	expect(read?.bytes).toBe((first.projects[0]?.bytes ?? 0) + 1_000);
+});
+
+test("T26: each project names its repository, the index's one row for all its checkouts and folders", async () => {
+	forgetSizes();
+	const home = testHome();
+	const alone = home.project("alone", { pid: null, port: 47_203 });
+	const listing = await listProjects(home.benchHome, {
+		answers: async () => false,
+	});
+	const byKey = Object.fromEntries(listing.projects.map((p) => [p.key, p]));
+	expect(byKey[alone.key]?.repository).toBe(byKey[alone.key]?.folder ?? "");
+});
+
+test("T59a: each project's size split by what grows it, measured file by file: the parts sum to its size on disk", async () => {
+	forgetSizes();
+	const home = testHome();
+	const { key } = home.project("theta", { pid: null });
+	const projectHome = join(projectsFolder(home.benchHome), key);
+	const put = (path: string, bytes: number) => {
+		mkdirSync(join(projectHome, path, ".."), { recursive: true });
+		writeFileSync(join(projectHome, path), "x".repeat(bytes));
+	};
+	put("capture/12.jsonl", 100);
+	put("versions/replayed/index.js", 196);
+	put("versions/replayed/.git", 4);
+	put("checkout-copies/app-1234.sqlite", 300);
+	put("records-schema9.sqlite", 50);
+	const madeAt = (path: string, iso: string) =>
+		utimesSync(join(projectHome, path), new Date(iso), new Date(iso));
+	madeAt("versions/replayed", "2026-12-20T12:00:00Z");
+	madeAt("checkout-copies/app-1234.sqlite", "2026-12-01T12:00:00Z");
+	madeAt("records-schema9.sqlite", "2026-12-10T12:00:00Z");
+	put("labs/lab-1/request.json", 70);
+	put("store-seeds/exp%3A1.json", 5);
+	const [theta] = (
+		await listProjects(home.benchHome, { answers: async () => false })
+	).projects;
+	const records = theta?.split?.records ?? 0;
+	expect(records).toBeGreaterThan(0);
+	expect(theta?.split).toEqual({
+		records,
+		captures: 100,
+		versions: 200,
+		copies: 350,
+		other: 75,
+	});
+	expect(theta?.bytes).toBe(folderSize(projectHome));
+	expect(
+		projectsText({
+			home: home.benchHome,
+			totalBytes: 0,
+			projects: theta ? [theta] : [],
+		}),
+	).toContain(
+		`(records ${sizeWords(records)}; captures 100 B; versions 200 B: 1 worktree, 1 goes after 14 days unused, from 2027-01-03; copies 350 B: gather copies kept until 2026-12-31, upgrade copies kept until 2027-03-10; other 75 B)`,
 	);
+	// T63: the same in --json
+	expect(theta?.goes).toEqual({
+		worktrees: 1,
+		unneeded: 1,
+		unusedDays: 14,
+		firstAt: "2027-01-03T12:00:00.000Z",
+		copiesUntil: {
+			gather: "2026-12-31T12:00:00.000Z",
+			upgrade: "2027-03-10T12:00:00.000Z",
+		},
+	});
+});
+
+test("T63: a home whose folder is gone but holds data stays listed, with where to delete it", async () => {
+	forgetSizes();
+	const home = testHome();
+	home.project("gamma", {
+		pid: null,
+		gone: true,
+		runs: [{ graph: "agent", run: "r1", startedAt: "2026-12-01T00:01:00Z" }],
+	});
+	const listing = await listProjects(home.benchHome, {
+		answers: async () => false,
+	});
+	expect(projectsText(listing)).toContain("folder gone · 1 run");
+	// V1-41: the CLI's own way, whatever index runs; a home holding records goes only on the person's words
+	const [gamma] = listing.projects;
+	expect(projectsText(listing)).toContain(
+		`· forget it: gbench projects --forget ${gamma?.key}`,
+	);
+	const saved = process.env.GBENCH_HOME;
+	process.env.GBENCH_HOME = home.benchHome;
+	try {
+		const key = gamma?.key ?? "";
+		expect(await Hub.forgetHome(key, false)).toEqual({
+			refused: `${key} holds records: forgetting its home deletes them, the person's to ask for`,
+			next: [`gbench projects --forget ${key} --ok '<their words>'`],
+		});
+		expect(await Hub.forgetHome(key, true)).toMatchObject({
+			text: expect.stringMatching(new RegExp(`^forgot ${key}: .+ freed$`)),
+		});
+	} finally {
+		if (saved === undefined) delete process.env.GBENCH_HOME;
+		else process.env.GBENCH_HOME = saved;
+	}
+});
+
+test("T68b: a repository of several servers whose root gbench.json shared one home keeps it, named, told once to each new server's project, removable like any", async () => {
+	forgetSizes();
+	const { scratch, main } = scratchRepository();
+	const benchHome = join(scratch, "home", ".graph-bench");
+	const [graph, other] = ["graph", "other"].map((name) => {
+		const server = join(main, "packages", name);
+		mkdirSync(server, { recursive: true });
+		writeFileSync(
+			join(server, "langgraph.json"),
+			JSON.stringify({ graphs: { [name]: "./src/graph.ts:graph" } }),
+		);
+		return server;
+	}) as [string, string];
+	writeFileSync(join(main, "gbench.json"), "{}");
+	// the home an earlier build shared for both servers, at the repository's root
+	Records.open(main, {
+		home: join(scratch, "home"),
+		clock: () => new Date("2026-12-01T00:00:00Z"),
+	}).close();
+	const sharedKey = folderHash(main);
+	const shared = join(projectsFolder(benchHome), sharedKey);
+	mkdirSync(join(benchHome, "instances"), { recursive: true });
+	writeFileSync(
+		join(benchHome, "instances", `${sharedKey}.json`),
+		JSON.stringify({ folder: main, port: 47_862, secret: "s", pid: null }),
+	);
+	const home = join(scratch, "home");
+	const tell = (server: string) =>
+		Records.tellSharedRootHome(
+			server,
+			{ home },
+			Project.sharedRootOf(server) as string,
+			hubUrlOf(47_861),
+		);
+	try {
+		const listing = await listProjects(benchHome, {
+			answers: async () => false,
+		});
+		expect(listing.projects.map(({ key, name }) => [key, name])).toEqual([
+			[sharedKey, "earlier shared records of app (before projects per server)"],
+		]);
+		const said = (server: string) =>
+			Records.takeSaidOnce(join(projectsFolder(benchHome), folderHash(server)));
+		for (const server of [graph, other]) {
+			// at its bench's first start, before its records are made; its first reader, CLI or page, takes it
+			tell(server);
+			Records.open(server, { home, clock: () => new Date() }).close();
+			expect(said(server)).toBe(
+				`earlier records of this repository are in ${shared}: open http://localhost:47861/open/${sharedKey}`,
+			);
+			tell(server);
+			expect(said(server)).toBeUndefined();
+		}
+		// T121: no index of this home running, the line names the records alone, never another home's link
+		const third = join(main, "packages", "third");
+		mkdirSync(third, { recursive: true });
+		writeFileSync(
+			join(third, "langgraph.json"),
+			JSON.stringify({ graphs: { third: "./src/graph.ts:graph" } }),
+		);
+		Records.tellSharedRootHome(
+			third,
+			{ home },
+			Project.sharedRootOf(third) as string,
+			undefined,
+		);
+		Records.open(third, { home, clock: () => new Date() }).close();
+		expect(said(third)).toBe(
+			`earlier records of this repository are in ${shared}`,
+		);
+		// the root's own project is told nothing, and its home is kept as it is
+		tell(main);
+		expect(said(main)).toBeUndefined();
+		expect(existsSync(join(shared, "records.sqlite"))).toBe(true);
+		// removable like any home: once its folder is gone
+		rmSync(main, { recursive: true, force: true });
+		expect(
+			await deleteHome(benchHome, sharedKey, { answers: async () => false }),
+		).toMatchObject({ key: sharedKey });
+		expect(existsSync(shared)).toBe(false);
+	} finally {
+		rmSync(scratch, { recursive: true, force: true });
+	}
 });

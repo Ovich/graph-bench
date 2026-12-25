@@ -1,13 +1,8 @@
 // The project's samples in the records (node-replay §3 replay): one case replayed on one version, its nodes' outputs and
 // every model call it made. What a sample means is `replay/`'s; this is only its rows.
 import type { Database } from "bun:sqlite";
-
-/** A question put to one model call behind a sample, and its answer. */
-interface CallQuestion {
-	question: string;
-	answer: string;
-	cost: number | null;
-}
+import type { StoreView } from "@graph-bench/contracts";
+import { keptUntilChangedOf, tablesMarkOf } from "./change-topics";
 
 export interface SampleCallRecord {
 	node: string;
@@ -39,6 +34,8 @@ export interface SampleRecord {
 		ms?: number;
 		/** On the step it ran on to: whether what that step was given holds words the replayed step wrote. */
 		isUsing?: boolean;
+		/** A whole graph's final state, named after the graph (store-capture §3); read as what the run changed (T49). */
+		isFinalState?: true;
 	}[];
 	/** The case's recorded input, as the sample was replayed from it. */
 	sources: unknown;
@@ -48,6 +45,8 @@ export interface SampleRecord {
 	ms: number;
 	/** The error the version's own run ended on: a failed sample, its outputs those before it. */
 	failed?: string;
+	/** A whole graph's sample: its run's store against the case's seed (store-capture §5). */
+	store?: StoreView;
 	at: string;
 }
 
@@ -64,6 +63,7 @@ interface SampleRow {
 	cache_write: number;
 	ms: number;
 	failed: string | null;
+	store: string | null;
 	at: string;
 }
 
@@ -104,6 +104,9 @@ export interface SampleHead {
 	cost: number;
 	calls: number;
 	isFailed: boolean;
+	/** When it came in, and how long it took (T149). */
+	at: string;
+	ms: number;
 }
 
 interface HeadRow {
@@ -115,6 +118,8 @@ interface HeadRow {
 	cost: number;
 	calls: number;
 	is_failed: number;
+	at: string;
+	ms: number;
 }
 
 const headOf = (row: HeadRow): SampleHead => ({
@@ -126,13 +131,21 @@ const headOf = (row: HeadRow): SampleHead => ({
 	cost: row.cost,
 	calls: row.calls,
 	isFailed: row.is_failed === 1,
+	at: row.at,
+	ms: row.ms,
 });
 
-const HEADS = `SELECT id, case_name, version, commit_sha, through, cost,
+const HEADS = `SELECT id, case_name, version, commit_sha, through, cost, at, ms,
 	failed IS NOT NULL AS is_failed,
 	(SELECT COUNT(*) FROM sample_calls WHERE sample_id = samples.id) AS calls FROM samples`;
 
 export function sampleReadsOf(database: Database) {
+	const keptOf = keptUntilChangedOf(database);
+	// kept while the samples stand, whatever a recording or a judge writes meanwhile
+	const kept = <T>(key: string, read: () => T): T =>
+		keptOf(key, read, () =>
+			tablesMarkOf(database, ["samples", "sample_calls"]),
+		);
 	const callsOf = (id: string): SampleCallRecord[] =>
 		database
 			.query<CallRow, [string]>(
@@ -153,6 +166,7 @@ export function sampleReadsOf(database: Database) {
 		cache: { read: row.cache_read, write: row.cache_write },
 		ms: row.ms,
 		...(row.failed === null ? {} : { failed: row.failed }),
+		...(row.store === null ? {} : { store: JSON.parse(row.store) }),
 		at: row.at,
 	});
 	return {
@@ -174,12 +188,14 @@ export function sampleReadsOf(database: Database) {
 			/** The samples named, those found. */
 			headsNamed: (ids: string[]): SampleHead[] =>
 				ids.length
-					? database
-							.query<HeadRow, string[]>(
-								`${HEADS} WHERE id IN (${ids.map(() => "?").join(", ")})`,
-							)
-							.all(...ids)
-							.map(headOf)
+					? kept(`sample heads ${ids.join(" ")}`, () =>
+							database
+								.query<HeadRow, string[]>(
+									`${HEADS} WHERE id IN (${ids.map(() => "?").join(", ")})`,
+								)
+								.all(...ids)
+								.map(headOf),
+						)
 					: [],
 			/** The newest samples whose nodes (a name or an output) hold the text, case ignored: their ids and nodes. */
 			holding: (
@@ -192,20 +208,52 @@ export function sampleReadsOf(database: Database) {
 					)
 					.all(text.toLowerCase(), most)
 					.map((row) => ({ id: row.id, nodes: JSON.parse(row.nodes) })),
-			/** What was asked of a sample's call before, and what it answered. */
-			questionsOf: (id: string, call: number): CallQuestion[] =>
+			/** Calls answered with their counts but kept with no cost (T48): their model was priced after, or not then. */
+			unpricedCalls: (): {
+				sampleId: string;
+				/** When its sample was made. */
+				at: string;
+				n: number;
+				model: string | null;
+				usage: unknown;
+			}[] =>
 				database
-					.query<CallQuestion, [string, number]>(
-						"SELECT question, answer, cost FROM sample_questions WHERE sample_id = ? AND call_n = ? ORDER BY at",
+					.query<
+						{
+							sample_id: string;
+							at: string;
+							n: number;
+							model: string | null;
+							usage: string;
+						},
+						[]
+					>(
+						"SELECT sample_id, (SELECT at FROM samples WHERE id = sample_id) AS at, n, model, usage FROM sample_calls WHERE cost IS NULL AND usage IS NOT NULL AND usage != 'null'",
 					)
-					.all(id, call),
-			/** Dollars the questions asked of samples' calls cost, since. */
-			questionsSpentSince: (since: string): number =>
+					.all()
+					.map((row) => ({
+						sampleId: row.sample_id,
+						at: row.at,
+						n: row.n,
+						model: row.model,
+						usage: JSON.parse(row.usage),
+					})),
+			/** Of those, the dollars of calls answered without counts, priced from an estimate of them (T48). */
+			estimatedSince: (since: string): number =>
 				database
 					.query<{ dollars: number }, [string]>(
-						"SELECT TOTAL(cost) AS dollars FROM sample_questions WHERE at >= ?",
+						`SELECT TOTAL(c.cost) AS dollars FROM sample_calls c JOIN samples s ON s.id = c.sample_id
+						 WHERE s.at >= ? AND c.usage LIKE '%"estimated":true%'`,
 					)
 					.get(since)?.dollars ?? 0,
+			/** How many calls of the samples made at or after `since` never answered (refused by the API, the run cut): not billed (T53). */
+			unansweredSince: (since: string): number =>
+				database
+					.query<{ calls: number }, [string]>(
+						`SELECT COUNT(*) AS calls FROM sample_calls c JOIN samples s ON s.id = c.sample_id
+						 WHERE s.at >= ? AND (c.usage IS NULL OR c.usage = 'null')`,
+					)
+					.get(since)?.calls ?? 0,
 			/** Dollars the samples made at or after `since` cost. */
 			spentSince: (since: string): number =>
 				database
@@ -213,6 +261,13 @@ export function sampleReadsOf(database: Database) {
 						"SELECT TOTAL(cost) AS dollars FROM samples WHERE at >= ?",
 					)
 					.get(since)?.dollars ?? 0,
+			/** Dollars those made before it cost. */
+			spentBefore: (at: string): number =>
+				database
+					.query<{ dollars: number }, [string]>(
+						"SELECT TOTAL(cost) AS dollars FROM samples WHERE at < ?",
+					)
+					.get(at)?.dollars ?? 0,
 		},
 	};
 }
@@ -222,17 +277,25 @@ export function sampleWritesOf(database: Database, now: () => string) {
 	return {
 		samples: {
 			...reads.samples,
-			addQuestion: (id: string, call: number, asked: CallQuestion): void => {
-				database.run(
-					"INSERT INTO sample_questions (sample_id, call_n, question, answer, cost, at) VALUES (?, ?, ?, ?, ?, ?)",
-					[id, call, asked.question, asked.answer, asked.cost, now()],
-				);
+			/** A call's cost found after it was kept: on it and on its sample's whole, at once (T48). */
+			reprice: (id: string, call: number, cost: number): void => {
+				database.transaction(() => {
+					const { changes } = database.run(
+						"UPDATE sample_calls SET cost = ? WHERE sample_id = ? AND n = ? AND cost IS NULL",
+						[cost, id, call],
+					);
+					if (changes)
+						database.run("UPDATE samples SET cost = cost + ? WHERE id = ?", [
+							cost,
+							id,
+						]);
+				})();
 			},
 			add: (sample: Omit<SampleRecord, "at">) => {
 				database.transaction(() => {
 					database.run(
-						`INSERT INTO samples (id, case_name, version, commit_sha, through, nodes, sources, cost, cache_read, cache_write, ms, failed, at)
-						 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+						`INSERT INTO samples (id, case_name, version, commit_sha, through, nodes, sources, cost, cache_read, cache_write, ms, failed, store, at)
+						 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 						[
 							sample.id,
 							sample.caseName,
@@ -246,6 +309,7 @@ export function sampleWritesOf(database: Database, now: () => string) {
 							sample.cache.write,
 							sample.ms,
 							sample.failed ?? null,
+							sample.store ? JSON.stringify(sample.store) : null,
 							now(),
 						],
 					);

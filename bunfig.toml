@@ -1,3 +1,5 @@
 [test]
 # examples/ is outside the workspace's tests (grounding#D29); Playwright specs run under Playwright.
 pathIgnorePatterns = ["examples/**", "apps/page/e2e/**", "**/node_modules/**"]
+# the person's key in this machine's environment never reaches a test nor what it starts (T142)
+preload = ["./tools/real-key-preload.ts"]

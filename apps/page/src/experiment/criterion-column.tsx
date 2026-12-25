@@ -1,81 +1,36 @@
-// A criterion's column wherever results stand in marks: its name at the head, a mark a row. Its width is the name's and how
-// many there are, never what the rows hold: nothing moves as results come in.
+// A criterion's column wherever results stand in marks: its name whole at the head, a mark a row. Its width
+// is the name's and how many there are, never what the rows hold: nothing moves as results come in.
 import type { OverviewVerdict, RubricCriterion } from "@graph-bench/contracts";
 import type { GridColumn } from "../lib/data-grid";
-import { headLeast } from "../lib/data-grid/fitted";
-import { CriterionName, identifierOf } from "./criterion-name";
-import { besideWordsOf, resultOf } from "./verdict-figures";
+import { CriterionName, identifierWidthOf } from "./criterion-name";
 import { ResultMark } from "./verdict-parts";
 
-/** How wide one is, and what all of them leave at least for how far a version is, said over them. */
-const WIDE = 76;
-const PROGRESS = 180;
+/** What all of them take at least, so that few of them don't crowd. */
+const ALL_LEAST = 240;
 
-/** A character of the names' type, and a head's room around its words, in pixels. */
-const CHARACTER = 7.3;
+/** A head's room around its name, in pixels. */
 const AROUND = 12;
-/** A number alone at the head. */
-const NUMBERED = 40;
 
-/** The least the identifiers of these take as heads, each over three lines at most: under it, numbers stand instead. */
-export const namesLeastOf = (questions: readonly RubricCriterion[]): number =>
-	questions.reduce(
-		(sum, { name }) =>
-			sum +
-			Math.max(
-				NUMBERED,
-				headLeast(identifierOf(name), (words) => words.length * CHARACTER, 3) +
-					AROUND,
-			),
-		0,
-	);
+/** How wide a head is with its name whole on one line: a name is never broken. */
+const namedWidthOf = (name: string): number => identifierWidthOf(name) + AROUND;
 
 export const criterionColumnsOf = <Row,>(
 	questions: readonly RubricCriterion[],
 	verdictsIn: (row: Row) => readonly OverviewVerdict[],
-	/** The same row against the version it was built on, where there is one. */
-	besideIn: (
-		row: Row,
-	) =>
-		| { version: string; verdicts: readonly OverviewVerdict[] }
-		| undefined = () => undefined,
-	/** Too little room for their names: their numbers stand at their heads. */
-	isNumbered = false,
-): GridColumn<Row>[] => {
-	const share = Math.ceil(PROGRESS / Math.max(1, questions.length));
-	return questions.map((question, at) => ({
+): GridColumn<Row>[] =>
+	questions.map((question) => ({
 		key: `on ${question.name}`,
-		head: (
-			<CriterionName
-				name={question.name}
-				asked={question}
-				n={at + 1}
-				numberIs={isNumbered ? "alone" : "told"}
+		head: <CriterionName name={question.name} asked={question} />,
+		holds: "mark",
+		width: Math.max(
+			namedWidthOf(question.name),
+			Math.ceil(ALL_LEAST / questions.length),
+		),
+		cell: (row) => (
+			<ResultMark
+				verdict={verdictsIn(row).find(
+					({ reading }) => reading === question.name,
+				)}
 			/>
 		),
-		holds: "mark",
-		width: isNumbered ? Math.max(NUMBERED, share) : Math.max(WIDE, share),
-		givesWay: 1,
-		least: Math.max(isNumbered ? 32 : 40, share),
-		cell: (row) => {
-			const on = ({ reading }: OverviewVerdict) => reading === question.name;
-			const verdict = verdictsIn(row).find(on);
-			const beside = besideIn(row);
-			const than = beside?.verdicts.find(on);
-			return (
-				<ResultMark
-					verdict={verdict}
-					beside={
-						verdict && than && beside
-							? besideWordsOf(
-									resultOf(verdict).word,
-									resultOf(than).word,
-									beside.version,
-								)
-							: undefined
-					}
-				/>
-			);
-		},
 	}));
-};

@@ -6,8 +6,13 @@ import {
 	type ThreadState,
 	Threads,
 } from "@graph-bench/langgraph";
-import type { Records } from "../records";
-import { HISTORY_PAGE_STATES, HISTORY_PAGES_MOST } from "./consts";
+import { NO_TIME, type Records } from "../records";
+import {
+	HISTORY_PAGE_STATES,
+	HISTORY_PAGES_MOST,
+	MS_FROM_1582_TO_1970,
+} from "./consts";
+import { jsonOf } from "./given-values";
 
 interface RunRef {
 	graphId: string;
@@ -24,10 +29,26 @@ const isPayload = (data: unknown): data is Payload =>
 const stringList = (value: unknown): string[] =>
 	Array.isArray(value) ? value.map(String) : [];
 
+export function errorText(data: unknown): string {
+	// the JS server gives a task's error as JSON in a string, its kind under `name`
+	const parsed = typeof data === "string" && jsonOf(data);
+	if (parsed) return parsed.ok ? errorText(parsed.value) : String(data);
+	const { name, error = name, message } = isPayload(data) ? data : {};
+	return [error, message].filter(Boolean).join(": ") || JSON.stringify(data);
+}
+
 export function checkpointIdOf(config: unknown): string | undefined {
 	if (!isPayload(config) || !isPayload(config.configurable)) return undefined;
 	const id = config.configurable.checkpoint_id;
 	return typeof id === "string" ? id : undefined;
+}
+
+/** When a checkpoint was made, by its own id where that tells (LangGraph's, a UUID of version 6). */
+export function timeOfCheckpoint(id: string): string {
+	const [high, middle, low] = id.split("-");
+	if (id.length !== 36 || !high || !middle || low?.[0] !== "6") return NO_TIME;
+	const ticks = BigInt(`0x${high}${middle}${low.slice(1)}`);
+	return new Date(Number(ticks / 10_000n) - MS_FROM_1582_TO_1970).toISOString();
 }
 
 /** One run's state parts, as its stream gives them; the step a namespace is at is the last checkpoint's. */
@@ -60,7 +81,7 @@ export class StreamedState {
 				: {}),
 			next: stringList(data.next),
 			values: data.values,
-			createdAt: this.now(),
+			createdAt: this.now() || timeOfCheckpoint(checkpointId),
 		});
 	}
 
@@ -94,13 +115,13 @@ export class StreamedState {
 	}
 }
 
-/** The run's root checkpoints and task results from its thread's whole history (D1); kept where the stream gave them. */
+/** The run's root checkpoints and task results from its thread's whole history (D1), and its last failed task's error. */
 export async function captureThreadHistory(
 	records: Records,
 	server: ServerConnection,
 	run: RunRef,
 	now: () => string,
-): Promise<void> {
+): Promise<string | undefined> {
 	const states = await wholeHistory(server, run.threadId);
 	const ofRun = states.filter((state) => state.metadata?.run_id === run.runId);
 	const known = new Map(
@@ -116,17 +137,19 @@ export async function captureThreadHistory(
 		(state) => (state.checkpoint.checkpoint_ns ?? "") === "",
 	);
 	if (last) records.runs.update(run, { values: last.values });
+	return records.tasks.list(run).findLast(({ error }) => error)?.error;
 }
 
 /**
  * A root checkpoint's tasks (the nodes that ran from it, in the next step) where the stream did not give them, or not
- * their end (#fix-run-complete): a stream that closed before its last parts leaves the run's last nodes out.
+ * their failure (#fix-run-complete): a stream that closed before its last parts leaves the run's last nodes out. The
+ * history does not say when a task ended: the step's checkpoint does, on reading (`withStepTimes`).
  */
 function takeHistoryTasks(
 	records: Records,
 	run: RunRef,
 	state: ThreadState,
-	known: Map<string, { endedAt?: string }>,
+	known: Map<string, { error?: string }>,
 	now: () => string,
 ) {
 	if ((state.checkpoint.checkpoint_ns ?? "") !== "") return;
@@ -136,9 +159,6 @@ function takeHistoryTasks(
 	for (const task of state.tasks ?? []) {
 		// the input checkpoint's `__start__` task is the graph's entry, never a node the run ran (#fix-nodes-start)
 		if (task.name.startsWith("__")) continue;
-		const ended =
-			(task.result !== undefined && task.result !== null) ||
-			(task.error !== undefined && task.error !== null);
 		if (!known.has(task.id)) {
 			records.tasks.add(run, {
 				namespace: "",
@@ -149,19 +169,8 @@ function takeHistoryTasks(
 			});
 			known.set(task.id, {});
 		}
-		if (ended && !known.get(task.id)?.endedAt) {
-			const error =
-				task.error === undefined || task.error === null
-					? undefined
-					: typeof task.error === "string"
-						? task.error
-						: JSON.stringify(task.error);
-			records.tasks.end(run, task.id, {
-				endedAt: at,
-				...(error ? { error } : {}),
-			});
-			known.set(task.id, { endedAt: at });
-		}
+		if (task.error && !known.get(task.id)?.error)
+			records.tasks.end(run, task.id, { error: errorText(task.error) });
 	}
 }
 

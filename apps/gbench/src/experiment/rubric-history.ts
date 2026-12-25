@@ -8,24 +8,25 @@ import type {
 	RubricCriterion,
 } from "@graph-bench/contracts";
 import { changesTextOf } from "@graph-bench/contracts";
+import { localTimeText } from "../lib/local-time";
 import type { ExperimentSetup } from "../records";
 
 /** A question in one line: what it asks, who answers it, what its grades mean. */
 export const questionText = (each: RubricCriterion): string =>
-	`${each.asks} (${each.grader === "programmatic" ? "check" : each.grader === "single" ? `grade: ${each.scale?.join(" / ")}` : each.grader}${each.reader ? `, read through ${each.reader}` : ""}${each.guardrail ? ", must not worsen" : ""})`;
+	`${each.asks} (${each.grader === "programmatic" ? "check" : each.grader === "single" ? `grade: ${each.scale?.join(" / ")}` : each.grader === "pairwise" ? "compares two replays" : each.grader}${each.reader ? `, read through ${each.reader}` : ""}${each.guardrail ? ", must not worsen" : ""})`;
 
 const linesOf = ({ criteria }: Rubric): Map<string, string> =>
 	new Map(
 		criteria.map((each) => [
 			each.name,
-			[questionText(each), each.program && `its program ${each.program}`]
+			[questionText(each), each.program && `its script ${each.program}`]
 				.filter(Boolean)
 				.join(" · "),
 		]),
 	);
 
 /** A question asked before and now: reworded, or only its reader's or its check's program changed. */
-function whatChanged(
+export function whatChanged(
 	was: RubricCriterion | undefined,
 	is: RubricCriterion,
 ): RubricChange["what"] {
@@ -70,5 +71,5 @@ export const rubricsOf = ({
 export const rubricLines = ({ rubrics }: ExperimentState): string[] =>
 	rubrics.map(
 		({ n, at, changes, criteria }) =>
-			`questions ${n} · ${new Date(at).toLocaleString("sv-SE").slice(0, 16)} · ${changesTextOf(changes) || criteria.map(({ name }) => name).join(", ")}`,
+			`rubric ${n} · ${localTimeText(at)} · ${changesTextOf(changes) || criteria.map(({ name }) => name).join(", ")}`,
 	);

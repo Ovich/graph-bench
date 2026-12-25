@@ -20,6 +20,8 @@ export function ToolPage<Item>(props: {
 	name: string;
 	facts: ReactNode;
 	placeholder: string;
+	/** What is typed, for a page that keeps it itself. */
+	filter?: string;
 	/** Told what is typed, for a page that has it searched elsewhere. */
 	onFilter?: (filter: string) => void;
 	/** Enter in the filter. */
@@ -42,7 +44,11 @@ export function ToolPage<Item>(props: {
 		title: (item: Item) => ReactNode;
 		body: (item: Item, filter: string) => ReactNode;
 	};
-	children: (shown: Item[], filter: string) => ReactNode;
+	children: (
+		shown: Item[],
+		filter: string,
+		clearFilter: () => void,
+	) => ReactNode;
 }) {
 	const { opened, onOpen, keyOf, pane } = props;
 	const [told, tell] = useState<PaneSteps>();
@@ -56,11 +62,12 @@ export function ToolPage<Item>(props: {
 			followsKeys={opened !== undefined}
 			facts={props.facts}
 			placeholder={props.placeholder}
+			filter={props.filter}
 			onFilter={props.onFilter}
 			onFilterEnter={props.onFilterEnter}
 			extra={props.extra}
 		>
-			{(filter) => {
+			{(filter, clearFilter) => {
 				const shown = props.items(filter);
 				const openedKey = opened && keyOf(opened);
 				const at = shown.findIndex((item) => keyOf(item) === openedKey);
@@ -94,7 +101,7 @@ export function ToolPage<Item>(props: {
 							)
 						}
 					>
-						{props.children(shown, filter)}
+						{props.children(shown, filter, clearFilter)}
 					</SideBySide>
 				);
 			}}

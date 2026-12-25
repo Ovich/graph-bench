@@ -320,8 +320,8 @@ function rawStartMessagesOf(input: Fields): unknown[] {
  */
 const DEFAULT_NAME =
 	/^(?=[A-Z])[A-Za-z0-9]*(Chat|Runnable|Fake|Anthropic|OpenAI|Ollama|Bedrock|Gemini|VertexAI|Mistral|Groq|Cohere)[A-Za-z0-9]*$/;
-/** Tags LangChain and LangGraph add themselves. */
-const INTERNAL_TAG = /^(seq:|langsmith:|graph:step:|langgraph:|__)/;
+/** Tags LangChain and LangGraph add themselves; `map:key:<key>` a RunnableMap's child (C3-7). */
+const INTERNAL_TAG = /^(seq:|langsmith:|graph:step:|langgraph:|map:key:|__)/;
 
 const trimmedText = (value: unknown): string | undefined =>
 	typeof value === "string" && value.trim() ? value.trim() : undefined;

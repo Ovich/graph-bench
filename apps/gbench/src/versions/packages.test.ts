@@ -4,6 +4,7 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { gitFed } from "../lib/git";
 import { git } from "../lib/git-fixture";
 import { packagesInCommit, packagesOnDisk } from "./packages";
 import { projectPlaceOf } from "./project-config";
@@ -15,6 +16,26 @@ const JS = JSON.stringify({ node_version: "20", graphs: { desk: "./g.ts:g" } });
 const PY = JSON.stringify({ graphs: { desk: "./g.py:g" } });
 const PACKAGES = JSON.stringify({ dependencies: { zod: "4" } });
 
+/** These files as one commit on `main`, by one git process: each git process costs, and a test's are killed at its timeout. */
+function commitOf(repoRoot: string, files: Record<string, string>): string {
+	git(repoRoot, "init", "-q", "-b", "main");
+	const stream = [
+		"commit refs/heads/main",
+		"committer test <test@example.com> 0 +0000",
+		"data 3",
+		"one",
+		...Object.entries(files).flatMap(([path, text]) => [
+			`M 100644 inline ${path}`,
+			`data ${Buffer.byteLength(text)}`,
+			text,
+		]),
+		"",
+	].join("\n");
+	const imported = gitFed(repoRoot, stream, "fast-import", "--quiet");
+	if (!imported.isDone) throw new Error(`git fast-import: ${imported.refusal}`);
+	return "main";
+}
+
 let made = 0;
 /** What a repository of these files needs, its project at `inRepo`: from its commit, and the same from its files. */
 function needed(files: Record<string, string>, inRepo = "") {
@@ -23,47 +44,64 @@ function needed(files: Record<string, string>, inRepo = "") {
 		mkdirSync(dirname(join(repoRoot, path)), { recursive: true });
 		writeFileSync(join(repoRoot, path), text);
 	}
-	git(repoRoot, "init", "-q");
-	git(repoRoot, "add", ".");
-	git(repoRoot, "commit", "-qm", "one");
+	const commit = commitOf(repoRoot, files);
 	const { config } = projectPlaceOf(join(repoRoot, inRepo));
-	const commit = git(repoRoot, "rev-parse", "HEAD");
 	const inCommit = packagesInCommit(config, { repoRoot, commit, inRepo });
 	expect(packagesOnDisk(config, repoRoot, inRepo)).toEqual(inCommit);
 	return inCommit;
 }
 
-test("each lockfile by its own tool", () => {
-	const commandOf = (lockfile: string, text = "", graphs = JS) =>
-		needed({
-			"langgraph.json": graphs,
-			"package.json": PACKAGES,
-			[lockfile]: text,
-		}).install;
-	expect(commandOf("package-lock.json", "{}")).toEqual({
-		command: "npm ci",
-		folder: "",
-		from: "package-lock.json",
-		leaves: ["node_modules"],
+// one repository a test: each lockfile its own
+const BY_LOCKFILE: [
+	lockfile: string,
+	text: string,
+	graphs: string,
+	wanted: object,
+][] = [
+	[
+		"package-lock.json",
+		"{}",
+		JS,
+		{
+			command: "npm ci",
+			folder: "",
+			from: "package-lock.json",
+			leaves: ["node_modules"],
+		},
+	],
+	["pnpm-lock.yaml", "", JS, { command: "pnpm install --frozen-lockfile" }],
+	["bun.lock", "", JS, { command: "bun install --frozen-lockfile" }],
+	[
+		"yarn.lock",
+		"# yarn lockfile v1\n",
+		JS,
+		{ command: "yarn install --frozen-lockfile" },
+	],
+	[
+		"yarn.lock",
+		"__metadata:\n  version: 8\n",
+		JS,
+		{ command: "yarn install --immutable" },
+	],
+	["uv.lock", "", PY, { command: "uv sync --frozen", leaves: [".venv"] }],
+];
+for (const [lockfile, text, graphs, wanted] of BY_LOCKFILE)
+	test(`each lockfile by its own tool: ${lockfile}${text ? ` (${text.split("\n")[0]})` : ""}`, () => {
+		expect(
+			needed({
+				"langgraph.json": graphs,
+				"package.json": PACKAGES,
+				[lockfile]: text,
+			}).install,
+		).toMatchObject(wanted);
 	});
-	expect(commandOf("pnpm-lock.yaml")?.command).toBe(
-		"pnpm install --frozen-lockfile",
-	);
-	expect(commandOf("bun.lock")?.command).toBe("bun install --frozen-lockfile");
-	expect(commandOf("yarn.lock", "# yarn lockfile v1\n")?.command).toBe(
-		"yarn install --frozen-lockfile",
-	);
-	expect(commandOf("yarn.lock", "__metadata:\n  version: 8\n")?.command).toBe(
-		"yarn install --immutable",
-	);
-	expect(commandOf("uv.lock", "", PY)).toMatchObject({
-		command: "uv sync --frozen",
-		leaves: [".venv"],
-	});
-	expect(commandOf("poetry.lock", "", PY)?.command).toEndWith(
-		"&& poetry install",
-	);
-	expect(commandOf("requirements.txt", "zod\n", PY)?.command).toContain(
+
+test("each lockfile by its own tool: poetry.lock and requirements.txt", () => {
+	const commandOf = (lockfile: string, text: string) =>
+		needed({ "langgraph.json": PY, "package.json": PACKAGES, [lockfile]: text })
+			.install?.command;
+	expect(commandOf("poetry.lock", "")).toEndWith("&& poetry install");
+	expect(commandOf("requirements.txt", "zod\n")).toContain(
 		"pip install -r requirements.txt",
 	);
 });
@@ -129,6 +167,28 @@ test("gbench.json's install before any lockfile; nothing installed where its cop
 	});
 	expect(withVersions({ copy: [".env", "node_modules"] })).toEqual({});
 	expect(withVersions({ copy: [".env"] }).install?.command).toBe("npm ci");
+});
+
+test('V1-54: versions.install "none", or false, installs nothing, whatever the lockfile says', () => {
+	const files = {
+		"langgraph.json": JS,
+		"package.json": PACKAGES,
+		"package-lock.json": "{}",
+	};
+	for (const install of ["none", false])
+		expect(
+			needed({
+				...files,
+				"gbench.json": JSON.stringify({ versions: { install } }),
+			}),
+		).toEqual({});
+	// anything else not a command is refused, naming "none"
+	expect(() =>
+		needed({
+			...files,
+			"gbench.json": JSON.stringify({ versions: { install: 1 } }),
+		}),
+	).toThrow('versions.install is a command, or "none" to install nothing');
 });
 
 test("packages and no lockfile: said, with what to write; none needed, or a Python project uv resolves: nothing", () => {

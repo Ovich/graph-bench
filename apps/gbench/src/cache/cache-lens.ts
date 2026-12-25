@@ -6,6 +6,7 @@ import {
 	causeWordsOf,
 	type DoubleWrite,
 	EXIT,
+	type ExpiredCache,
 	shareText,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
@@ -74,7 +75,32 @@ function callLine(call: CacheCall): string {
 				: []
 			: [callCostText(call.cost)]),
 		...splitText(call),
+		...missedText(call),
 	].join("  ");
+}
+
+/** `228075 tokens had expired within the hour: a 1 h cache would have read them, $0.0132 saved, its dearer write deducted`. */
+export function expiredText({ tokens, isEstimate, saved }: ExpiredCache) {
+	const worth =
+		saved === null
+			? " (no price)"
+			: saved > 0
+				? `, ${moneyText(saved)} saved, its dearer write deducted`
+				: ", but its dearer write would have cost more";
+	return `${isEstimate ? "≈ " : ""}${tokens} tokens had expired within the hour: a 1 h cache would have read them${worth}`;
+}
+
+/** `missed ≈ 580, sent before by agent/r1/0003 · $0.0012`. */
+function missedText(call: CacheCall): string[] {
+	if (call.expired)
+		return [
+			`${call.expiredIsEstimate ? "≈ " : ""}${call.expired} expired since ${call.missedFrom}`,
+		];
+	if (!call.missed) return [];
+	const price = call.missedCost ? ` · ${moneyText(call.missedCost)}` : "";
+	return [
+		`missed ${call.missedIsEstimate ? "≈ " : ""}${call.missed}, sent before by ${call.missedFrom}${price}`,
+	];
 }
 
 export function cacheLensOf(
@@ -88,6 +114,7 @@ export function cacheLensOf(
 		...(cache.followedLive
 			? []
 			: ["not followed live: no markers, no cause, no timeline"]),
+		...(cache.expired ? [expiredText(cache.expired)] : []),
 		...cache.doubleWrites.map(doubleWriteText),
 		...(cache.rulesBroken.length
 			? cache.rulesBroken.map(

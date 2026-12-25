@@ -3,6 +3,7 @@
 import { expect, test } from "bun:test";
 import { ChatUsage } from "@graph-bench/langgraph";
 import { capturedSource, largeStateRuns } from "./state-fixtures.test-support";
+import { StateView } from "./state-view";
 
 const graphId = "large_state";
 
@@ -72,4 +73,23 @@ test("every run has model calls at the nodes that read the top-tier channels, on
 		node: "writer",
 		step: 2,
 	});
+});
+
+test("a run's state head says what its whole view says: each run's changed channels, the mismatches", () => {
+	const runs = largeStateRuns();
+	const source = capturedSource(runs);
+	let changed = 0;
+	for (const [index] of runs.entries()) {
+		const name = `r${index + 1}`;
+		const view = StateView.of(source, { graphId, name });
+		expect(StateView.headOf(source, { graphId, name })).toEqual({
+			runs: (view?.runs ?? []).map((run) => ({
+				run: run.run,
+				changed: run.changes.map((change) => change.channel),
+			})),
+			mismatches: view?.mismatches.length ?? 0,
+		});
+		changed += view?.runs.flatMap((run) => run.changes).length ?? 0;
+	}
+	expect(changed).toBeGreaterThan(0);
 });

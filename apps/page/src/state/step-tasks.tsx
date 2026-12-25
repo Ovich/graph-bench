@@ -1,15 +1,18 @@
 // The step whose state is shown: what ran in it, what came next, and what each of its tasks wrote, with the model calls
 // the task made. Tasks of one node that wrote the same channels are one line.
-import type { CallRow } from "@graph-bench/contracts";
+import type { CallRow, RangeState } from "@graph-bench/contracts";
 import { CallNumbers, type TaskCalls } from "../calls";
 import { countOf } from "../lib/amount-words";
 import { nodeWordsOf, type RootStep, stepWords } from "./state-rows";
 
-/** Where State leads: a step, a node on Graph, a model call. */
+/** A node on Graph: at a step of its run, or by the task itself. */
+type NodeAt = { step?: number; taskId?: string };
+export type OnOpenNode = (of: RangeState, node: string, at?: NodeAt) => void;
+
+/** Where one run's state leads: a step, a node on Graph, a model call. */
 export interface StateLinks {
 	onStep: (step: number) => void;
-	/** A node on Graph: at a step of the run, or by the task itself. */
-	onOpenNode: (node: string, at?: { step?: number; taskId?: string }) => void;
+	onOpenNode: (node: string, at?: NodeAt) => void;
 	onOpenCall: (number: string) => void;
 	/** The model calls a node made in one of the run's steps. */
 	callsOf: (step: number, node: string | null) => CallRow[];
@@ -23,9 +26,9 @@ export function NodeLink(props: {
 	node: string | null;
 	/** What is said when it is not the node's whole id: `think` for `research:think`. */
 	label?: string | null;
-	links: StateLinks;
 	step?: number;
 	taskId?: string;
+	onOpen: StateLinks["onOpenNode"];
 }) {
 	const { node } = props;
 	const named = props.label ?? node;
@@ -38,10 +41,7 @@ export function NodeLink(props: {
 			className="linked"
 			title={`open ${node} on Graph`}
 			onClick={() =>
-				props.links.onOpenNode(node, {
-					step: props.step,
-					taskId: props.taskId,
-				})
+				props.onOpen(node, { step: props.step, taskId: props.taskId })
 			}
 		>
 			{words}
@@ -51,6 +51,8 @@ export function NodeLink(props: {
 
 export function StepTasks(props: {
 	step: RootStep;
+	/** Its run, where several are listed. */
+	run?: string;
 	links: StateLinks;
 	onEnd: () => void;
 	onChannel: (channel: string) => void;
@@ -72,7 +74,8 @@ export function StepTasks(props: {
 		>
 			<div>
 				<p>
-					State after step {step.step}, <b>{stepWords(step)}</b>
+					State after step {step.step}
+					{props.run && ` of ${props.run}`}, <b>{stepWords(step)}</b>
 					{step.next.length > 0
 						? `; then ${step.next.join(", ")}`
 						: "; the run ends here"}
@@ -89,7 +92,11 @@ export function StepTasks(props: {
 					if (!first) return null;
 					return (
 						<p key={first.taskId} className="wrote" data-testid="step-task">
-							<NodeLink node={first.node} links={links} step={step.step} />
+							<NodeLink
+								node={first.node}
+								onOpen={links.onOpenNode}
+								step={step.step}
+							/>
 							{tasks.length > 1 && (
 								<span className="f">{tasks.length} tasks, each</span>
 							)}

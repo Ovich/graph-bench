@@ -2,7 +2,13 @@
 // does not come back from the files.
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	appendFileSync,
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { EXIT } from "@graph-bench/contracts";
 import { Calls } from "../calls";
@@ -14,9 +20,13 @@ import {
 	runWithModelCalls,
 	tagsOf,
 } from "../calls/capture-fixture-files";
+import { CaptureIntake } from "../calls/capture-intake";
 import { Compare } from "../compare";
 import { Lab } from "../lab";
-import { Records } from "../records";
+import { git, scratchRepository } from "../lib/git-fixture";
+import type { ComparisonSetup } from "../records";
+import { setupOf } from "../records/recorded-fixture";
+import { Versions } from "../versions";
 import { purgeVerb } from "./purge-verb";
 
 /** A pid no live process has (a low one such as 21 is a kernel thread on Linux, so its file is "still written"). */
@@ -58,9 +68,7 @@ test("purge: every graph's, one graph's, everything; what a purge removed does n
 	expect(one.exit).toBe(EXIT.done);
 	expect(one.text).toContain("purged 1 captured call of agent");
 	expect(records.captured.count()).toBe(1);
-	expect(one.text).toContain(
-		`left ${DEAD_PID}.jsonl: it also holds calls of other graphs`,
-	);
+	expect(one.text).toContain("rewrote 1 capture file without their lines");
 	expect(existsSync(file(DEAD_PID))).toBe(true);
 	const unknown = await purgeVerb(context, purgeRequest(["nope"]));
 	expect(unknown.exit).toBe(EXIT.refused);
@@ -85,7 +93,7 @@ test("purge: every graph's, one graph's, everything; what a purge removed does n
 	const judges = Compare.judgesFolder(records.project);
 	mkdirSync(join(judges, "compare-1"), { recursive: true });
 	writeFileSync(join(judges, "compare-1", "single-kind-1.txt"), "an output");
-	// a version's: a worktree of the person's repository, and the bench's own logs beside it
+	// a version's: a worktree the bench made, and its logs beside it
 	const versions = join(records.project.recordsFolder, "versions");
 	mkdirSync(join(versions, "logs"), { recursive: true });
 	mkdirSync(join(versions, "replayed"));
@@ -107,12 +115,12 @@ test("purge: every graph's, one graph's, everything; what a purge removed does n
 	expect(existsSync(judges)).toBe(false);
 	const left = join(versions, "replayed");
 	expect(all.text).toContain(
-		`left ${left}, a worktree of your repository: git worktree remove --force ${left}`,
+		`removed ${left} (17 B), a worktree the bench made to serve versions`,
 	);
 	const logs = join(versions, "logs");
 	expect(all.text).toContain(`removed ${logs}, the versions' logs`);
 	expect(existsSync(logs)).toBe(false);
-	expect(existsSync(left)).toBe(true);
+	expect(existsSync(left)).toBe(false);
 	expect(all.text).toContain("1 run, 1 captured call");
 	expect(all.text).toContain("1 capture file and 1 lab folder");
 	expect(existsSync(Lab.folderOf(records.project.recordsFolder))).toBe(false);
@@ -122,51 +130,77 @@ test("purge: every graph's, one graph's, everything; what a purge removed does n
 	expect(records.graphs.get("agent")).toBeDefined();
 });
 
-test("purge says how many checkouts' files it removed, when they are several's", async () => {
-	const { records, file, folder } = folderWith();
-	const context = { folder, clock, authHeader: undefined, records };
-	const other = Records.at(records, `${folder}-other`);
-	const fill = () => {
-		writeFileSync(file(DEAD_PID), "{}\n");
-		other.recordings.start();
-		mkdirSync(other.project.captureFolder, { recursive: true });
-		writeFileSync(
-			join(other.project.captureFolder, `${DEAD_PID}.jsonl`),
-			"{}\n",
-		);
-	};
-	fill();
-	expect((await purgeVerb(context, purgeRequest([]))).text).toContain(
-		"removed 2 capture files from the capture folders of 2 checkouts",
-	);
-	fill();
-	expect(
-		(
-			await purgeVerb(
-				context,
-				purgeRequest([], { all: true, ok: "delete it all" }),
-			)
-		).text,
-	).toContain("removed 2 capture files of 2 checkouts and 0 lab folders");
-});
-
-test("purge leaves a capture file a running process still writes, and says so", async () => {
+test("T60: purge <graph> and every graph's leave a running server's file of today as it is; its purged calls never come back", async () => {
 	const { records, intake, file, folder } = folderWith();
 	const context = { folder, clock, authHeader: undefined, records };
+	runWithModelCalls(records, ["think"]);
+	const pid = process.pid;
+	const name = `${pid}.jsonl`;
+	const other = tagsOf("think", {
+		run_id: "other-run",
+		assistant_id: "asst-other",
+	});
+	const before = `${[...callLines(pid, 1, NOW - 300, tagsOf("think")), ...callLines(pid, 2, NOW - 200, other)].join("\n")}\n`;
+	writeFileSync(file(pid), before);
+	Calls.captured.readNow(records, intake);
+	const liveLine = `1 call's raw lines stay in a running server's file of today (${file(pid)}) until retention removes it tomorrow; they're out of the records now and won't come back`;
+	const ofGraph = await purgeVerb(context, purgeRequest(["agent"]));
+	expect(ofGraph.text).toBe(
+		[
+			"purged 1 captured call of agent",
+			"removed 0 capture files from the capture folder",
+			liveLine,
+		].join("\n"),
+	);
+	const everyGraph = await purgeVerb(context, purgeRequest([]));
+	expect(everyGraph.text).toContain(liveLine);
+	expect(everyGraph.text).not.toContain(`left ${name}`);
+	expect(readFileSync(file(pid), "utf8")).toBe(before);
+	expect(records.captured.count()).toBe(0);
+	// read again from the file's start: neither comes back
+	records.captured.setFileOffset(name, 0);
+	expect(Calls.captured.readNow(records, intake)).toBe(0);
+	expect(records.captured.count()).toBe(0);
+	expect(records.captured.purgedOfFile(name).size).toBe(2);
+});
+
+test("T61: purge <graph> rewrites an ended process's file it keeps for other graphs' calls without the purged calls", async () => {
+	const { records, intake, file, folder } = folderWith();
+	const context = { folder, clock, authHeader: undefined, records };
+	runWithModelCalls(records, ["think"]);
+	const name = `${DEAD_PID}.jsonl`;
 	writeFileSync(
-		file(process.pid),
-		`${callLines(process.pid, 1, NOW - 100, tagsOf("think")).join("\n")}\n`,
+		file(DEAD_PID),
+		`${[
+			...callLines(DEAD_PID, 1, NOW - 300, tagsOf("think")),
+			...callLines(
+				DEAD_PID,
+				2,
+				NOW - 200,
+				tagsOf("think", { run_id: "other-run", assistant_id: "asst-other" }),
+			),
+		].join("\n")}\n`,
 	);
 	Calls.captured.readNow(records, intake);
-	const purged = await purgeVerb(context, purgeRequest([]));
-	expect(records.captured.count()).toBe(0);
-	// the writer is this test's own process: named by its command, never "left from an earlier start"
-	expect(purged.text).toContain(
-		`left ${process.pid}.jsonl: process ${process.pid} still writes it: `,
+	const purged = await purgeVerb(context, purgeRequest(["agent"]));
+	expect(purged.text).toBe(
+		[
+			"purged 1 captured call of agent",
+			"removed 0 capture files from the capture folder",
+			"rewrote 1 capture file without their lines",
+		].join("\n"),
 	);
-	expect(purged.text).toContain("(not the attached server)");
-	expect(purged.text).not.toContain("earlier start");
-	expect(existsSync(file(process.pid))).toBe(true);
+	expect(purged.data).toMatchObject({
+		files: { kept: [], rewritten: [name], leftLive: [] },
+	});
+	expect(records.captured.purgedOfFile(name).size).toBe(0);
+	// read again from the file's start: the other graph's call alone comes back
+	records.captured.removeAll();
+	records.captured.setFileOffset(name, 0);
+	expect(Calls.captured.readNow(records, intake)).toBe(1);
+	expect(records.captured.get(`${DEAD_PID}-2@${NOW - 200}`)).toBeDefined();
+	expect(records.captured.get(`${DEAD_PID}-1@${NOW - 300}`)).toBeUndefined();
+	expect(existsSync(`${file(DEAD_PID)}.purging`)).toBe(false);
 });
 
 /** Two runs of one thread (t1) and one of another (t2), a call of each captured in the process's own file. */
@@ -211,23 +245,81 @@ function threadsWithCaptures() {
 	return { ...folderOf, context, first, pid };
 }
 
-test("purge <graph>/<run> deletes that run's captured calls and its lines in the capture file, the process's file kept", async () => {
-	const { records, intake, file, context, pid } = threadsWithCaptures();
-	expect(records.captured.count()).toBe(3);
+test("purge <graph>/<run> deletes that run's captured calls and its lines in an ended process's file", async () => {
+	const { records, intake, file, folder } = folderWith();
+	const context = { folder, clock, authHeader: undefined, records };
+	runWithModelCalls(records, ["think"]);
+	writeFileSync(
+		file(DEAD_PID),
+		`${[
+			`{"t":1,"pid":${DEAD_PID},"type":"status","phase":"load","cwd":"x"}`,
+			...callLines(DEAD_PID, 1, NOW - 300, tagsOf("think")),
+			...callLines(
+				DEAD_PID,
+				2,
+				NOW - 200,
+				tagsOf("think", { run_id: "lg-other" }),
+			),
+		].join("\n")}\n`,
+	);
+	Calls.captured.readNow(records, intake);
 	const purged = await purgeVerb(context, purgeRequest(["agent/r1"]));
 	expect(purged.exit).toBe(EXIT.done);
-	expect(purged.text).toContain("purged 1 captured call of agent/r1");
-	expect(records.captured.count()).toBe(2);
-	const kept = readFileSync(file(pid), "utf8");
-	expect(kept).not.toContain(`"id":"${pid}-1"`);
-	expect(kept).toContain(`"id":"${pid}-2"`);
+	expect(purged.text).toBe(
+		"purged 1 captured call of agent/r1\nrewrote 1 capture file without their lines",
+	);
+	const kept = readFileSync(file(DEAD_PID), "utf8");
+	expect(kept).not.toContain(`"id":"${DEAD_PID}-1"`);
+	expect(kept).toContain(`"id":"${DEAD_PID}-2"`);
 	expect(kept).toContain('"phase":"load"');
-	// read again, the purged call does not come back, and the others are not doubled
+	// read again, the purged call does not come back, and the other is not doubled
 	expect(Calls.captured.readNow(records, intake)).toBe(0);
-	expect(records.captured.count()).toBe(2);
+	expect(records.captured.count()).toBe(1);
 	const again = await purgeVerb(context, purgeRequest(["agent/r1"]));
-	expect(again.exit).toBe(EXIT.done);
 	expect(again.text).toBe("nothing captured for agent/r1");
+});
+
+test("T60: purge <graph>/<run> never rewrites a running server's file of today; its purged calls never come back, the tombstone goes with the file", async () => {
+	const { records, intake, file, folder } = folderWith();
+	const context = { folder, clock, authHeader: undefined, records };
+	runWithModelCalls(records, ["think"]);
+	const pid = process.pid;
+	const name = `${pid}.jsonl`;
+	// another run's call still open when the purge comes: every read folds again from its start, past r1's call
+	const open = callLines(
+		pid,
+		2,
+		NOW - 400,
+		tagsOf("think", { run_id: "lg-other" }),
+	);
+	const before = `${[...open.slice(0, -1), ...callLines(pid, 1, NOW - 300, tagsOf("think"))].join("\n")}\n`;
+	writeFileSync(file(pid), before);
+	Calls.captured.readNow(records, intake);
+	expect(records.captured.count()).toBe(1);
+	const purged = await purgeVerb(context, purgeRequest(["agent/r1"]));
+	expect(purged.text).toBe(
+		[
+			"purged 1 captured call of agent/r1",
+			`1 call's raw lines stay in a running server's file of today (${file(pid)}) until retention removes it tomorrow; they're out of the records now and won't come back`,
+		].join("\n"),
+	);
+	expect(readFileSync(file(pid), "utf8")).toBe(before);
+	expect(records.captured.count()).toBe(0);
+	// the hook appends on: the open call ends, kept; r1's call stays gone, read from the settled byte or from 0
+	appendFileSync(file(pid), `${open.at(-1)}\n`);
+	expect(Calls.captured.readNow(records, intake)).toBe(1);
+	expect(records.captured.get(`${pid}-1@${NOW - 300}`)).toBeUndefined();
+	records.captured.setFileOffset(name, 0);
+	expect(Calls.captured.readNow(records, intake)).toBe(0);
+	expect(records.captured.count()).toBe(1);
+	// the process gone and its day past, retention removes the file: its tombstone goes with it
+	CaptureIntake.applyRetention(records, {
+		...intake,
+		clock: () => new Date(Date.now() + 30 * 86_400_000),
+		isGone: () => true,
+	});
+	expect(existsSync(file(pid))).toBe(false);
+	expect(records.captured.purgedOfFile(name).size).toBe(0);
 });
 
 test("purge <graph>/thread:<id> deletes the captured calls of every run of the thread; @last names the graph's newest run", async () => {
@@ -255,7 +347,7 @@ test("purge refuses an unknown run or thread, and a target with --all, with exit
 	expect(records.captured.count()).toBe(3);
 });
 
-/** An old ended recording holding r1 (captured in this process's file, a lab from its call) and a newer open one. */
+/** r1, two days old, captured in this process's file, a lab from its call; the bench recording since before it. */
 function olderAndNewer() {
 	const { records, intake, file, folder } = folderWith();
 	const context = { folder, clock, authHeader: undefined, records };
@@ -264,16 +356,11 @@ function olderAndNewer() {
 		{ strict: true },
 	);
 	const day = 86_400_000;
-	raw.run(
-		"INSERT INTO recordings (id, started_at, ended_at, before) VALUES (1, ?, ?, 0), (2, ?, NULL, 0)",
-		[
-			new Date(NOW - 3 * day).toISOString(),
-			new Date(NOW - 2 * day).toISOString(),
-			new Date(NOW - 1000).toISOString(),
-		],
-	);
 	const old = runWithModelCalls(records, ["think"]);
-	raw.run("UPDATE runs SET recording = 1");
+	raw.run("UPDATE runs SET status = 'success', started_at = ?, ended_at = ?", [
+		new Date(NOW - 3 * day).toISOString(),
+		new Date(NOW - 2 * day).toISOString(),
+	]);
 	const pid = process.pid;
 	writeFileSync(
 		file(pid),
@@ -307,28 +394,57 @@ test("purge --older-than 1d: the files first (captured calls, lab folders), then
 	expect(purged.exit).toBe(EXIT.done);
 	expect(purged.data).toMatchObject({
 		olderThan: "1d",
-		recordings: 1,
 		runs: 1,
 		labs: 1,
+		kept: 0,
 		notRemoved: [],
 	});
 	const data = purged.data as { bytesBefore: number; bytesAfter: number };
 	expect(data.bytesBefore).toBeGreaterThan(0);
-	expect(purged.text).toContain(
-		"removed 1 recording (1 run, 1 lab) older than 1d",
-	);
+	expect(purged.text).toContain("removed 1 run and 1 lab older than 1d");
 	expect(purged.text).toContain(
 		"the files go first, best-effort, then the rows",
 	);
 	expect(records.captured.count()).toBe(0);
-	expect(readFileSync(file(pid), "utf8")).not.toContain('"type":"request"');
+	// this process still writes its file: left as it is (T60), said, its call never read in again
+	expect(readFileSync(file(pid), "utf8")).toContain('"type":"request_body"');
+	expect(purged.text).toContain(
+		`1 call's raw lines stay in a running server's file of today (${file(pid)})`,
+	);
 	expect(existsSync(labFolder)).toBe(false);
 	const left = raw.query("SELECT COUNT(*) AS n FROM runs").get() as {
 		n: number;
 	};
 	expect(left.n).toBe(0);
-	const recordings = raw.query("SELECT id FROM recordings").all();
-	expect(recordings).toEqual([{ id: 2 }]);
+});
+
+test("purge --older-than: a run that fills a case stays, its number said", async () => {
+	const { records, context } = olderAndNewer();
+	records.cases.fill({
+		name: "refund",
+		graph: "agent",
+		node: "think",
+		namespace: "",
+		sourceRun: "r1",
+		thread: "t1",
+		taskId: "t",
+		step: 1,
+		input: {},
+		asNode: "__start__",
+		configurable: {},
+		startedAt: new Date(NOW).toISOString(),
+		calls: 1,
+	});
+	const purged = await purgeVerb(
+		context,
+		purgeRequest([], { "older-than": "1d" }),
+	);
+	expect(purged.text).toBe(
+		"nothing older than 1d to remove\nkept 1 run as old: it fills a case",
+	);
+	expect(purged.data).toMatchObject({ runs: 0, labs: 0, kept: 1 });
+	expect(records.runs.countOf("agent")).toBe(1);
+	expect(records.captured.count()).toBe(1);
 });
 
 test("purge --older-than: a lab folder that cannot go lands in notRemoved as {name, why}; the rows still go", async () => {
@@ -353,7 +469,11 @@ test("purge --older-than refuses a bad age, a target and --all, with exit 2; not
 			purgeRequest([], { "older-than": age }),
 		);
 		expect(refused.exit).toBe(EXIT.refused);
-		expect(refused.text).toContain("--older-than takes <n>m|h|d|w");
+		expect(refused.text).toContain(
+			"--older-than takes <n>m|h|d|w: minutes, hours, days or weeks",
+		);
+		// T119: the age is the agent's to write, never picked for it
+		expect(refused.next).toEqual(["fill: gbench purge --older-than <n>d"]);
 	}
 	for (const [args, flags] of [
 		[["agent"], { "older-than": "1d" }],
@@ -373,4 +493,127 @@ test("purge --older-than refuses a bad age, a target and --all, with exit 2; not
 	expect(
 		(raw.query("SELECT COUNT(*) AS n FROM runs").get() as { n: number }).n,
 	).toBe(1);
+});
+
+test("T59b: experiments are never purged by age; purge exp:<n> removes that one alone, its files too, never a sample another holds", async () => {
+	const { records, folder } = folderWith();
+	const context = { folder, clock, authHeader: undefined, records };
+	const experimentOf = (name: string) => {
+		const setup = setupOf();
+		const path = join(folder, `${name}.yaml`);
+		const { n } = records.experiments.add(name, {
+			...setup,
+			file: { ...setup.file, path },
+		});
+		writeFileSync(join(folder, `${name}.report.md`), "report");
+		return n;
+	};
+	const sample = (id: string) =>
+		records.samples.add({
+			id,
+			caseName: "c",
+			version: "v1",
+			commit: "abc1234",
+			nodes: [],
+			sources: {},
+			calls: [],
+			cost: 0,
+			cache: { read: 0, write: 0 },
+			ms: 1,
+		});
+	const [first, second] = [experimentOf("first"), experimentOf("second")];
+	for (const n of [first, second]) records.experiments.state(n, "ended");
+	sample(`exp:${first}/c/v1/0`);
+	sample(`exp:${first}/c/v1/1`);
+	const held = (n: number, k: number) =>
+		records.experiments.hold(n, {
+			caseName: "c",
+			version: "v1",
+			k,
+			sampleId: `exp:${first}/c/v1/${k}`,
+		});
+	held(first, 0);
+	held(first, 1);
+	held(second, 1);
+	const comparison = records.comparisons.add(
+		first,
+		(n) => ({ experiment: first, n }) as unknown as ComparisonSetup,
+	);
+	const handOuts = Compare.comparisonFolder(records.project, comparison.n);
+	mkdirSync(handOuts, { recursive: true });
+	const seeds = Versions.storeSeedsFolderOf(records);
+	mkdirSync(seeds, { recursive: true });
+	const seed = join(seeds, `${encodeURIComponent(`exp:${first}/c/v1/0`)}.json`);
+	writeFileSync(seed, "{}");
+
+	const byAge = await purgeVerb(
+		context,
+		purgeRequest([], { "older-than": "1m" }),
+	);
+	expect(byAge.exit).toBe(EXIT.done);
+	expect(records.experiments.list().map(({ n }) => n)).toEqual([second, first]);
+
+	const one = await purgeVerb(context, purgeRequest([`exp:${first}`]));
+	expect(one.exit).toBe(EXIT.done);
+	expect(one.text).toContain(`purged exp:${first}: 1 replay, 1 comparison`);
+	expect(records.experiments.list().map(({ n }) => n)).toEqual([second]);
+	expect(records.samples.get(`exp:${first}/c/v1/0`)).toBeUndefined();
+	expect(records.samples.get(`exp:${first}/c/v1/1`)).toBeDefined();
+	expect(records.comparisons.of(first)).toEqual([]);
+	for (const gone of [handOuts, seed, join(folder, "first.report.md")])
+		expect(existsSync(gone)).toBe(false);
+	expect(existsSync(join(folder, "second.report.md"))).toBe(true);
+
+	const running = experimentOf("third");
+	const refusedRunning = await purgeVerb(
+		context,
+		purgeRequest([`exp:${running}`]),
+	);
+	expect(refusedRunning.exit).toBe(EXIT.refused);
+	expect(refusedRunning.next).toEqual(["gbench finish"]);
+});
+
+test("T73: purge --versions removes the bench's version worktrees from the person's repository, no --ok; every record stays", async () => {
+	const { records } = folderWith();
+	const { main } = scratchRepository();
+	const context = { folder: main, clock, authHeader: undefined, records };
+	runWithModelCalls(records, ["think"]);
+	const worktree = join(records.project.recordsFolder, "versions", "v1");
+	git(main, "worktree", "add", "-q", "--detach", worktree);
+	expect(git(main, "worktree", "list")).toContain("v1");
+
+	const purged = await purgeVerb(context, purgeRequest([], { versions: true }));
+	expect(purged.exit).toBe(EXIT.done);
+	expect(purged.text).toContain(
+		"removed 1 version worktree from your repository",
+	);
+	// T114 R2: what it does since T96 #7, each worktree alone, never a prune
+	expect(purged.text).toContain("never a prune of your other worktrees");
+	expect(purged.text).not.toContain("then prune");
+	expect(purged.text).toContain(`removed ${worktree} (`);
+	expect(purged.data).toMatchObject({ worktrees: [{ path: worktree }] });
+	expect(existsSync(worktree)).toBe(false);
+	expect(git(main, "worktree", "list")).not.toContain("v1");
+	expect(records.runs.countOf("agent")).toBe(1);
+
+	const withTarget = await purgeVerb(
+		context,
+		purgeRequest(["agent"], { versions: true }),
+	);
+	expect(withTarget.exit).toBe(EXIT.refused);
+});
+
+test("T122: after purge --all the runs to come are kept as before; its words name the project, for every checkout, as its help does", async () => {
+	const { records, folder } = folderWith();
+	const context = { folder, clock, authHeader: undefined, records };
+	records.recordings.start();
+	const all = await purgeVerb(
+		context,
+		purgeRequest([], { all: true, ok: "delete it all" }),
+	);
+	expect(all.exit).toBe(EXIT.done);
+	expect(records.recordings.current()).toBeDefined();
+	expect(all.text).toContain(
+		"purged every record of this project, for every checkout",
+	);
 });

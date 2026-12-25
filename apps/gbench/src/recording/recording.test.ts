@@ -1,16 +1,24 @@
-// Recording (recording#D1-D7): off by default; on/off/on makes two recordings; a run started while off is not kept; a
-// stop cuts a run in flight; the v6 records' runs go into `before recordings`; the poll parses no run.
+// Recording: the bench always records while it runs, a bench that died leaves nothing open, and a run the hook wrote while
+// no bench ran keeps its own times; the poll parses no run.
 import { Database } from "bun:sqlite";
-import { afterAll, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
+import { expect, test } from "bun:test";
+import {
+	appendFileSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { VerbRequest } from "@graph-bench/contracts";
 import { stateOf } from "../instance/read-api";
 import { folderHash } from "../lib/folder-hash";
+import { localTimeOfDayText } from "../lib/local-time";
 import { Records } from "../records";
-import { FolderRuns } from "../runs/folder-runs";
-import { RECORDING_FLAG_FILE, Recording, recordVerb } from ".";
+import { Recording, recordVerb } from ".";
+import { poolLines } from "./pool-status";
 
 const clock = () => new Date("2026-12-10T10:00:00Z");
 
@@ -30,139 +38,98 @@ const request = (args: string[]): VerbRequest => ({
 	folder: "",
 });
 
-test("off by default; on, off, on makes two recordings, the capture flag following the switch", async () => {
+test("record on, typed out of habit, is one line; off is refused; neither opens nor closes anything", async () => {
 	const { records, context } = freshProject();
-	const flag = join(records.project.captureFolder, RECORDING_FLAG_FILE);
-	expect(Recording.switchOf(records)).toEqual({ on: false });
-	expect((await recordVerb(context, request([]))).text).toContain(
-		"recording: off",
-	);
-	await recordVerb(context, request(["on"]));
-	expect(Recording.switchOf(records).on).toBe(true);
-	expect(existsSync(flag)).toBe(true);
-	await recordVerb(context, request(["off"]));
-	expect(Recording.switchOf(records)).toEqual({ on: false });
-	expect(existsSync(flag)).toBe(false);
-	await recordVerb(context, request(["on"]));
-	const all = records.recordings.list();
-	expect(all).toHaveLength(2);
-	expect(all[0]?.endedAt).toBeUndefined();
-	expect(all[1]?.endedAt).toBeDefined();
-	// on while on opens no second recording
-	await recordVerb(context, request(["on"]));
-	expect(records.recordings.list()).toHaveLength(2);
-	expect((await recordVerb(context, request(["sideways"]))).exit).toBe(2);
+	const [on, off] = [
+		await recordVerb(context, request(["on"])),
+		await recordVerb(context, request(["off"])),
+	];
+	expect([on.exit, on.text]).toEqual([
+		0,
+		"the bench always records while it runs",
+	]);
+	expect([off.exit, off.text]).toEqual([
+		2,
+		"the bench always records while it runs",
+	]);
+	expect((await recordVerb(context, request(["3"]))).exit).toBe(2);
+	expect(records.recordings.list()).toEqual([]);
+	expect(records.activity.tail(5)).toEqual([]);
 });
 
-test("record <n> --from/--to reads a local time window; a time it cannot read is refused", async () => {
-	const { context } = freshProject();
-	await recordVerb(context, request(["on"]));
-	const id = String(context.records.recordings.list()[0]?.id);
-	const windowed = (flags: Record<string, string>) =>
-		recordVerb(context, { ...request([id]), flags });
-	expect((await windowed({ from: "17:07", to: "17:10" })).text).toContain(
-		"no run in that window",
-	);
-	expect((await windowed({ from: "5pm" })).exit).toBe(2);
-});
-
-// A server that answers one run: its stream sends the run's metadata, then waits; the run goes on until it is told.
-const port = 4197;
-let release: (() => void) | undefined;
-const fakeServer = Bun.serve({
-	hostname: "127.0.0.1",
-	port,
-	idleTimeout: 0,
-	fetch(request) {
-		const path = new URL(request.url).pathname;
-		if (path === "/threads" && request.method === "POST")
-			return Response.json({ thread_id: "thread-1" });
-		if (path.endsWith("/runs/stream")) {
-			const body = new ReadableStream({
-				start(controller) {
-					controller.enqueue(
-						new TextEncoder().encode(
-							'event: metadata\ndata: {"run_id":"run-1"}\n\n',
-						),
-					);
-					release = () => {
-						try {
-							controller.close();
-						} catch {}
-					};
-				},
-			});
-			return new Response(body, {
-				headers: { "content-type": "text/event-stream" },
-			});
-		}
-		if (path === "/threads/thread-1")
-			return Response.json({
-				thread_id: "thread-1",
-				status: "busy",
-				created_at: "2026-12-10T10:00:00Z",
-				updated_at: "2026-12-10T10:00:00Z",
-				metadata: {},
-			});
-		return new Response("not found", { status: 404 });
-	},
-});
-afterAll(() => {
-	release?.();
-	fakeServer.stop(true);
-});
-
-function attachedRuns() {
-	const project = freshProject();
-	project.records.servers.upsert({
-		url: `http://127.0.0.1:${port}`,
-		language: "js",
-		state: "up",
-	});
-	project.records.graphs.upsert({
-		graphId: "review_js",
-		url: `http://127.0.0.1:${port}`,
-		language: "js",
-		state: "up",
-	});
-	const runs = new FolderRuns(project.records, project.context);
-	return { ...project, runs };
-}
-
-test("a run started while the bench does not record goes to its server and is not kept", async () => {
-	const { records, runs } = attachedRuns();
-	expect(runs.connectionOf("review_js")).toBeDefined();
-	const started = await runs.start("review_js", {}, {});
-	expect(started.recorded).toBe(false);
-	expect(records.runs.list({ limit: 10 })).toHaveLength(0);
-});
-
-test("a stop cuts a run in flight: its status is cut, nothing after the stop is kept", () => {
-	const { records, context } = attachedRuns();
-	Recording.start(context);
+test("a bench that died: the next start ends its recording with its last run, and what came since is this one's to read", () => {
+	const { records } = freshProject();
+	records.recordings.start();
 	records.runs.create({
 		graphId: "review_js",
 		name: "r1",
-		threadId: "thread-1",
+		threadId: "t1",
 		runId: "run-1",
-		startedBy: "gbench",
-		byBench: true,
+		startedBy: "app",
+		byBench: false,
 		worktree: "",
 		commit: "",
-		status: "running",
+		status: "success",
+		startedAt: "2026-12-10T10:05:00.000Z",
+		endedAt: "2026-12-10T10:06:00.000Z",
 	});
-	expect(
-		records.runs.get({ graphId: "review_js", name: "r1" })?.recording,
-	).toBe(records.recordings.current()?.id);
-	const stopped = Recording.stop(context);
-	expect(stopped?.cut).toBe(1);
-	expect(records.runs.get({ graphId: "review_js", name: "r1" })?.status).toBe(
-		"cut",
-	);
-	expect(records.recordings.list()[0]?.cut).toBe(1);
+	const next = records.recordings.start();
+	const [now, before] = records.recordings.list();
+	expect(now?.id).toBe(next.id);
+	expect(now?.endedAt).toBeUndefined();
+	expect(before?.endedAt).toBe("2026-12-10T10:06:00.000Z");
+	expect(records.recordings.keptSince()).toBe("2026-12-10T10:06:00.000Z");
+	records.recordings.stop();
+	expect(records.recordings.current()).toBeUndefined();
 });
 
-test("the v6 records' runs are cleared by the upgrade (one format, recording-storage#1241), and recording is off", () => {
+test("record alone says what was recorded: how many runs, the newest day's, and the line that lists them", async () => {
+	const { records, context } = freshProject();
+	expect((await recordVerb(context, request([]))).text).toContain(
+		"no run recorded yet",
+	);
+	records.recordings.start();
+	records.runs.create({
+		graphId: "review_js",
+		name: "r1",
+		threadId: "t1",
+		runId: "run-1",
+		startedBy: "app",
+		byBench: false,
+		worktree: "",
+		commit: "",
+		status: "success",
+	});
+	const said = await recordVerb(context, request([]));
+	expect(said.text).toContain("1 run recorded, the newest on 2026-12-10");
+	expect(said.next).toEqual(["gbench show '@2026-12-10'"]);
+});
+
+test("the line says whose runs are kept, never since when: they go back further than the bench's start", () => {
+	const { records } = freshProject();
+	expect(Recording.keptWordsOf(records)).toBeUndefined();
+	records.recordings.start();
+	expect(Recording.statusLine(records)).toBe(
+		"runs of project kept (all its checkouts) (no hooked app running)",
+	);
+});
+
+test("T116a: no hooked app running says so, never taken for a capture under way; a hooked process writing here drops it", () => {
+	const { records } = freshProject();
+	records.recordings.start();
+	expect(Recording.briefLine(records)).toMatch(
+		/kept \(all its checkouts\) \(no hooked app running\)$/,
+	);
+	// this test's own process as the hooked app, its capture file here
+	mkdirSync(records.project.captureFolder, { recursive: true });
+	writeFileSync(
+		join(records.project.captureFolder, `${process.pid}.jsonl`),
+		"",
+	);
+	expect(Recording.briefLine(records)).toMatch(/kept \(all its checkouts\)$/);
+});
+
+test("the v6 records' runs are cleared by the upgrade (one format, recording-storage#1241)", () => {
 	const home = mkdtempSync(join(tmpdir(), "gbench-recording-v6-"));
 	const folder = join(home, "project");
 	mkdirSync(folder);
@@ -197,12 +164,11 @@ test("the v6 records' runs are cleared by the upgrade (one format, recording-sto
 	const records = Records.open(folder, { home, clock });
 	expect(records.recordings.list()).toEqual([]);
 	expect(records.runs.list({ limit: 10 })).toEqual([]);
-	expect(Recording.switchOf(records).on).toBe(false);
 });
 
 test("the poll lists runs from stored rows only: no run summed, the switch beside them", () => {
-	const { records, context } = freshProject();
-	Recording.start(context);
+	const { records } = freshProject();
+	records.recordings.start();
 	records.runs.create({
 		graphId: "review_js",
 		name: "r1",
@@ -233,4 +199,226 @@ test("the poll lists runs from stored rows only: no run summed, the switch besid
 	});
 	expect(state.runs[0]).not.toHaveProperty("cost");
 	expect(state.runs[0]).not.toHaveProperty("readFromState");
+});
+
+test("store-capture §5: the bench writes hook.json (served ids, seed declarations) and the flag an older hook looks for, rewritten when gbench.json changes", () => {
+	const { records, folder } = freshProject();
+	writeFileSync(
+		join(folder, "langgraph.json"),
+		JSON.stringify({
+			graphs: { intake: "./a.ts:graph", application: "./b.ts:graph" },
+		}),
+	);
+	writeFileSync(
+		join(folder, "gbench.json"),
+		JSON.stringify({
+			store: { seed: [["documents", "{userId}"]] },
+		}),
+	);
+	Recording.keepHookSettings(records);
+	expect(existsSync(join(records.project.captureFolder, "recording"))).toBe(
+		true,
+	);
+	const file = join(records.project.captureFolder, "hook.json");
+	expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({
+		servedGraphs: ["intake", "application"],
+		seed: [["documents", "{userId}"]],
+	});
+	writeFileSync(
+		join(folder, "gbench.json"),
+		JSON.stringify({ store: { seed: [["profile"]] } }),
+	);
+	Recording.keepHookSettings(records);
+	expect(JSON.parse(readFileSync(file, "utf8")).seed).toEqual([["profile"]]);
+});
+
+test("store-capture §5: a gbench.json refused leaves no hook.json, and the brief's recording line says why, never silent", async () => {
+	const { records, context, folder } = freshProject();
+	writeFileSync(
+		join(folder, "langgraph.json"),
+		JSON.stringify({ graphs: { intake: "./a.ts:graph" } }),
+	);
+	writeFileSync(join(folder, "gbench.json"), JSON.stringify({ version: {} }));
+	Recording.keepHookSettings(records);
+	expect(existsSync(join(records.project.captureFolder, "hook.json"))).toBe(
+		false,
+	);
+	expect(Recording.briefLine(records)).toContain(
+		"store capture idle: hook.json not written: ",
+	);
+	expect(Recording.briefLine(records)).toContain('names "version"');
+	writeFileSync(join(folder, "gbench.json"), "{}");
+	expect(Recording.briefLine(records)).not.toContain("idle");
+	expect(existsSync(join(records.project.captureFolder, "hook.json"))).toBe(
+		true,
+	);
+	// V1-21: refused once one was written, it goes: the hook goes idle (`store_idle`), as said
+	writeFileSync(join(folder, "gbench.json"), JSON.stringify({ tags: 7 }));
+	expect(Recording.briefLine(records)).toContain(
+		"tags is the path of a program",
+	);
+	expect(existsSync(join(records.project.captureFolder, "hook.json"))).toBe(
+		false,
+	);
+	// V1-23: not JSON: the line to fix named, and the pool still said, by the graphs langgraph.json serves
+	writeFileSync(join(folder, "gbench.json"), '{\n  "tags": [\n}');
+	const status = (await recordVerb(context, request([]))).text;
+	expect(status).toContain("gbench.json is not JSON at line 3: ");
+	expect(status).toContain(
+		"runs that can fill a case, by served graph:\n  intake: none recorded",
+	);
+});
+
+test("T39: the unnamed-graph advice only for a graph run since the bench before that no checkout serves, never a served id", () => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-unnamed-"));
+	const [main, linked] = [join(home, "main"), join(home, "linked")];
+	const old = ["cv_phase", "cv_a", "cv_b", "cv_c", "cv_d", "cv_e", "cv_f"];
+	const serving = (folder: string, graphs: string[]) => {
+		mkdirSync(folder);
+		writeFileSync(
+			join(folder, "langgraph.json"),
+			JSON.stringify({
+				graphs: Object.fromEntries(graphs.map((id) => [id, `./${id}.ts:g`])),
+			}),
+		);
+	};
+	serving(main, ["intake", ...old]);
+	serving(linked, ["intake"]);
+	let now = Date.parse("2026-12-20T10:00:00Z");
+	const project = Records.open(main, { home, clock: () => new Date(now) });
+	const run = (graphId: string, worktree: string) =>
+		project.runs.create({
+			graphId,
+			name: graphId,
+			threadId: `t-${graphId}`,
+			runId: `r-${graphId}`,
+			startedBy: "app",
+			byBench: false,
+			worktree,
+			commit: "",
+		});
+	const unserved = (graph: string, at?: string) =>
+		appendFileSync(
+			join(project.project.captureFolder, "7.jsonl"),
+			`${JSON.stringify({ t: now, pid: 7, type: "status", phase: "unserved_graph", graph, ...(at ? { at } : {}) })}\n`,
+		);
+	// earlier: main served and ran its 7 graphs; the worktree recorded a graph since gone, and its hook an unnamed one
+	project.recordings.start();
+	for (const graph of old) run(graph, main);
+	project.recordings.stop();
+	const worktree = Records.at(project, linked);
+	worktree.recordings.start();
+	run("gone_graph", linked);
+	mkdirSync(project.project.captureFolder, { recursive: true });
+	unserved("OldUnnamed");
+	now += 1;
+	worktree.recordings.stop();
+	// since: the app's hook, in main, met one graph no checkout serves
+	now += 60_000;
+	worktree.recordings.start();
+	now += 1000;
+	unserved("LangGraph");
+	// T102: a hook that said the app's frame that invoked it: the line names where to name the graph
+	unserved("soft-skills", "C:/app/src/skills.ts:42");
+	const ranAt = localTimeOfDayText(new Date(now).toISOString());
+	const advice = poolLines(worktree).filter((each) =>
+		each.startsWith("a run of graph"),
+	);
+	expect(advice).toEqual([
+		`a run of graph "LangGraph" (not in langgraph.json), last run ${ranAt}: name it, compile({ name: "<its langgraph.json id>" })`,
+		`a run of graph "soft-skills" (not in langgraph.json, invoked at C:/app/src/skills.ts:42), last run ${ranAt}: name it, compile({ name: "<its langgraph.json id>" })`,
+	]);
+	project.close();
+});
+
+test("a name no langgraph.json gives is said with when it last ran, whatever graph ran after it", () => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-renamed-"));
+	const main = join(home, "main");
+	mkdirSync(main);
+	writeFileSync(
+		join(main, "langgraph.json"),
+		JSON.stringify({ graphs: { soft_skills: "./s.ts:g" } }),
+	);
+	let now = Date.parse("2026-12-20T10:00:00Z");
+	const project = Records.open(main, { home, clock: () => new Date(now) });
+	const unserved = (graph?: string) =>
+		appendFileSync(
+			join(project.project.captureFolder, "7.jsonl"),
+			`${JSON.stringify({ t: now, pid: 7, type: "status", phase: "unserved_graph", graph })}\n`,
+		);
+	mkdirSync(project.project.captureFolder, { recursive: true });
+	project.recordings.start();
+	now += 1000;
+	// before the rename: the app ran it under its old name; and a subgraph with no name, which is no graph to name
+	unserved("soft-skills");
+	unserved();
+	const before = localTimeOfDayText(new Date(now).toISOString());
+	now += 3_600_000;
+	// renamed: the served id runs since
+	project.runs.create({
+		graphId: "soft_skills",
+		name: "r1",
+		threadId: "t1",
+		runId: "run-1",
+		startedBy: "app",
+		byBench: false,
+		worktree: main,
+		commit: "",
+	});
+	now += 1000;
+	unserved("LangGraph");
+	const ranAt = {
+		before,
+		after: localTimeOfDayText(new Date(now).toISOString()),
+	};
+	expect(
+		poolLines(project).filter((each) => each.startsWith("a run of graph")),
+	).toEqual([
+		`a run of graph "soft-skills" (not in langgraph.json), last run ${ranAt.before}: name it, compile({ name: "<its langgraph.json id>" })`,
+		`a run of graph "LangGraph" (not in langgraph.json), last run ${ranAt.after}: name it, compile({ name: "<its langgraph.json id>" })`,
+	]);
+	project.close();
+});
+
+test("T51: a graph with runs and no case says how many and why, the page's words too", () => {
+	const { records, folder } = freshProject();
+	writeFileSync(
+		join(folder, "langgraph.json"),
+		JSON.stringify({ graphs: { intake: "./a.ts:graph" } }),
+	);
+	for (const name of ["r1", "r2"])
+		records.runs.create({
+			graphId: "intake",
+			name,
+			runId: name,
+			threadId: "t",
+			startedBy: "graph-bench",
+			byBench: true,
+			worktree: "",
+			commit: "",
+		});
+	expect(poolLines(records)).toContain(
+		"  intake: 2 runs, none usable as a case (its server runs without the capture hook)",
+	);
+});
+
+test("H-1: a declared store.seed is said where recording is: the one call the hook makes to the app's store, the status line the brief and the page show, and doctor's line", () => {
+	const { records, folder } = freshProject();
+	writeFileSync(
+		join(folder, "langgraph.json"),
+		JSON.stringify({ graphs: { intake: "./src/intake.ts:graph" } }),
+	);
+	const said = "the hook lists nothing";
+	expect(Recording.declaredWalkWords(records) ?? said).toBe(said);
+	writeFileSync(
+		join(folder, "gbench.json"),
+		JSON.stringify({
+			store: { seed: [["documents"], ["profile", "{userId}"]] },
+		}),
+	);
+	const walk =
+		'the hook lists ["documents"], ["profile","{userId}"] once per run (declared in gbench.json)';
+	expect(Recording.declaredWalkWords(records)).toBe(walk);
+	expect(Recording.statusLine(records, undefined)).toBe(walk);
+	records.close();
 });

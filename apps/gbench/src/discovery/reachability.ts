@@ -13,12 +13,15 @@ export type Reachability =
 	| { kind: "reloading"; lastAnswerAt: number }
 	| { kind: "cant-reach"; lastAnswerAt: number }
 	| { kind: "unhealthy" }
+	/** V9-2: it answers, but not as an Agent Server: never read as silence. */
+	| { kind: "not-agent-server" }
 	| { kind: "needs-credentials" };
 
 /** What one liveness check found. */
 export type ProbeOutcome =
 	| "answered"
 	| "unhealthy"
+	| "not-agent-server"
 	| "needs-credentials"
 	| "silent";
 
@@ -30,6 +33,7 @@ function lastAnswerOf(previous: Reachability, now: number): number {
 		case "up":
 			return previous.answeredAt;
 		case "unhealthy":
+		case "not-agent-server":
 		case "needs-credentials":
 			return now;
 	}
@@ -44,7 +48,9 @@ export function nextReachability(
 	// One slow or refused check is no change: an up server leaves up only after MISSES_BEFORE_DOWN in a row.
 	if (
 		previous.kind === "up" &&
-		(outcome === "silent" || outcome === "unhealthy")
+		(outcome === "silent" ||
+			outcome === "unhealthy" ||
+			outcome === "not-agent-server")
 	) {
 		const misses = (previous.misses ?? 0) + 1;
 		if (misses < MISSES_BEFORE_DOWN)
@@ -55,6 +61,8 @@ export function nextReachability(
 			return { kind: "up", answeredAt: now };
 		case "unhealthy":
 			return { kind: "unhealthy" };
+		case "not-agent-server":
+			return { kind: "not-agent-server" };
 		case "needs-credentials":
 			return { kind: "needs-credentials" };
 		case "silent": {
@@ -81,6 +89,8 @@ export function reachabilityFromRecord(
 			return { kind: "reloading", lastAnswerAt: 0 };
 		case "unhealthy":
 			return { kind: "unhealthy" };
+		case "not-agent-server":
+			return { kind: "not-agent-server" };
 		case "needs-credentials":
 			return { kind: "needs-credentials" };
 		default:

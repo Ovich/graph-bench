@@ -1,51 +1,34 @@
-// cases (node-replay §3): a case is one recorded node input (node-replay#D4): the state before the node, the node it is
-// written as, the run's configurable and start. Hides the checkpoints, tasks and calls it is read from.
-// Never imports replay/.
-import { createHash } from "node:crypto";
-import type { CaseRecord, Records } from "../records";
+// cases (node-replay §3, store-capture §3): a case is one input to a graph, named in an experiment's file and filled by a
+// run: of a step, the state before it, the node it is written as, the run's configurable and start; of a whole graph, its
+// input and its seed. Hides the checkpoints, tasks, calls and entries it is read from. Never imports replay/.
+import type { CaseRecord, RecordsReader } from "../records";
+import { inputOf, threadsOf } from "./threads";
 
-export { callsOfTask, casesOfRun, parentTaskOf } from "./case-extraction";
-export { type RecordedCases, recordedCases } from "./recorded-cases";
-
-const UUID = /[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/gi;
-/** What the server puts beside a run's own config. */
-const SERVER_KEYS =
-	/^(__|langgraph|checkpoint|x-|(thread|run|assistant|graph)_id$)/;
-
-/** What the node was asked, whenever and under whatever tag it was recorded: its state and config but for the ids a run is given. */
-function inputOf(found: CaseRecord): string {
-	const { graph, node, input } = found;
-	// an empty state says nothing of what was asked
-	if (!input || JSON.stringify(input) === "{}")
-		return `${graph}/${found.sourceRun}/${found.taskId}`;
-	const config = Object.entries(found.configurable).filter(
-		([key]) => !SERVER_KEYS.test(key),
-	);
-	const asked = JSON.stringify([input, config]).replace(UUID, "");
-	return `${graph}/${node}/${createHash("sha256").update(asked).digest("hex")}`;
-}
-
-/**
- * What each case counts as, by name: cases of one thread, the turns of one conversation, or of one recorded input are
- * not independent and count as one, joined through either. A run with no thread stands for itself.
- */
-function threadsOf(cases: readonly CaseRecord[]): Map<string, string> {
-	const keys = new Map(
-		cases.map(({ name, graph, thread, sourceRun }) => [
-			name,
-			thread ?? `${graph}/${sourceRun}`,
-		]),
-	);
-	for (const same of Map.groupBy(cases, inputOf).values()) {
-		const joined = new Set(same.map(({ name }) => keys.get(name)));
-		const [kept = ""] = joined;
-		if (joined.size > 1)
-			for (const [name, key] of keys) if (joined.has(key)) keys.set(name, kept);
-	}
-	return keys;
-}
+export {
+	type CaseRefusal,
+	callsOfTask,
+	casesOfRun,
+	enclosingOf,
+	NESTED_TASKS_NOT_KEPT,
+	parentTaskOf,
+} from "./case-extraction";
+export {
+	type CasePlace,
+	casePlaceOf,
+	casesRecorded,
+} from "./case-places";
+export { firstMessageOf, inFewWords, inputInShort } from "./first-words";
+export {
+	earlierRunsLeftOut,
+	graphReplayLacks,
+	secretShapedLine,
+} from "./graph-replay-lacks";
+export { CALLS_UNKEPT, type RunAsCase, runAsCase } from "./run-as-case";
 
 export const Cases = {
+	/** A whole graph's case: its seed kept, replayed as its input on a new thread, the state of the runs before it written there first (store-capture §3). */
+	isWholeGraph: (found: Pick<CaseRecord, "seed">): boolean =>
+		found.seed !== undefined,
 	inputOf,
 	threadsOf,
 	/** How many cases, and how many a verdict counts them as. */
@@ -53,7 +36,11 @@ export const Cases = {
 		count: cases.length,
 		threads: new Set(threadsOf(cases).values()).size,
 	}),
-	/** The cases of these names, those there are. */
-	named: (records: Records, names: readonly string[]): CaseRecord[] =>
-		names.flatMap((name) => records.cases.get(name) ?? []),
+	/** The cases of these names in an experiment, those with a run. */
+	named: (
+		records: RecordsReader,
+		experiment: number,
+		names: readonly string[],
+	): CaseRecord[] =>
+		names.flatMap((name) => records.cases.get(experiment, name) ?? []),
 };

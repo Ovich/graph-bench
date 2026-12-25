@@ -1,18 +1,15 @@
 // The run drawn on its graph (see-graph#D26): `/graph?xray=1`'s nodes, grouped by subgraph, each lit by the run's tasks.
 import {
+	type GraphStructure,
 	type RunDetail,
 	type RunInterrupt,
 	type RunTask,
 	resumeLineOf,
 } from "@graph-bench/contracts";
 import { taskNodeOf } from "../calls";
-import type { GraphXray } from "./use-graph-view";
+import type { GraphXray } from "./use-structure";
 
-/** `/assistants/{id}/graph?xray=1` as the server sends it. */
-export interface ServedGraph {
-	nodes: Array<{ id: string; type?: string; data?: unknown }>;
-	edges: Array<{ source: string; target: string; conditional?: boolean }>;
-}
+export type ServedGraph = Pick<GraphStructure, "nodes" | "edges">;
 
 /** `waiting` is a static interrupt: held before the node runs, told apart from a node that ran into `interrupt()` (v2-F10). */
 type NodeRunState = "ran" | "running" | "interrupted" | "waiting" | "failed";
@@ -140,6 +137,12 @@ function runOnlyNodes(
  * The nodes a run's count is made of: each leaf, and a subgraph's box where it holds no node drawn, or where the box
  * itself ran and nothing inside it was recorded (an outside run keeps its root nodes only), so it is counted as the CLI counts it.
  */
+/** The nodes that ran: those with a task recorded, and those that made a call, an app run's having no task (T127). */
+export const ranNodesOf = (
+	busy: ReadonlyMap<string, unknown>,
+	nodeCalls: ReadonlyMap<string, unknown>,
+): Set<string> => new Set([...busy.keys(), ...nodeCalls.keys()]);
+
 export function countedNodesOf<
 	N extends {
 		id: string;

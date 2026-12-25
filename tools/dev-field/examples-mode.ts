@@ -6,32 +6,50 @@ import { userInfo } from "node:os";
 import { dirname, join } from "node:path";
 import { canonicalFolder } from "../../apps/gbench/src/instance/instance-record";
 import { folderHash } from "../../apps/gbench/src/lib/folder-hash";
+import { git } from "../../apps/gbench/src/lib/git";
 import { DEV_PORT, EXAMPLES_PORTS } from "./config";
 import type { Service } from "./supervisor";
 import { waitForUrl } from "./supervisor";
 
-/** The example project's Python environment: this checkout's, else the main checkout's (a worktree has none). */
-function pythonEnvironment(repo: string): string {
-	const here = join(repo, "examples", "py-graph", ".venv");
+/** An example's installed folder (a venv, node_modules): this checkout's, else the main checkout's (a worktree has none). */
+export function installedInCheckout(
+	repo: string,
+	relative: string,
+	installHint: string,
+): string {
+	const here = join(repo, relative);
 	if (existsSync(here)) return here;
-	const common = Bun.spawnSync(
-		["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
-		{ cwd: repo, windowsHide: true },
+	const common = git(
+		repo,
+		"rev-parse",
+		"--path-format=absolute",
+		"--git-common-dir",
 	);
-	const main = join(
-		dirname(common.stdout.toString().trim()),
-		"examples",
-		"py-graph",
-		".venv",
-	);
+	const main = join(dirname(common.output.trim()), relative);
 	if (existsSync(main)) return main;
-	throw new Error(
-		"no examples/py-graph/.venv: run `uv sync` in examples/py-graph first",
+	throw new Error(`no ${relative}: ${installHint}`);
+}
+
+/**
+ * V3-2: the example server's venv is the one `capture on` hooked. Read before it, a worktree with no `.venv` yet got the
+ * main checkout's, then `capture on`'s `uv run` made this checkout's and wrote the hook's `.pth` there: the server ran
+ * unhooked. So `capture on` runs first, and the venv is read after it.
+ */
+export function exampleVenvAfterCaptureOn<Answer>(
+	repo: string,
+	turnCaptureOn: () => Answer,
+): { venv: string; captureAnswer: Answer } {
+	const captureAnswer = turnCaptureOn();
+	const venv = installedInCheckout(
+		repo,
+		join("examples", "py-graph", ".venv"),
+		"run `uv sync` in examples/py-graph first",
 	);
+	return { venv, captureAnswer };
 }
 
 /** The dev home of an earlier run: its folders are cut to their owner without inheritance (Windows), so grant first. */
-function removeHome(home: string): void {
+export function removeHome(home: string): void {
 	try {
 		rmSync(home, { recursive: true, force: true });
 	} catch {
@@ -54,10 +72,12 @@ function removeHome(home: string): void {
 	}
 }
 
-/** The environment a dev instance and the CLI share: a home of the dev tooling's own. */
+/** The environment a dev instance and the CLI share: a home of the dev tooling's own, the bench's home in it even when
+ * the shell names another. */
 export const devHomeEnv = (devHome: string) => ({
 	USERPROFILE: join(devHome, "home"),
 	HOME: join(devHome, "home"),
+	GBENCH_HOME: join(devHome, "home", ".graph-bench"),
 	GBENCH_NO_HUB: "1",
 });
 
@@ -101,11 +121,12 @@ export async function examplesServices(
 			}),
 		);
 	const stubUrl = `http://127.0.0.1:${stub}`;
-	const venv = pythonEnvironment(repo);
 	const gbench = (...args: string[]) =>
 		Bun.spawnSync(
 			[
 				process.execPath,
+				// `capture on` writes the example's .env: gbench never reads it (it refuses to run once it has)
+				"--no-env-file",
 				join(repo, "apps", "gbench", "src", "main.ts"),
 				...args,
 			],
@@ -120,7 +141,10 @@ export async function examplesServices(
 	console.log(
 		`resends carry GBENCH_ANTHROPIC_API_KEY=stub-not-a-key and GBENCH_ANTHROPIC_BASE_URL=${stubUrl} (the feed sets them on its CLI calls)`,
 	);
-	const captured = gbench("capture", "on", "--yes");
+	const { venv, captureAnswer: captured } = exampleVenvAfterCaptureOn(
+		repo,
+		() => gbench("capture", "on", "--ok", "the dev field records its examples"),
+	);
 	console.log(
 		captured.exitCode === 0
 			? "capture on for examples/py-graph (off again at Ctrl+C)"
@@ -134,6 +158,7 @@ export async function examplesServices(
 		Bun.spawn(
 			[
 				process.execPath,
+				"--no-env-file",
 				join(repo, "apps", "gbench", "src", "main.ts"),
 				"attach",
 				`http://127.0.0.1:${py}`,
@@ -162,8 +187,11 @@ export async function examplesServices(
 		},
 		{
 			name: "example server",
+			// the CLI's module, not its langgraph.exe: a uv venv's launcher fails to canonicalize from another checkout
 			cmd: [
-				join(venv, "Scripts", "langgraph.exe"),
+				join(venv, "Scripts", "python.exe"),
+				"-m",
+				"langgraph_cli",
 				"dev",
 				"--no-browser",
 				"--host",
@@ -177,6 +205,7 @@ export async function examplesServices(
 				ANTHROPIC_API_URL: stubUrl,
 				ANTHROPIC_API_KEY: "stub-not-a-key",
 				LANGSMITH_TRACING: "false",
+				PYTHONIOENCODING: "utf-8",
 				PATH: `${join(venv, "Scripts")};${process.env.PATH ?? ""}`,
 			},
 			keepAlive: true,
@@ -210,5 +239,5 @@ export async function examplesServices(
 			keepAlive: true,
 		},
 	];
-	return { services, cleanup: () => void gbench("capture", "off", "--yes") };
+	return { services, cleanup: () => void gbench("capture", "off") };
 }

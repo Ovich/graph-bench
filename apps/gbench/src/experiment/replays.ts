@@ -1,32 +1,49 @@
 // The replays an experiment rests on: each of its cases brought to as many on a version as it asks, what is there already
 // never sent again. Priced and checked before anything is sent; stopped early when going on would only spend: the version
-// fails every time, the service is down, a model nobody agreed to pay for.
-import { EXIT, type ExitCode } from "@graph-bench/contracts";
-import { Cost, capGate, countUnkept, priceItText } from "../cost";
-import { moneyText } from "../lib/money-text";
-import { plural } from "../lib/plural";
-import type { CaseRecord, HeldSample, Records, SampleRecord } from "../records";
-import {
-	Replay,
-	ReplayCrashed,
-	ReplayRefused,
-	type ReplayTarget,
-	ReplayTooLong,
-	ReplayUnsafe,
-} from "../replay";
-import type { VersionsAt } from "../versions";
-import { experimentAddress, ownPrefix } from "./experiment-state";
+// fails every time, the service is down, a model nobody agreed to pay for. A whole graph's case is given its pinned seed
+// as the replay's seed file first, which its version server's hook fills the replay's private store from (store-capture §5).
 
-/** Samples replayed at once. */
-const AT_ONCE = 4;
-/** So many failures in a row, and no sample: going on would only spend. */
+import { EXIT, type VersionStop } from "@graph-bench/contracts";
+import { Capture } from "../capture";
+import { Cost, capGate, countUnkept, priceItText } from "../cost";
+import { gbenchLine } from "../lib/command-lines";
+import { plural } from "../lib/plural";
+import {
+	type CaseRecord,
+	type HeldSample,
+	type Records,
+	replayIdOf,
+	type SampleRecord,
+} from "../records";
+import { Replay, ReplayEnded, type ReplayTarget } from "../replay";
+import { Versions, type VersionsAt } from "../versions";
+import { ownPrefix, stepText } from "./experiment-state";
+import { noteStep } from "./now-doing";
+import {
+	atOnceFirst,
+	RATE_LIMIT_WAITING,
+	RateLimitRoom,
+	type RateLimitWaits,
+} from "./rate-limit-room";
+import { progressText, type ReplaysDone, replaysInOf } from "./replays-text";
+import { linePaceWordsOf } from "./stage-times";
+import { OverCap, Stopped, VersionStopped } from "./stopped";
+import { LineLeft, Work } from "./work";
+
+/** Replays in flight at most unless gbench.json's `replay."at once"` says; the room starts under it and rises to it while
+ * the model's API answers every one (T45, T148). */
+const AT_ONCE_MOST = 8;
+/** Replays in flight at most: gbench.json's `replay."at once"`, else `AT_ONCE_MOST`. */
+export const atOnceOf = (folder: string): number =>
+	Versions.placeOf(folder).config.replayAtOnce ?? AT_ONCE_MOST;
+
+/** So many of a version's replays failed in a row, whatever the cause: going on would only spend (runs-cases-waves#D10). */
 const FAILURES_MOST = 3;
-/** How many replays a case an experiment asks of a version, unless `try --replays` says more. */
-export const REPLAYS = 3;
 
 /** What replays are sent through: a version's own server, or a stand-in in a test. */
 export interface ReplaySender {
-	check(found: CaseRecord, version: string): Promise<ReplayTarget>;
+	/** The one look at a version, for all its cases. */
+	check(version: string, cases: readonly CaseRecord[]): Promise<ReplayTarget>;
 	replay(
 		target: ReplayTarget,
 		found: CaseRecord,
@@ -47,28 +64,32 @@ export function replaySender(
 	{ through, safe }: ReplayReach,
 ): ReplaySender {
 	return {
-		check: (found, version) => Replay.check(at, found, version, through),
-		replay: (target, found, id) =>
-			Replay.replayOnce(target, found, {
+		check: (version, cases) =>
+			Replay.check(at, version, cases, {
+				hook: Capture.versionHook(),
+				...(through ? { through } : {}),
+			}),
+		replay: (target, found, id) => {
+			if (found.seed)
+				Versions.writeSeedFile(records, id, {
+					case: found.name,
+					...found.seed,
+				});
+			const sample = Replay.replayOnce(target, found, {
 				id,
 				...(through ? { through } : {}),
 				safe,
 				priceOf: (model, usage) => Cost.ofUsage({ records }, model, usage).cost,
 				capturedOf: Replay.capturedOf(records),
-			}),
+				storeOf: Replay.storeOf(records),
+			});
+			// T59a: its seed goes with the replay, whatever came of it
+			return found.seed
+				? sample.finally(() => Versions.dropSeedFile(records, id))
+				: sample;
+		},
 		estimate: (found) => Replay.estimate(records, found, through),
 	};
-}
-
-/** Why work stopped, what to run next, and how the line ends. */
-export class Stopped extends Error {
-	constructor(
-		why: string,
-		readonly next: string[],
-		readonly exit: ExitCode = EXIT.refused,
-	) {
-		super(why);
-	}
 }
 
 interface ToReplay {
@@ -77,23 +98,44 @@ interface ToReplay {
 	k: number;
 	/** A sample of another experiment, held as it is. */
 	reused?: string;
+	/** The rate limits it met, and when the first was. */
+	limited?: { times: number; sinceMs: number };
 }
 
-interface ReplaysAsked {
+/** A replay put back in the queue, to be sent again: no sample, and no failure. */
+const SENT_AGAIN = Symbol("sent again");
+
+export interface ReplaysAsked {
 	n: number;
 	cases: readonly CaseRecord[];
 	versions: readonly string[];
-	/** How many a case in all. */
-	replays: number;
+	/** How many of a case in all, on a version. */
+	replaysOf: (version: string, caseName: string) => number;
 	/** The later step they run on to. */
 	through?: string;
-	/** Made to confirm a version on cases worked on: those no comparison has read. */
-	isFresh?: boolean;
 	/** Told once every case has its first replay, before any other is sent. */
 	onFirstOfEach?: () => void;
 	mayPayFor: readonly string[];
 	/** The line that asked, run again to go on. */
 	againLine: string;
+	/** Replays in flight at most (`atOnceOf`). */
+	atOnce: number;
+	rateLimitWaits?: RateLimitWaits;
+}
+
+/** Whether a replay was made for an experiment on the same graph and step: a case's name is its graph's. */
+function sameWorkAs(records: Records, n: number): (id: string) => boolean {
+	const workOf = (experiment: number) => {
+		const work = records.experiments.get(experiment)?.setup.file.read.workOn;
+		return work && stepText(work);
+	};
+	const own = workOf(n);
+	const works = new Map<number, string | undefined>();
+	return (id) => {
+		const by = Number(/^exp:(\d+)\//.exec(id)?.[1]);
+		if (!works.has(by)) works.set(by, workOf(by));
+		return works.get(by) === own;
+	};
 }
 
 /** What is missing of the replays asked; a version's are first taken from other experiments, its code the same. */
@@ -103,15 +145,13 @@ export function replaysMissing(
 		n,
 		cases,
 		versions,
-		replays,
+		replaysOf,
 		through,
-		isFresh = false,
-	}: Omit<ReplaysAsked, "mayPayFor" | "againLine">,
+	}: Omit<ReplaysAsked, "mayPayFor" | "againLine" | "atOnce">,
 ): ToReplay[] {
-	const held = records.experiments.held(n);
-	const fresh = new Set(records.experiments.get(n)?.setup.fresh);
-	const read = isFresh ? records.comparisons.readSamples(n) : new Set();
+	const held = records.experiments.heldEver(n);
 	const heldIds = new Set(held.map((each) => each.sampleId));
+	const isOfSameWork = sameWorkAs(records, n);
 	const headOf = new Map(
 		records.samples.headsNamed([...heldIds]).map((each) => [each.id, each]),
 	);
@@ -122,30 +162,27 @@ export function replaysMissing(
 				(each: HeldSample) =>
 					each.caseName === found.name && each.version === version,
 			);
-			const counted = its.filter(({ sampleId }) => {
-				const head = headOf.get(sampleId);
-				return (
-					fresh.has(sampleId) === isFresh &&
-					!read.has(sampleId) &&
-					head?.through === through
-				);
-			});
-			const reusable =
-				record && !isFresh
-					? records.samples
-							.headsOf(found.name, version)
-							.filter(
-								(each) =>
-									each.through === through &&
-									!each.id.startsWith(ownPrefix(n)) &&
-									!heldIds.has(each.id) &&
-									each.commit === record.commit,
-							)
-							.map((each) => each.id)
-					: [];
+			const counted = its.filter(
+				({ sampleId }) => headOf.get(sampleId)?.through === through,
+			);
+			const reusable = record
+				? records.samples
+						.headsOf(found.name, version)
+						.filter(
+							(each) =>
+								each.through === through &&
+								!each.id.startsWith(ownPrefix(n)) &&
+								isOfSameWork(each.id) &&
+								!heldIds.has(each.id) &&
+								each.commit === record.commit,
+						)
+						.map((each) => each.id)
+				: [];
 			const last = Math.max(0, ...its.map((each) => each.k));
 			return Array.from(
-				{ length: Math.max(0, replays - counted.length) },
+				{
+					length: Math.max(0, replaysOf(version, found.name) - counted.length),
+				},
 				(_, at): ToReplay => ({
 					found,
 					version,
@@ -157,43 +194,125 @@ export function replaysMissing(
 	);
 }
 
-/** What the replays missing may cost, as the cases' recorded calls did. */
-export const costOf = (
-	missing: readonly ToReplay[],
-	sender: Pick<ReplaySender, "estimate">,
-): number => {
-	const prices = new Map<string, number>();
-	return missing.reduce((sum, { found, reused }) => {
-		if (reused) return sum;
-		if (!prices.has(found.name))
-			prices.set(found.name, sender.estimate(found).cost);
-		return sum + (prices.get(found.name) ?? 0);
-	}, 0);
-};
+/** What a replay may cost, in dollars. */
+type PriceOfReplay = (each: Pick<ToReplay, "found" | "version">) => number;
 
-export interface ReplaysDone {
-	cost: number;
-	sent: number;
-	reused: number;
-	/** The replays the version's own code failed: they count. */
-	crashed: { id: string; why: string }[];
-	/** Those that count for nothing: the service, the connection, the time limit. */
-	lost: string[];
+/**
+ * V1-53: a version's replays at its own price once it has some: as its case's recorded calls cost, times how much dearer
+ * or cheaper its replays came to than theirs; none in, as recorded. A crash, cut short, says nothing of a price.
+ */
+function ownPricesOf(
+	records: Records,
+	n: number,
+	sender: Pick<ReplaySender, "estimate">,
+): PriceOfReplay {
+	const held = records.experiments.heldEver(n);
+	const recorded = new Map<string, number>();
+	const recordedOf = (found: CaseRecord) => {
+		const known = recorded.get(found.name) ?? sender.estimate(found).cost;
+		recorded.set(found.name, known);
+		return known;
+	};
+	const paidOn = (version: string): PriceOfReplay => {
+		const its = records.samples
+			.headsNamed(
+				held.flatMap((each) =>
+					each.version === version ? [each.sampleId] : [],
+				),
+			)
+			.filter(({ isFailed, cost }) => !isFailed && cost > 0);
+		const paid = its.reduce((sum, { cost }) => sum + cost, 0);
+		if (!paid) return ({ found }) => recordedOf(found);
+		const asRecorded = its.reduce((sum, { caseName }) => {
+			const found = records.cases.get(n, caseName);
+			return sum + (found ? recordedOf(found) : 0);
+		}, 0);
+		return asRecorded
+			? ({ found }) => (recordedOf(found) * paid) / asRecorded
+			: () => paid / its.length;
+	};
+	const prices = new Map<string, PriceOfReplay>();
+	return (each) => {
+		const own = prices.get(each.version) ?? paidOn(each.version);
+		prices.set(each.version, own);
+		return own(each);
+	};
+}
+
+/** How many cases still miss replays that are paid for, and what those are reckoned to cost; no figure with a model of no price. */
+export function toPayFor(
+	records: Records,
+	asked: Parameters<typeof replaysMissing>[1],
+	sender: Pick<ReplaySender, "estimate">,
+): { cases: number; dollars?: number } {
+	const missing = replaysMissing(records, asked).filter(
+		({ reused }) => !reused,
+	);
+	const cases = new Set(missing.map(({ found }) => found.name)).size;
+	if (missing.some(({ found }) => sender.estimate(found).unpricedModels.length))
+		return { cases };
+	const priceOf = ownPricesOf(records, asked.n, sender);
+	return {
+		cases,
+		dollars: missing.reduce((sum, each) => sum + priceOf(each), 0),
+	};
+}
+
+/** The cases taking turns, one replay each. */
+function inTurns(missing: readonly ToReplay[]): ToReplay[] {
+	const turns = new Map<string, number>();
+	return missing
+		.map((each) => {
+			const its = `${each.found.name}\n${each.version}`;
+			const turn = (turns.get(its) ?? 0) + 1;
+			turns.set(its, turn);
+			return { each, turn };
+		})
+		.sort((one, other) => one.turn - other.turn)
+		.map(({ each }) => each);
+}
+
+/** What a row of failures is, in a few words: the last crash by its error's name; with none, they never came back. */
+function stopWordsOf(
+	row: readonly (string | undefined)[],
+): Pick<VersionStop, "kind" | "words"> {
+	const crash = row.findLast((each) => each !== undefined);
+	if (crash === undefined)
+		return {
+			kind: "gone",
+			words: `${row.length} replays in a row never came back`,
+		};
+	const [, error] = /^(?:[\w.]+\.)?(\w+)(?=:|$)/.exec(crash) ?? [];
+	return {
+		kind: "failed",
+		words: `failed ${row.length} in a row${error ? `, ${error}` : ""}`,
+	};
 }
 
 export async function replayed(
 	records: Records,
 	asked: ReplaysAsked,
 	sender: ReplaySender,
-	say: (doing: string) => void = () => {},
+	say: (doing: string, nextTry?: number) => void = () => {},
 ): Promise<ReplaysDone> {
+	await Work.back(records, asked.n, asked.versions);
 	const missing = replaysMissing(records, asked);
+	const sentTo = [...new Set(missing.map(({ version }) => version))];
+	const of = asked.cases.reduce(
+		(sum, { name }) =>
+			sum +
+			sentTo.reduce((its, version) => its + asked.replaysOf(version, name), 0),
+		0,
+	);
 	const done: ReplaysDone = {
 		cost: 0,
 		sent: 0,
+		of,
+		before: of - missing.length,
 		reused: 0,
 		crashed: [],
 		lost: [],
+		unanswered: 0,
 	};
 	for (const { found, version, k, reused } of missing)
 		if (reused) {
@@ -205,167 +324,217 @@ export async function replayed(
 				sampleId: reused,
 			});
 		}
-	const toSend = missing.filter((each) => !each.reused);
+	const toSend = inTurns(missing.filter((each) => !each.reused));
 	if (!toSend.length) {
 		asked.onFirstOfEach?.();
 		return done;
 	}
-	refuseOverCap(records, toSend, sender);
+	refuseOverCap(records, asked.n, toSend, sender);
 	const names = [...new Set(toSend.map((each) => each.version))];
-	say(`${names.join(", ")}: starting its server`);
 	const targets = new Map<string, ReplayTarget>();
-	const keyOf = ({ found, version }: ToReplay) => `${found.name}\n${version}`;
-	for (const each of toSend)
-		if (!targets.has(keyOf(each)))
-			targets.set(keyOf(each), await sender.check(each.found, each.version));
+	// one look a version, kept while its server runs: this line
+	for (const version of names) {
+		Work.goesOn();
+		Work.steps(records, "getting ready");
+		noteStep(records, "getting ready", { n: asked.n, versions: [version] });
+		say(`${version}: starting its server`);
+		const its = toSend.filter((each) => each.version === version);
+		targets.set(
+			version,
+			await sender.check(version, [...new Set(its.map(({ found }) => found))]),
+		);
+	}
 	const firsts = asked.onFirstOfEach ? toSend.filter(({ k }) => k === 1) : [];
 	const queue: ToReplay[] = [];
 	let stopped: Error | undefined;
-	let failedInARow = 0;
-	// why a case failed in an earlier line: the same again, and another time would only pay once more
-	const failedBefore = records.experiments.get(asked.n)?.setup.failedSo ?? {};
-	const worker = async () => {
-		for (let each = queue.shift(); each && !stopped; each = queue.shift()) {
-			const id = `${experimentAddress(asked.n)}/${each.found.name}/${each.version}/${each.k}`;
-			say(
-				`${names.join(", ")}: ${done.sent} of ${plural(toSend.length, "replay")} in`,
+	/** The cap is reached: nothing more is sent, and what the rest needs is reckoned once all are back. */
+	let isOverCap = false;
+	/** The replays of each version that failed since its last that did not: the error of each that crashed. */
+	const inARow = new Map<string, (string | undefined)[]>();
+	/** One more failed: what stops the line at the third in a row, saying why and what to open or run next. */
+	const failedOnce = (
+		version: string,
+		{ why, crash }: { why: string; crash?: string },
+		next: string[],
+	): void => {
+		const row = [...(inARow.get(version) ?? []), crash];
+		inARow.set(version, row);
+		if (row.length >= FAILURES_MOST)
+			stopped ??= new VersionStopped(
+				version,
+				stopWordsOf(row),
+				`${version} stopped, ${row.length} replays in a row failed: ${why}`,
+				next,
 			);
-			const sample = await sender
-				.replay(targets.get(keyOf(each)) as ReplayTarget, each.found, id)
-				.catch((error) => {
-					if (error instanceof ReplayCrashed) return error.sample;
-					if (!(error instanceof ReplayRefused)) throw error;
-					countUnkept(records, "experiments", error.spent);
-					done.cost += error.spent;
-					if (error instanceof ReplayTooLong)
-						return hungAgain(records, asked, each, id);
-					if (error instanceof ReplayUnsafe) throw error;
-					if (error.reason) keptReason(records, asked.n, each, error.reason);
-					if (error.reason && failedBefore[failedKey(each)] === error.reason)
-						stopped ??= new Stopped(
-							`${error.message}. A second time for the same reason, and each is paid: solve that first, then ${asked.againLine}`,
-							["gbench show"],
-							EXIT.failed,
-						);
-					return error.message;
-				});
-			if (typeof sample === "string" || !sample) {
-				failedInARow++;
-				done.lost.push(sample || `${id} ran past the time limit`);
-				if (failedInARow >= FAILURES_MOST)
-					stopped ??= new Stopped(
-						`${failedInARow} replays in a row failed, not by the version's doing: ${done.lost.at(-1)}`,
-						[asked.againLine],
-						EXIT.stillRunning,
+	};
+	const room = new RateLimitRoom(asked.atOnce, asked.rateLimitWaits);
+	// left for another line: what is out is kept once back, nothing more is sent
+	void Work.whenLeft().then(() => {
+		stopped ??= new LineLeft();
+		room.wake();
+	});
+	/** `, 2 at once` once a limit or a clean stretch changed how many are sent together (T148). */
+	const atOnceNow = () =>
+		room.atOnce === atOnceFirst(asked.atOnce) ? "" : `, ${room.atOnce} at once`;
+	/** Met the model's rate limit: back in the queue after a wait, or, waited too long, the line pauses. */
+	const limitedAgain = (
+		each: ToReplay,
+		id: string,
+		retryAfterMs?: number,
+	): typeof SENT_AGAIN => {
+		const times = (each.limited?.times ?? 0) + 1;
+		const sinceMs = each.limited?.sinceMs ?? Date.now();
+		const ms = room.limited(times, Date.now() - sinceMs, retryAfterMs);
+		if (ms === undefined)
+			stopped ??= new Stopped(
+				`rate limited: ${id} waited ${Math.round((Date.now() - sinceMs) / 60_000)} min on the model's rate limit; the experiment pauses, nothing failed: ${asked.againLine} goes on`,
+				[asked.againLine],
+				EXIT.stillRunning,
+			);
+		else {
+			const again = { ...each, limited: { times, sinceMs } };
+			unsent.add(again);
+			goesNext();
+			void room.waitThen(ms, () => queue.push(again));
+		}
+		return SENT_AGAIN;
+	};
+	/** Sent, and what came of it: a sample, one that never came back, or back in the queue. */
+	const sendOne = (each: ToReplay, id: string) =>
+		sender
+			.replay(targets.get(each.version) as ReplayTarget, each.found, id)
+			.catch((error) => {
+				if (!(error instanceof ReplayEnded)) throw error;
+				const { end } = error;
+				if (end.kind === "crashed") return end.sample;
+				// what it sent before it ended is paid all the same, mid-stream too (V1-5)
+				countUnkept(records, "experiments", error.spent);
+				done.cost += error.spent;
+				if (end.kind === "limited")
+					return limitedAgain(each, id, end.retryAfterMs);
+				if (end.kind !== "lost") throw error;
+				const { putRight } = end;
+				return { why: error.message, ...(putRight ? { putRight } : {}) };
+			});
+	const isAlone = asked.versions.length === 1;
+	const isOriginal = (version: string) =>
+		records.versions.get(version)?.original === true;
+	const placeOf = ({ found, version, k }: ToReplay) => ({
+		n: asked.n,
+		version,
+		caseName: found.name,
+		k,
+	});
+	const its = { n: asked.n, versions: names };
+	/** Those still to send, in their order. */
+	const unsent = new Set<ToReplay>();
+	const goesNext = () => {
+		const [next] = unsent;
+		Work.goesNext(records, next && placeOf(next));
+	};
+	const worker = async () => {
+		while (!stopped && !isOverCap) {
+			if (!queue.length || !room.hasRoom()) {
+				if (!queue.length && !room.waiting) return;
+				if (room.waiting) {
+					Work.steps(records, "waiting on the rate limit");
+					noteStep(records, "waiting on the rate limit", its);
+					say(
+						`${names.join(", ")}: ${RATE_LIMIT_WAITING}: ${plural(queue.length + room.waiting, "replay")} queued, ${room.atOnce} at once`,
+						room.nextTry(),
 					);
+				}
+				await room.changed();
 				continue;
 			}
-			records.samples.add(sample);
-			records.experiments.hold(asked.n, {
+			const each = queue.shift() as ToReplay;
+			const id = replayIdOf(asked.n, {
 				caseName: each.found.name,
 				version: each.version,
 				k: each.k,
-				sampleId: id,
 			});
-			if (asked.isFresh) keptFresh(records, asked.n, id);
-			done.sent++;
-			done.cost += sample.cost;
-			if (sample.failed) done.crashed.push({ id, why: sample.failed });
-			failedInARow = 0;
-			stopped ??=
-				neverRuns(done) ??
-				unagreedModel(sample, asked) ??
-				unpricedModel(records, sample) ??
-				pastCap(records, queue, sender, asked);
+			say(
+				`${names.join(", ")}: ${progressText(
+					done,
+					linePaceWordsOf(records, asked.n, names, replaysInOf(done).toGo),
+				)}${atOnceNow()}`,
+			);
+			room.sent();
+			const back = Work.sent(records, id, placeOf(each));
+			noteStep(records, "replaying", its);
+			unsent.delete(each);
+			goesNext();
+			let isClean = false;
+			try {
+				const sample = await sendOne(each, id);
+				if (sample === SENT_AGAIN) continue;
+				if ("why" in sample) {
+					done.lost.push(sample);
+					failedOnce(each.version, sample, [
+						...(sample.putRight ? [sample.putRight] : []),
+						asked.againLine,
+					]);
+					continue;
+				}
+				isClean = true;
+				records.samples.add(sample);
+				records.experiments.hold(asked.n, {
+					caseName: each.found.name,
+					version: each.version,
+					k: each.k,
+					sampleId: id,
+				});
+				done.sent++;
+				done.cost += sample.cost;
+				done.unanswered += unansweredOf(sample);
+				if (sample.failed) done.crashed.push({ id, why: sample.failed });
+				// beside a version the original's crash is a result: what the version may be there to fix
+				if (sample.failed && (isAlone || !isOriginal(each.version)))
+					failedOnce(
+						each.version,
+						{ why: `${id}: ${sample.failed}`, crash: sample.failed },
+						[gbenchLine("show", `${each.version}/${each.found.name}`)],
+					);
+				else inARow.delete(each.version);
+				stopped ??=
+					unagreedModel(sample, asked) ?? unpricedCall(records, sample);
+				if (!stopped && isPastCap(records, asked.n, queue, sender))
+					isOverCap = true;
+			} finally {
+				room.back({ isClean });
+				back();
+			}
 		}
 	};
 	// what breaks one stops the others at their next replay, and ends the line only once nothing is being sent
 	const oneOfThem = () =>
 		worker().catch((error) => {
 			stopped ??= error;
+			room.wake();
 		});
-	const isFirst = new Set(firsts);
-	for (const round of [firsts, toSend.filter((each) => !isFirst.has(each))]) {
+	// each version's very first alone: what its calls say of models and prices stops the line before any other is sent (T48)
+	const ordered = [...new Set([...firsts, ...toSend])];
+	const alone = names.flatMap(
+		(name) => ordered.find(({ version }) => version === name) ?? [],
+	);
+	const otherFirsts = firsts.filter((each) => !alone.includes(each));
+	const rounds = [
+		...alone.map((each) => [each]),
+		otherFirsts,
+		ordered.filter((each) => !alone.includes(each) && !firsts.includes(each)),
+	];
+	for (const each of rounds.flat()) unsent.add(each);
+	for (const round of rounds) {
 		queue.push(...round);
-		await Promise.all(Array.from({ length: AT_ONCE }, oneOfThem));
-		if (stopped) break;
-		if (round === firsts) asked.onFirstOfEach?.();
+		await Promise.all(Array.from({ length: asked.atOnce }, oneOfThem));
+		if (stopped || isOverCap) break;
+		if (round === otherFirsts) asked.onFirstOfEach?.();
 	}
-	if (stopped) throw stopped;
+	const stop =
+		stopped ?? (isOverCap ? overCapAtEnd(records, asked, sender) : undefined);
+	if (stop) throw stop;
 	return done;
 }
-
-/** A replay made to confirm a version: no verdict of a `try` reads it. */
-function keptFresh(records: Records, n: number, id: string): void {
-	const setup = records.experiments.get(n)?.setup;
-	if (setup)
-		records.experiments.setup(n, {
-			...setup,
-			fresh: [...(setup.fresh ?? []), id],
-		});
-}
-
-/** A case that ran past the time limit on a version once before: it counts as failed, or the same line would never end. */
-function hungAgain(
-	records: Records,
-	{ n, through, isFresh }: ReplaysAsked,
-	{ found, version }: ToReplay,
-	id: string,
-): (Omit<SampleRecord, "at"> & { failed: string }) | undefined {
-	const setup = records.experiments.get(n)?.setup;
-	if (!setup) return undefined;
-	const isHeldBack = setup.cases.test?.includes(found.name);
-	const set = isFresh ? "fresh" : isHeldBack ? "test" : "tuning";
-	const key = `${set}/${version}`;
-	const hung = setup.hung ?? [];
-	const before = hung.includes(`${found.name}/${version}`);
-	records.experiments.setup(n, {
-		...setup,
-		hung: [...hung, `${found.name}/${version}`],
-		tooLong: { ...setup.tooLong, [key]: (setup.tooLong?.[key] ?? 0) + 1 },
-	});
-	if (!before) return undefined;
-	return {
-		id,
-		caseName: found.name,
-		version,
-		commit: records.versions.get(version)?.commit ?? "",
-		...(through ? { through } : {}),
-		sources: found.input,
-		nodes: [],
-		calls: [],
-		cost: 0,
-		cache: { read: 0, write: 0 },
-		ms: 0,
-		failed: "ran past the time limit, twice on this case",
-	};
-}
-
-const failedKey = ({ found, version }: ToReplay) => `${found.name}/${version}`;
-
-/** Why a case failed on a version, kept for the next line that replays it. */
-function keptReason(
-	records: Records,
-	n: number,
-	failed: ToReplay,
-	reason: string,
-): void {
-	const setup = records.experiments.get(n)?.setup;
-	if (setup)
-		records.experiments.setup(n, {
-			...setup,
-			failedSo: { ...setup.failedSo, [failedKey(failed)]: reason },
-		});
-}
-
-const neverRuns = ({ crashed, sent }: ReplaysDone): Stopped | undefined =>
-	sent >= FAILURES_MOST && crashed.length === sent
-		? new Stopped(
-				`its first ${sent} replays all failed: ${crashed.at(-1)?.why}`,
-				[],
-				EXIT.failed,
-			)
-		: undefined;
 
 /** A model named by its family is agreed under every date of it. */
 export const isAgreed = (model: string, mayPayFor: readonly string[]) =>
@@ -386,22 +555,50 @@ function unagreedModel(
 		: undefined;
 }
 
-/** A call with no price would pass the budget as $0. */
-function unpricedModel(
+/** A call priced at nothing would pass the budget as $0 (T48): only a model with no price in the bench's table nor the
+ * project's stops the line, the price asked for. A call that never answered (refused by the API, or the run cut) was not
+ * billed: it stops nothing and the line says how many; one answered without counts is priced from an estimate of them. */
+function unpricedCall(
 	records: Records,
 	{ calls, version }: Omit<SampleRecord, "at">,
 ): Stopped | undefined {
-	const model = calls.find(({ cost }) => cost === null)?.model;
-	return model
+	const priced = Cost.table({ records });
+	const unknown = calls.find(
+		({ cost, usage, model }) =>
+			model && cost === null && usage !== null && !priced.rowOf(model),
+	)?.model;
+	return unknown
 		? new Stopped(
-				`${version} calls ${model}, with no price: it would pass the budget as $0; nothing more is sent. ${priceItText(records, model)}`,
+				`${version} calls ${unknown}, with no price: it would pass the budget as $0; nothing more is sent. ${priceItText(records, unknown)}`,
 				[],
 			)
 		: undefined;
 }
 
+/** Calls of a sample that never answered: kept, counted at $0, said in the line. */
+const unansweredOf = ({ calls }: Omit<SampleRecord, "at">): number =>
+	calls.filter(({ usage }) => usage === null).length;
+
+/** Asked for beyond the estimate: replays of one version differ, and the person is asked once. */
+const ROOM_ASKED = 1.1;
+
+/** The cap held against all these replays: refused where it doesn't take them, with the cap that does. */
+function overCapFor(
+	records: Records,
+	n: number,
+	toSend: readonly ToReplay[],
+	sender: ReplaySender,
+	what: string,
+	models: readonly string[] = [],
+) {
+	const priceOf = ownPricesOf(records, n, sender);
+	const dollars = toSend.reduce((sum, each) => sum + priceOf(each), 0);
+	return capGate(records, dollars, what, { models }, dollars * ROOM_ASKED);
+}
+
 function refuseOverCap(
 	records: Records,
+	n: number,
 	toSend: readonly ToReplay[],
 	sender: ReplaySender,
 ): void {
@@ -410,37 +607,62 @@ function refuseOverCap(
 			toSend.flatMap(({ found }) => sender.estimate(found).unpricedModels),
 		),
 	];
-	const over = capGate(
+	const over = overCapFor(
 		records,
-		costOf(toSend, sender),
+		n,
+		toSend,
+		sender,
 		plural(toSend.length, "replay"),
-		{ models },
+		models,
 	);
+	if (!over) return;
 	const [unpriced] = models;
-	if (over)
-		throw new Stopped(
-			unpriced
-				? `${over.refused}. ${priceItText(records, unpriced)}`
-				: over.refused,
-			unpriced ? [] : over.next,
-		);
+	if (unpriced)
+		throw new Stopped(`${over.refused}. ${priceItText(records, unpriced)}`, []);
+	throw over.needs === undefined
+		? new Stopped(over.refused, over.next)
+		: new OverCap(over.refused, over.next, over.needs, false);
 }
 
-/** The cap reached while it ran: a replay cost more than the recorded calls said. */
-function pastCap(
+/** Whether the cap is reached for the next one while it runs: a replay cost more than was reckoned. */
+function isPastCap(
 	records: Records,
-	queue: readonly ToReplay[],
+	n: number,
+	[next]: readonly ToReplay[],
 	sender: ReplaySender,
-	{ againLine }: ReplaysAsked,
-): Stopped | undefined {
-	const [next] = queue;
-	const over =
-		next && capGate(records, sender.estimate(next.found).cost, "the next one");
-	return over
-		? new Stopped(`${over.refused} more`, [...over.next, againLine])
-		: undefined;
+): boolean {
+	return (
+		next !== undefined &&
+		capGate(records, ownPricesOf(records, n, sender)(next), "the next one") !==
+			undefined
+	);
 }
 
-/** `$0.21 for 27 replays, 4 reused`. */
-export const replaysText = ({ cost, sent, reused }: ReplaysDone): string =>
-	`${moneyText(cost)} for ${plural(sent, "replay")}${reused ? `, ${reused} reused` : ""}`;
+/** The cap reached, once every replay in flight is back and paid: what the rest needs, asked for once (V1-53). */
+function overCapAtEnd(
+	records: Records,
+	asked: ReplaysAsked,
+	sender: ReplaySender,
+): Stopped {
+	const left = replaysMissing(records, asked).filter(({ reused }) => !reused);
+	const over = overCapFor(
+		records,
+		asked.n,
+		left,
+		sender,
+		`${plural(left.length, "replay")} to go`,
+	);
+	// those in flight came back cheaper than reckoned: the rest fits after all, and the line goes on when typed again
+	return over?.needs === undefined
+		? new Stopped(
+				`${plural(left.length, "replay")} to go, within the project's budget again: ${asked.againLine} goes on`,
+				[asked.againLine],
+				EXIT.stillRunning,
+			)
+		: new OverCap(
+				`${over.refused} more`,
+				[...over.next, asked.againLine],
+				over.needs,
+				true,
+			);
+}

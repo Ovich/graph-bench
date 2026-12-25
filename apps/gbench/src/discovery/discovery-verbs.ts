@@ -1,22 +1,25 @@
 // The `attach` and `brief` verbs' handlers (plan §4, D1, D13, D23, D40): text, `next:` and exit, rendered here.
 import { readdirSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join } from "node:path";
 import {
 	EXIT,
 	resumeLineOf,
+	type ServerStatusWords,
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import { Capture, captureStateText } from "../capture";
-import { gbenchLine, oneLine } from "../lib/command-lines";
+import type { Unreachable } from "@graph-bench/langgraph";
+import { Capture } from "../capture";
+import { gbenchLine, oneLine, pathFromCaller } from "../lib/command-lines";
 import { filesNamed } from "../lib/given-text";
+import { START_SERVER_HINT } from "../lib/langgraph-dev-command";
 import { aboutAddress, answerOf } from "../lib/verb-answers";
 import type {
 	VerbContext,
 	VerbHandler as VerbHandlerOf,
 } from "../lib/verb-handler";
 import { Project } from "../project";
-import { RECORD_ON_LINE, Recording } from "../recording";
+import { Recording } from "../recording";
 import type { Records } from "../records";
 
 type InstanceContext = VerbContext<Records>;
@@ -32,21 +35,25 @@ import {
 	type ServerView,
 } from "./attached-servers";
 import {
+	alsoServesLine,
+	heldByWords,
 	isGraphServedNow,
 	isServedNow,
-	notServedLine,
 	servedGraphIds,
 	withServedFlags,
 } from "./brief-serving";
 import {
 	AUTH_ENV,
+	BRIEF_APP_RUNS_NAMED,
 	BRIEF_NOTICES_MAX,
 	BRIEF_ROWS_MOST,
+	LAST_BRIEF_RUN,
 	LAST_BRIEF_SEQ,
 } from "./consts";
 import { firstRunLine } from "./graph-input";
-import { startPort } from "./running-servers";
-import { unreachableWords } from "./unreachable-words";
+import { sharedFolderLines, startPort } from "./running-servers";
+import { appProjectLine, serverStatusOf } from "./status-words";
+import { notAgentServerNext, unreachableWords } from "./unreachable-words";
 
 /** D13: the variable set in the shell that starts the bench, then the bench restarted (R9). */
 const credentialsNext = [
@@ -104,11 +111,7 @@ function attachAnswer(
 				"attach",
 				`${outcome.tried[0] ?? address}  ${unreachableWords[outcome.why]}\n  tried ${outcome.tried.join(", ")}`,
 				// v3-F4: nothing or no Agent Server answered: the start hint alone, never doctor, which points back here
-				outcome.why === "unhealthy" || outcome.why === "scheme-mismatch"
-					? [gbenchLine("doctor", "--url", address)]
-					: [
-							"start your server in its project: langgraph dev (Python), npx @langchain/langgraph-cli dev (JS)",
-						],
+				attachNextOf(outcome.why, outcome.tried[0] ?? address),
 				EXIT.serverUnreachable,
 				outcome,
 			);
@@ -160,7 +163,7 @@ function attachAnswer(
 				...outcome.attached.map((graph) => `  ${graph.graphId}  ${graph.url}`),
 				...inGraphIdOrder(outcome.refused).map(
 					(graph) =>
-						`${graph.graphId}: not attached, already attached from ${graph.attachedFrom}${attachedWords(graph)}`,
+						`${graph.graphId}: not attached, ${heldByWords(graph.attachedFrom)}${attachedWords(graph)}`,
 				),
 				...[...outcome.unsafe]
 					.sort()
@@ -282,35 +285,22 @@ export const attachVerb: VerbHandler = async (
 		: answer;
 };
 
-function stateWords(server: ServerView): string {
-	switch (server.reachability.kind) {
-		case "up":
-			return "up";
-		case "reloading":
-			return "does not answer now: reloading, or stopped";
-		case "cant-reach":
-			return `can't reach ${server.url}: stopped, moved, or (JS) one graph failed to import; see its console`;
-		case "unhealthy":
-			return unreachableWords.unhealthy;
-		case "needs-credentials":
-			return `needs credentials: set ${AUTH_ENV}, then gbench --stop and gbench`;
-	}
-}
-
 function fixesOf(server: ServerView): string[] {
 	switch (server.reachability.kind) {
 		case "up":
-		case "reloading":
 			return [];
+		// V8-10: not answering now, reloading or stopped: doctor's read of it is the next line, never only the person's yes
+		case "reloading":
+			return [gbenchLine("doctor", "--url", server.url)];
 		case "needs-credentials":
 			return credentialsNext;
 		case "cant-reach":
-			// D12, D15: the re-attach as a runnable line, the moved server as a hint (R7); by URL, its graphs being
-			// folded and never named by a `next:` (field-fixes#D1)
+			// D12, D15: by URL, its graphs being folded and never named by a `next:` (field-fixes#D1); F-status: it is
+			// attached already, so doctor's read of it, and a moved server's re-attach as a hint (R7)
 			return server.graphs[0]
 				? [
-						gbenchLine("attach", server.url),
-						"if your server moved: the same with its new URL",
+						gbenchLine("doctor", "--url", server.url),
+						"if your server moved: gbench attach with its new URL",
 					]
 				: [gbenchLine("doctor", "--url", server.url)];
 		case "unhealthy":
@@ -318,48 +308,51 @@ function fixesOf(server: ServerView): string[] {
 			return [
 				`restart your server at ${server.url} in its project, then: gbench`,
 			];
+		case "not-agent-server":
+			return [notAgentServerNext(server.url)];
+	}
+}
+
+/** v3-F4: nothing answered: the start hint alone, never doctor, which points back here; V9-2: something else answered: its own fix. */
+function attachNextOf(why: Unreachable["why"], address: string): string[] {
+	switch (why) {
+		case "unhealthy":
+		case "scheme-mismatch":
+			return [gbenchLine("doctor", "--url", address)];
+		case "not-agent-server":
+			return [notAgentServerNext(address)];
+		default:
+			return [START_SERVER_HINT];
 	}
 }
 
 /** field-fixes#D1: served servers first, as before; what each server does not serve now folded into one line after its graphs (field-fixes-2#D1). */
 function briefText(
 	servers: ServerView[],
-	captureWordsOf: (server: ServerView) => string,
+	words: Record<string, ServerStatusWords>,
 ): string {
 	const servedFirst = [
 		...servers.filter(isServedNow),
 		...servers.filter((server) => !isServedNow(server)),
 	];
 	const serverLines = servedFirst.flatMap((server) => {
-		const folded = notServedLine(server);
+		const said = words[server.url];
 		return [
-			`${server.url}  ${server.language}  ${stateWords(server)}`,
+			`${server.url}  ${server.language}  ${said?.state ?? ""}`,
 			...server.graphs
 				.filter((graph) => isGraphServedNow(server, graph))
 				.map((graph) => `  ${graph.graphId}`),
-			...(isServedNow(server) ? [`  ${captureWordsOf(server)}`] : []),
+			...(said?.capture ? [`  ${said.capture}`] : []),
 			...(isServedNow(server)
 				? server.alsoServes.map(
-						(graph) =>
-							`  also serves ${graph.graphId} (attached from ${graph.attachedFrom})`,
+						(graph) => `  ${alsoServesLine(graph, server.url)}`,
 					)
 				: []),
-			...(folded ? [`  ${folded}`] : []),
+			...(said?.notServed ? [`  ${said.notServed}`] : []),
+			...(said?.lastSeen ? [`  ${said.lastSeen}`] : []),
 		];
 	});
 	return serverLines.join("\n");
-}
-
-/** The hook's state in a server, in `doctor`'s words (field-019#D5): read from the capture folder, graphs the project declares. */
-function captureWordsOf(context: InstanceContext, server: ServerView): string {
-	const discovery = discoveryOf(context);
-	return captureStateText(
-		Capture.stateOfGraphs(
-			context.records,
-			(graphId) => discovery.assistantOf(graphId),
-			server.graphs.map((graph) => graph.graphId),
-		),
-	);
 }
 
 /** The bare `gbench [<url>]` (D23): attach the URL if given, else, while none is, the server found for this checkout; then brief. */
@@ -390,7 +383,7 @@ export const briefVerb: VerbHandler = async (context, request) => {
 	const fixes = firstGraph
 		? undefined
 		: servers.map(fixesOf).find((lines) => lines.length > 0);
-	const { notices, waiting } = noticesSinceLastBrief(context);
+	const { notices, waiting, isFirst } = noticesSinceLastBrief(context);
 	// D23: the first fix, a server's, then a thread still waiting on its resume, before a new run (v1-F2)
 	// v1-F19: a thread waiting from before the last brief still comes before a new run
 	const waitingNow = waiting ?? newestWaitingThread(context);
@@ -398,36 +391,59 @@ export const briefVerb: VerbHandler = async (context, request) => {
 		waitingNow && servedIds.includes(waitingNow.graphId)
 			? waitingNow
 			: undefined;
-	// recording#D1: while the bench does not record, turning it on comes first after the human's own waits
-	const recordFirst = context.records.recordings.current()
-		? []
-		: [RECORD_ON_LINE];
+	// T15: the first is never a paid run: the thread read before its resume, a graph's first input before a run
+	const waitingAt =
+		stillWaiting && `${stillWaiting.graphId}/thread:${stillWaiting.threadId}`;
 	const next = fixes
 		? fixes
-		: stillWaiting
-			? [
-					resumeLineOf(
-						`${stillWaiting.graphId}/thread:${stillWaiting.threadId}`,
-						stillWaiting,
-					),
-				]
+		: stillWaiting && waitingAt
+			? [gbenchLine("show", waitingAt), resumeLineOf(waitingAt, stillWaiting)]
 			: firstGraph
-				? [await firstRunLine(discovery, context.records, firstGraph)]
+				? [gbenchLine("show", firstGraph, "--input-example")]
 				: [];
+	// V1-22: what the text says of capture, the envelope carries too, per server served, as doctor --json does
+	// T84: a server whose process loaded the hook is hooked before its first graph call, as doctor says
+	const hooked = Capture.hooksOfServers(
+		servers.filter(isServedNow).map((server) => server.url),
+	);
+	const { words, captures } = serverStatusOf(context, servers, hooked);
+	const storeIdle = Recording.keepHookSettings(context.records);
 	const text = [
 		...(attachedText ? [attachedText] : []),
-		briefText(servers, (server) => captureWordsOf(context, server)),
-		Recording.briefLine(context.records),
+		briefText(servers, words),
+		Recording.briefLine(context.records, storeIdle),
 		...clearedOnceLine(context.records),
+		// a first brief says what is there, above, with no last one to compare to (V1-40)
 		...(notices.length
 			? ["since the last brief:", ...notices.map((line) => `  ${line}`)]
-			: ["nothing new since the last brief"]),
+			: isFirst
+				? []
+				: ["nothing new since the last brief"]),
 	].join("\n");
-	return answerOf(context, "brief", text, [...recordFirst, ...next], 0, {
-		servers: withServedFlags(servers),
-		notices,
-		recording: Recording.switchOf(context.records),
-	});
+	// F-status: exit 0 when every attached server is up, 5 when any is not, as doctor's
+	const isAnyServerDown = servers.some(
+		(server) => server.reachability.kind !== "up",
+	);
+	return answerOf(
+		context,
+		"brief",
+		text,
+		next,
+		isAnyServerDown ? EXIT.serverUnreachable : EXIT.done,
+		{
+			servers: withServedFlags(servers).map((server) => ({
+				...server,
+				...(captures.has(server.url)
+					? { capture: captures.get(server.url) }
+					: {}),
+			})),
+			notices,
+			recording: {
+				...Recording.switchOf(context.records),
+				...(storeIdle ? { storeIdle } : {}),
+			},
+		},
+	);
 };
 
 /** The blocks upgrade's clear (recording-storage#1241), said by the first brief after it and never again. */
@@ -460,8 +476,9 @@ async function notAttachedAnswer(
 					: "nothing attached; this checkout's server does not answer yet, and is attached once it does",
 				...own.map(
 					({ urls, folder = "" }) =>
-						`${urls[0]}  ${relative(context.folder, folder) || "."}`,
+						`${urls[0]}  ${pathFromCaller(context, folder)}`,
 				),
+				...sharedFolderLines(own),
 			].join("\n"),
 			own.length > 1 ? own.map(attach) : ["gbench"],
 			EXIT.done,
@@ -508,6 +525,10 @@ function notServedAnswer(context: InstanceContext, port: number): VerbAnswer {
 	if (!config) {
 		// app-project#1261: no langgraph.json is an app project; its runs come from captured calls
 		const latest = context.records.runs.list({ limit: 1 })[0];
+		const appLine = appProjectLine(context) as string;
+		// started with the hook already: nothing to connect
+		const isConnected =
+			latest || Capture.hookedAppRunsIn(context.records.project);
 		// a folder of recorded requests beside the app is what it is here for
 		const requests = readdirSync(context.folder, { withFileTypes: true }).find(
 			(each) =>
@@ -518,11 +539,7 @@ function notServedAnswer(context: InstanceContext, port: number): VerbAnswer {
 		return answerOf(
 			context,
 			"brief",
-			[
-				latest
-					? `app project: latest run ${latest.graphId}/${latest.name}`
-					: `app project: no run yet; capture its calls, or bring recorded requests in from a folder\nsee: ${CONNECT_GUIDE_URL}`,
-			].join("\n"),
+			isConnected ? appLine : `${appLine}\nsee: ${CONNECT_GUIDE_URL}`,
 			latest
 				? [`gbench show ${latest.graphId}/${latest.name}`]
 				: [
@@ -537,7 +554,7 @@ function notServedAnswer(context: InstanceContext, port: number): VerbAnswer {
 									),
 								]
 							: []),
-						"gbench capture on",
+						isConnected ? "gbench" : "gbench capture on",
 					],
 			EXIT.done,
 			{ servers: [], langgraphConfig: null },
@@ -558,7 +575,7 @@ function notServedAnswer(context: InstanceContext, port: number): VerbAnswer {
 	const lines = [
 		NOTHING_FOUND,
 		`project: ${config.configFile} (${config.language})`,
-		`graphs: ${config.graphs.map((graph) => graph.id).join(", ") || "none"}; not served yet: start it in its own terminal; the bench attaches by itself`,
+		`graphs: ${config.graphs.map((graph) => graph.id).join(", ") || "none"}; not served yet: ${Capture.hookedAppRunsIn(context.records.project) ? "your app is running with the hook, its own runs are kept" : "your app's own runs are kept when it is started with the hook"}; or start the server in its own terminal, the bench attaches by itself`,
 		...(install ? [`first, once: ${install}`] : []),
 	];
 	return answerOf(
@@ -566,12 +583,38 @@ function notServedAnswer(context: InstanceContext, port: number): VerbAnswer {
 		"brief",
 		lines.join("\n"),
 		[
-			Project.startCommand(config, context.folder, port),
+			Capture.servedRecordedLine(
+				config.language,
+				Project.startCommand(config, context.folder, port),
+			),
 			...(problems.length > 0 ? ["gbench doctor"] : []),
 		],
 		EXIT.done,
 		{ servers: [], langgraphConfig: config },
 	);
+}
+
+/**
+ * `app runs captured: 3 · intake_js/r4, agent_js/r2` (L-e): the app's root runs that arrived since the last brief, named
+ * up to BRIEF_APP_RUNS_NAMED; none on a first brief, which only marks.
+ */
+function appRunsCapturedSince(
+	context: InstanceContext,
+	isFirst: boolean,
+): string | undefined {
+	const { records } = context;
+	const markKey = `${LAST_BRIEF_RUN}:${context.folder}`;
+	const marked = records.meta.get(markKey);
+	const { runs, mark } = records.runs.appCapturedSince(
+		marked === undefined ? Number.MAX_SAFE_INTEGER : Number(marked),
+	);
+	records.meta.set(markKey, String(mark));
+	if (isFirst || !runs.length) return undefined;
+	const named = runs
+		.slice(0, BRIEF_APP_RUNS_NAMED)
+		.map(({ graphId, name }) => `${graphId}/${name}`);
+	const more = runs.length - named.length;
+	return `app runs captured: ${runs.length} · ${named.join(", ")}${more ? ` +${more} more` : ""}`;
 }
 
 /** Any thread the records know as waiting on a resume, the newest run's first (D23). */
@@ -603,24 +646,36 @@ interface WaitingThread {
 function noticesSinceLastBrief(context: InstanceContext): {
 	notices: string[];
 	waiting: WaitingThread | undefined;
+	isFirst: boolean;
 } {
 	const { records } = context;
 	// each checkout's session reads its own briefs
 	const lastSeqKey = `${LAST_BRIEF_SEQ}:${context.folder}`;
-	const lastSeq = Number(
-		records.meta.get(lastSeqKey) ?? records.meta.get(LAST_BRIEF_SEQ) ?? 0,
-	);
+	const lastSeen =
+		records.meta.get(lastSeqKey) ?? records.meta.get(LAST_BRIEF_SEQ);
+	const lastSeq = Number(lastSeen ?? 0);
 	const notices: string[] = [];
 	const listedThreads = new Set<string>();
 	let waiting: WaitingThread | undefined;
-	const foundHere = records.servers
-		.list()
-		.map(({ url }) => ` from ${url}${FOUND_HERE}`);
+	const urls = records.servers.list().map(({ url }) => url);
+	const foundHere = urls.map((url) => ` from ${url}${FOUND_HERE}`);
+	// T122: an attach's act row names its first graph only; the brief says them all
+	const attachedWords = (text: string, url: string) => {
+		const graphs = records.graphs
+			.list()
+			.filter((graph) => graph.url === url)
+			.map(({ graphId }) => graphId)
+			.sort();
+		return graphs.length > 1
+			? `attached ${graphs.length} graphs from ${url}${FOUND_HERE}: ${graphs.join(", ")}`
+			: text;
+	};
 	// the newest rows: an attach of a moment ago is never behind a busy day's
 	const from = Math.max(lastSeq, records.seq() - BRIEF_ROWS_MOST);
 	for (const row of records.activity.since(from, BRIEF_ROWS_MOST)) {
-		if (row.act && foundHere.some((end) => row.text.endsWith(end)))
-			notices.push(row.text);
+		const at = foundHere.findIndex((end) => row.text.endsWith(end));
+		if (row.act && at >= 0)
+			notices.push(attachedWords(row.text, urls[at] ?? ""));
 		if (
 			row.kind !== "event" ||
 			row.graphId === undefined ||
@@ -645,5 +700,11 @@ function noticesSinceLastBrief(context: InstanceContext): {
 		waiting ??= thread;
 	}
 	records.meta.set(lastSeqKey, String(records.seq()));
-	return { notices: notices.slice(-BRIEF_NOTICES_MAX), waiting };
+	const appRuns = appRunsCapturedSince(context, lastSeen === undefined);
+	if (appRuns) notices.push(appRuns);
+	return {
+		notices: notices.slice(-BRIEF_NOTICES_MAX),
+		waiting,
+		isFirst: lastSeen === undefined,
+	};
 }

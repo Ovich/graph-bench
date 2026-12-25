@@ -1,0 +1,31 @@
+# 2026-12-24T08:09:30.217Z npx @langchain/langgraph-cli dev --no-browser --no-reload --host localhost --port 11108
+
+          Welcome to
+
+╦  ┌─┐┌┐┌┌─┐╔═╗┬─┐┌─┐┌─┐┬ ┬
+║  ├─┤││││ ┬║ ╦├┬┘├─┤├─┘├─┤
+╩═╝┴ ┴┘└┘└─┘╚═╝┴└─┴ ┴┴  ┴ ┴.js
+
+- 🚀 API: [36mhttp://localhost:11108[0m
+- 🎨 Studio UI: [36mhttps://smith.langchain.com/studio?baseUrl=http://localhost:11108[0m
+
+This in-memory server is designed for development and testing.
+For production use, please use LangSmith Deployment.
+
+
+[32minfo[39m:    [32m[2m▪[22m[0m [0m[32mStarting server...[39m
+[32minfo[39m:    [32m[2m▪[22m[0m [0m[32mInitializing storage...[39m
+[32minfo[39m:    [32m[2m▪[22m[0m [0m[32mRegistering graphs from C:\home\.graph-bench\projects\7578c10f6ad09d90\versions\replayed[39m
+[32minfo[39m:    [32m[2m┏[22m[0m [0m[32mRegistering graph with id 'small'[39m
+[2m[32minfo[39m[22m:    [32m[2m┗[22m[0m [0m[2m[1][22m { graph_id: [32m'small'[39m }
+[31merror[39m:   [31m[2m▪[22m[0m [0m[31mError [ERR_MODULE_NOT_FOUND]: Cannot find package 'named-not-there-w2' imported from C:\home\.graph-bench\projects\7578c10f6ad09d90\versions\replayed\src\interview\graph.ts[39m
+[31m    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:301:9)[39m
+[31m    at packageResolve (node:internal/modules/esm/resolve:784:25)[39m
+[31m    at moduleResolve (node:internal/modules/esm/resolve:873:18)[39m
+[31m    at defaultResolve (node:internal/modules/esm/resolve:1006:11)[39m
+[31m    at nextResolve (node:internal/modules/esm/hooks:785:28)[39m
+[31m    at resolve (file:///C:/Users/dev/AppData/Local/npm-cache/_npx/f7d2da157c771680/node_modules/@langchain/langgraph-api/dist/graph/load.hooks.mjs:51:12)[39m
+[31m    at nextResolve (node:internal/modules/esm/hooks:785:28)[39m
+[31m    at AsyncLoaderHooksOnLoaderHookWorker.resolve (node:internal/modules/esm/hooks:269:30)[39m
+[31m    at MessagePort.handleMessage (node:internal/modules/esm/worker:251:24)[39m
+[31m    at [nodejs.internal.kHybridDispatch] (node:internal/event_target:856:20)[39m

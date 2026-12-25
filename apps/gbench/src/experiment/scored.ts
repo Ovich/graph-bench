@@ -1,16 +1,43 @@
 // A version scored: the comparisons its verdict rests on drawn, then their judges waited for. It ends without them when
 // nobody takes the files, or no answer comes any more; the same line goes on from there.
 import { EXIT } from "@graph-bench/contracts";
-import { type CaseSet, Compare, type JudgedExperiment } from "../compare";
+import { Compare, type JudgedExperiment, type Sides } from "../compare";
+import { benchHomeOf, isOwnHome } from "../lib/bench-home";
+import { invokedCommand } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ComparisonRecord, Records } from "../records";
-import { Stopped } from "./replays";
+import { ASKED_LATELY_MS, noteStep } from "./now-doing";
+import { whatChanged } from "./rubric-history";
+import { Stopped } from "./stopped";
 import { Work } from "./work";
+
+/**
+ * T72: the judging agent's line in the environment this bench runs in: the bench as the agent invoked it (`gbench-dev`,
+ * `npx -y graph-bench@…`), and its home where it is not the person's, which a fresh agent's shell would not have.
+ */
+function judgingAgentLine(): string {
+	const home = benchHomeOf();
+	return `${invokedCommand()} judge${isOwnHome(home) ? "" : `, with GBENCH_HOME=${home} in its environment`}`;
+}
+
+/** T85, T116c: said once at the start of every line that judges (try, finish), as the agent launches it beside. */
+export const judgingAgentBeside = (): string =>
+	`  the judging agent, beside this line in a shell of its own: ${judgingAgentLine()}`;
+
+/**
+ * C3-2-10: judge files asked for and never answered: what may be behind it, said by the line and `gbench judge` alike (and
+ * so by the page's halt words, which show the line's cause), with the judging agent's prompt for the main session.
+ */
+export function judgesUnheardWhy(folder: string): string {
+	const home = benchHomeOf();
+	const command = `${isOwnHome(home) ? "" : `GBENCH_HOME=${home} `}${invokedCommand()} judge`;
+	return `the judging agent may have ended, or can't launch judges; launch one from your main session: Judge for ${folder}: \`${command}\``;
+}
 
 export interface JudgesWait {
 	pollMs: number;
-	/** Nobody took a file for so long: no judging agent is there. */
+	/** No `gbench judge` asked for so long while files wait untaken: no judging agent is there (CLI decision 7). */
 	takenMs: number;
 	/** No answer came for so long. */
 	answerMs: number;
@@ -18,49 +45,108 @@ export interface JudgesWait {
 
 const JUDGES_WAIT: JudgesWait = {
 	pollMs: 1_000,
-	takenMs: 5 * 60_000,
+	takenMs: 60_000,
 	answerMs: 25 * 60_000,
 };
 
-export interface Compared {
-	a: string;
-	b: string;
-	set?: CaseSet;
+/**
+ * V5-5: the kept replays a change of the questions has judged again, by what changed, one line each: the one
+ * count try and finish say as they draw them again.
+ */
+function reaskedLines(
+	{ records }: { records: Records },
+	experiment: JudgedExperiment,
+	asked: readonly Sides[],
+): string[] {
+	const byWhat = new Map<
+		string,
+		{ asked: Set<string>; of: Set<string>; names: Set<string> }
+	>();
+	for (const each of asked)
+		for (const { was, now, replays } of Compare.notCountedNow(
+			{ records },
+			experiment,
+			each,
+		)) {
+			const what = Bun.deepEquals(JSON.parse(JSON.stringify(now)), was)
+				? "judged before whole reads"
+				: whatChanged(was, now);
+			const told = byWhat.get(what) ?? {
+				asked: new Set(),
+				of: new Set(),
+				names: new Set(),
+			};
+			// a replay is another beside another version
+			for (const which of ["asked", "of"] as const)
+				for (const replay of replays[which])
+					told[which].add(`${each.a}/${each.b}\n${replay}`);
+			told.names.add(now.name);
+			byWhat.set(what, told);
+		}
+	return [...byWhat].map(
+		([what, { asked: again, of, names }]) =>
+			// C3-8: in plain words, the new replays said apart
+			`${what}: ${again.size} of ${plural(of.size, "replay")} judged again${again.size < of.size ? " (the rest unchanged)" : ""}; no new replays (${[...names].join(", ")})`,
+	);
 }
 
 /** The comparisons asked, drawn as the samples are now and judged whole. */
 export async function scored(
-	{ records, say }: Pick<VerbContext<Records>, "records" | "say">,
+	{
+		records,
+		say,
+		notes,
+	}: Pick<VerbContext<Records>, "records" | "say" | "notes">,
 	experiment: JudgedExperiment,
-	asked: readonly Compared[],
+	asked: readonly Sides[],
 	againLine: string,
 	wait?: JudgesWait,
 ): Promise<ComparisonRecord[]> {
+	Work.goesOn();
+	const reasked = reaskedLines({ records }, experiment, asked);
 	const drawn = asked.map((each) =>
 		Compare.drawn({ records }, experiment, each),
 	);
+	// T49, T55: said once, by the line that draws them again
+	notes?.push(...reasked);
 	for (const text of drawn.flatMap(unreadTexts)) say?.(`  ${text}`);
-	return await judged(records, drawn, againLine, wait);
+	return await judged({ records, notes }, drawn, againLine, wait);
 }
 
-/** Comparisons drawn already, once their judges were all heard. */
+/** Comparisons drawn already, once their judges were all heard, or the files left given up: then on what is in. */
 export async function judged(
-	records: Records,
+	{ records, notes }: Pick<VerbContext<Records>, "records" | "notes">,
 	drawn: ComparisonRecord[],
 	againLine: string,
 	wait: JudgesWait = JUDGES_WAIT,
 ): Promise<ComparisonRecord[]> {
+	Work.judgesFor(
+		records,
+		drawn.map(({ n }) => n),
+	);
 	const name = drawn.at(-1)?.setup.b;
+	const its = drawn[0] && {
+		n: drawn[0].setup.experiment,
+		versions: drawn.map(({ setup }) => setup.b),
+	};
 	const handed = Work.handed(records);
 	// given up in an earlier line that said so: this one asks anew
-	for (const [path, { isSaid }] of handed) if (isSaid) handed.delete(path);
+	const saidBefore = [...handed].filter(([, { isSaid }]) => isSaid);
+	for (const [path] of saidBefore) handed.delete(path);
+	if (saidBefore.length) Work.keepHanded(records);
 	let left = Number.POSITIVE_INFINITY;
 	let movedAt = performance.now();
+	// a judging agent is there while it asks for files or its answers come in
+	let heardAt = Date.now();
 	for (;;) {
 		const files = drawn.flatMap((record) =>
 			Compare.waitingFiles(records, record),
 		);
-		if (!files.length) return drawn;
+		if (!files.length) {
+			// all answered between two looks: they were judged all the same
+			if (its && Number.isFinite(left)) noteStep(records, "judging", its);
+			return drawn;
+		}
 		const given = files.filter(({ path }) =>
 			Compare.isGivenUp(path, handed, Date.now()),
 		);
@@ -70,37 +156,76 @@ export async function judged(
 					...(handed.get(path) ?? { at: 0, times: 0 }),
 					isSaid: true,
 				});
-			throw new Stopped(
-				`${givenUpText(given.map(({ path }) => path))}. The other answers are kept; ${againLine} hands them to three more`,
-				["gbench show"],
-				EXIT.failed,
+			Work.keepHanded(records);
+			notes?.push(
+				`${givenUpText(given.map(({ path }) => path))}. Read on the answers there are; ${againLine} hands them to three more`,
 			);
+			return drawn;
 		}
 		const answersLeft = files.reduce((sum, each) => sum + each.left, 0);
 		if (answersLeft < left) {
 			left = answersLeft;
 			movedAt = performance.now();
+			heardAt = Date.now();
 		}
 		Work.says(records, `${name}: ${plural(files.length, "file")} to judge`);
-		const isTaken = files.some(({ path }) => handed.has(path));
-		const quiet = performance.now() - movedAt;
-		if (quiet > (isTaken ? wait.answerMs : wait.takenMs))
+		const now = Date.now();
+		const isTaken = files.some(({ path }) => Compare.isOut(path, handed, now));
+		const askedAt = Work.judgeAskedAt(records);
+		if (its)
+			noteStep(
+				records,
+				isTaken || Work.isJudgeInLoop(records, ASKED_LATELY_MS)
+					? "judging"
+					: "waiting for a judge",
+				its,
+			);
+		// C3-4: one that asked during this line is there, only busy (its judges of an earlier set coming back): the answer wait;
+		// J-1: so is one still in its loop since an earlier line, never told nothing was left
+		const isHeardInLine =
+			askedAt >= (Work.began(records)?.at ?? now) ||
+			Work.isJudgeInLoop(records, wait.answerMs);
+		const absentMostMs = isHeardInLine ? wait.answerMs : wait.takenMs;
+		if (!isTaken && now - Math.max(heardAt, askedAt) > absentMostMs)
 			throw new Stopped(
-				isTaken
-					? `${plural(files.length, "file")} taken and not answered for ${Math.round(wait.answerMs / 60_000)} minutes; start the judging agent again, and the same line`
-					: `${plural(files.length, "file")} to judge and nobody took them in ${Math.round(wait.takenMs / 60_000)} minutes: start the judging agent (gbench judge) beside the same line`,
+				`${plural(files.length, "file")} to judge and no judging agent asked for them in ${durationText(absentMostMs)}`,
+				[
+					againLine,
+					`start the judging agent beside the same line, in a shell of its own: ${judgingAgentLine()}`,
+				],
+				EXIT.noProgress,
+			);
+		if (isTaken && performance.now() - movedAt > wait.answerMs)
+			throw new Stopped(
+				`${plural(files.length, "file")} taken and not answered for ${Math.round(wait.answerMs / 60_000)} minutes: ${judgesUnheardWhy(records.project.folder)}; then the same line`,
 				[againLine],
 				EXIT.stillRunning,
 			);
-		await Bun.sleep(wait.pollMs);
+		await Promise.race([Bun.sleep(wait.pollMs), Work.whenLeft()]);
+		Work.goesOn();
 	}
 }
+
+/** `60 s` under two minutes, `25 min` from there. */
+const durationText = (ms: number): string =>
+	ms < 120_000
+		? `${Math.round(ms / 1000)} s`
+		: `${Math.round(ms / 60_000)} min`;
+
+/** A line's stop on judge files no agent asked for or answered (the two `judged` throws): over once none waits (SH3-3, V5-1). */
+export const isJudgesStop = (cause: string): boolean =>
+	/files? (to judge and no judging agent asked|taken and not answered)/.test(
+		cause,
+	);
 
 /** The judge files nobody answered, by name. */
 export const givenUpText = (paths: readonly string[]): string =>
 	`${plural(paths.length, "judge file")} given up, each handed to three judges with no answer that can be read: ${paths.join(", ")}`;
 
-/** `kind, facts: nothing to read on 15 of 18 pairs of original and v2, left out: no draft`, for questions half their pairs give nothing. */
+/**
+ * `kind, facts: nothing to read on 15 of 18 replays of v2 against original, left out: no draft`, for questions half their pairs
+ * give nothing; one with no verdict at all says why in its place in the answer.
+ */
 export function unreadTexts({ setup }: ComparisonRecord): string[] {
 	const { a, b, pairs, leftOut } = setup;
 	const said = [...Map.groupBy(leftOut, (each) => each.reading)].flatMap(
@@ -112,7 +237,7 @@ export function unreadTexts({ setup }: ComparisonRecord): string[] {
 				? [
 						{
 							question,
-							text: `nothing to read on ${lost.length} of ${pairs.length} pairs of ${a} and ${b}, left out: ${why.join("; ")}`,
+							text: `nothing to read on ${lost.length} of ${plural(pairs.length, "replay")} of ${b} against ${a === b ? "itself" : a}, left out: ${why.join("; ")}`,
 						},
 					]
 				: [];
@@ -122,4 +247,19 @@ export function unreadTexts({ setup }: ComparisonRecord): string[] {
 		([text, held]) =>
 			`${held.map(({ question }) => question).join(", ")}: ${text}`,
 	);
+}
+
+/** How far the judges agree with themselves on the original: shown the other way round, or asked twice. */
+export function judgesLines(records: Records, n: number): string[] {
+	const said = (Compare.stateOf(records, n)?.verdicts ?? []).flatMap(
+		({ reading, selfCheck }) =>
+			selfCheck?.agreement?.of
+				? [
+						`${reading} ${selfCheck.agreement.count} of ${selfCheck.agreement.of}${selfCheck.state === "fails" ? " (they contradict themselves: word it anew)" : ""}`,
+					]
+				: [],
+	);
+	return said.length
+		? [`  the judges agree with themselves: ${said.join(" · ")}`]
+		: [];
 }

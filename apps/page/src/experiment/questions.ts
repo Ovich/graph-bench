@@ -24,32 +24,74 @@ export function questionsOf({
 }
 
 /** Every question with what its judges said, or will: none was asked of a version only replayed. */
-export const verdictsOf = ({
+export function verdictsOf({
 	comparison,
 	experiment,
-}: ComparisonDetail): CriterionVerdict[] =>
-	comparison?.verdicts ??
-	experiment.rubric.criteria.map(({ name, grader, nodes, guardrail }) => ({
-		reading: name,
-		grader,
-		nodes,
-		answered: { count: 0, of: 0 },
-		n: 0,
-		cases: 0,
-		needed: 0,
-		moved: { up: 0, down: 0 },
-		standing: "not judged yet",
-		...(guardrail ? { guardrail: "not checked" } : {}),
-		deltas: [],
-	}));
+}: ComparisonDetail): CriterionVerdict[] {
+	const { criteria } = experiment.rubric;
+	if (!comparison)
+		return criteria.map(({ name, grader, nodes, guardrail }) => ({
+			reading: name,
+			grader,
+			nodes,
+			answered: { count: 0, of: 0 },
+			n: 0,
+			cases: 0,
+			moved: { up: 0, down: 0 },
+			standing: "not judged yet",
+			...(guardrail ? { guardrail } : {}),
+			deltas: [],
+		}));
+	if (!comparison.selfCheck) return comparison.verdicts;
+	// the original against itself breaks no guard: its questions stand in the groups they have for every version
+	const guards = criteria.filter((each) => each.guardrail);
+	return comparison.verdicts.map((verdict) =>
+		guards.some(({ name }) => name === verdict.reading)
+			? { ...verdict, guardrail: true }
+			: verdict,
+	);
+}
 
-/** Every answer on it is in: before that it has no result, no score and no interval. */
-export const isWhole = ({ answered, standing }: CriterionVerdict): boolean =>
-	standing !== "not judged yet" && answered.count >= answered.of;
+/** The question that decides, of these: the first to improve, never one that must not get worse. */
+export const decidingOf = <Row extends { guardrail?: unknown }>(
+	questions: readonly Row[],
+): Row | undefined => questions.find((each) => !each.guardrail);
+
+/** The question a version is told by. */
+export const mainQuestionOf = (detail: ComparisonDetail): string | undefined =>
+	decidingOf(verdictsOf(detail))?.reading;
+
+/** Its cases read on what is to improve first, the deciding question before all, then on what must not get worse, wherever
+ * each is asked (F2). */
+export function decidingFirst(detail: ComparisonDetail): ComparisonDetail {
+	const guards = new Set(
+		verdictsOf(detail).flatMap(({ guardrail, reading }) =>
+			guardrail ? [reading] : [],
+		),
+	);
+	const inOrder = <Read extends { reading: string }>(all: Read[]): Read[] => [
+		...all.filter(({ reading }) => !guards.has(reading)),
+		...all.filter(({ reading }) => guards.has(reading)),
+	];
+	return {
+		...detail,
+		pairs: detail.pairs.map((each) => ({
+			...each,
+			readings: inOrder(each.readings),
+		})),
+		cases: detail.cases.map((each) => ({
+			...each,
+			deltas: inOrder(each.deltas),
+		})),
+	};
+}
+
+/** The band of the questions a version is to be better on. */
+export const TO_IMPROVE = "To improve";
 
 /**
- * Questions in their groups: what must not get worse apart, always; the others by step where they are asked at two, what one
- * finally sees first; those first asked last. A lone group that is none of these needs no name.
+ * Questions in their groups, each named: what must not get worse apart, always; the others, to improve, by step where they
+ * are asked at two, what one finally sees first; those first asked last. Questions all to improve need no group's name.
  */
 export function groupsOf<
 	Row extends { nodes: string[]; guardrail?: string | boolean | undefined },
@@ -71,24 +113,42 @@ export function groupsOf<
 						rows: toWin.filter((each) => seen.includes(each)),
 					},
 					{
-						name: "To improve",
+						name: TO_IMPROVE,
 						rows: toWin.filter((each) => !seen.includes(each)),
 					},
 				]
-			: [{ rows: toWin }]),
+			: [{ name: TO_IMPROVE, rows: toWin }]),
 		{
 			name: "Must not get worse",
 			rows: inForce.filter(({ guardrail }) => guardrail),
 		},
 		{ name: "As first asked", rows: questions.filter(isFirst) },
 	];
-	return groups.filter(({ rows }) => rows.length);
+	const held = groups.filter(({ rows }) => rows.length);
+	return held.length === 1 && held[0]?.rows === toWin
+		? [{ rows: toWin }]
+		: held;
 }
 
-/** Each criterion's number, its place in the questions in force, from 1; one first asked has the number of its name now. */
-export function numbersOf(
-	criteria: readonly { name: string }[],
-): (name: string) => number | undefined {
-	const at = new Map(criteria.map(({ name }, index) => [name, index + 1]));
-	return (name) => at.get(name) ?? at.get(name.replace(/ \(first\)$/, ""));
+/** Every question in the groups its table shows: what is to improve needs no name over it, it comes first. */
+export function questionGroupsOf(
+	detail: ComparisonDetail,
+): GridGroup<CriterionVerdict>[] {
+	const [first, ...others] = groupsOf(
+		verdictsOf(detail),
+		detail.experiment,
+		({ reading }) => detail.firstAsked?.includes(reading) ?? false,
+	);
+	if (!first) return [];
+	return [first.name === TO_IMPROVE ? { rows: first.rows } : first, ...others];
 }
+
+/** Each question's number, its place in the table of results: what a column of the cases is headed by. */
+export const numbersOf = (
+	detail: ComparisonDetail,
+): ReadonlyMap<string, number> =>
+	new Map(
+		questionGroupsOf(detail)
+			.flatMap(({ rows }) => rows)
+			.map(({ reading }, at) => [reading, at + 1]),
+	);

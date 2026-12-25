@@ -1,6 +1,7 @@
 // One recorded run's cases of a node (node-replay#D4, #D6): per task of the node, the state values of the checkpoint it
 // ran from, the node that wrote that checkpoint, the run's configurable and start, the calls the node made; a nested
-// node also its parent graph's state before the subgraph. What cannot be replayed is refused, one line each.
+// node also each enclosing graph's state before its subgraph, at any depth. What cannot be replayed is refused, a line
+// per run and reason.
 import { valueAtPath } from "../lib/value-at-path";
 import type {
 	CallRecord,
@@ -17,7 +18,13 @@ export type CaseDraft = Omit<CaseRecord, "added" | "name">;
 export interface CaseRefusal {
 	source: string;
 	why: string;
+	/** The step calls it stands for: a run's tasks of the node refused for one reason (one when not said). */
+	calls?: number;
 }
+
+/** A level above the step no task was kept of: a recording from before nested tasks were (T16). */
+export const NESTED_TASKS_NOT_KEPT =
+	"recorded before nested tasks were kept: record again";
 
 export interface RunOfCases {
 	run: RunRow;
@@ -45,23 +52,38 @@ export function casesOfRun(
 		if (task.node !== asked.node) continue;
 		const calls = callsOfTask(recorded.calls, task);
 		const made = caseOfTask(recorded, asked, task, calls.length);
-		if ("why" in made) refused.push({ source: recorded.run.name, ...made });
-		else cases.push(made);
+		// the tasks refused for one reason (a fan-out's, an old recording's) are said once for the case, with their count
+		const same = "why" in made && refused.find(({ why }) => why === made.why);
+		if (!("why" in made)) cases.push(made);
+		else if (same) same.calls = (same.calls ?? 1) + 1;
+		else refused.push({ source: recorded.run.name, ...made, calls: 1 });
 	}
 	return { cases, refused };
 }
 
-/** The model calls the task made: by its task id when the call kept it, else by node and step. */
+/**
+ * The model calls the task made: by its task id when the call kept it, else by node and step at its subgraph level, so a
+ * task of the same node and step in another subgraph (one that cannot be replayed) is never priced with it.
+ */
 export function callsOfTask(
 	calls: CallRecord[],
-	task: Pick<TaskIoRecord, "node" | "taskId" | "step">,
+	task: Pick<TaskIoRecord, "node" | "taskId" | "step" | "namespace">,
 ): CallRecord[] {
+	const level = [
+		...task.namespace
+			.split("|")
+			.filter(Boolean)
+			.map((part) => part.split(":")[0]),
+		task.node,
+	].join("|");
 	return calls.filter((call) => {
 		if (call.kind !== "model" || call.node !== task.node) return false;
 		const taskId = (call.params as { taskId?: unknown } | undefined)?.taskId;
-		return typeof taskId === "string"
-			? taskId === task.taskId
-			: call.step === task.step;
+		if (typeof taskId === "string") return taskId === task.taskId;
+		return (
+			call.step === task.step &&
+			(!call.path.length || call.path.join("|") === level)
+		);
 	});
 }
 
@@ -73,10 +95,6 @@ function caseOfTask(
 ): CaseDraft | Omit<CaseRefusal, "source"> {
 	const { run } = recorded;
 	const graph = run.graphId;
-	if (task.namespace.includes("|"))
-		return notReplayable(
-			`${asked.node} runs ${task.namespace.split("|").length} subgraph levels down; one level is replayed`,
-		);
 	const siblings = recorded.tasks.filter(
 		(other) =>
 			other.node === task.node &&
@@ -140,40 +158,82 @@ function stateBefore(
 		(each) => each.namespace === namespace && each.step === checkpoint.step,
 	);
 	if (writer) return { values: checkpoint.values, asNode: writer.node };
-	if (checkpoint.step === 0)
+	// a thread that goes on counts its steps on: the entry's is the one after the input
+	const isAfterInput = recorded.checkpoints.some(
+		(each) =>
+			each.namespace === namespace &&
+			each.step === checkpoint.step - 1 &&
+			each.source === "input",
+	);
+	if (checkpoint.step === 0 || isAfterInput)
 		return { values: checkpoint.values, asNode: ENTRY };
 	return { why: `no recorded task wrote the state before ${node}` };
 }
 
+/** The graphs a case's node runs inside, outermost first: its `parent`, then each `inner`. None at the top level. */
+export function enclosingOf({
+	parent,
+}: Pick<CaseRecord, "parent">): CaseParent[] {
+	const chain: CaseParent[] = [];
+	for (let level = parent; level; level = level.inner) chain.push(level);
+	return chain;
+}
+
 /**
- * The parent's task a subgraph namespace ran in: `refine:<task id>` by its id; `refine` alone (the JS server names no id)
- * the parent's one task of that node.
+ * The task a subgraph level ran in, in the graph around it (`outer`, `""` at the top): `refine:<task id>` by its id;
+ * `refine` alone (the JS server names no id) that graph's one task of that node.
  */
-export function parentTaskOf(
+function levelTaskOf(
 	tasks: TaskIoRecord[],
-	namespace: string,
+	outer: string,
+	level: string,
 ): TaskIoRecord | undefined {
-	const [node, taskId] = namespace.split(":");
+	const [node, taskId] = level.split(":");
 	const ofNode = tasks.filter(
 		(each) =>
-			each.namespace === "" &&
+			each.namespace === outer &&
 			(taskId ? each.taskId === taskId : each.node === node),
 	);
 	return ofNode.length === 1 ? ofNode[0] : undefined;
 }
 
-/** A subgraph's namespace: the parent's state before its task, so the subgraph's task is pending again. */
+/** The top graph's task a subgraph namespace, at any depth, ran in. */
+export const parentTaskOf = (
+	tasks: TaskIoRecord[],
+	namespace: string,
+): TaskIoRecord | undefined =>
+	levelTaskOf(tasks, "", namespace.split("|")[0] ?? namespace);
+
+/**
+ * A subgraph namespace's enclosing graphs, outermost first: each one's state before its subgraph's task, so that task
+ * is pending again when written.
+ */
 function parentOf(
 	recorded: RunOfCases,
 	namespace: string,
 ): CaseParent | { why: string } {
-	const node = namespace.split(":")[0] ?? namespace;
-	const task = parentTaskOf(recorded.tasks, namespace);
-	if (!task)
-		return {
-			why: `no one recorded task of the subgraph ${node} in the parent graph`,
-		};
-	const before = stateBefore(recorded, "", task.step, node);
-	if ("why" in before) return before;
-	return { node, ...before };
+	const levels = namespace.split("|");
+	let inner: CaseParent | undefined;
+	for (let depth = levels.length - 1; depth >= 0; depth--) {
+		const level = levels[depth] ?? "";
+		const outer = levels.slice(0, depth).join("|");
+		const node = level.split(":")[0] ?? level;
+		const task = levelTaskOf(recorded.tasks, outer, level);
+		if (!task) return { why: NESTED_TASKS_NOT_KEPT };
+		// the subgraph run once per Send: writing the state before it sends them all again
+		const runs = recorded.tasks.filter(
+			(each) =>
+				each.namespace === outer &&
+				each.node === task.node &&
+				each.step === task.step,
+		).length;
+		if (runs > 1)
+			return {
+				why: `it runs inside ${node}, which ran ${runs} times in one step (a Send fan-out): not replayed`,
+			};
+		const before = stateBefore(recorded, outer, task.step, node);
+		if ("why" in before) return before;
+		inner = { node, ...before, ...(inner ? { inner } : {}) };
+	}
+	return inner ?? { why: `no subgraph in ${namespace}` };
 }

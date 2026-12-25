@@ -1,7 +1,7 @@
 // The nodes a run's "N of M ran" counts: an outside run keeps its root nodes only, so a subgraph's box that ran with
 // nothing recorded inside it is counted as the CLI counts it (findings#2.3, F10).
 import { expect, test } from "bun:test";
-import { countedNodesOf } from "./graph-drawing";
+import { countedNodesOf, ranNodesOf } from "./graph-drawing";
 
 const leaf = (id: string, parent?: string) => ({
 	id,
@@ -65,4 +65,14 @@ test("a box that holds no node counts itself, run or not, so the total does not 
 		"publish",
 	]);
 	expect(ids(countedNodesOf(nodes, new Set()))).toEqual(["approve", "publish"]);
+});
+
+test("T127 round 2: a node with a call ran, its task recorded or not: an app run's 1 call is 1 of 1 node ran, never 0", () => {
+	const nodes = [start, leaf("profile_read")];
+	const ran = ranNodesOf(new Map(), new Map([["profile_read", {}]]));
+	const counted = countedNodesOf(nodes, ran);
+	expect(counted.filter((node) => ran.has(node.id))).toHaveLength(1);
+	expect(ranNodesOf(new Map([["a", {}]]), new Map([["b", {}]]))).toEqual(
+		new Set(["a", "b"]),
+	);
 });

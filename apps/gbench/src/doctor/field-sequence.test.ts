@@ -141,8 +141,23 @@ test("a bare port asked while a program writes captures: its address, whole, is 
 	mkdirSync(records.project.captureFolder, { recursive: true });
 	writeFileSync(
 		join(records.project.captureFolder, `${process.pid}.jsonl`),
-		`${JSON.stringify({ t: 1, pid: process.pid, type: "status", phase: "load", cwd: folder })}\n`,
+		`${JSON.stringify({ t: Date.now(), pid: process.pid, type: "status", phase: "load", cwd: folder })}\n`,
 	);
 	const report = await doctor(folder, { home, url: String(PORT) });
 	expect(report.captureWriters.map(({ pid }) => pid)).toEqual([process.pid]);
 }, 30_000);
+
+test("H-1: doctor says the one call the hook makes to the app's store, a declared store.seed's walk", async () => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-walk-"));
+	const app = join(home, "app");
+	mkdirSync(app);
+	writeFileSync(
+		join(app, "gbench.json"),
+		JSON.stringify({ store: { seed: [["documents"]] } }),
+	);
+	Records.open(app, { home, clock: () => new Date() }).close();
+	const report = await doctor(app, { home });
+	expect(doctorText(report)).toContain(
+		'the hook lists ["documents"] once per run (declared in gbench.json)',
+	);
+});

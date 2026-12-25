@@ -5,7 +5,7 @@
 	font: var(--t3) / 1.5 var(--sans);
 	font-variant-numeric: tabular-nums;
 }
-.xp[data-testid="experiment-page"] {
+.xp:is([data-testid="experiment-page"], [data-testid="overview-empty"]) {
 	display: flex;
 	flex: 1;
 	flex-direction: column;
@@ -32,6 +32,18 @@
 }
 .xp-zero {
 	color: var(--faint);
+}
+/* a cell as wide as the widest it says (SH3-10): a result; its words change, nothing beside
+   it moves */
+.xp-room {
+	display: inline-grid;
+}
+.xp-room::after {
+	content: attr(data-room);
+	min-width: 0;
+	height: 0;
+	overflow: hidden;
+	visibility: hidden;
 }
 .xp button {
 	border: 0;
@@ -76,31 +88,45 @@
 }
 /* every experiment, and what stands in its place */
 .xp-list {
-	max-width: 1100px;
 	padding: 18px 20px 40px;
+}
+.xp.xp-list > h1 {
+	margin-bottom: 10px;
+	font: 600 var(--t4) / 26px var(--sans);
 }
 .xp-note {
 	padding: 24px 20px;
 	color: var(--faint);
 }
-.xp-empty {
-	display: grid;
-	gap: 4px;
-	padding: 40px 20px;
+/* GoneNotice (T26): what the address names is no longer in the records, and why, in place */
+.xp-gone {
+	max-width: 760px;
+	margin: 24px 20px;
+	padding: 10px 14px;
+	border-left: 3px solid var(--wait);
+	border-radius: 0 var(--r) var(--r) 0;
+	background: var(--wait-bg);
+	overflow-wrap: anywhere;
 }
-.xp-empty b {
-	font: 600 var(--t4) var(--sans);
+.xp-gone p {
+	margin: 4px 0 0;
 }
-
 /* Crumbs */
-.xp-crumbs {
+.xp-where {
 	display: flex;
 	flex: none;
-	gap: 8px;
+	gap: 16px;
 	align-items: center;
 	height: 41px;
 	padding: 0 20px;
 	border-bottom: 1px solid var(--line);
+}
+.xp-crumbs {
+	display: flex;
+	flex: 1;
+	gap: 8px;
+	align-items: center;
+	min-width: 0;
 	color: var(--mute);
 	font-size: var(--t2);
 	white-space: nowrap;
@@ -130,6 +156,10 @@
 	max-width: 60%;
 	color: var(--ink);
 }
+.xp-crumbs [aria-current]:focus-visible {
+	outline: 2px solid var(--acc);
+	outline-offset: 1px;
+}
 
 /* the panels, each scrolled on its own, and the line between two */
 .xp-panels {
@@ -138,20 +168,29 @@
 	grid-template-columns: var(--xp-tracks);
 	grid-template-rows: minmax(0, 1fr);
 	min-height: 0;
-	/* what slides in comes from past the edge */
+	/* nothing a panel holds spills past the panels' edge */
 	overflow: clip;
 }
 .xp-panel {
 	min-width: 0;
-	padding: 0 20px 40px;
+	--below: 40px;
+	--pane-x: 20px;
+	padding: 0 var(--pane-x);
 	background: var(--bg2);
 	overflow: auto;
+	/* W-17: the scrollbar's room kept whether it shows or not: nothing shifts sideways between two versions */
+	scrollbar-gutter: stable;
 }
-/* its room above is in what scrolls, so a head that sticks stands at the very top */
-.xp-panel::before {
+/* its room above and below is in what scrolls: a sticky is held inside the padding, so a head that sticks stands at the
+   very top and the cases' bar at the very foot */
+.xp-panel::before,
+.xp-panel::after {
 	content: "";
 	display: block;
 	height: 18px;
+}
+.xp-panel::after {
+	height: var(--below);
 }
 .xp-grip {
 	display: grid;
@@ -197,12 +236,14 @@
 /* what it is read against, and how far it is: as wide whatever it says, so that what stands before it never breaks anew */
 .xp-sides {
 	flex-wrap: nowrap;
+	align-items: flex-start;
 }
 .xp-sides > div {
 	display: flex;
 	flex: 1;
 	flex-wrap: wrap;
-	gap: 6px 16px;
+	/* at 1536 a version's confirmation beside its first side leaves them all one line: none goes down as it comes */
+	gap: 6px 14px;
 	align-items: center;
 	min-width: 0;
 }
@@ -211,24 +252,23 @@
 }
 .xp-standing {
 	flex: none;
-	min-width: 204px;
+	line-height: 28px;
+	color: var(--mute);
+	min-width: 180px;
 	text-align: right;
 	white-space: nowrap;
 }
-.xp-standing .progress {
-	display: grid;
-	grid-template-columns: 56px auto;
-	justify-content: start;
-}
-/* what a version changed, and what became of it at the end of the same line */
+/* what a version changed and what became of it, on as many lines as they need; under them, in red, what got worse */
 .xp-what {
 	display: flex;
-	gap: 8px;
+	flex-wrap: wrap;
+	gap: 2px 8px;
 	align-items: center;
 }
-.xp-what > :first-child {
-	flex: 1;
-	min-width: 0;
+.xp-what > .xp-got-worse {
+	flex: 1 0 100%;
+	color: var(--err);
+	font-size: var(--t2);
 }
 .xp .xp-steps button {
 	width: 26px;
@@ -248,9 +288,47 @@
 	gap: 6px 16px;
 	align-items: center;
 	min-height: 28px;
-	margin: 4px 0 14px;
+	margin: 1px 0 5px;
 	color: var(--mute);
 	font-size: var(--t2);
+}
+/* an experiment's facts, one line whatever comes into it: its step's name gives way, nothing under them moves (V1-5) */
+.xp-facts {
+	flex-wrap: nowrap;
+	white-space: nowrap;
+}
+.xp-facts > code {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+/* a narrow list: every word of it, over two lines */
+@media (max-width: 1200px) {
+	.xp-facts {
+		flex-wrap: wrap;
+	}
+}
+/* one line of 32px, as high as a stage said over two: a version's row never changes height as its replays end (F9); only
+   what it changed, where the list has no room for it in one line, makes it higher */
+.dg[data-component="VersionList"] > .dg-row:not(.dg-head, :has(> .dg-under)) {
+	min-height: 32px;
+}
+.dg[data-component="VersionList"]
+	> .dg-row:not(.dg-head, :has(> .dg-under))
+	> .dg-across {
+	padding-block: 0;
+}
+.dg[data-component="VersionList"] > .dg-row:not(.dg-head) > .dg-read {
+	padding-block: 5px;
+}
+/* the interval's name ends at its column's edge where the letters are drawn wider, as on Linux: still one line */
+[data-component="VersionList"] > .dg-head .term {
+	margin-right: -10px;
+}
+/* what is under way on it, its live pulse before the word: said in the line itself, so that nothing under it moves */
+.xp-running {
+	display: inline-flex;
+	gap: 6px;
 }
 .xp-against {
 	display: inline-flex;
@@ -258,20 +336,28 @@
 	align-items: center;
 	min-width: 0;
 }
+/* the results with less room: their columns closer */
+.xp-close .dg-row:not(.dg-group) > * {
+	padding-inline: 6px;
+}
+.xp-close .dg-row > .dg-num {
+	padding-inline: 5px;
+}
+.xp-close .dg-row > :first-child {
+	padding-left: 10px;
+}
 /* one of several to choose: a control in a frame, the one chosen filled */
 .xp-seg {
 	display: inline-flex;
 	flex-wrap: wrap;
-	gap: 2px;
-	padding: 2px;
 	border: 1px solid var(--line2);
 	border-radius: var(--r);
-	background: var(--bg);
+	background: var(--card);
+	overflow: hidden;
 }
 .xp .xp-seg button {
-	min-height: 24px;
+	min-height: 26px;
 	padding: 0 10px;
-	border-radius: var(--r);
 	color: var(--mute);
 }
 .xp .xp-seg button:hover:not([aria-pressed="true"]) {
@@ -279,14 +365,16 @@
 	color: var(--ink);
 }
 .xp .xp-seg button[aria-pressed="true"] {
-	background: var(--card);
-	box-shadow: 0 0 0 1px var(--acc);
+	background: var(--sel);
 	color: var(--acc);
 	cursor: default;
 }
-/* a question that reads otherwise against the version it was built on */
+.xp .xp-seg button:focus-visible {
+	outline-offset: -2px;
+}
+/* a question that reads otherwise against another version */
 .xp button.xp-beside {
-	width: 20px;
+	width: 18px;
 	height: 20px;
 	padding: 0;
 	border-radius: var(--r);
@@ -302,6 +390,13 @@
 }
 .xp-block {
 	margin-bottom: 22px;
+}
+/* what few cases mean, over the questions: the page's own notice, within the panel */
+.xp .few-cases {
+	margin: 0 0 12px;
+	padding: 7px 12px;
+	border: 0;
+	border-radius: var(--r);
 }
 .xp-scale {
 	margin: 0;
@@ -371,21 +466,20 @@
 	outline: none;
 }
 
-/* NodeCases: what it counts and what of it is shown, always one line */
+/* NodeCases: what it counts and what of it is shown; its words whole, on a second line where they must (T127, V2-12) */
 .xp .cases-h {
 	display: flex;
-	gap: 10px;
+	flex-wrap: wrap;
+	gap: 4px 10px;
 	align-items: center;
 	min-height: 26px;
 	margin-bottom: 8px;
-	white-space: nowrap;
 }
 .xp .cases-h h3 {
 	font: 600 var(--t3) var(--sans);
 }
 .xp .cases-h > .xp-faint {
-	overflow: hidden;
-	text-overflow: ellipsis;
+	min-width: 0;
 }
 /* where the line is short, what is shown of the cases says how many: their whole count can wait */
 .xp [data-component="NodeCases"] {
@@ -462,27 +556,79 @@
 .xp-sideways > div {
 	height: 1px;
 }
-/* a case out of sight is not drawn; it takes the room it will */
-.xp-case {
-	--delta: 64px;
+/* the band and every case on the same tracks */
+.xp :is(.xp-case, .xp-band-grid) {
 	display: grid;
-	grid-template-columns:
-		var(--first) repeat(var(--of), minmax(var(--least), 1fr))
-		var(--delta);
+	grid-template-columns: var(--first) var(--tracks) var(--delta);
 	gap: 4px 6px;
-	min-width: calc(
-		var(--first) +
-		var(--of) *
-		(var(--least) + 6px) +
-		var(--delta) +
-		6px
-	);
-	content-visibility: auto;
-	contain-intrinsic-height: auto calc(var(--band, 30px) + var(--rows) * 28px);
+	min-width: var(--wide);
 }
-/* always drawn: the others' room is measured from it */
-.xp-case:first-child {
-	content-visibility: visible;
+/* CasesBand: the criteria's names once, at the panel's top while the cases are in sight; a fill and room under it, no line */
+.xp-band {
+	position: sticky;
+	top: 0;
+	z-index: 3;
+	margin: 0 calc(-1 * var(--pane-x, 0px));
+	padding: 0 var(--pane-x, 0px) 6px;
+	background: var(--bg2);
+}
+/* a name reached by the keyboard comes clear of the lead that stays over the names */
+.xp-band-track {
+	border-radius: var(--r);
+	overflow: hidden;
+	scroll-padding-left: calc(var(--first) + 6px);
+}
+.xp-band-grid {
+	align-items: center;
+	min-height: 30px;
+	background: var(--bg);
+	color: var(--faint);
+	font-size: var(--t2);
+	font-weight: 500;
+	line-height: 1.25;
+}
+/* a name over the middle of its cells, as what they hold stands */
+.xp-band-grid > span {
+	padding: 5px 4px;
+	text-align: center;
+}
+.xp-band-grid .criterion,
+.xp-band-grid .criterion > .term {
+	font-weight: 500;
+	line-height: 1.25;
+}
+/* its number; a name that has none goes on anywhere */
+.xp-band-grid :is(.criterion, .criterion > .term) {
+	font-family: var(--sans);
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+.xp-band-grid .criterion > .term {
+	text-decoration: underline dotted 1px var(--mark);
+}
+.xp .xp-band-grid > .pid {
+	/* T51: the lead over which side each answer is, two lines, never run together */
+	flex-direction: column;
+	align-items: flex-start;
+	justify-content: center;
+	padding-left: 10px;
+	color: var(--faint);
+}
+/* which side each answer is, under the lead */
+.xp .xp-band-grid > .pid > small {
+	display: block;
+	font-size: var(--t2);
+	font-weight: 400;
+}
+.xp .xp-band-grid > .delta {
+	/* at the end, also where no question is named before it */
+	grid-column: -2 / -1;
+	padding-right: 10px;
+	text-align: right;
+}
+/* a case out of sight is not drawn; it takes the room it will, which it says itself (CaseGrid) */
+.xp-case {
+	content-visibility: auto;
 }
 .xp-case + .xp-case {
 	margin-top: 14px;
@@ -496,21 +642,10 @@
 	border-radius: var(--r);
 	font-size: var(--t2);
 }
+/* a case's head line: its name and its difference, no fill; the band over them all says the columns */
 .xp-case-head {
-	min-height: 30px;
-	background: var(--bg);
-	color: var(--faint);
-	font-weight: 500;
-	line-height: 1.25;
-}
-/* a name over the middle of its cells, as what they hold stands */
-.xp-case-head > span {
-	padding-block: 5px;
-	text-align: center;
-}
-.xp-case-head .criterion,
-.xp-case-head .criterion > .term {
-	font-weight: 500;
+	min-height: 24px;
+	background: var(--bg2);
 	line-height: 1.25;
 }
 .xp .pid {
@@ -525,27 +660,45 @@
 	color: var(--faint);
 	text-align: left;
 }
-/* room for its mark, whether it has one or not: a name never breaks anew */
+/* the whole line but its difference: a long name has its room, how it went follows it, the run stands at the line's end */
 .xp .xp-case-head .pid {
-	padding-right: 18px;
+	grid-area: 1 / 1 / auto / -1;
+	/* over every column, so that it is held to the last; the difference's is left free, its own padding counted */
+	box-sizing: border-box;
+	max-width: calc(100cqi - var(--delta) - 6px);
+	/* its words on one line of writing, as far from each other, the run clear of the difference */
+	gap: 8px;
+	align-items: baseline;
+	align-self: center;
+	padding-right: 6px;
 	border-radius: var(--r);
 	color: var(--ink);
 }
 .xp .pid code {
 	overflow-wrap: anywhere;
 }
-.xp-unstable {
-	position: absolute;
-	right: 4px;
+.xp .xp-case-head .pid code {
+	font-weight: 500;
+}
+.xp .xp-case-head .pid .xp-tag {
+	flex: none;
+	line-height: 16px;
+	padding: 0 6px;
+}
+.xp .xp-unstable {
 	color: var(--wait);
-	cursor: help;
 }
 .xp .xp-case-head .delta {
+	grid-area: 1 / -2 / auto / -1;
 	padding-right: 10px;
 	text-align: right;
 	white-space: nowrap;
 }
 .xp .prow {
+	/* T51: a pair's row ends at its last cell: the difference's column is its case's alone */
+	grid-column: 1 / -2;
+	/* reached by the keyboard, it stands clear of the band over the cases */
+	scroll-margin: 72px 0 12px;
 	min-height: 24px;
 	border-radius: var(--r);
 	background: var(--bg2);
@@ -579,25 +732,55 @@
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
-	transition: background 0.3s;
 }
 /* still to be replayed */
 .xp .ab.out {
 	background: none;
-	box-shadow: inset 0 0 0 1px var(--line2);
+	box-shadow: inset 0 0 0 1px var(--faint);
+}
+/* one over every question: none of them answered yet, or none asked of it */
+.xp .prow > .pid + .ab:last-child {
+	grid-column: 2 / -1;
+}
+.xp .ab.to-come {
+	color: var(--faint);
+	font-family: var(--sans);
 }
 .xp .ab.b {
-	background: var(--ok-bg);
+	background: var(--better-fill);
 	color: var(--ok);
 }
 .xp .ab.a {
-	background: var(--err-bg);
-	color: var(--err);
+	background: var(--worse-fill);
+	/* toward the ink: 4.5:1 on its fill in both themes */
+	color: color-mix(in srgb, var(--err) 85%, var(--ink));
 }
-/* an answer that changed with the order the outputs were shown in */
+/* each set of questions the experiment held, by number: the one shown in ink */
+.rubric-picks {
+	display: flex;
+	gap: 12px;
+	margin-bottom: 6px;
+}
+.xp .rubric-pick {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--mute);
+	font: var(--t2) var(--sans);
+	cursor: pointer;
+}
+.xp .rubric-pick[aria-pressed="true"] {
+	color: var(--ink);
+	font-weight: 600;
+}
+/* two replays of the same code that are not alike: neither is better */
+.xp .ab.differs {
+	color: var(--ink);
+}
+/* an answer that changed with the order the outputs were shown in: 2 px, so the dashes read in both themes (W-14) */
 .xp .xp-split {
-	outline: 1px dashed var(--wait);
-	outline-offset: -1px;
+	outline: 2px dashed var(--wait);
+	outline-offset: -2px;
 	border-radius: 3px;
 }
 .xp code.xp-split {
@@ -608,8 +791,7 @@
 /* the case panel */
 .xp .asked {
 	display: -webkit-box;
-	max-width: 70ch;
-	margin-bottom: 14px;
+	margin: 8px 0 14px;
 	color: var(--mute);
 	overflow: hidden;
 	white-space: pre-line;
@@ -626,6 +808,17 @@
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 	gap: 12px;
+}
+/* the original's replays of a case, as many beside each other as are read whole */
+.xp .own-replays {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+	gap: 12px;
+}
+.xp .fold-side {
+	margin-bottom: 4px;
+	color: var(--mute);
+	font-size: var(--t1);
 }
 .xp .both > div {
 	min-width: 0;
@@ -645,12 +838,23 @@
 	gap: 8px;
 	align-items: baseline;
 	justify-content: space-between;
+	/* as tall before its replay is in, with no `run` to open */
+	min-height: 22px;
 	margin-bottom: 6px;
 	color: var(--mute);
 	font-size: var(--t2);
 }
+/* `Not replayed yet.`: an output's own line, so that the first one in moves nothing */
+.xp .side > .xp-faint {
+	line-height: 1.55;
+}
 .xp .side header b {
 	font: 600 var(--t2) var(--mono);
+}
+/* a pick over two lines in a narrow pane, each as high before the judges answer (F14) */
+.xp .picked-line {
+	display: block;
+	min-height: 1lh;
 }
 .xp .reason {
 	white-space: pre-line;
@@ -739,10 +943,14 @@
 
 @media (max-width: 640px) {
 	.xp-panel {
-		padding: 0 14px 28px;
+		--below: 28px;
+		--pane-x: 14px;
 	}
 	.xp-list {
 		padding: 14px 14px 28px;
+	}
+	.xp-facts {
+		flex-wrap: wrap;
 	}
 	.xp-crumbs {
 		padding: 0 14px;
@@ -763,10 +971,155 @@
 	}
 }
 @media (prefers-reduced-motion: reduce) {
-	.xp .ab {
-		transition: none;
-	}
 	.xp-fold > :is(summary, .xp-fold-name)::before {
 		transition: none;
 	}
+}
+/* a case not tried: one line, dashed as what is to come is; nothing of it to press */
+.xp-case.untried {
+	contain-intrinsic-height: auto 26px;
+	margin-top: 4px;
+	color: var(--mute);
+}
+/* no answers to go sideways for: it stays as the cases do, in the width in sight */
+.xp .xp-case.untried {
+	position: sticky;
+	left: 0;
+	/* its name whole: what it shows gives way */
+	grid-template-columns: minmax(var(--first), max-content) minmax(0, 1fr);
+	width: 100cqi;
+	min-width: 0;
+}
+.xp .untried .prow {
+	grid-column: 1 / -1;
+	min-height: 26px;
+	outline: 1px dashed var(--faint);
+	outline-offset: -1px;
+}
+.xp .untried .prow:hover {
+	background: var(--bg2);
+}
+.xp .untried .pid {
+	background: none;
+}
+/* what came in and no case names yet, under the cases that wait */
+.unnamed > h4 {
+	margin: 14px 0 6px;
+	font: 500 var(--t2) var(--sans);
+}
+.xp .unnamed > p {
+	margin: 6px 10px 0;
+	font-size: var(--t2);
+}
+.unnamed .pulse {
+	margin-right: 6px;
+}
+.untried-words {
+	display: flex;
+	grid-column: 2 / -1;
+	gap: 14px;
+	min-width: 0;
+	padding-right: 10px;
+	white-space: nowrap;
+}
+.untried-words > :first-child {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+/* the line at work runs these: told by an edge that takes no room */
+.xp-case.in-round {
+	position: relative;
+}
+.xp-case.in-round::after {
+	position: absolute;
+	inset: 0 auto 0 0;
+	z-index: 2;
+	width: 2px;
+	background: var(--acc);
+	content: "";
+}
+/* VersionList: which version and what it changed, over its cases, its interval and its result */
+.version-name {
+	display: grid;
+	grid-template-columns: 66px minmax(0, 1fr);
+	align-items: baseline;
+}
+.version-name code {
+	font-weight: 600;
+}
+.original-says {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 10px;
+	align-items: center;
+	color: var(--mute);
+	font: var(--t2) var(--sans);
+}
+.original-says b {
+	color: var(--ink);
+	font-weight: 500;
+}
+/* in a narrow list the count goes under its squares */
+.cases-tried {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px 8px;
+	align-items: center;
+}
+/* twelve squares and their count stay on one line at 1536 beside the interval's head on one */
+.cases-tried > .case-cover {
+	flex: 1 1 40px;
+	gap: 2px;
+}
+/* as high before its result's tag as with it, as wide running as judged: the list stays as a wave goes on and ends */
+.cases-tried {
+	min-height: 21px;
+}
+.cases-tried small {
+	/* "12 replayed", or the column where that is narrower */
+	flex: 0 1 auto;
+	width: 68px;
+	min-width: 56px;
+}
+.xp-what small {
+	flex: none;
+}
+.xp-what small,
+.cases-tried small {
+	color: var(--mute);
+	font: var(--t2) var(--sans);
+}
+.xp .xp-case-head .case-run {
+	margin-left: auto;
+}
+.xp .xp-case-head .case-went {
+	flex: none;
+	color: var(--mute);
+	font: var(--t2) var(--sans);
+}
+.xp .xp-case-head .case-went.better {
+	color: var(--ok);
+}
+.xp .xp-case-head .case-went.worse {
+	color: var(--err);
+}
+.answered-by {
+	color: var(--mute);
+	font: var(--t2) var(--sans);
+}
+.on-part {
+	margin-left: 6px;
+	color: var(--mute);
+	font-weight: 400;
+}
+.agent-ask {
+	display: inline-flex;
+	gap: 10px;
+	margin-left: 14px;
+	font: var(--t2) var(--sans);
+}
+.agent-ask > [role="status"] {
+	color: var(--mute);
 }

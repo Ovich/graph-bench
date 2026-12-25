@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { git, gitEnvironment } from "../../apps/gbench/src/lib/git";
 import { processIsAlive } from "../../apps/gbench/src/lib/process-alive";
 import { commandLineOf } from "../../apps/gbench/src/lib/process-tree";
 
@@ -49,9 +50,18 @@ export function readState(home: string): State | undefined {
 	}
 }
 
+/** git's output in `folder`, its refusal thrown. */
+function gitIn(folder: string, ...args: string[]): string {
+	const { isDone, output, refusal } = git(folder, ...args);
+	if (!isDone) throw new Error(`git ${args.join(" ")} failed: ${refusal}`);
+	return output.trim();
+}
+
 function run(cmd: string[], cwd: string): string {
 	const r = spawnSync(cmd[0] as string, cmd.slice(1), {
 		cwd,
+		// an install may run git: an inherited GIT_DIR would act on another repository (T35)
+		env: gitEnvironment(),
 		encoding: "utf8",
 		windowsHide: true,
 	});
@@ -60,12 +70,28 @@ function run(cmd: string[], cwd: string): string {
 	return r.stdout.trim();
 }
 
+/** The dev CLI's refusal to replace an instance with a line under way (`InstanceSending`): left, nothing cut. */
+const STILL_SENDING = "is still sending for";
+
+/** The heads of an instance not started again (V1-6): the line says what happened, never "started again". */
+const LEFT = "left on its build:";
+const NOT_BACK = "not started again:";
+
+/** Why the dev CLI left an instance on its build, from what it said: a line still under way there; none when it did not. */
+export function leftSendingWhy(said: string): string | undefined {
+	return said
+		.split("\n")
+		.find((line) => line.includes(STILL_SENDING))
+		?.trim();
+}
+
 /**
  * Each instance of the bench home that was left running and does not run `build`, started again on it: the dev CLI, run
  * once in its folder with a verb that only reads, replaces it on the same port where that is free. A slow one (busy
  * sending) or one whose process died with the old source under it (its page is bundled from that source) is started
  * again too; one stopped on purpose (no pid), or that runs a release, is left. Each is checked to answer on `build`
- * after, tried twice. Returns the folders started again, and those that did not come back.
+ * after, tried twice. One with a line under way is never replaced: the CLI refuses, and it is said with its checkouts.
+ * Returns the folders started again, and those left sending or that did not come back, each headed by what happened.
  */
 export async function restartedOn(
 	benchHome: string,
@@ -83,19 +109,26 @@ export async function restartedOn(
 		// a release has no build: never ours to replace
 		if (ping && !ping.build) continue;
 		let back = false;
-		for (let tries = 0; tries < 2 && !back; tries++) {
-			spawnSync("bun", ["--no-env-file", main, "record"], {
+		let leftWhy: string | undefined;
+		for (let tries = 0; tries < 2 && !back && !leftWhy; tries++) {
+			const replacing = spawnSync("bun", ["--no-env-file", main, "record"], {
 				// the checkout it was started from; the project's folder may be in the main checkout only by name
 				cwd: existsSync(record.checkout ?? "")
 					? record.checkout
 					: record.folder,
 				env: { ...process.env, GBENCH_BUILD: build },
+				encoding: "utf8",
 				windowsHide: true,
 			});
-			back = await answersOn(path, build, waitMs);
+			leftWhy = leftSendingWhy(`${replacing.stdout}\n${replacing.stderr}`);
+			back = !leftWhy && (await answersOn(path, build, waitMs));
 		}
 		restarted.push(
-			back ? record.folder : `${record.folder} (did not come back)`,
+			leftWhy
+				? `${LEFT} ${record.folder} (${leftWhy})`
+				: back
+					? record.folder
+					: `${NOT_BACK} ${record.folder} (did not come back)`,
 		);
 	}
 	if (await hubReplaced(benchHome, main, build)) restarted.push("the index");
@@ -159,6 +192,7 @@ async function hubReplaced(benchHome: string, main: string, build: string) {
 	const ping = (route: string, method = "GET") =>
 		fetch(`http://127.0.0.1:${port}${route}`, {
 			method,
+			headers: { "content-type": "application/json" },
 			signal: AbortSignal.timeout(2_000),
 		})
 			.then((answer) => answer.json())
@@ -189,25 +223,25 @@ async function loop(
 	const bin = join(dir, "bin");
 	const ref = refArg ?? readState(home)?.ref ?? "origin/main";
 	mkdirSync(bin, { recursive: true });
-	run(["git", "fetch", "origin"], repo);
+	gitIn(repo, "fetch", "origin");
 	const benchHome = process.env.GBENCH_HOME || join(home, ".graph-bench");
 	// before the source changes under them
 	const running = liveInstances(benchHome);
 	let install = false;
 	if (existsSync(join(src, ".git"))) {
-		const old = run(["git", "rev-parse", "HEAD"], src);
-		const oldLock = run(["git", "rev-parse", "HEAD:bun.lock"], src);
-		run(["git", "checkout", "--detach", ref], src);
-		install = run(["git", "rev-parse", "HEAD:bun.lock"], src) !== oldLock;
-		const log = run(["git", "log", "--oneline", `${old}..HEAD`], src);
+		const old = gitIn(src, "rev-parse", "HEAD");
+		const oldLock = gitIn(src, "rev-parse", "HEAD:bun.lock");
+		gitIn(src, "checkout", "--detach", ref);
+		install = gitIn(src, "rev-parse", "HEAD:bun.lock") !== oldLock;
+		const log = gitIn(src, "log", "--oneline", `${old}..HEAD`);
 		console.log(log ? `changed:\n${log}` : "no change");
 	} else {
-		run(["git", "worktree", "add", "--detach", src, ref], repo);
+		gitIn(repo, "worktree", "add", "--detach", src, ref);
 		install = true;
 	}
 	if (install) run(["bun", "install"], src);
-	const sha = run(["git", "rev-parse", "HEAD"], src);
-	const subject = run(["git", "log", "-1", "--format=%s"], src);
+	const sha = gitIn(src, "rev-parse", "HEAD");
+	const subject = gitIn(src, "log", "-1", "--format=%s");
 	for (const [name, text] of Object.entries(shims(src, sha.slice(0, 12))))
 		writeFileSync(join(bin, name), text, { mode: 0o755 });
 	writeState(home, { ref, sha });
@@ -223,7 +257,11 @@ async function loop(
 		sha.slice(0, 12),
 		running,
 	))
-		console.log(`started again on ${sha.slice(0, 7)}: ${folder}`);
+		console.log(
+			folder.startsWith(LEFT) || folder.startsWith(NOT_BACK)
+				? folder
+				: `started again on ${sha.slice(0, 7)}: ${folder}`,
+		);
 	console.log(shim);
 	console.log(
 		`Use ${shim} instead of npx -y graph-bench@x; no --stop needed: it replaces a running instance or hub of another build by itself.`,

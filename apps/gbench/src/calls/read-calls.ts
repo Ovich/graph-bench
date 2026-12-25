@@ -4,11 +4,12 @@
 // call second, and nothing else knows how the two were joined.
 import type { CallCapture } from "@graph-bench/contracts";
 import type { Part } from "@graph-bench/langgraph";
-import type {
-	CallRecord,
-	CapturedCallRecord,
-	Records,
-	RunRow,
+import {
+	type CallRecord,
+	type CapturedCallRecord,
+	Records as RecordsOf,
+	type RecordsReader,
+	type RunFacts,
 } from "../records";
 import { pathOfNamespace } from "./call-fold";
 import { CaptureIntake } from "./capture-intake";
@@ -19,13 +20,7 @@ import {
 	capturedRequestOf,
 	partOfBlock,
 } from "./captured-request";
-
-type Fields = Record<string, unknown>;
-
-const isFields = (value: unknown): value is Fields =>
-	typeof value === "object" && value !== null && !Array.isArray(value);
-const numberOf = (value: unknown): number | undefined =>
-	typeof value === "number" && Number.isFinite(value) ? value : undefined;
+import { type Fields, isFields, numberOf } from "./json-fields";
 
 /** Whether the hook saw a model call: the join of the stream's calls to the captured ones. */
 type CaptureJoin = "captured" | "not captured" | "seen by the hook only";
@@ -50,6 +45,8 @@ export interface ReadCall {
 	joined?: CaptureJoin;
 	captured?: CapturedCall;
 	request?: CapturedRequest;
+	/** L-6: `<graph>/<run>` of the nested run the hook saw make the call, when it is not the run read. */
+	nestedRun?: string;
 }
 
 /** What a captured call's bytes say, read once: its request, and its answer as a stored response and usage. */
@@ -184,7 +181,7 @@ function overlayOf(
 function hookOnlyRecordOf(
 	captured: CapturedCall,
 	derived: Derived,
-	where: { n: number; seq: number; run: RunRow | undefined },
+	where: { n: number; seq: number; run: RunFacts | undefined },
 ): CallRecord {
 	const call = captured.last;
 	const failure = failureOf(call, derived);
@@ -240,15 +237,44 @@ function hookOnlyRecordOf(
 
 /** The run's records, in run order, each model call as read; the calls only the hook saw follow, numbered on from the stream's. */
 export function readCallsOf(
-	records: Records,
+	records: RecordsReader,
 	run: { graphId: string; name: string },
 ): ReadCall[] {
-	const held = records.runs.get(run);
 	// what the hook wrote since the last tick is read first, so a `show` right after a run sees its last call
-	CaptureIntake.readNow(records, { folder: records.project.captureFolder });
+	if (RecordsOf.canWrite(records))
+		CaptureIntake.readNow(records, { folder: records.project.captureFolder });
+	const held = records.runs.factsOf(run);
+	// a running run's calls change in place as they stream: read each time
+	if (!held?.endedAt) return readCallsNow(records, run, held);
+	// G-2: an ended run's calls read once per change of them: its summary, cost, cache and calls each read them, and a
+	// recording moves only its own runs
+	const stamp = [
+		records.calls.changeStampOf(run),
+		held ? records.captured.changeStampOfRun(held.runId) : "",
+		held?.startedAt ?? "",
+	].join("|");
+	const key = `${records.project.recordsFolder}\n${run.graphId}/${run.name}`;
+	const kept = keptReads.get(key);
+	if (kept?.stamp === stamp) return kept.read;
+	const read = readCallsNow(records, run, held);
+	keptReads.delete(key);
+	keptReads.set(key, { stamp, read });
+	if (keptReads.size > READS_KEPT_MOST)
+		keptReads.delete(keptReads.keys().next().value as string);
+	return read;
+}
+
+/** The runs whose calls were read last, with what they stood at: more than a page shows at once (20 runs, one opened). */
+const READS_KEPT_MOST = 48;
+const keptReads = new Map<string, { stamp: string; read: ReadCall[] }>();
+
+function readCallsNow(
+	records: RecordsReader,
+	run: { graphId: string; name: string },
+	held: RunFacts | undefined,
+): ReadCall[] {
 	// capture off, the common case: no query for captured bodies, the stream's calls as they are
-	const joined =
-		records.captured.count() === 0 ? [] : joinedCallsOf(records, run);
+	const joined = records.captured.isAny() ? joinedCallsOf(records, run) : [];
 	const capturedByN = new Map(
 		joined.flatMap((call) =>
 			call.streamN !== undefined && call.captured
@@ -257,6 +283,7 @@ export function readCallsOf(
 		),
 	);
 	const streamCalls = records.calls.of(run);
+	const nestedRunField = nestedRunOfCall(records, held);
 	const read = streamCalls.map((record): ReadCall => {
 		if (record.kind !== "model") return { record };
 		const captured =
@@ -268,6 +295,7 @@ export function readCallsOf(
 			joined: "captured",
 			captured,
 			request: derived.request,
+			...nestedRunField(captured),
 		};
 	});
 	const lastSeq = Math.max(0, ...streamCalls.map((call) => call.seq));
@@ -288,14 +316,39 @@ export function readCallsOf(
 				joined: "seen by the hook only",
 				captured,
 				request: derived.request,
+				...nestedRunField(captured),
 			};
 		}),
 	];
 }
 
+/**
+ * L-6: a captured call's nested run, read once per invocation: the run of the entry the hook saw make it, when that run is
+ * not the one read (a root entry joining a server run is that run).
+ */
+function nestedRunOfCall(
+	records: RecordsReader,
+	held: Pick<RunFacts, "runId"> | undefined,
+): (captured: CapturedCall) => Pick<ReadCall, "nestedRun"> {
+	const byEntry = new Map<string, string | undefined>();
+	const addressOf = (entry: string) => {
+		const runId = records.entries.get(entry)?.runId;
+		const run =
+			runId && runId !== held?.runId ? records.runs.ofRunId(runId) : undefined;
+		return run && `${run.graphId}/${run.name}`;
+	};
+	return (captured) => {
+		const { entry } = captured.last;
+		if (!entry) return {};
+		if (!byEntry.has(entry)) byEntry.set(entry, addressOf(entry));
+		const nestedRun = byEntry.get(entry);
+		return nestedRun ? { nestedRun } : {};
+	};
+}
+
 /** The API's own error for the run's first failed call that the capture explains (`400 invalid_request_error: …`), else undefined. */
 export function apiErrorOf(
-	records: Records,
+	records: RecordsReader,
 	run: { graphId: string; name: string },
 ): string | undefined {
 	for (const call of readCallsOf(records, run)) {

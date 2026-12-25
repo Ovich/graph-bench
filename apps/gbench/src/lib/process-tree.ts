@@ -1,41 +1,18 @@
 // A process's command line and the end of its tree: how `gbench --stop` ends its own recorded instance when it no
 // longer answers (dev-mode fix: a busy instance that `--stop` could not stop).
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { processIsAlive } from "./process-alive";
+import { processTable } from "./process-table";
 
 /** The command line a pid runs, or null when it cannot be read (the process is gone, or the OS refuses). */
-export function commandLineOf(pid: number): string | null {
-	if (process.platform === "linux") {
-		try {
-			return readFileSync(`/proc/${pid}/cmdline`, "utf8")
-				.split("\0")
-				.join(" ")
-				.trim();
-		} catch {
-			return null;
-		}
-	}
-	const result =
-		process.platform === "win32"
-			? spawnSync(
-					"powershell.exe",
-					[
-						"-NoProfile",
-						"-NonInteractive",
-						"-Command",
-						`(Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}').CommandLine`,
-					],
-					{ encoding: "utf8", windowsHide: true, timeout: 10_000 },
-				)
-			: spawnSync("ps", ["-o", "command=", "-p", String(pid)], {
-					encoding: "utf8",
-					windowsHide: true,
-					timeout: 10_000,
-				});
-	const line = result.status === 0 ? result.stdout.trim() : "";
-	return line.length > 0 ? line : null;
-}
+export const commandLineOf = (pid: number): string | null =>
+	processTable([pid]).find((row) => row.pid === pid)?.command || null;
+
+/** The line a person runs to end a process tree the bench will not end itself: off Windows, its group (started detached). */
+export const treeStopLine = (
+	pid: number,
+	isWindows = process.platform === "win32",
+): string => (isWindows ? `taskkill /PID ${pid} /T /F` : `kill -- -${pid}`);
 
 /** Ends the pid and every process under it; true once the pid no longer runs. */
 export async function endProcessTree(

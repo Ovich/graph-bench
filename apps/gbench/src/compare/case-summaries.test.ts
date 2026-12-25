@@ -31,7 +31,7 @@ const verdict = {
 	],
 } as CriterionVerdict;
 
-test("a case counts its pairs and takes its delta from the verdict, once every pair has its answer", () => {
+test("a case counts its pairs and takes its delta from the verdict, on the answers in", () => {
 	const [one, two] = caseSummariesOf(
 		[
 			row("p1", "c1", { a: 4, b: 2 }, 0.5),
@@ -50,7 +50,7 @@ test("a case counts its pairs and takes its delta from the verdict, once every p
 		pairs: 1,
 		unstable: false,
 	});
-	// one of its pairs still with the judges: no difference yet, though the verdict has one of the others
+	// one of its pairs still with the judges: its difference is of the others, as the verdict counts it
 	const half = row("p2", "c1", { a: 3, b: 4 }, 1);
 	const [waiting] = caseSummariesOf(
 		[
@@ -66,7 +66,7 @@ test("a case counts its pairs and takes its delta from the verdict, once every p
 		],
 		[verdict],
 	);
-	expect(waiting?.deltas).toEqual([]);
+	expect(waiting?.deltas).toEqual([{ reading: "tone", delta: -1.5 }]);
 });
 
 test("a case whose own samples spread two grade points or more, or whose picks go both ways, is unstable", () => {
@@ -98,6 +98,30 @@ test("a case whose own samples spread two grade points or more, or whose picks g
 		spread: { value: 1, reading: "pick" },
 		unstable: true,
 	});
+});
+
+test("each case says how it went on the first question to improve, by its mean, never by the most of its replays", () => {
+	const verdictOf = (reading: string, deltas: number[], guardrail?: object) =>
+		({
+			reading,
+			guardrail,
+			deltas: deltas.map((delta, at) => ({ case: `c${at + 1}`, delta })),
+		}) as unknown as CriterionVerdict;
+	const pairs = ["c1", "c2", "c3", "c4"].map((of, at) =>
+		row(`p${at}`, of, { a: 3, b: 3 }, 0.5),
+	);
+	const cases = caseSummariesOf(pairs, [
+		verdictOf("polite", [-1, -1, -1, -1], {}),
+		// two replays a little better, one much worse: worse
+		verdictOf("tone", [0.4, 0, -0.2]),
+		verdictOf("short", [-1, -1, -1, -1]),
+	]);
+	expect(cases.map(({ goal }) => goal)).toEqual([
+		"better",
+		"same",
+		"worse",
+		undefined,
+	]);
 });
 
 /** Shares that cancel out only when they are added in one order, so a list worked out otherwise would show. */
@@ -135,7 +159,6 @@ test("the cases behind each number are as many as it says, whatever the conversa
 			),
 			files: [],
 			threads,
-			least: 6,
 			confidence: 0.95,
 		} as unknown as ComparisonSetup;
 		// some replays have no answer: their case may be counted in nothing

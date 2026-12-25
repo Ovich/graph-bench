@@ -1,15 +1,23 @@
 // state (graph-bench-state §3): a LangGraph state as it is and as it changed, read from the records for `show` and
 // the read API. Reads only the records; never touches calls/ (graph-bench-state#D17).
-import type { Records } from "../records";
+
+import type { Pause } from "../lib/work-slices";
+import {
+	APP_STARTED_BY,
+	type Records,
+	type RecordsReader,
+	type RunFacts,
+} from "../records";
 import { StateAnswers, type StateBounds } from "./state-answers";
 import { StateReading, type StepFilter } from "./state-reading";
-import { stateSourceOf } from "./state-records";
+import { runStateSourceOf, stateSourceOf } from "./state-records";
 import type { RunRef, ThreadRef } from "./state-source";
 import { StateView } from "./state-view";
 
 export type { StateBounds } from "./state-answers";
 export { VALUE_CHARS } from "./state-answers";
 export type { RunRef, ThreadRef } from "./state-source";
+export type { RunStateAlone } from "./state-view";
 
 type StateContext = { records: Records };
 
@@ -17,6 +25,16 @@ type StateContext = { records: Records };
 function turnOfText(typed: string): number | undefined {
 	const turn = /^turn:(\d+)$/.exec(typed)?.[1];
 	return turn === undefined ? undefined : Number(turn);
+}
+
+/** Why a run by the app has no step kept (T83): what its hook said, or that it kept none. */
+function noStepsWhyOf(records: RecordsReader, run: RunRef) {
+	const row = records.runs.get(run);
+	if (row?.startedBy !== APP_STARTED_BY) return {};
+	const why =
+		records.entries.stepsOutOf(row.runId) ??
+		"the hook keeps its calls and store, not its state";
+	return { noCheckpointsWhy: `a run from the app: ${why}` };
 }
 
 export const State = {
@@ -49,13 +67,47 @@ export const State = {
 	/** The State tool's view of a run and its thread (graph-bench-state#D11); undefined for a run not recorded. */
 	view: (context: StateContext, run: RunRef) =>
 		StateView.of(stateSourceOf(context), run),
+	/** One run's state, its thread's other runs and every cost left out: a range's row, its values whole. */
+	ofRun: async (
+		context: { records: RecordsReader },
+		run: RunFacts,
+		pause: Pause,
+	) => {
+		const source = { ...runStateSourceOf(context), marksOnly: true as const };
+		// the two longest pieces, each kept by the source for the reading below
+		const hasSteps = source.checkpoints(run).length > 0;
+		await pause();
+		StateReading.steps(source, run);
+		await pause();
+		const row = hasSteps ? undefined : context.records.runs.get(run);
+		return StateView.aloneOf(
+			source,
+			run,
+			row && {
+				input: context.records.entries.inputOf(row),
+				values: row.values,
+				stepsOut: context.records.entries.stepsOutOf(row.runId),
+			},
+		);
+	},
+	/** A graph's channels as declared, each its address; none where its schema was never read. */
+	channels: (context: { records: RecordsReader }, graphId: string) =>
+		StateView.channelsOf(runStateSourceOf(context), graphId),
+	/** What the page's header and picker say of a run's state, without a value of it. */
+	head: (context: StateContext, run: RunRef) =>
+		StateView.headOf(stateSourceOf(context), run),
 	/** `show`'s state forms (graph-bench-state#D6, #D7): bounded, every line its address. */
 	show: {
 		steps: (
 			context: StateContext,
 			run: RunRef,
 			options: { node?: string; steps?: boolean; all?: boolean } & StateBounds,
-		) => StateAnswers.steps(context, stateSourceOf(context), run, options),
+		) =>
+			StateAnswers.steps(context, stateSourceOf(context), run, {
+				...options,
+				// T83: an app's run is made from the hook's lines
+				...noStepsWhyOf(context.records, run),
+			}),
 		changed: (
 			context: StateContext,
 			at: RunRef | ThreadRef,

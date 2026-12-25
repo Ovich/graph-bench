@@ -9,6 +9,7 @@ import { useMemo, useState } from "react";
 import { CallNumbers } from "../calls";
 import { countOf } from "../lib/amount-words";
 import { copyText, JsonViewer } from "../lib/json-viewer";
+import { Loading } from "../lib/loading";
 import type { JsonReading } from "../lib/read-json";
 import { useReadJson } from "../lib/use-read-json";
 import { changedPathsOf } from "./changed-paths";
@@ -79,13 +80,7 @@ export function ChannelPane(props: {
 			data-component="state-channel"
 		>
 			{/* the bench checks the run's last state against the schema, and no other */}
-			{!step &&
-				row.misfits.map((misfit) => (
-					<p className="misfit" key={`${misfit.address}:${misfit.path}`}>
-						<b>{misfit.path}</b> ends as {misfit.actual}; the graph declares{" "}
-						{misfit.expected}.
-					</p>
-				))}
+			{!step && <Misfits row={row} />}
 			{row.declared?.description && <p>{row.declared.description}</p>}
 			{here.map(({ write, spot }, at) => (
 				<section
@@ -101,7 +96,7 @@ export function ChannelPane(props: {
 						<NodeLink
 							node={spot.node}
 							label={write.writer}
-							links={links}
+							onOpen={links.onOpenNode}
 							step={spot.step}
 							taskId={spot.taskId}
 						/>
@@ -215,7 +210,7 @@ function Writes(props: {
 }) {
 	const { view, channel, run, reading, links, steps } = props;
 	const [opened, setOpened] = useState<number>();
-	if (!reading) return <p className="f">reading its writes…</p>;
+	if (!reading) return <Loading what="reading its writes…" />;
 	if ("problem" in reading)
 		return (
 			<p className="f">its writes could not be read ({reading.problem})</p>
@@ -269,7 +264,7 @@ function Writes(props: {
 									<NodeLink
 										node={spot.node}
 										label={write.writer}
-										links={links}
+										onOpen={links.onOpenNode}
 										step={spot.step}
 										taskId={spot.taskId}
 									/>
@@ -389,16 +384,26 @@ function InnerWrites(props: {
 	);
 }
 
-function Declared(props: { view: RunStateView; row: ChannelRow }) {
+export const Misfits = ({ row }: { row: ChannelRow }) =>
+	row.misfits.map((misfit) => (
+		<p className="misfit" key={`${misfit.address}:${misfit.path}`}>
+			<b>{misfit.path}</b> ends as {misfit.actual}; the graph declares{" "}
+			{misfit.expected}.
+		</p>
+	));
+
+export function Declared(props: { view?: RunStateView; row: ChannelRow }) {
 	const { declared, channel } = props.row;
-	const raw = props.view.declared?.[channel];
+	const raw = props.view?.declared?.[channel];
 	return (
 		<section>
 			<h4>Declared</h4>
 			<p>
 				{declared
 					? `${declared.type}, ${declared.role === "internal" ? "internal to the graph" : `in the ${declared.role.replace("/", " and ")} schema`}`
-					: "Not in the graph's schema."}
+					: props.view?.channels.length
+						? "Not in the graph's schema."
+						: "The graph's schema was not read."}
 				{declared && !declared.description && (
 					<span className="f"> No description.</span>
 				)}

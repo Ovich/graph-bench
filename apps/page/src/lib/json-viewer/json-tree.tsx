@@ -80,8 +80,17 @@ const isEmpty = (value: unknown) =>
 const emptyText = (value: unknown) =>
 	Array.isArray(value) ? "[]" : value === "" ? '""' : "{}";
 
-export function copyText(text: string) {
-	navigator.clipboard?.writeText(text).catch(() => undefined);
+/** A value as its raw and its copy give it: a text as it was, anything else as its JSON. */
+export const asWritten = (value: unknown): string =>
+	typeof value === "string" ? value : JSON.stringify(value ?? null, null, 2);
+
+/** Whether the browser let it be copied. */
+export async function copyText(text: string): Promise<boolean> {
+	if (!navigator.clipboard) return false;
+	return navigator.clipboard.writeText(text).then(
+		() => true,
+		() => false,
+	);
 }
 
 function CopyActions(props: { value: unknown; path: string }) {
@@ -92,7 +101,7 @@ function CopyActions(props: { value: unknown; path: string }) {
 				title="copy value"
 				onClick={(event) => {
 					event.preventDefault();
-					copyText(JSON.stringify(props.value ?? null, null, 2));
+					copyText(asWritten(props.value));
 				}}
 			>
 				copy

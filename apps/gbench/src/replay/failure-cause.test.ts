@@ -1,13 +1,13 @@
-// A failed replay counts against a version only when its own run raised the error: what the model's API refused, a broken
-// connection and a cancelled run do not.
+// A replay crashed only when the version's own run raised the error: what the model's API refused, a broken connection and
+// a cancelled run mean it never came back.
 import { expect, test } from "bun:test";
 import type { CapturedCallRecord } from "../records";
-import { outsideCauseOf, type RunError } from "./failure-cause";
+import { lostCauseOf, type RunError, rateLimitOf } from "./failure-cause";
 
 const answered = (...statuses: (number | undefined)[]) =>
 	statuses.map((status) => ({ status }) as CapturedCallRecord);
 const of = (error: RunError, ...statuses: (number | undefined)[]) =>
-	outsideCauseOf(error, answered(...statuses));
+	lostCauseOf(error, answered(...statuses))?.why;
 
 test("what the version's own code raised, or a request the API found wrong, is its doing", () => {
 	for (const error of [
@@ -45,6 +45,8 @@ test("the API's refusals, a broken connection and a cancelled run are not", () =
 			"Server error '503 Service Unavailable' for url 'https://search.example'",
 		],
 		["Error", "Request failed with status code 502"],
+		// what is a rate limit is outside too: one detector, isRateLimited
+		["Error", "the model is at capacity"],
 	] as const)
 		expect(of({ name, text }, 200), `${name}: ${text}`).toBe(
 			"a service was down or refused more",
@@ -67,4 +69,38 @@ test("the API's refusals, a broken connection and a cancelled run are not", () =
 	expect(of({ name: "CancelledError", text: "" })).toBe(
 		"the run was cancelled",
 	);
+});
+
+test("a key missing or refused is told apart: it is to be put right", () => {
+	const isKey = (error: RunError, ...statuses: number[]) =>
+		lostCauseOf(error, answered(...statuses))?.isKey === true;
+	const failed = { name: "Error", text: "x" };
+	expect(isKey(failed, 401)).toBe(true);
+	expect(isKey(failed, 403)).toBe(true);
+	expect(isKey({ name: "KeyError", text: "'TAVILY_API_KEY'" }, 200)).toBe(true);
+	expect(isKey(failed, 500)).toBe(false);
+	expect(isKey({ name: "TypeError", text: "fetch failed" })).toBe(false);
+});
+
+test("a rate or capacity limit, by status or words, is a wait, with what the API asked", () => {
+	const limited = (status: number, headers?: Record<string, string>) =>
+		rateLimitOf({ name: "Error", text: "x" }, [
+			{
+				status,
+				...(headers ? { responseHeaders: headers } : {}),
+			} as CapturedCallRecord,
+		]);
+	expect(limited(429, { "retry-after": "7" })).toEqual({ retryAfterMs: 7000 });
+	expect(limited(529)).toEqual({});
+	expect(
+		rateLimitOf(
+			{
+				name: "RateLimitCapacityError",
+				text: "429 Number of concurrent requests across all models has exceeded your limit",
+			},
+			[],
+		),
+	).toEqual({});
+	expect(limited(500)).toBeUndefined();
+	expect(rateLimitOf({ name: "TypeError", text: "boom" }, [])).toBeUndefined();
 });

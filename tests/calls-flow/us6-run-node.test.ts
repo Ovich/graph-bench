@@ -22,7 +22,6 @@ beforeAll(async () => {
 	if (served.length === 0) return;
 	for (const example of served)
 		await session.gbench("attach", example.url ?? "");
-	await session.gbench("record", "on");
 	// a graph run again is paid as its last run was
 	await capSet(session, 1);
 }, FLOW_TEST_LIMIT_MS);
@@ -96,8 +95,9 @@ for (const example of [js, py]) {
 		},
 		FLOW_TEST_LIMIT_MS,
 	);
-	// the Python server (langgraph 1.2.25, api 0.19.3) keeps no checkpoint for an interrupt() raised in a goto's task: JS only
-	test.skipIf(skipped !== undefined || example.lang === "py")(
+	// T75: on the Python server (langgraph 1.2.25, api 0.19.3) the goto's Send that asks shows in no task of the thread's
+	// state, only in the thread's interrupts: read there at the node run's node
+	test.skipIf(skipped !== undefined)(
 		`run-node review_${example.lang}: a node that asks (interrupt()) waits as any run, its resume offered`,
 		async () => {
 			const approve = await session.gbench(
@@ -109,7 +109,16 @@ for (const example of [js, py]) {
 				'{"topic":"t","draft":"d"}',
 			);
 			expect(approve.code).toBe(6);
+			expect(approve.out).toContain("asking at approve");
 			expect(approve.out).toContain("gbench resume");
+			// the answer reaches the node: "no" ends the review
+			const resumed = await session.gbench(
+				"resume",
+				runAddressOf(approve.out) ?? "",
+				"--value",
+				"no",
+			);
+			expect(resumed.code).toBe(0);
 		},
 		FLOW_TEST_LIMIT_MS,
 	);
@@ -204,12 +213,12 @@ test.skipIf(skipReasonOf(js) !== undefined)(
 		expect(notes.out.match(/"seeded"/g)?.length).toBe(1);
 
 		const refusals: Array<[string[], string]> = [
-			[["--node", "nope", "--input", "{}"], "no node nope"],
+			[["--node", "nope", "--input", "{}"], "no step nope"],
 			[["--node", "plan", "--input", "[1]"], "JSON object"],
-			[["--node", "plan", "--input", "@last"], "node's own input"],
+			[["--node", "plan", "--input", "@last"], "step's own input"],
 			[
 				["--node", "plan", "--input", "{}", "--interrupt-after", "plan"],
-				"stops after the node",
+				"stops after the step",
 			],
 			[["--node", "plan", "--input", "{}", "--thread", "x"], "its own thread"],
 		];
@@ -226,7 +235,7 @@ test.skipIf(skipReasonOf(js) !== undefined)(
 );
 
 test.skipIf(skipReasonOf(js) !== undefined)(
-	"run-node nested_js: a subgraph's inner node is refused, naming the top-level nodes",
+	"run-node nested_js: a subgraph's inner step is refused, naming the top-level ones",
 	async () => {
 		const inner = await session.gbench(
 			"run",
@@ -237,7 +246,7 @@ test.skipIf(skipReasonOf(js) !== undefined)(
 			"{}",
 		);
 		expect(inner.code).toBe(2);
-		expect(inner.out).toContain("--node takes a top-level node");
+		expect(inner.out).toContain("--node takes a top-level step");
 	},
 	FLOW_TEST_LIMIT_MS,
 );

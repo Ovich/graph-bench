@@ -1,4 +1,4 @@
-// The case panel: what was asked, both outputs, the judges' words a line a question; under them, on demand, what the judges
+// The case panel: both outputs, the judges' words a line a question; under them, on demand, what the judges
 // read, the calls, what each was sent on one side and the other, the case's input.
 import { expect, test } from "bun:test";
 import type {
@@ -7,8 +7,9 @@ import type {
 	PairReadingSummary,
 } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
+import { fitted } from "../lib/data-grid/fitted";
 import { pairAnswerOf } from "./pair-answer";
-import { answersOf, PairView } from "./pair-view";
+import { answerColumnsOf, answersOf, PairView } from "./pair-view";
 
 const request = (text: string) => ({
 	max_tokens: 256,
@@ -108,10 +109,11 @@ const picksOf = (reading: string, bShare: number, ordersDisagree = false) =>
 		...(ordersDisagree ? { ordersDisagree } : {}),
 	}) as const;
 
-test("what was asked and both outputs, each with its run and its commit; no id, nothing of the judges' order", () => {
+test("both outputs, each with its run and its commit; no id, nothing of the judges' order", () => {
 	const html = viewOf(pairOf());
 	const shown = shownIn(html);
-	expect(shown).toContain("Where is my order?");
+	// what was asked stands once over the pair, under the case's head (case-recorded.tsx)
+	expect(shown).not.toContain("Where is my order?");
 	expect(shown).toContain("original said");
 	expect(shown).toContain("v4 said");
 	expect(html).toContain('title="Commit a41c9e2"');
@@ -147,16 +149,16 @@ test("a question's answers in one line, as the cases list has them: who was pick
 			isSplit,
 		]),
 	).toEqual([
-		["facts", "5 · 2", "a", false],
-		["says when", "v4", "b", false],
-		["kind", "original", "a", true],
+		["facts", "5 → 2", "a", false],
+		["says when", "better", "b", false],
+		["kind", "worse", "a", true],
 	]);
 	expect(answers[1]?.reasons).toEqual([
 		{ of: "v4 shown first", why: "the day comes sooner in v4" },
 		{ of: "original shown first", why: "the day comes sooner in v4" },
 	]);
 	expect(answers[2]?.title).toBe(
-		"kind: Judges changed their pick when the two outputs were swapped: original in one order, a tie in the other. Not reliable.",
+		"kind: judges disagree: original better and same. Not reliable.",
 	);
 	const html = viewOf(
 		pairOf({
@@ -171,8 +173,68 @@ test("a question's answers in one line, as the cases list has them: who was pick
 	expect(html).toContain('class="xp-err xp-split"');
 	// in the order of the results, a reason said twice said once
 	expect(shownIn(html).replaceAll(/\s+/g, " ")).toContain(
-		"Criterion Picked Why kind original original is warmer facts 5 · 5 fine",
+		"Criterion Judged Why kind worse original is warmer facts 5 → 5 fine",
 	);
+});
+
+/** The judges' words in a pane so wide: its columns' widths and what each line's pick writes, with what is natural to them. */
+const judgesIn = (
+	pane: number,
+	readings: readonly PairReadingSummary[],
+	/** What the picks written take, in one line. */
+	picked: number,
+	judgements: readonly PairJudgement[] = [],
+) => {
+	const columns = answerColumnsOf(readings, "original", "v1", pane);
+	const natural = [166, picked, 640].map((width, at) =>
+		Math.max(width, columns[at]?.room ?? 0),
+	);
+	return {
+		widths: fitted(columns, natural, [[80, 60, 50]], pane),
+		picks: answersOf(readings, judgements, "original", "v1").map((answer) =>
+			renderToStaticMarkup(columns[1]?.cell(answer)),
+		),
+	};
+};
+const ARRIVES = "says-when-it-arrives";
+const waiting = (grader: "pairwise" | "single") => ({
+	reading: ARRIVES,
+	grader,
+	pending: true as const,
+});
+const bothPick = (value: number) => [
+	pick(ARRIVES, value, "a", "why"),
+	pick(ARRIVES, value, "b", "why"),
+];
+
+test("F14: with room, a pick and `same answer twice` stand on one line, their column as wide before the first answer as after", () => {
+	const before = judgesIn(684, [waiting("pairwise")], 60);
+	const v1 = judgesIn(684, [picksOf(ARRIVES, 1)], 180, bothPick(1));
+	const original = judgesIn(684, [picksOf(ARRIVES, 0)], 223, bothPick(0));
+	expect(before.widths).toEqual([166, 227, 291]);
+	expect(v1.widths).toEqual(before.widths);
+	expect(original.widths).toEqual(before.widths);
+	expect(v1.picks[0]).toContain(" · same answer twice");
+	expect(v1.picks[0]).not.toContain("picked-line");
+});
+
+test("F14: in a narrow pane `same answer twice` goes under the pick, both lines and the width held from before the first answer", () => {
+	const linesOf = (html = "") => html.match(/class="picked-line/g)?.length;
+	const before = judgesIn(511, [waiting("pairwise")], 60);
+	const after = judgesIn(511, [picksOf(ARRIVES, 0)], 158, bothPick(0));
+	expect(before.widths).toEqual([166, 158, 187]);
+	expect(after.widths).toEqual(before.widths);
+	expect(linesOf(before.picks[0])).toBe(2);
+	expect(linesOf(after.picks[0])).toBe(2);
+	expect(after.picks[0]).toMatch(/original.*picked-line.*>same answer twice</);
+	// the two judgments disagreed: nothing to say under it, its line held
+	const split = judgesIn(511, [picksOf(ARRIVES, 0.25, true)], 80);
+	expect(linesOf(split.picks[0])).toBe(2);
+	expect(split.picks[0]).not.toContain("agree<");
+	// a grade is never said to agree: one line, no more room than the longest of them
+	const graded = judgesIn(511, [waiting("single")], 60);
+	expect(graded.widths).toEqual([166, 101, 244]);
+	expect(linesOf(graded.picks[0])).toBeUndefined();
 });
 
 test("two outputs alike, or one that failed, need no judge: the pick says why on its tooltip", () => {
@@ -180,15 +242,15 @@ test("two outputs alike, or one that failed, need no judge: the pick says why on
 	expect(
 		answersOf([picksOf("kind", 0.5)], [settled], "original", "v4")[0],
 	).toMatchObject({
-		words: "tie",
+		words: "same",
 		title: "The two outputs are identical: no judge was asked.",
 	});
 	const failed = { ...pick("kind", 1, "a", ""), failed: true as const };
 	expect(
 		answersOf([picksOf("kind", 0)], [failed], "original", "v4")[0],
 	).toMatchObject({
-		words: "original",
-		title: "v4 failed: counted as the worst answer.",
+		words: "worse",
+		title: "v4 failed: counted as the worst there is.",
 	});
 });
 
@@ -227,13 +289,13 @@ test("a replay that runs on to the final step shows what is finally seen; the st
 			"write",
 			"false",
 			"worked on",
-			"The step the versions change. No question is asked here.",
+			"The step the versions change. Nothing is judged here.",
 		],
 		[
 			"send",
 			"true",
 			"",
-			"A step the replay ran through. No question is asked here.",
+			"A step the replay ran through. Nothing is judged here.",
 		],
 	]);
 	const asked = new Map([
@@ -249,7 +311,7 @@ test("a replay that runs on to the final step shows what is finally seen; the st
 	]);
 	expect(
 		pressed(viewOf(ran, undefined, { final, questions: asked }))[1],
-	).toEqual(["send", "true", "judged", "The step the questions are asked on."]);
+	).toEqual(["send", "true", "judged", "The step that is judged."]);
 	const improved = viewOf(ran, undefined, { final, step: "write" });
 	expect(shownIn(improved)).toContain("v4 said");
 	expect(shownIn(improved)).not.toContain("v4 sent");
@@ -317,6 +379,44 @@ test("GUI-2: what the judges read stands behind a fold; made by the project's re
 	expect(byReader).not.toContain('data-testid="judges-read"');
 });
 
+test("F19: a replay no judge read stands through the project's reader too; one the reader fails on says why over its output", () => {
+	const unjudged = viewOf(
+		pairOf({
+			reader: "threads",
+			read: {
+				a: [{ readings: ["tone"], text: "the original as a person reads it" }],
+				b: [
+					{
+						readings: ["tone"],
+						leftOut: "reader threads throws: no such field",
+					},
+				],
+			},
+		}),
+	);
+	expect(shownIn(unjudged)).toContain("the original as a person reads it");
+	expect(shownIn(unjudged)).not.toContain("original said");
+	expect(shownIn(unjudged)).toContain("reader threads throws: no such field");
+	expect(shownIn(unjudged)).toContain("v4 said");
+});
+
+test("a fold's two columns are named over them, the original's and the version's: no order to know by heart (F43)", () => {
+	const read = {
+		a: [{ readings: ["tone"], text: "the original as read" }],
+		b: [{ readings: ["tone"], text: "v4 as read" }],
+	};
+	const namesIn = (html: string) =>
+		[...html.matchAll(/<div class="fold-side"><code>([^<]+)</g)].map(
+			([, name]) => name,
+		);
+	const both = ["original", "v4"];
+	expect(namesIn(viewOf(pairOf({ read })))).toEqual([...both, ...both]);
+	expect(namesIn(viewOf(pairOf({ read, reader: "threads" })))).toEqual([
+		...both,
+		...both,
+	]);
+});
+
 test("the calls a fold away: the path, each call's cost and what it was sent, in its run; the case's input another", () => {
 	const html = viewOf(pairOf());
 	expect(html).toContain("Model calls");
@@ -342,7 +442,66 @@ test("GP1 context: a call named by its label, never a class name; only those cha
 	expect(html).toContain("call 2, call 3, call 4");
 });
 
-test("what judges picked, said as a reader says it: in both orders, swapped, or answered on each side", () => {
+test("F44: calls stand beside their own step's, the nth beside the nth: a step taken out changes no prompt after it; one that a side alone has is said so, counted apart", () => {
+	const sent = (side: string, calls: [node: string, says: string][]) => {
+		const sample = sampleOf(
+			side,
+			calls.map(([, says]) => says),
+		);
+		return {
+			...sample,
+			calls: sample.calls.map((call, at) => ({
+				...call,
+				node: calls[at]?.[0] ?? "",
+			})),
+		};
+	};
+	const foldOf = (
+		a: [node: string, says: string][],
+		b: [node: string, says: string][],
+	) =>
+		(
+			/<details[^>]*data-component="ContextDiff".*$/.exec(
+				viewOf(pairOf({ a: sent("original", a), b: sent("v4", b) })),
+			)?.[0] ?? ""
+		)
+			.split("Case input")[0]
+			?.replace(/<[^>]*>/g, " ")
+			.replace(/\s+/g, " ")
+			.trim();
+	expect(
+		foldOf(
+			[
+				["read", "one"],
+				["check", "two"],
+				["write", "three"],
+			],
+			[
+				["read", "one"],
+				["write", "three"],
+			],
+		),
+	).toBe(
+		"Prompt changes 0 of 2 calls · 1 only in the original read 1 unchanged check call 2 only in the original write 1 unchanged",
+	);
+	expect(
+		foldOf(
+			[
+				["read", "one"],
+				["write", "three"],
+			],
+			[
+				["read", "one"],
+				["read", "again"],
+				["write", "three"],
+			],
+		),
+	).toBe(
+		"Prompt changes 0 of 2 calls · 1 only in v4 read call 2 only in v4 1 unchanged write 1 unchanged",
+	);
+});
+
+test("what judges picked, said as a reader says it: both times, the two disagreeing, or answered on each side", () => {
 	const told = (bShare: number, ordersDisagree?: true) =>
 		pairAnswerOf(
 			{
@@ -354,11 +513,25 @@ test("what judges picked, said as a reader says it: in both orders, swapped, or 
 			"original",
 			"v6",
 		).title;
-	expect(told(1)).toBe("kind: Judges preferred v6 in both orders.");
-	expect(told(0.5)).toBe("kind: Judges called it a tie in both orders.");
+	expect(told(1)).toBe("kind: Judges found v6 better, both times.");
+	expect(told(0.5)).toBe("kind: Judges found the two the same, both times.");
 	expect(told(0.5, true)).toBe(
-		"kind: Judges changed their pick when the two outputs were swapped: v6 in one order, original in the other. Not reliable.",
+		"kind: judges disagree: original better and v6 better. Not reliable.",
 	);
+	// T146: the two picks as the CLI names them, which order said which left out
+	expect(
+		pairAnswerOf(
+			{
+				reading: "kind",
+				grader: "pairwise",
+				bShare: 0.75,
+				ordersDisagree: true,
+				orders: { bFirst: 1, bSecond: 0.5 },
+			},
+			"original",
+			"v6",
+		).title,
+	).toBe("kind: judges disagree: v6 better and same. Not reliable.");
 	const on = (grader: "programmatic" | "yes or no", a: number, b: number) =>
 		pairAnswerOf(
 			{ reading: "rows of 30 words", grader, a, b },

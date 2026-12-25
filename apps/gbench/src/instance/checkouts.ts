@@ -1,8 +1,8 @@
-// The checkouts using the bench: one instance serves every checkout of a repository, each with its own attached server,
-// record switch and watch over the same records. Says who still uses it when one leaves, and who a stop would cut.
+// The checkouts using the bench: one instance serves every checkout of a repository, each with its own attached server
+// and watch over the same records; the record switch and the capture folder are the project's (T15b). Says who still uses it when one leaves, and who a stop would cut.
 import { existsSync } from "node:fs";
-import type { RecordingSwitch, VerbName } from "@graph-bench/contracts";
-import { Recording } from "../recording";
+import type { VerbName } from "@graph-bench/contracts";
+import { Work } from "../experiment/work";
 import { Records } from "../records";
 import type { InstanceContext } from "./verb-routes";
 
@@ -33,7 +33,14 @@ interface KnownCheckout {
 
 /** The records' key of the checkouts in use, so an instance that replaces this one goes on watching for them. */
 const IN_USE_KEY = "checkouts_in_use";
-const WAITING_VERBS: readonly VerbName[] = ["wait", "judge"];
+/** They send nothing themselves, or, an experiment's lines, only while a replay is out (`sending`). */
+const WAITING_VERBS: readonly VerbName[] = [
+	"wait",
+	"judge",
+	"start",
+	"try",
+	"finish",
+];
 const RUNS_LOOKED_AT = 50;
 
 export class Checkouts {
@@ -85,9 +92,11 @@ export class Checkouts {
 				folder,
 				records: Records.at(this.page.records, folder),
 				checkouts: this,
-				holdFor: (work) => {
+				holdFor: (work, isSending = true) => {
 					this.page.holdFor?.(work);
-					void this.during(checkout, true, () => work).catch(() => undefined);
+					void this.during(checkout, isSending, () => work).catch(
+						() => undefined,
+					);
 				},
 			},
 			isInUse: false,
@@ -169,17 +178,6 @@ export class Checkouts {
 		return this.inUse().length > 1;
 	}
 
-	uses(folder: string): boolean {
-		return this.known.get(folder)?.isInUse ?? false;
-	}
-
-	isUpElsewhere(folder: string, graphId: string): boolean {
-		return this.inUse().some(
-			([other, { context }]) =>
-				other !== folder && context.records.graphs.get(graphId)?.state === "up",
-		);
-	}
-
 	/** The checkout a server is attached from. */
 	ownerOf(url: string): string | undefined {
 		return this.contexts().find(({ records }) =>
@@ -199,8 +197,13 @@ export class Checkouts {
 
 	/** The checkouts whose work a stop now would cut. */
 	sending(): string[] {
-		return this.inUse().flatMap(([folder, { sending }]) =>
-			sending ? [folder] : [],
+		// a run it follows is a line under way too: replaced, its recorded calls would be cut (T16, V1-6)
+		return this.inUse().flatMap(([folder, checkout]) =>
+			checkout.sending ||
+			Work.inFlight(checkout.context.records) > 0 ||
+			runUnderWay(checkout.context)
+				? [folder]
+				: [],
 		);
 	}
 
@@ -208,32 +211,19 @@ export class Checkouts {
 	leaveAll(): void {
 		for (const [, checkout] of this.inUse()) this.release(checkout);
 	}
-
-	/** The page's Record button, over every checkout in use; they may differ. */
-	recording(): RecordingSwitch {
-		const switches = this.contexts().map(({ records }) =>
-			Recording.switchOf(records),
-		);
-		const on = switches.filter((each) => each.on);
-		return on.length === 0 || on.length === switches.length
-			? (switches[0] as RecordingSwitch)
-			: { on: false, partly: { on: on.length, of: switches.length } };
-	}
-
-	record(isOn: boolean): void {
-		for (const context of this.contexts())
-			if (isOn) Recording.start(context);
-			else Recording.stop(context);
-	}
 }
+
+/** The checkout's run the bench follows that has not ended. */
+const runUnderWay = ({ records, folder }: InstanceContext) =>
+	records.runs
+		.list({ checkout: folder, limit: RUNS_LOOKED_AT })
+		.find((run) => run.status === "running" || run.status === "pending");
 
 /** What a checkout uses the bench for now; undefined when nothing of its own goes on. */
 function usedFor({ context, inProgress }: KnownCheckout): string | undefined {
-	const { records, folder } = context;
+	const { records } = context;
 	if (inProgress) return "a command in progress";
-	const running = records.runs
-		.list({ checkout: folder, limit: RUNS_LOOKED_AT })
-		.find((run) => run.status === "running" || run.status === "pending");
+	const running = runUnderWay(context);
 	if (running) return `run ${running.graphId}/${running.name} in progress`;
 	const server = records.servers.list().find((each) => each.state === "up");
 	return server && `server ${server.url}`;

@@ -135,51 +135,6 @@ test("the checkouts in use outlive a replacement, not a stop; a removed one is l
 	expect(started).toEqual([two]);
 });
 
-test("a graph one checkout's server lost is up elsewhere while another's has it; alone, or once both lost it, it is not", () => {
-	const { one, two, make } = project();
-	const checkouts = make();
-	checkouts.resume(one);
-	const give = (folder: string, state: "up" | "cant-reach") =>
-		checkouts
-			.contexts()
-			.find((each) => each.folder === folder)
-			?.records.graphs.upsert({
-				graphId: "agent",
-				url: `http://${folder === one ? 1 : 2}`,
-				language: "js",
-				state,
-			});
-	give(one, "up");
-	expect(checkouts.isUpElsewhere(one, "agent")).toBe(false);
-	checkouts.resume(two);
-	give(two, "up");
-	expect(checkouts.isUpElsewhere(one, "agent")).toBe(true);
-	give(two, "cant-reach");
-	expect(checkouts.isUpElsewhere(one, "agent")).toBe(false);
-	give(two, "up");
-	// a checkout that stopped using the bench counts for nothing, whatever its rows say
-	checkouts.leaveAll();
-	checkouts.resume(one);
-	expect(checkouts.isUpElsewhere(one, "agent")).toBe(false);
-});
-
-test("the page's Record button acts on every checkout in use", async () => {
-	const { one, two, make } = project();
-	const checkouts = make();
-	checkouts.resume(one);
-	checkouts.resume(two);
-	expect(checkouts.recording()).toEqual({ on: false });
-	checkouts.contexts()[0]?.records.recordings.start();
-	expect(checkouts.recording()).toEqual({
-		on: false,
-		partly: { on: 1, of: 2 },
-	});
-	checkouts.record(true);
-	expect(checkouts.recording().on).toBe(true);
-	checkouts.record(false);
-	expect(checkouts.recording()).toEqual({ on: false });
-});
-
 test("the page names the project by its repository, its first checkout's worktree gone", () => {
 	const { scratch, main, worktree } = scratchRepository();
 	const draft = worktree("draft-fixtures");
@@ -198,4 +153,25 @@ test("the page names the project by its repository, its first checkout's worktre
 	}));
 	checkouts.resume(main);
 	expect(records.project.name).toBe("app");
+});
+
+test("a run the bench follows, not ended, holds a replacement back as a line under way does (V1-6)", async () => {
+	const { one, records, make } = project();
+	const checkouts = make();
+	checkouts.resume(one);
+	const run = { graphId: "agent", name: "r1" };
+	records.runs.create({
+		...run,
+		threadId: "t1",
+		runId: "lg-run-1",
+		startedBy: "graph-bench",
+		byBench: true,
+		worktree: one,
+		commit: "",
+		startedAt: "2026-12-01T00:00:00Z",
+	});
+	records.runs.update(run, { status: "running" } as never);
+	expect(checkouts.sending()).toEqual([one]);
+	records.runs.update(run, { status: "success" } as never);
+	expect(checkouts.sending()).toEqual([]);
 });

@@ -1,5 +1,6 @@
 // One call opened inline (calls#D21, prototype v17 `callDetail`): its header with the model and a parameters button,
 // its facts, then the context collapsed beside the response.
+
 import {
 	type Block,
 	type CachedPrefixEnd,
@@ -17,6 +18,7 @@ import { Fragment, useState } from "react";
 import { dollarsOf, MISSING, tokensOf } from "../lib/amount-words";
 import { JsonViewer } from "../lib/json-viewer";
 import { jsonInText, readJson } from "../lib/read-json";
+import { callOfAddress, runPathOf } from "../lib/run-address";
 import { foldedText, foldsText, sameAsOf } from "./block-reading";
 import { CaptureTag } from "./capture-tag";
 import {
@@ -326,8 +328,8 @@ const copyWordsOf = (copy: ContextCopy, labsOfCall: string[]): string => {
 
 /** `<graph>/<run>/<0001>` and a block's address: the copy route (call-labs#D23). */
 const copyPathOf = (callAddress: string, block: string): string => {
-	const [graphId = "", run = "", call = ""] = callAddress.split("/");
-	return `/api/runs/${encodeURIComponent(graphId)}/${encodeURIComponent(run)}/calls/${call}/copy?block=${encodeURIComponent(block)}`;
+	const { graphId, run, call } = callOfAddress(callAddress);
+	return `${runPathOf(graphId, run)}/calls/${call}/copy?block=${encodeURIComponent(block)}`;
 };
 
 /**

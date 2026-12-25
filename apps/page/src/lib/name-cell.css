@@ -12,6 +12,43 @@
 	flex: none;
 	white-space: nowrap;
 }
+.namecell > code {
+	display: flex;
+	flex: 0 1 auto;
+	min-width: 0;
+	max-width: 100%;
+	white-space: pre;
+}
+.namecell > code > * {
+	flex: none;
+}
+.namecell :is(.name-over, .name-start) {
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.namecell .name-over {
+	/* the name is cut only once nothing is left of these */
+	flex-shrink: 1000000;
+}
+/* the column's share of the list, whatever the names in it */
+.dt-head,
+.dt-row {
+	--name: minmax(0, 30%);
+}
+@container list (max-width: 700px) {
+	.dt-head,
+	.dt-row {
+		--name: minmax(0, 37%);
+	}
+}
+/* a narrow list keeps the first parent and the name, and drops what every row shares */
+@container list (max-width: 1000px) {
+	.namecell .shared {
+		display: none;
+	}
+}
 .dt-row .namecell code {
 	font: 500 12px / 20px var(--mono);
 }
@@ -26,6 +63,31 @@
 }
 .remark.err {
 	color: var(--err);
+}
+/* why it failed is said as far as there is room, never left out */
+.namecell:has(> .err) {
+	flex-wrap: nowrap;
+}
+.namecell > .err {
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+/* one of the two, by whether the cell holds the name and the whole of it */
+.namecell.reasoned {
+	container-type: inline-size;
+}
+.namecell.reasoned > code {
+	max-width: calc(100% - var(--short));
+}
+.namecell > :is(.long, .short) {
+	overflow: hidden;
+	max-width: clamp(0px, (100cqw - var(--whole)) * 999, 100cqw);
+}
+.namecell > .short {
+	max-width: clamp(0px, (var(--whole) - 100cqw) * 999, 100cqw);
+	margin-left: -12px;
 }
 .remark.warn {
 	padding: 0 7px;

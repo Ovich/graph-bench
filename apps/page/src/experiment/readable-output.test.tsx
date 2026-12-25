@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { reasonInNames } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Answer } from "./calibration-screen";
-import { askedIn, ReadableOutput } from "./readable-output";
+import { ReadableOutput } from "./readable-output";
 
 test("a messages state reads as a transcript: roles, text, tool calls as chips, never the stored JSON", () => {
 	const html = renderToStaticMarkup(
@@ -72,19 +72,13 @@ test("an answer alone is read as it is: no role over it, nor the key it stands u
 		/data-testid="transcript".*data-testid="json-viewer".*turns/s,
 	);
 	expect(more.match(/It comes Monday\./g)).toHaveLength(1);
-});
-
-test("what was asked: the last thing a person wrote in the input, itself or under a key; nothing where none did", () => {
-	const messages = [
-		{ type: "human", content: "Where is it?" },
-		{ type: "ai", content: "On its way." },
-		{ type: "human", content: "When?" },
-		{ type: "ai", content: "Monday." },
-	];
-	expect(askedIn(messages)).toBe("When?");
-	expect(askedIn({ order: 12, messages })).toBe("When?");
-	expect(askedIn({ order: 12 })).toBeUndefined();
-	expect(askedIn(null)).toBeUndefined();
+	// F14: a long text beside it reads as a paragraph in the card's width, under its name, never in the tree's column
+	const sent = `To the customer: ${"it comes Monday, thank you. ".repeat(9)}`;
+	const long = renderToStaticMarkup(
+		<ReadableOutput output={{ messages, sent }} />,
+	);
+	expect(long).toMatch(/data-testid="transcript".*>sent<.*xd-prose">To the/s);
+	expect(long).not.toContain('data-testid="json-viewer"');
 });
 
 test("a pairwise reason in A/B terms reads in the versions' names for its order", () => {
@@ -94,6 +88,52 @@ test("a pairwise reason in A/B terms reads in the versions' names for its order"
 	expect(reasonInNames("reply A ignores; B calls", "b", "original", "v2")).toBe(
 		"v2 ignores; original calls",
 	);
+});
+
+test("a structured answer's words are read once: a lone text with no key over it, the whole JSON waiting behind raw", () => {
+	const summary =
+		"Electrician to network engineer, moving on. Worked six years on it.";
+	const html = renderToStaticMarkup(<ReadableOutput output={{ summary }} />);
+	expect(html.split("Worked six years").length).toBe(2);
+	expect(html).not.toContain(">summary<");
+	expect(html).not.toContain('data-testid="json-viewer"');
+	expect(html).toContain('data-testid="raw-output-toggle"');
+	const two = renderToStaticMarkup(
+		<ReadableOutput output={{ summary, note: "two weeks" }} />,
+	);
+	expect(two).toContain(">summary<");
+	expect(two).toContain(">note<");
+});
+
+const LONG =
+	"Electrician to network engineer, moving on. Worked six years on it.";
+const htmlOf = (output: unknown) =>
+	renderToStaticMarkup(<ReadableOutput output={output} />);
+
+test("F18: an output with more nested in it is read in the JSON viewer, never as a list of paths", () => {
+	const nested = htmlOf({
+		handed: { conversation: [{ content: LONG }, { content: "yes" }] },
+	});
+	expect(nested).toContain('data-testid="json-viewer"');
+	expect(nested).not.toContain("ProseFields");
+	expect(nested).not.toContain(">handed.conversation[0].content<");
+	// nothing in it is no nesting: the text stays prose
+	expect(htmlOf({ summary: LONG, tags: [], notes: {} })).toContain(
+		"ProseFields",
+	);
+});
+
+test("F18: a text that holds JSON, alone or after a line, shows it as a tree, the line kept", () => {
+	const text = `--- application\n${JSON.stringify({ person: { role: LONG } })}`;
+	for (const output of [text, { sent: text }]) {
+		const html = htmlOf(output);
+		expect(html).toContain('data-testid="json-viewer"');
+		expect(html).toContain('<span class="jv-str">&quot;--- application&quot;<');
+		expect(html).toContain('<span class="jv-key">person</span>');
+	}
+	// words that end on a mark in brackets are words
+	expect(htmlOf("It comes Monday, see [1]")).not.toContain("json-viewer");
+	expect(htmlOf({ sent: `${LONG} [1]` })).toContain("ProseFields");
 });
 
 test("the labels page reads an output as the case panel does: a step's fields as what they hold, a text as it is", () => {

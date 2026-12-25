@@ -1,0 +1,52 @@
+// The experiments drafted and not started yet (store-capture §15, slice 3): one row per file, what the page
+// shows of its setup. What a setup is for is `experiment/`'s; this is only its rows.
+import type { Database } from "bun:sqlite";
+import type { ExperimentSetup } from "@graph-bench/contracts";
+
+/** A setup as kept: what the page shows. */
+type SetupRecord = ExperimentSetup & {
+	/** The file's absolute path: the setup's key. */
+	path: string;
+};
+
+export const SETUPS_TABLE = `
+CREATE TABLE IF NOT EXISTS experiment_setups (path TEXT PRIMARY KEY, setup TEXT NOT NULL) WITHOUT ROWID;
+`;
+
+export function setupReadsOf(database: Database) {
+	return {
+		setups: {
+			get: (path: string): SetupRecord | undefined => {
+				const row = database
+					.query<{ setup: string }, [string]>(
+						"SELECT setup FROM experiment_setups WHERE path = ?",
+					)
+					.get(path);
+				return row ? (JSON.parse(row.setup) as SetupRecord) : undefined;
+			},
+			/** Newest first. */
+			list: (): SetupRecord[] =>
+				database
+					.query<{ setup: string }, []>("SELECT setup FROM experiment_setups")
+					.all()
+					.map((row) => JSON.parse(row.setup) as SetupRecord)
+					.sort((one, other) => other.at.localeCompare(one.at)),
+		},
+	};
+}
+
+export function setupWritesOf(database: Database) {
+	return {
+		setups: {
+			...setupReadsOf(database).setups,
+			put: (setup: SetupRecord) =>
+				database.run(
+					"INSERT OR REPLACE INTO experiment_setups (path, setup) VALUES (?, ?)",
+					[setup.path, JSON.stringify(setup)],
+				),
+			/** Started: its experiment shows it from now on. */
+			drop: (path: string) =>
+				database.run("DELETE FROM experiment_setups WHERE path = ?", [path]),
+		},
+	};
+}

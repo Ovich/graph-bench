@@ -175,7 +175,7 @@ describe("the thread view and a channel's log (graph-bench-large-state#D3, #D4)"
 		expect(items[0]?.seeding).not.toBeNull();
 		expect(items[1]?.seeding).toBeNull();
 		expect(items[1]?.changes[0]?.tier).toBe("read");
-		const [first, second] = shown.text.split("g/r2  turn 2");
+		const [first, second] = shown.text.split("g/r2  run 2 of its thread");
 		expect(first).toMatch(/ {2}started with \d+ channels/);
 		expect(second).toContain("  draft: ");
 		expect(second).toContain("+1 other channel changed");
@@ -341,7 +341,7 @@ describe("the thread view lists every run (T8: V1-2)", () => {
 		};
 		expect(data.items).toHaveLength(5);
 		expect(data.truncated).toBeNull();
-		for (const name of names) expect(shown.text).toContain(`g/${name}  turn`);
+		for (const name of names) expect(shown.text).toContain(`g/${name}  run `);
 		expect(JSON.stringify(data.items).length).toBeLessThan(6_000);
 		expect(data.items[1]?.changes[0]).toHaveProperty("shapeKind");
 	});

@@ -2,7 +2,7 @@
 // the stream call that carries the same message id, else to the one of the same run, namespace and node, in order of
 // start within that triple. A captured call no stream call matches (a node's own ping, say) stands alone under its run;
 // the task id is for display only. What a caller reads is `Calls.captured`.
-import type { CallRecord, CapturedCallRecord, Records } from "../records";
+import type { CallRecord, CapturedCallRecord, RecordsReader } from "../records";
 import { type CallsRun, pathOfNamespace } from "./call-fold";
 import { capturedMessageIdOf } from "./captured-reply";
 
@@ -53,8 +53,11 @@ function streamMessageIdOf(call: CallRecord): string | undefined {
 }
 
 /** The run's model calls, joined: the stream's in their order, each with its captured call when there is one, then the captured calls alone. */
-export function joinedCallsOf(records: Records, run: CallsRun): JoinedCall[] {
-	const held = records.runs.get(run);
+export function joinedCallsOf(
+	records: RecordsReader,
+	run: CallsRun,
+): JoinedCall[] {
+	const held = records.runs.factsOf(run);
 	const streamCalls = records.calls
 		.of(run)
 		.filter((call) => call.kind === "model" && call.n !== undefined);
@@ -65,7 +68,8 @@ export function joinedCallsOf(records: Records, run: CallsRun): JoinedCall[] {
 	const taken = new Set<CapturedCall>();
 	// the message id first: it says which call a captured one is, whatever else the node called around it
 	const idsOfCaptured = new Map(
-		captured.map((call) => [
+		// only a stream's call asks for them: an app run's responses are not decompressed for nothing
+		(streamCalls.length ? captured : []).map((call) => [
 			call,
 			new Set(
 				call.attempts.map(capturedMessageIdOf).filter((id) => id !== undefined),

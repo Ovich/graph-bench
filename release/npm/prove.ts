@@ -51,6 +51,12 @@ const gbenchChecks: GbenchCheck[] = [
 	{ args: ["--stop"], exits: [0], prints: "^stopped", thenPage: "gone" },
 ];
 
+/**
+ * As on CI: no index, which outlives `--stop` and would answer for the page it links to, or take the port of the one
+ * the person has; and no look for the servers of this machine.
+ */
+const aloneHere = { GBENCH_NO_HUB: "1", GBENCH_NO_DISCOVER: "1" };
+
 const pageLinkPattern = /http:\/\/(localhost|127\.0\.0\.1):[0-9]+\/\S*/;
 
 function tarballsFor(target: Target): string[] {
@@ -110,7 +116,12 @@ function proveOnThisMachine(): void {
 	mkdirSync(project);
 	writeFileSync(join(project, "package.json"), `${scratchPackageJson}\n`);
 	const { GBENCH_BINARY: _, ...inherited } = process.env;
-	const env = { ...inherited, HOME: scratch, USERPROFILE: scratch };
+	const env = {
+		...inherited,
+		...aloneHere,
+		HOME: scratch,
+		USERPROFILE: scratch,
+	};
 	const runInProject = (command: string[]) =>
 		Bun.spawnSync(command, { cwd: project, env, windowsHide: true });
 	let instanceRunning = false;
@@ -166,6 +177,9 @@ function linuxScript(tarballs: string[]): string {
 	const fetchStatus = `node -e '${pageStatusScript}'`;
 	const lines = [
 		"set -u",
+		...Object.entries(aloneHere).map(
+			([name, value]) => `export ${name}=${value}`,
+		),
 		"export HOME=/tmp/home; mkdir -p $HOME /tmp/project; cd /tmp/project",
 		`echo '${scratchPackageJson}' > package.json`,
 		`npm install ${tarballs.map((tarball) => `/packed/${tarball}`).join(" ")} > /tmp/install.log 2>&1 || { echo "FAIL  npm install the tarballs"; cat /tmp/install.log; exit 1; }`,

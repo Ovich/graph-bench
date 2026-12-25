@@ -1,20 +1,15 @@
 // The replays an experiment holds of a version that count towards what is asked now: run on to the step finally seen.
-// Those made to confirm it on cases worked on are a set of their own.
-import type { ExperimentRecord, Records } from "../records";
+import type { ExperimentRecord, Records, RecordsReader } from "../records";
 import { finalStepOf } from "./final-step";
 
 type HeldReplay = ReturnType<Records["experiments"]["held"]>[number];
 
 export function heldReplays(
-	records: Records,
+	records: RecordsReader,
 	{ n, setup }: ExperimentRecord,
-	isFresh = false,
 ): HeldReplay[] {
 	const through = finalStepOf(setup.file.read);
-	const fresh = new Set(setup.fresh);
-	const held = records.experiments
-		.held(n)
-		.filter(({ sampleId }) => fresh.has(sampleId) === isFresh);
+	const held = records.experiments.held(n);
 	const counted = new Set(
 		records.samples
 			.headsNamed(held.map(({ sampleId }) => sampleId))

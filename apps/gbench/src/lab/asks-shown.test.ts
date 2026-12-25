@@ -94,3 +94,19 @@ test("show v:X/t:n:response prints the try's answer; :system says a try has none
 		"no system prompt of its own",
 	);
 });
+
+test("T119: a try that did not answer never offers --ask (refused: nothing to ask), only a line that runs", () => {
+	const context = labWithAsk(1, 1);
+	context.records.tries.add({
+		variant: "w",
+		round: 3,
+		n: 2,
+		kind: "try",
+		status: "failed",
+		error: "overloaded",
+		cost: 0,
+		sentMs: 300,
+	});
+	const { next } = labShownFor(context, "v:w/t:2", {});
+	expect(next).toEqual(["gbench show v:w"]);
+});

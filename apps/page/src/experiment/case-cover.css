@@ -1,0 +1,47 @@
+/* CaseCover: a square a case, on further lines where they are many */
+.case-cover {
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: 3px;
+	min-width: 0;
+	vertical-align: middle;
+}
+.case-cover i {
+	flex: none;
+	box-sizing: border-box;
+	width: 9px;
+	height: 9px;
+	border: 1px solid var(--mute);
+	border-radius: 2px;
+}
+.case-cover.large i {
+	width: 14px;
+	height: 14px;
+	border-radius: 3px;
+}
+.case-cover .done {
+	background: var(--mute);
+}
+/* in work until it is judged, filling in a lighter tone as its replays come in; judged it is solid: a case with a replay in is
+ * never dashed again (runs-cases-waves#D37) */
+.case-cover .now,
+.case-cover .replayed {
+	border-color: var(--acc);
+	--tone: color-mix(in srgb, var(--acc) 50%, transparent);
+	background:
+		linear-gradient(var(--tone), var(--tone)) bottom / 100% var(--in, 100%)
+		no-repeat;
+}
+.case-cover .now {
+	--in: 0%;
+}
+/* no replay of it, tried or not */
+.case-cover .open,
+.case-cover .left {
+	border-style: dashed;
+}
+/* nothing to replay yet: no box, its place alone */
+.case-cover .no-run {
+	border-color: transparent;
+	background: radial-gradient(circle, var(--mute) 1.5px, transparent 2px);
+}

@@ -6,7 +6,7 @@ import {
 	type CriterionVerdict,
 	type JudgeStanding,
 	missingText,
-	tooLongText,
+	spreadWordsOf,
 } from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
 import {
@@ -26,19 +26,21 @@ const JUDGE_TOLD: Record<JudgeStanding["standing"], string> = {
 const judgeTold = ({ standing, same, of }: JudgeStanding) =>
 	`${JUDGE_TOLD[standing]}${of ? ` on ${same} of ${of} pairs` : ""}.`;
 
-/** What one result rests on: its cases, its interval, what could still hide, its judge, the version it was built on. */
+/** D2-3: the original's own spread, in show's words, as a sentence of the tooltip. */
+const spreadSentenceOf = (verdict: CriterionVerdict) => {
+	const words = spreadWordsOf(verdict);
+	return words && `${words[0]?.toUpperCase()}${words.slice(1)}.`;
+};
+
+/** What one result rests on: its cases, its interval and the original's own spread, what could still hide, its judge, another version it was judged beside. */
 export function resultDetailsOf(
 	verdict: CriterionVerdict,
 	judge?: JudgeStanding,
 	beside?: ComparisonState["beside"],
 	couldHide?: number,
 ): string[] {
-	const { n, cases, breaksFrom, guardrail } = verdict;
+	const { n, cases, guardrail } = verdict;
 	const { down } = verdict.moved;
-	const few =
-		verdict.standing === "too few cases" &&
-		n < verdict.needed &&
-		`${casesWordsOf(cases, n)}; a result needs ${verdict.needed}.`;
 	const than = beside?.verdicts.find(
 		(each) => each.reading === verdict.reading,
 	);
@@ -47,12 +49,12 @@ export function resultDetailsOf(
 	return [
 		couldHide === undefined
 			? standingSentenceOf(verdict)
-			: `${down} of ${n} ${n === cases ? "cases" : "conversations"} got worse; the true loss could be up to ${couldHide} of ${n}.`,
-		few || `On ${casesWordsOf(cases, n)}.`,
+			: `${down} of ${n} cases got worse; the true loss could be up to ${couldHide} of ${n}.`,
+		`On ${casesWordsOf(cases, n)}.`,
 		count < of && `${count} of ${of} judge answers in.`,
 		interval && `Confidence interval: ${interval}.`,
-		guardrail &&
-			`Must not get worse${breaksFrom ? `: ${breaksFrom} ${breaksFrom === 1 ? "case" : "cases"} worse would show that it did` : ""}.`,
+		spreadSentenceOf(verdict),
+		guardrail && "Must not get worse.",
 		judge && of > 0 && judgeTold(judge),
 		than && `Against ${beside?.version}: ${resultOf(than).word}.`,
 	].filter((line): line is string => Boolean(line));
@@ -74,13 +76,12 @@ export function comparisonDetailsOf({
 			(each) =>
 				`${missingText(each)}: ${[...each.cases, ...each.short].join(", ")}${each.why ? ` (${each.why})` : ""}`,
 		),
-		...(comparison.tooLong ?? []).map(tooLongText),
 		comparison.leftOut.length > 0 &&
 			`${countOf(comparison.leftOut.length, "output")} not judged: ${[...new Set(comparison.leftOut.map((each) => each.why))].join("; ")}.`,
 		!comparison.selfCheck &&
 			`${countOf(tried, "version")} tried${comparison.triedSince ? `, ${comparison.triedSince} more since` : ""}.`,
 		comparison.look &&
-			`The held-back cases have been looked at ${countOf(comparison.look, "time")}.`,
+			`The cases that confirm it have been looked at ${countOf(comparison.look, "time")}.`,
 		comparison.judging &&
 			`These replays have been judged ${countOf(comparison.judging, "time")}.`,
 		!comparison.selfCheck &&

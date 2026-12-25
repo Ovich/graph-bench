@@ -1,28 +1,37 @@
 // The control API's verb answer (see-graph#D11): the verb's handler, then its Activity row (the text's first line).
-import { appendFileSync } from "node:fs";
-import { join } from "node:path";
 import {
 	EXIT,
 	type VerbAnswer,
 	type VerbName,
 	type VerbRequest,
 } from "@graph-bench/contracts";
+import { thrownInOwnNumbers } from "../experiment";
 import { labLinkedBy } from "../lab";
 import { notRunnableLine, runnableLine } from "../lib/command-lines";
+import { instanceLogIn, logToInstance } from "../lib/instance-log";
 import { answerOf } from "../lib/verb-answers";
 import { goesOn } from "../lib/verb-table";
 import { isImportedWhy } from "../records";
 import { type InstanceContext, verbRoutes } from "./verb-routes";
 
 /** The verbs whose answer is an act (see-graph#D28) when it did not fail or refuse, read by its exit. */
-const actingVerbs = new Set<VerbName>(["attach", "run", "resume"]);
+const actingVerbs = new Set<VerbName>([
+	"attach",
+	"run",
+	"resume",
+	"start",
+	"try",
+	"finish",
+]);
 const actingExits = new Set([0, 3, 6]);
 
 /** Whether an answer is an act, where the page says the agent is: a verb that says it acted (a lab written, a send made, call-labs D35 (5)), or one of `actingVerbs` by its exit. */
 export function isAct(verb: VerbName, answer: VerbAnswer): boolean {
 	return (
 		answer.acted === true ||
-		(actingVerbs.has(verb) && actingExits.has(answer.exit))
+		(actingVerbs.has(verb) && actingExits.has(answer.exit)) ||
+		// V1-55: an experiment's own line that failed did something all the same: it says how far it went
+		(actingVerbs.has(verb) && goesOn(verb) && answer.exit === EXIT.failed)
 	);
 }
 
@@ -123,15 +132,15 @@ function sentWordsOf(
 
 /** The instance's own log, beside its records: what a verb could not do, with its stack (SH-MJ1). */
 export const instanceLogOf = ({ records }: InstanceContext) =>
-	join(records.project.recordsFolder, "instance.log");
+	instanceLogIn(records.project.recordsFolder);
 
-function logged(context: InstanceContext, what: string, error: unknown): void {
-	const cause = error instanceof Error ? (error.stack ?? error.message) : error;
-	appendFileSync(
-		instanceLogOf(context),
-		`${context.clock().toISOString()} ${what}: ${cause}\n`,
+const logged = (context: InstanceContext, what: string, error: unknown) =>
+	logToInstance(
+		context.records.project.recordsFolder,
+		context.clock(),
+		what,
+		error,
 	);
-}
 
 /**
  * A verb that threw what it does not answer: its cause in the answer and in the instance log, exit 1, never a bare 500
@@ -155,25 +164,74 @@ function failedAnswer(
 	);
 }
 
+/** How far back a read looks for its own words before it is a row again. */
+const ROWS_A_READ_LOOKS_BACK = 200;
+
+/** D2-11: the Activity's newest row with these words, nothing acted since it: a read that says them again is no new row;
+ * D3-2: nor one whose words a row since says first, more after them. */
+function isToldSinceLastAct(
+	{ records }: InstanceContext,
+	text: string,
+): boolean {
+	for (const row of records.activity.tail(ROWS_A_READ_LOOKS_BACK).reverse()) {
+		if (row.text === text || row.text.startsWith(`${text} · `)) return true;
+		if (row.act) return false;
+	}
+	return false;
+}
+
+/** An answer's row in the Activity, unless it says there what it says already. */
+export function noteInActivity(
+	context: InstanceContext,
+	verb: VerbName,
+	command: string,
+	answer: VerbAnswer,
+	sentWords?: string,
+): void {
+	const { activity } = context.records;
+	// T151b: what the bench said once, in the Activity before the verb that may say it
+	activity.addSaidOnce();
+	const act = isAct(verb, answer);
+	const text = answer.said ?? sentWords ?? activitySummaryOf(verb, answer);
+	// D2-11: a read again and again says once what it says, V1-55: as a line that joins its own work does, and an answer
+	// that tells nothing says nothing
+	const isNew = (act && !goesOn(verb)) || !isToldSinceLastAct(context, text);
+	if (!answer.unsaid && isNew)
+		activity.add({
+			kind: "verb",
+			act,
+			...addressedPlace(answer.address),
+			command,
+			text,
+		});
+}
+
 export async function answerVerb(
 	context: InstanceContext,
 	verb: VerbName,
 	request: VerbRequest,
 ): Promise<VerbAnswer> {
 	const command = request.command ?? commandOf(verb, request);
-	const answer = await verbRoutes[verb](context, request).catch((error) =>
-		failedAnswer(context, verb, error, command),
+	const answer = await verbRoutes[verb](
+		request.callerFolder
+			? { ...context, callerFolder: request.callerFolder }
+			: context,
+		request,
+	).catch((error) =>
+		thrownInOwnNumbers(
+			context.records,
+			request,
+			failedAnswer(context, verb, error, command),
+		),
 	);
 	try {
-		context.records.activity.add({
-			kind: "verb",
-			act: isAct(verb, answer),
-			...addressedPlace(answer.address),
+		noteInActivity(
+			context,
+			verb,
 			command,
-			text:
-				sentWordsOf(context, request, answer) ??
-				activitySummaryOf(verb, answer),
-		});
+			answer,
+			sentWordsOf(context, request, answer),
+		);
 	} catch (error) {
 		// the answer is worth more than its line in the activity
 		logged(context, `${verb} not noted in the activity`, error);

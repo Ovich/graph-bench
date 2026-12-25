@@ -1,5 +1,5 @@
 export { Fact, InspectorHead, Key } from "./inspector";
-export { useOpenedRow, useOverflowsClosed } from "./opened-row";
+export { useOpenedRow } from "./opened-row";
 export {
 	type PaneSteps,
 	PaneStepsTold,

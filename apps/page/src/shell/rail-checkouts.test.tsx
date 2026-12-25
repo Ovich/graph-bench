@@ -1,14 +1,8 @@
-// The left menu over several checkouts: the project's graphs once each, a line per checkout's server; one checkout, the
-// servers with their graphs as ever.
+// The left menu over several checkouts: the project's graphs once each, a line per checkout's server.
 import { expect, test } from "bun:test";
-import type {
-	AgentServerState,
-	GraphState,
-	InstanceState,
-} from "@graph-bench/contracts";
-import { renderToStaticMarkup } from "react-dom/server";
-import { graphsOnce, serverOfGraph } from "./graphs-once";
-import { Rail } from "./rail";
+import type { AgentServerState, GraphState } from "@graph-bench/contracts";
+import { graphFactsOf, graphsOnce, serverOfGraph } from "./graphs-once";
+import { railDrawn } from "./rail.fixture";
 
 const graph = (
 	graph_id: string,
@@ -36,37 +30,8 @@ const server = (
 	...more,
 });
 
-const railOf = (
-	servers: AgentServerState[],
-	shownGraph = "agent",
-	notAttached: GraphState[] = [],
-) =>
-	renderToStaticMarkup(
-		<Rail
-			state={
-				{
-					servers,
-					notAttached,
-					instance: {},
-					project: { folder: "demo", name: "demo" },
-				} as unknown as InstanceState
-			}
-			disconnected={false}
-			theme="light"
-			onToggleTheme={() => {}}
-			folded={false}
-			onFold={() => {}}
-			onLabs={false}
-			onExperiments={() => {}}
-			onCallLabsShown={false}
-			onCallLabs={() => {}}
-			marks={{ agent: "interrupted" }}
-			shownGraph={shownGraph}
-			onShow={() => {}}
-			onGraphs={() => {}}
-			beat={0}
-		/>,
-	);
+const railOf = (servers: AgentServerState[], notAttached: GraphState[] = []) =>
+	railDrawn({ servers, notAttached }, { marks: { agent: "interrupted" } });
 const count = (html: string, text: string) => html.split(text).length - 1;
 
 const several = [
@@ -78,74 +43,87 @@ const several = [
 	}),
 ];
 
-test("several checkouts: each graph once, with one count, one highlight and one mark; a line for each server", () => {
+test("several checkouts: each graph once, its mark said once; a line for each server", () => {
+	expect(graphsOnce(several).map(({ graph_id }) => graph_id)).toEqual([
+		"agent",
+		"review",
+		"draft",
+	]);
 	const html = railOf(several);
-	for (const name of ["agent", "review", "draft"])
-		expect(count(html, `data-testid="sidebar-graph-${name}"`)).toBe(1);
-	expect(count(html, 'class="g on')).toBe(1);
-	expect(count(html, 'data-testid="mark-agent"')).toBe(1);
+	expect(count(html, "agent: waiting")).toBe(1);
 	expect(count(html, 'data-testid="checkout-server"')).toBe(3);
-	expect(html).not.toContain('data-testid="sidebar-server"');
 	for (const [name, port] of [
 		["main", ":3001"],
 		["fix-refunds", ":3002"],
 		["1a2b3c4", ":3003"],
 	])
 		expect(html).toMatch(
-			new RegExp(`rail-v-name">${name}</span>.*?<code>${port}</code>`),
+			new RegExp(
+				`rail-v-name menu-name">${name}</span>.*?<code>${port}</code>`,
+			),
 		);
 	// the one that does not answer: today's mark, its state in a word
 	expect(html).toContain(
-		'<i class="dot off"></i><span class="rail-v-name">1a2b3c4</span><span class="rail-v-state">stopped</span>',
+		'<i class="dot off"></i><span class="rail-v-name menu-name">1a2b3c4</span><span class="rail-v-state">stopped</span>',
 	);
 	// the folder is in the tooltip alone
 	expect(html.replace(/title="[^"]*"/g, "")).not.toContain("C:\\wt");
 });
 
 test("a graph only some servers give says whose, one that all give says nothing", () => {
-	const html = railOf(several);
-	expect(html).toMatch(/title="served by fix-refunds"[^>]*>.*?draft/);
-	expect(html).toMatch(/title="served by main"[^>]*>.*?review/);
-	const all = /<button[^>]*sidebar-graph-agent[^>]*>/.exec(html)?.[0];
-	expect(all).not.toContain("title=");
-	expect(
-		railOf([server(1, "a", [graph("old", "gone")]), server(2, "b", [])]),
-	).toContain('title="served by no server now"');
+	const factsOf = (name: string) => graphFactsOf(graph(name), several);
+	expect(factsOf("draft")).toBe("draft: 5 runs\nserved by fix-refunds");
+	expect(factsOf("review")).toBe("review: 5 runs\nserved by main");
+	expect(factsOf("agent")).toBe("agent: 5 runs");
 });
 
 test("a graph is up while one server has it up, and is read from that one", () => {
 	const turned = several.toReversed();
 	expect(graphsOnce(turned)[0]?.state).toBe("up");
 	expect(serverOfGraph(turned, "agent")?.checkout?.name).toBe("fix-refunds");
-	expect(railOf(turned)).not.toContain('class="g on dim"');
 });
 
-test("one checkout: the servers with their graphs, no section of their own", () => {
-	const html = railOf([server(3001, undefined, [graph("agent")])]);
-	expect(count(html, 'data-testid="sidebar-server"')).toBe(1);
-	expect(html).toContain("localhost:3001");
-	expect(html).toContain(">capture off<");
-	expect(html).not.toContain("rail-checkouts");
-	expect(html).not.toContain("served by");
+/** The app run from two checkouts, and one server beside; `up`: where a hooked process runs. */
+const appOf = (up: string[]) =>
+	railOf([
+		...["main", "fix-refunds"].map((name) =>
+			server(0, name, [graph("agent")], {
+				url: "app:",
+				isAppRunning: up.includes(name),
+			}),
+		),
+		server(47302, "fix-refunds", [graph("agent")]),
+	]);
+const footOf = (html: string) =>
+	/data-testid="sources"[^>]*title="([^"]*)"[^>]*><i class="[^"]*"><\/i><span>(.*?)<\/span>/
+		.exec(html)
+		?.slice(1);
+
+test("the app's light is on only in the checkout it runs in, and its tip says the same", () => {
+	const lights = [
+		...appOf(["fix-refunds"]).matchAll(
+			/data-testid="checkout-server" title="([^"]*)"><i class="([^"]*)"/g,
+		),
+	].map(([, tip = "", light]) => [tip.split("\n")[1], light]);
+	expect(lights.slice(0, 2)).toEqual([
+		["the app in main: not running", "dot off"],
+		["the app in fix-refunds: running", "dot"],
+	]);
 });
 
-test("graphs with recorded runs and no server attached are listed and marked; with none at all, the menu says so", () => {
-	const alone = railOf([], "agent", [graph("agent", "not-attached")]);
+test("the foot counts servers as servers and says the app apart, by its checkout's name", () => {
+	expect(footOf(appOf(["fix-refunds"]))?.[1]).toBe(
+		"the app in fix-refunds · 1 server up",
+	);
+	expect(footOf(appOf(["main", "fix-refunds"]))?.[1]).toBe(
+		"the app in main and fix-refunds · 1 server up",
+	);
+	expect(footOf(appOf([]))?.[1]).toBe("the app is not running · 1 server up");
+});
+
+test("recorded runs and no server attached: the foot says no server is; with no graph at all, the menu says so", () => {
+	const alone = railOf([], [graph("agent", "not-attached")]);
 	expect(alone).not.toContain("no graph attached yet");
-	expect(alone).toContain(
-		'<span class="dot off"></span><span class="srv-url">not attached</span>',
-	);
-	expect(alone).toMatch(/class="g on dim"[^>]*sidebar-graph-agent.*?5 runs/);
-	// beside servers: under their own line, once
-	const beside = railOf(
-		[server(3001, undefined, [graph("review")])],
-		"review",
-		[graph("agent", "not-attached")],
-	);
-	expect(count(beside, ">not attached<")).toBe(1);
-	expect(beside.indexOf("sidebar-graph-review")).toBeLessThan(
-		beside.indexOf("sidebar-graph-agent"),
-	);
+	expect(alone).toContain("no server attached");
 	expect(railOf([])).toContain("no graph attached yet");
-	expect(railOf([])).not.toContain("not attached<");
 });

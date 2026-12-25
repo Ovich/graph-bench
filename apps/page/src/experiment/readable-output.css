@@ -1,6 +1,7 @@
 /* A node's output readable: a transcript, fields, plain text; told apart by fills, no line. */
 .xd-readable {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 4px;
 	min-width: 0;
 }
@@ -18,10 +19,17 @@ button.xd-raw:hover {
 }
 .xd-fields {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 6px;
+}
+/* beside a conversation, a long text scrolls in its own height: what stands under the answers stays near (F14) */
+.xd-chat + .xd-fields {
+	max-height: 240px;
+	overflow: auto;
 }
 .xd-field {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 1px;
 	min-width: 0;
 }
@@ -36,18 +44,33 @@ pre.xd-output {
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 }
+.xd-prose {
+	max-width: 62ch;
+}
+/* in a card's width, a long text and the JSON in one stand under their key, at the whole width */
+.xd-readable .jv-leaf:has(> .jv-long, > .jv-found) {
+	flex-wrap: wrap;
+	row-gap: 0;
+}
+.xd-readable .jv-leaf > .jv-long,
+.xd-readable .jv-leaf > .jv-found {
+	order: 1;
+	flex: 1 1 100%;
+}
 pre.xd-output {
 	max-height: 420px;
 	overflow: auto;
 }
 .xd-chat {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 6px;
 	max-height: 520px;
 	overflow: auto;
 }
 .xd-chat .msg {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 2px;
 	padding: 6px 8px;
 	border-radius: var(--r);
@@ -75,10 +98,12 @@ pre.xd-output {
 /* a tool call's args wrap; long ones show two lines, whole once opened */
 .xd-chat .tools {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 4px;
 }
 .xd-chat .tool-call {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 1px;
 	min-width: 0;
 	padding: 3px 8px;

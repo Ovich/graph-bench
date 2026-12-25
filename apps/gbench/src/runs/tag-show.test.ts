@@ -114,8 +114,11 @@ test("text: each try's reply and tool calls as they are, a failure its reason; n
 	});
 });
 
+const LABS = 80;
+
 test("bounded: what is printed is the start of what --out writes, no lab cut, and it says how to have the rest", async () => {
-	const bench = await tagged(200);
+	// enough labs to pass the default bound (24,000 characters) by half again: each lab is some 450
+	const bench = await tagged(LABS);
 	const whole = await bench.show("tag:t", { out: "all.json" });
 	expect(whole.exit).toBe(0);
 	expect(whole.text.split("\n")).toHaveLength(
@@ -123,7 +126,7 @@ test("bounded: what is printed is the start of what --out writes, no lab cut, an
 	);
 	const file = join(String(bench.context.folder), "all.json");
 	const all = JSON.parse(readFileSync(file, "utf8")) as Shown;
-	expect(all.labs).toHaveLength(200);
+	expect(all.labs).toHaveLength(LABS);
 	for (const max of [undefined, "300", "1"]) {
 		const part = await bench.show("tag:t", max ? { max } : {});
 		const { labs } = part.data as Shown;
@@ -132,14 +135,14 @@ test("bounded: what is printed is the start of what --out writes, no lab cut, an
 			all.labs.slice(0, labs.length),
 		);
 		expect(part.truncated).toBe(true);
-		expect(part.text).toContain(`${labs.length} of 200 labs shown`);
+		expect(part.text).toContain(`${labs.length} of ${LABS} labs shown`);
 		expect(part.next[0]).toBe("gbench show tag:t --out t.json");
 		expect(JSON.stringify(part.data).length).toBeLessThan(
 			max === undefined ? 24_200 : 2_000,
 		);
 	}
 	const more = (await bench.show("tag:t", { max: "900000" })).data as Shown;
-	expect(more.labs).toHaveLength(200);
+	expect(more.labs).toHaveLength(LABS);
 	expect((await bench.show("tag:none")).exit).toBe(2);
 	expect((await bench.show("tag:t", { out: "no/such/all.json" })).exit).toBe(2);
 });

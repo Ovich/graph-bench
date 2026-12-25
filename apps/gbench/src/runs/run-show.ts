@@ -3,7 +3,10 @@
 import {
 	type CallKind,
 	EXIT,
+	type GraphServingState,
+	isAppServer,
 	isModelCall,
+	type RunParent,
 	resumeLineOf,
 	shownStatusOf,
 	type VerbAnswer,
@@ -12,7 +15,9 @@ import { type GraphDrawing, Threads } from "@graph-bench/langgraph";
 import { Cache } from "../cache";
 import { Calls } from "../calls";
 import { Capture } from "../capture";
+import { secretShapedLine } from "../cases";
 import { Client } from "../client";
+import { storeViewLines } from "../compare";
 import { Cost } from "../cost";
 import { Discovery } from "../discovery";
 import { Lab } from "../lab";
@@ -21,40 +26,62 @@ import type {
 	VerbContext,
 	VerbHandler as VerbHandlerOf,
 } from "../lib/verb-handler";
+import { Project } from "../project";
 import type { Records } from "../records";
 import { State, VALUE_CHARS } from "../state";
 
 type InstanceContext = VerbContext<Records>;
 type VerbHandler = VerbHandlerOf<Records>;
 
+import { CHARS_PER_TOKEN, SHOW_MAX_DEFAULT } from "../lib/answer-cap";
+import { codeWords } from "../lib/code-words";
 import { gbenchLine } from "../lib/command-lines";
-import type { RunFacts, RunRow } from "../records";
+import { isRangeAddress } from "../lib/local-range";
+import { localTimeText } from "../lib/local-time";
+import { isHookRun, type RunFacts, type RunRow } from "../records";
 import {
-	CHARS_PER_TOKEN,
 	RUNS_SCAN_MAX,
-	SHOW_MAX_DEFAULT,
 	SHOW_MAX_EXAMPLE,
 	SHOW_RUNS_MAX,
 	SPRINT_OF_FORM,
 } from "./consts";
 import { type FolderRuns, folderRunsOf } from "./folder-runs";
 import { firstRunLineOf, skeletonFileOf } from "./next-lines";
+import { showRange } from "./range-show";
 import { configHashOf } from "./run-labels";
-import { runAddressOf } from "./run-names";
+import { BLANK_THREAD_WHY, isBlankThread, runAddressOf } from "./run-names";
+import { outerRunOf, parentCallOf, runParentOf } from "./run-nesting";
+import { runStoreOf } from "./run-store";
 import { inputExampleOf, knownGraph, runOfAddress } from "./run-verbs";
 import {
-	codeWords,
 	interruptWords,
 	nodesText,
 	ranInWords,
+	startedWords,
 	THREAD_GONE_WORDS,
 	threadGone,
 } from "./run-words";
+import { isServedByApp } from "./served-by-app";
 
-function runLine(run: RunFacts, hasSeveralCheckouts: boolean): string {
+function runLine(
+	run: RunFacts & { parent?: RunParent },
+	hasSeveralCheckouts: boolean,
+): string {
 	const code = hasSeveralCheckouts ? codeWords(run) : "";
-	return `  ${run.graphId}/${run.name}  ${threadGone(run) ? "ended (thread gone)" : shownStatusOf(run)}${run.threadStatus === "interrupted" && shownStatusOf(run) !== "interrupted" ? " (thread interrupted)" : ""}  started by ${run.startedBy}  ${run.startedAt}${code && `  ${code}`}`;
+	// L-13: a nested run's row names the run it sits in
+	const parent = run.parent ? `  in ${run.parent.graph}/${run.parent.run}` : "";
+	return `  ${run.graphId}/${run.name}  ${threadGone(run) ? "ended (thread gone)" : shownStatusOf(run)}${run.threadStatus === "interrupted" && shownStatusOf(run) !== "interrupted" ? " (thread interrupted)" : ""}  ${startedWords(run)}${parent}  ${localTimeText(run.startedAt)}${code && `  ${code}`}`;
 }
+
+/** L-13: a graph's listed runs, each nested one with the run it sits in, as its row and `--json` name it. */
+const withParents = <Run extends { runId: string }>(
+	records: Records,
+	runs: Run[],
+): (Run & { parent?: RunParent })[] =>
+	runs.map((run) => {
+		const parent = runParentOf(records, run.runId);
+		return parent ? { ...run, parent } : run;
+	});
 
 /** Nodes as text, a subgraph's nodes (`parent:child` ids from xray) nested under their parent. */
 function drawingText(drawing: GraphDrawing): string {
@@ -66,7 +93,25 @@ function drawingText(drawing: GraphDrawing): string {
 		(edge) =>
 			`  ${edge.source} ${edge.conditional ? "-?->" : "-->"} ${edge.target}`,
 	);
-	return ["nodes:", ...lines, "edges:", ...edges].join("\n");
+	return ["steps:", ...lines, "edges:", ...edges].join("\n");
+}
+
+/** A graph the app alone runs: no line can start it here. */
+const isRunByApp = ({ discovery }: FolderRuns, graphId: string): boolean => {
+	const row = discovery.graphRow(graphId);
+	return row !== undefined && isAppServer(row);
+};
+
+/** What follows a graph shown: the line that runs it, `runLine` where the caller has one; of the app's own, its newest run, if any. */
+async function nextOfGraph(
+	runs: FolderRuns,
+	graphId: string,
+	runLine?: string,
+): Promise<string[]> {
+	if (!isRunByApp(runs, graphId))
+		return [runLine ?? (await firstRunLineOf(runs, graphId))];
+	const [newest] = runs.records.runs.list({ graphId, limit: 1 });
+	return newest ? [gbenchLine("show", `${graphId}/${newest.name}`)] : [];
 }
 
 /** `show <graph_id> --read schema` (fixes#D7): the whole input schema, `$defs` included; any other path is refused. */
@@ -92,11 +137,26 @@ async function graphSchemaAnswer(
 		schemas
 			? JSON.stringify(schemas.input_schema, null, 2)
 			: `${graphId}'s schemas can't be read now`,
-		[await firstRunLineOf(runs, graphId)],
+		await nextOfGraph(runs, graphId),
 		schemas ? EXIT.done : EXIT.serverUnreachable,
 		{ schema: schemas?.input_schema },
 	);
 }
+
+/** A graph's serving state in words, never its token (V1-32). */
+const SERVING_WORDS: Record<GraphServingState, string> = {
+	up: "up",
+	reloading: "does not answer now: reloading, or stopped",
+	"cant-reach": "can't reach its server now: stopped, or moved",
+	unhealthy: "its server answers, unhealthy",
+	"not-agent-server": "its server answers, but not as an Agent Server",
+	"needs-credentials": "needs credentials",
+	gone: "gone from its server",
+	"not-attached": "no attached server serves it",
+};
+
+/** L-7: a graph the app captured runs of, no server serving it now. */
+const APP_SERVED_WORDS = "served by the app (no graph server)";
 
 async function graphAnswer(
 	runs: FolderRuns,
@@ -105,15 +165,34 @@ async function graphAnswer(
 ) {
 	const row = runs.discovery.graphRow(graphId);
 	if (!row) return undefined;
-	const drawing = await Discovery.structure(runs.discovery, graphId).catch(
+	const live = await Discovery.structure(runs.discovery, graphId).catch(
 		() => undefined,
 	);
-	const graphRuns = runs.records.runs.list({ graphId, limit: SHOW_RUNS_MAX });
+	const kept = live
+		? undefined
+		: context.records.structures.at(graphId, { xray: true });
+	const drawing = live ?? kept;
+	const graphRuns = withParents(
+		runs.records,
+		runs.records.runs.list({ graphId, limit: SHOW_RUNS_MAX }),
+	);
+	// L-7: the app's runs, no server serving it now: said as the page's menu groups it, never its server's state
+	const isAppServed = isServedByApp(
+		runs.records.runs
+			.countsByGraph()
+			.find((counted) => counted.graphId === graphId),
+		row.state,
+	);
 	const text = [
-		`${graphId}  ${row.url}  ${row.language}  ${row.state}`,
+		isAppServed
+			? `${graphId}  ${row.language}  ${APP_SERVED_WORDS}`
+			: `${graphId}  ${row.url}  ${row.language}  ${SERVING_WORDS[row.state]}`,
+		...(kept ? [`structure as recorded, from ${kept.since}:`] : []),
 		drawing
 			? drawingText(drawing)
-			: `structure: can't be read from ${row.url} now`,
+			: isAppServed
+				? "structure: none read, no graph server serves it"
+				: `structure: can't be read from ${row.url} now`,
 		graphRuns.length ? "runs, newest first:" : "no runs yet",
 		...graphRuns.map((run) =>
 			runLine(run, context.records.checkouts.haveRunsOfSeveral()),
@@ -125,10 +204,10 @@ async function graphAnswer(
 			context,
 			"graph",
 			text,
-			[await firstRunLineOf(runs, graphId)],
+			await nextOfGraph(runs, graphId),
 			EXIT.done,
 			{
-				graph: row,
+				graph: isAppServed ? { ...row, servedBy: "app" } : row,
 				structure: drawing,
 				runs: graphRuns,
 			},
@@ -154,7 +233,9 @@ async function inputExampleAnswer(
 		: [
 				file.required.length
 					? `no example: required fields have no default (${required})`
-					: "no example: a messages state needs its first message",
+					: "messages" in (file.skeleton as object)
+						? "no example: a messages state needs its first message"
+						: `no example: no run of ${graphId} kept its input, and its input schema gives no default`,
 			];
 	return answerOf(
 		context,
@@ -165,14 +246,21 @@ async function inputExampleAnswer(
 			`skeleton: ${file.kept ? "kept" : "wrote"} ${file.path}`,
 			...(example.found
 				? []
-				: [file.text.trimEnd(), `hint: edit ${file.path}, then run the line`]),
+				: [
+						file.text.trimEnd(),
+						...(isRunByApp(runs, graphId)
+							? []
+							: [`hint: edit ${file.path}, then run the line`]),
+					]),
 			`the whole input schema: ${gbenchLine("show", graphId, "--read", "schema")}`,
 		].join(String.fromCharCode(10)),
-		[
+		await nextOfGraph(
+			runs,
+			graphId,
 			example.found
 				? gbenchLine("run", graphId, "--input", "@example")
 				: gbenchLine("run", graphId, "--input-file", file.path),
-		],
+		),
 		EXIT.done,
 		{
 			...(example.found ? { example: example.value } : {}),
@@ -204,10 +292,13 @@ function recordedOnlyAnswer(
 	context: InstanceContext,
 	graphId: string,
 ): VerbAnswer | undefined {
-	const held = records.runs.heads({
-		graphId,
-		limit: SHOW_RUNS_MAX,
-	});
+	const held = withParents(
+		records,
+		records.runs.heads({
+			graphId,
+			limit: SHOW_RUNS_MAX,
+		}),
+	);
 	const [newest] = held;
 	if (!newest) return undefined;
 	const isSeveral = context.records.checkouts.haveRunsOfSeveral();
@@ -369,6 +460,27 @@ function wholeValueNext(
 			);
 }
 
+/**
+ * Who started the run; a served graph's run nested in another's node takes its root's origin and names that run (T16):
+ * its calls are still read as the app's, captured whole.
+ */
+function startedLine(records: Records, row: RunRow): string {
+	const outer = outerRunOf(records, row.runId);
+	if (outer)
+		return `${startedLine(records, outer)}, nested in ${outer.graphId}/${outer.name}`;
+	return `${startedWords(row)}${row.byBench ? `  ${ranInWords(row.worktree, row.commit)}` : ""}`;
+}
+
+/** L-6, L-13: the run a nested run sits in and the call there that it made first, as `show <run>` names them. */
+function runParentWithCallOf(
+	records: Records,
+	runId: string,
+): RunParent | undefined {
+	const parent = runParentOf(records, runId);
+	const call = parent && parentCallOf(records, runId);
+	return parent && (call ? { ...parent, call } : parent);
+}
+
 /** The run's error line: the API's own error when a failed call's capture explains it, else what the server said. */
 function runErrorOf(
 	records: Records,
@@ -403,6 +515,7 @@ function runAnswer(
 		]);
 	const shown = shownStatusOf(row);
 	const statusWords = threadGone(row) ? THREAD_GONE_WORDS : shown;
+	const parent = runParentWithCallOf(runs.records, row.runId);
 	const duration = row.endedAt
 		? `${((Date.parse(row.endedAt) - Date.parse(row.startedAt)) / 1000).toFixed(1)} s`
 		: "still running";
@@ -415,7 +528,9 @@ function runAnswer(
 					`still recording, ${tasks.length} step${tasks.length === 1 ? "" : "s"} so far`,
 				]
 			: []),
-		`started by ${row.startedBy}${row.byBench ? `  ${ranInWords(row.worktree, row.commit)}` : ""}`,
+		startedLine(runs.records, row),
+		// L-6: the parent's call this nested run began in, on a line of its own under the started line
+		...(parent?.call ? [`nested at the call ${parent.call}`] : []),
 		// grades#1252: the case it ran (its version is the commit above, `+<hash>` when the tree was dirty)
 		...(row.caseName ? [`case: ${row.caseName}`] : []),
 		// run-config#1254: the config it ran with, by its short hash; the whole in --json
@@ -427,7 +542,7 @@ function runAnswer(
 		`duration ${duration}`,
 		...[...byNamespace].map(
 			([namespace, nodes]) =>
-				`nodes${namespace ? ` in ${namespace}` : ""}: ${nodesText(nodes)}${row.byBench ? "" : "  (root only, from the server's history)"}`,
+				`steps${namespace ? ` in ${namespace}` : ""}: ${nodesText(nodes)}${row.byBench || isHookRun(row) ? "" : "  (root only, from the server's history)"}`,
 		),
 		...(pending.length
 			? [
@@ -442,6 +557,7 @@ function runAnswer(
 		...(runErrorOf(runs.records, run, row)
 			? [`error: ${runErrorOf(runs.records, run, row)}`]
 			: []),
+		...outputCutLine(runs.records, row),
 	];
 	if (flags.checkpoints)
 		lines.push(
@@ -482,11 +598,18 @@ function runAnswer(
 				? [gbenchLine("wait", address)]
 				: [];
 	const next = [...wholeValueNexts, ...runNext, ...calls.next];
-	if (next.length === 0) next.push(gbenchLine("show", run.graphId));
+	// V3-16: a run with no call to follow whose state was recorded is read by its state, else by its graph
+	if (next.length === 0)
+		next.push(
+			runs.records.checkpoints.list(run).length
+				? gbenchLine("show", address, "--state")
+				: gbenchLine("show", run.graphId),
+		);
 	return aboutAddress(
 		context,
 		answerOf(context, "run", text, next, 0, {
 			run: row,
+			...(parent ? { parent } : {}),
 			...(row.config
 				? { config: row.config, configHash: configHashOf(row.config) }
 				: {}),
@@ -526,9 +649,62 @@ function lensAnswer(
 	const row = context.records.runs.get(run);
 	if (!row) return undefined;
 	if (flags.cost) return Cost.show(context, row);
+	if (flags.store) return storeLensAnswer(context, row);
 	if (!flags.cache) return undefined;
 	const node = typeof flags.node === "string" ? flags.node : undefined;
 	return Cache.show(context, row, node ? { node } : {});
+}
+
+/** T134: an app run whose output the hook did not keep, past its cap: its size said. */
+function outputCutLine(records: Records, row: RunRow): string[] {
+	const entry = records.entries.ofRun(row.runId);
+	const cut = entry && records.entries.outputCutOf(entry.entry);
+	return cut ? [`output too large to keep (${cut} bytes)`] : [];
+}
+
+/**
+ * `--store` (CLI decision 11, store-capture §4, §7): the invocation the hook kept of the run, where it came from, the store
+ * it started on, its store calls and changes, what it reached outside, and whether another writer touched its store.
+ */
+function storeLensAnswer(context: InstanceContext, row: RunRow) {
+	const { records } = context;
+	const address = `${row.graphId}/${row.name}`;
+	const kept = runStoreOf(records, row);
+	if (!kept)
+		return refused(
+			context,
+			"show",
+			`${address} has no store calls kept: ${Project.storeGapOf(records.project.folder, row.graphId) ?? "recorded without the store hook"}`,
+			[gbenchLine("show", address)],
+		);
+	const { entry, view } = kept;
+	const parent = entry.parentEntry && records.entries.get(entry.parentEntry);
+	const parentRun = parent && records.runs.ofRunId(parent.runId);
+	const outside = records.entries.outsideReads(entry.entry);
+	const meddled = entry.notHermetic;
+	return answerOf(
+		context,
+		"show",
+		[
+			`${address} · store · ${entry.origin === "seeded" ? "seeded" : `from the ${entry.origin}`}${parent ? ` · inside ${parent.graph}${parentRun ? `/${parentRun.name}` : ""}` : ""}`,
+			...storeViewLines(view),
+			...outside.map(
+				(read) =>
+					`outside: ${read.node ?? "?"}@${read.step ?? "?"} ${read.kind} ${read.host}${read.path ?? ""} (replayed against the world as it is now)`,
+			),
+			...(meddled
+				? [
+						`not hermetic: ${meddled.node}@${meddled.step} ${meddled.op} ${JSON.stringify(meddled.namespace)} ${JSON.stringify(meddled.key)} read otherwise than it was taken; another writer touched the store during the run`,
+					]
+				: []),
+			...(entry.secretShaped?.length
+				? [secretShapedLine(entry.secretShaped)]
+				: []),
+		].join("\n"),
+		[gbenchLine("show", address, "--state")],
+		EXIT.done,
+		{ store: view },
+	);
 }
 
 /** `lab:`, `v:`, `--up-to`, `--find`: lab/'s forms (call-labs#D15, #D22, #D23). */
@@ -616,9 +792,12 @@ function sinceTurnOf(
 	const turn = State.turnOfText(since);
 	return (
 		turn ??
-		refused(context, "show", `--since takes turn:<n>, not ${since}`, [
-			gbenchLine("show", thread, "--changed", path, "--since", "turn:1"),
-		])
+		refused(
+			context,
+			"show",
+			`--since takes turn:<n>, the nth run of the thread, not ${since}`,
+			[gbenchLine("show", thread, "--changed", path, "--since", "turn:1")],
+		)
 	);
 }
 
@@ -807,7 +986,7 @@ function stateFormAnswer(
 			return refused(
 				context,
 				"show",
-				"--since turn:<n> reads a thread's turns: give the thread",
+				"--since turn:<n> reads a thread's runs from its nth on: give the thread",
 				[
 					gbenchLine(
 						"show",
@@ -1043,6 +1222,9 @@ export const showVerb: VerbHandler = async (context, request) =>
 
 /** `gbench show` with its `--max` checked first and applied to every form. */
 const cappedShow: VerbHandler = async (context, request) => {
+	// T106b: an empty id names no thread
+	if (isBlankThread(request.args[0]))
+		return refused(context, "show", BLANK_THREAD_WHY, ["gbench show"]);
 	const typedMax = request.flags.max;
 	let maxTokens: number | undefined;
 	if (typedMax !== undefined) {
@@ -1070,6 +1252,14 @@ const cappedShow: VerbHandler = async (context, request) => {
 	// graph-bench-state#D20: a state answer is bounded by state/ itself, at its own default
 	const typed = request.args[0];
 	const { out } = request.flags;
+	// `--graph` narrows a time's runs: with no time it is refused there
+	if (isRangeAddress(typed) || request.flags.graph !== undefined)
+		return showRange(
+			context,
+			typed ?? "",
+			request.flags,
+			(maxTokens ?? SHOW_MAX_DEFAULT) * CHARS_PER_TOKEN,
+		);
 	if (typed?.startsWith("tag:"))
 		return Lab.showTag(context, typed.slice("tag:".length), {
 			maxTokens,

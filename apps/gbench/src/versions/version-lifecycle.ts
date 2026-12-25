@@ -1,8 +1,10 @@
 // A version's life: a commit of the folder the agent works in, or the pinned original; held, served, stopped. What is edited
 // there since changes nothing: the bench replays the commit from a worktree of its own.
-import { existsSync, readdirSync } from "node:fs";
-import { basename, join, relative } from "node:path";
+import { existsSync, readdirSync, statSync } from "node:fs";
+import { basename, join, relative, resolve } from "node:path";
+import { sizeOnDisk } from "../lib/folder-size";
 import { plural } from "../lib/plural";
+import { processIsAlive } from "../lib/process-alive";
 import type { VerbContext } from "../lib/verb-handler";
 import type { Records, VersionRecord } from "../records";
 import {
@@ -11,29 +13,34 @@ import {
 	READY_LIMIT_DEFAULT_S,
 } from "./consts";
 import { type CopySource, copySourceOf } from "./copied-files";
-import { installText, packagesInCommit } from "./packages";
+import { packagesInCommit } from "./packages";
 import { projectPlaceOf } from "./project-config";
 import {
 	checkoutOf,
 	codeOf,
 	commitOf,
-	commitsOver,
 	holdCommit,
 	isCheckout,
 	isSameCommit,
+	removeBenchWorktree,
 	removeWorktree,
 	repoRootOf,
 	subjectOf,
+	toplevelOf,
 	uncommittedIn,
 	worktreeRootOf,
 } from "./version-git";
 import { VersionRefused } from "./version-refused";
 import {
+	lastServedOf,
+	runFolderOf,
 	type Served,
 	serveVersion,
 	stopSuperseded,
 	stopVersion,
+	type VersionHook,
 } from "./version-server";
+import { WorkFolders } from "./work-folder-owner";
 
 /** The project's records and the folder its instance serves: where every version is read and written. */
 export interface VersionsAt {
@@ -126,9 +133,10 @@ export function versionOfCommit(
 				);
 	}
 	const numbers = versions.map(({ name }) =>
-		Number(/^v(\d+)$/.exec(name)?.[1] ?? 1),
+		Number(/^v(\d+)$/.exec(name)?.[1] ?? 0),
 	);
-	const name = `v${Math.max(1, ...numbers) + 1}`;
+	// T51: the first version tried is v1, the original keeping its own name
+	const name = `v${Math.max(0, ...numbers) + 1}`;
 	records.versions.put({
 		name,
 		commit,
@@ -192,21 +200,29 @@ function pinCommit(at: VersionsAt, ref: string): VersionRecord {
 	return at.records.versions.get(ORIGINAL_NAME) as VersionRecord;
 }
 
-/** Its server up, reused when it answers; installed and given its copies first. */
+/** The project's place a version is served by, its files and its settings: in a work folder, its checkout's. */
+function servedPlaceOf({ records, folder }: VersionsAt) {
+	const owner = WorkFolders.ownerOf(records, folder);
+	return { repoRoot: repoRootOf(owner), place: projectPlaceOf(owner) };
+}
+
+/** Its server up with the store hook, reused when it answers; installed and given its copies first. */
 export async function serve(
 	at: VersionsAt,
 	name: string,
-	{ readyLimitS = READY_LIMIT_DEFAULT_S }: { readyLimitS?: number } = {},
+	{
+		hook,
+		readyLimitS = READY_LIMIT_DEFAULT_S,
+	}: { hook: VersionHook; readyLimitS?: number },
 ): Promise<Served> {
 	const version = versionNamed(at, name);
-	const repoRoot = repoRootOf(at.folder);
-	const place = projectPlaceOf(at.folder);
+	const { repoRoot, place } = servedPlaceOf(at);
 	const say = (line: string) => {
 		if (at.notes?.includes(line)) return;
 		at.notes?.push(line);
 		at.say?.(line);
 	};
-	at.source ??= copySourceOf(place.config, place.folder, repoRoot, say);
+	at.source ??= copySourceOf(place.config, place.folder);
 	return serveVersion(at.records, version, {
 		config: place.config,
 		source: at.source,
@@ -216,22 +232,30 @@ export async function serve(
 		logsFolder: versionLogsOf(at.records),
 		installLimitMs: INSTALL_LIMIT_S * 1000,
 		readyLimitMs: readyLimitS * 1000,
+		hook,
 	});
 }
 
-/** What puts a commit's packages in the bench's copy, as a line says it; or why nothing can. */
-export function packagesOf(
+/** The folder a version's server runs in: the project's place inside the worktree it is served from. */
+export function versionServedFolder(at: VersionsAt, name: string): string {
+	const { repoRoot, place } = servedPlaceOf(at);
+	const inRepo = relative(repoRoot, place.folder);
+	return join(runFolderOf(at.records, versionNamed(at, name)), inRepo);
+}
+
+/** Why nothing can put a commit's packages in the bench's copy; none where something does. */
+export function packagesLacking(
 	folder: string,
 	commit: string,
-): { installs?: string; lacking?: string } {
+): string | undefined {
 	const place = projectPlaceOf(folder);
 	const repoRoot = repoRootOf(folder);
-	const { install, ...needed } = packagesInCommit(place.config, {
+	const needed = packagesInCommit(place.config, {
 		repoRoot,
 		commit,
 		inRepo: relative(repoRoot, place.folder).replaceAll("\\", "/"),
 	});
-	return install ? { installs: installText(install) } : needed;
+	return needed.install ? undefined : needed.lacking;
 }
 
 /** A server `stop` ended: a version's current one, or one superseded that no version records any more (GUI-3). */
@@ -269,57 +293,67 @@ export async function stop(
 	];
 }
 
-/** The added version whose commit is the nearest ancestor; one the original already holds shows nothing. */
-function parentOf(
-	repoRoot: string,
-	version: VersionRecord,
-	byAdded: VersionRecord[],
-	original: string,
-): VersionRecord | undefined {
-	const added = byAdded.filter((each) => !each.original);
-	// two at one commit: the one added later was branched from the other
-	const before = added.slice(0, added.indexOf(version));
-	return commitsOver(repoRoot, version.commit, original).flatMap(
-		(commit, depth) =>
-			(depth ? added : before).filter((each) =>
-				isSameCommit(each.commit, commit),
-			),
-	)[0];
-}
-
-/** The version a version was made from, as git shows it, over the original it is measured from. */
-export function parentNameOf(
-	at: VersionsAt,
-	name: string,
-	original: string,
-): string | undefined {
-	const versions = at.records.versions
-		.list()
-		.sort((one, other) =>
-			one.original !== other.original
-				? Number(other.original) - Number(one.original)
-				: one.added.localeCompare(other.added),
-		);
-	const version = versions.find((each) => each.name === name);
-	return version && !version.original
-		? parentOf(repoRootOf(at.folder), version, versions, original)?.name
-		: undefined;
-}
-
 /** Where the versions' installs and servers log. */
 export const versionLogsOf = ({ project }: Pick<Records, "project">): string =>
 	join(project.recordsFolder, "versions", "logs");
 
 /** The worktrees of the person's repository that the bench made under its own home, those there are. */
-export function versionFoldersOf({
-	project,
-}: Pick<Records, "project">): string[] {
+function versionFoldersOf({ project }: Pick<Records, "project">): string[] {
 	const folder = join(project.recordsFolder, "versions");
 	return existsSync(folder)
 		? readdirSync(folder)
 				.map((name) => join(folder, name))
 				.filter(isCheckout)
 		: [];
+}
+
+/** A worktree of the bench's own that went, and the bytes it held. */
+interface DroppedFolder {
+	path: string;
+	bytes: number;
+}
+
+/**
+ * T59a: the bench's worktrees unused since `before` that serve no version `needed` (an unfinished experiment's) and run
+ * no server, removed; the next replay of one of their versions makes its worktree again. None outside a repository.
+ */
+export function dropUnusedFolders(
+	at: VersionsAt,
+	before: number,
+	needed: ReadonlySet<string>,
+): DroppedFolder[] {
+	const { records } = at;
+	const repoRoot = toplevelOf(at.folder);
+	const versions = records.versions.list();
+	return versionFoldersOf(records).flatMap((path) => {
+		const served = versions.filter(
+			(each) => resolve(runFolderOf(records, each)) === resolve(path),
+		);
+		const isInUse = served.some(
+			(each) =>
+				needed.has(each.name) ||
+				(each.pid !== undefined && processIsAlive(each.pid)),
+		);
+		const used = lastServedOf(records, path) ?? statSync(path).mtimeMs;
+		if (isInUse || used > before) return [];
+		const bytes = sizeOnDisk(path);
+		removeBenchWorktree(repoRoot, path);
+		return [{ path, bytes }];
+	});
+}
+
+/** T63: a `versions` folder no bench serves from (a gather's copy, a home dropped), gone whole with its worktrees and
+ * their installs, git making them again; its links unlinked, never followed. The bytes it held. */
+export function dropVersionsFolder(folder: string): number {
+	const bytes = sizeOnDisk(folder);
+	if (existsSync(folder)) removeBenchWorktree(undefined, folder);
+	return bytes;
+}
+
+/** `purge --all`: every worktree of the bench's own removed, their servers stopped first. */
+export async function removeFolders(at: VersionsAt): Promise<DroppedFolder[]> {
+	await stop(at, "all");
+	return dropUnusedFolders(at, Number.POSITIVE_INFINITY, new Set());
 }
 
 export function versionNamed(at: VersionsAt, name: string): VersionRecord {

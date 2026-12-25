@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Records } from "../records";
+import { labVerb } from ".";
 import { openedLab } from "./lab-opening";
 import { matchOf } from "./lab-sending";
 import { labShownFor } from "./lab-show";
@@ -141,4 +142,17 @@ test("purge --all removes an imported lab", () => {
 	open(context, JSON.stringify(body));
 	context.records.purgeEverything();
 	expect(context.records.labs.get("app")).toBeUndefined();
+});
+
+test("T122: lab --new says each next line once", async () => {
+	const context = bench();
+	const answer = await labVerb(context, {
+		verb: "lab",
+		args: [],
+		flags: { new: "mylab" },
+		folder: context.folder,
+	});
+	expect(answer.exit).toBe(0);
+	expect(answer.next).toEqual([...new Set(answer.next)]);
+	expect(answer.next).toContain("gbench show lab:mylab");
 });

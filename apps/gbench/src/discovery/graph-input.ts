@@ -92,14 +92,18 @@ function exampleValueOf(
 }
 
 /** An input built from the input schema: each property's default, else its first example, nested objects built alike; undefined when a required one has none (D16, D40 (8)). */
-function exampleFromSchema(schema: unknown): unknown {
+export function exampleFromSchema(schema: unknown): unknown {
 	const root = schema as JsonSchema | undefined;
 	if (!root || typeof root !== "object") return undefined;
 	const full = resolved(root, root, 0);
 	if (!full.properties) return full.required?.length ? undefined : {};
 	const { default: _default, examples: _examples, ...shape } = full;
 	const built = exampleValueOf(shape, root, 0);
-	return built.found ? built.value : undefined;
+	// T85: fields none of which gives a value (a JS Annotation state) build no example: `{}` runs nothing; the skeleton names them
+	const isEmpty =
+		Object.keys(full.properties).length > 0 &&
+		Object.keys(built.value ?? {}).length === 0;
+	return built.found && !isEmpty ? built.value : undefined;
 }
 
 /** What the agent writes into a messages state's first message (fixes#D7). */
@@ -205,6 +209,10 @@ export function inputSkeletonOf(schema: unknown): InputSkeleton {
 	// fixes#D23: a messages state starts from one message, `messages` required or not
 	if (hasMessagesField(schema) && !("messages" in skeleton))
 		skeleton.messages = [{ role: "user", content: MESSAGE_PLACEHOLDER }];
+	// T71: a state with no field required and no messages: each of its fields typed, for the agent to keep or drop
+	else if (!required.length)
+		for (const [name, property] of Object.entries(properties))
+			skeleton[name] = placeholderOf(name, resolved(property, root, 1));
 	return { skeleton, required };
 }
 
@@ -239,17 +247,30 @@ export type InputExample =
 	| { found: true; value: unknown; schema?: unknown }
 	| { found: false; schema: unknown };
 
+/** The newest input a kept run took: its row's, else its invocation's as the hook kept it (T71: a seeded or app run). */
+function keptInputOf(
+	records: Pick<Records, "runs" | "entries">,
+	graphId: string,
+): { value: unknown } | undefined {
+	for (const run of records.runs.list({
+		graphId,
+		limit: RECORDED_INPUTS_SCAN,
+	})) {
+		const input = run.input ?? records.entries.ofRun(run.runId)?.input;
+		if (input !== undefined && input !== null) return { value: input };
+	}
+	return undefined;
+}
+
 export async function inputExample(
 	discovery: GraphConnections,
-	records: Pick<Records, "runs">,
+	records: Pick<Records, "runs" | "entries">,
 	graphId: string,
 ): Promise<InputExample> {
-	const recorded = records.runs
-		.list({ graphId, limit: RECORDED_INPUTS_SCAN })
-		.find((run) => run.input !== undefined && run.input !== null);
+	const recorded = keptInputOf(records, graphId);
 	const read = await schemas(discovery, graphId).catch(() => undefined);
 	if (recorded)
-		return { found: true, value: recorded.input, schema: read?.input_schema };
+		return { found: true, value: recorded.value, schema: read?.input_schema };
 	const built = exampleFromSchema(read?.input_schema);
 	// fixes#D23: a messages state whose example carries no message is not buildable
 	const unbuildable =
@@ -266,31 +287,11 @@ export async function inputExample(
  */
 export async function firstRunLine(
 	discovery: GraphConnections,
-	records: Pick<Records, "runs">,
+	records: Pick<Records, "runs" | "entries">,
 	graphId: string,
 ): Promise<string> {
 	const example = await inputExample(discovery, records, graphId);
-	const line = example.found
+	return example.found
 		? gbenchLine("run", graphId, "--input", "@example")
 		: gbenchLine("show", graphId, "--input-example");
-	firstRunLinesSeen.set(graphId, line);
-	return line;
-}
-
-/** The last first-run line found per graph, so the read API answers without asking the server (fixes#D7, v2-F4). */
-const firstRunLinesSeen = new Map<string, string>();
-
-/**
- * A graph's first-run line as last found by the brief, attach or show, read without the network (fixes#D7, v2-F4):
- * a recorded input makes `'@example'` buildable; never found yet, the skeleton's verb, which always runs.
- */
-export function knownFirstRunLine(
-	records: Pick<Records, "runs">,
-	graphId: string,
-): string {
-	const recorded = records.runs.hasRecordedInput(graphId, RECORDED_INPUTS_SCAN);
-	return recorded
-		? gbenchLine("run", graphId, "--input", "@example")
-		: (firstRunLinesSeen.get(graphId) ??
-				gbenchLine("show", graphId, "--input-example"));
 }

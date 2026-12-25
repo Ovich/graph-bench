@@ -40,9 +40,17 @@
 	border-color: var(--wait);
 	animation: pulse-ring 1.6s ease-out infinite;
 }
+/* what runs now: the accent dot, its ring again and again until it ends */
+.pulse.live {
+	background: var(--acc);
+}
+.pulse.live > i {
+	animation: pulse-ring 1.6s ease-out infinite;
+}
 @media (prefers-reduced-motion: reduce) {
-	/* still: the amber dot says it */
-	.pulse.waits > i {
+	/* still: the amber dot, or the accent one, says it */
+	.pulse.waits > i,
+	.pulse.live > i {
 		display: none;
 	}
 	.pulse > i {

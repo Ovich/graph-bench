@@ -1,287 +1,345 @@
-// The Calls tool: the run's model and tool calls in order, each with its time drawn on the run's clock, and the call
-// opened beside them. A row holds what is compared down the list; what is the same for every call is said once above,
-// and the rest (capture, delivery, first token, stop, parameters) is the opened call's. A row says only what is abnormal.
+// The Calls view: every model and tool call of the range, run by run, in the order they were sent, each with its time on
+// its run's clock, and the call opened beside them. A row holds what is compared down the list; what is the same for every
+// call is said once above, and the rest (capture, delivery, first token, stop, parameters) is the opened call's. A row
+// says only what is abnormal.
 import {
 	type CallRow,
 	isLiveRow,
 	isModelCall,
 	missingCostWordsOf,
-	noCallWordsOf,
-	type RunDetail,
+	type RangeCallsTotals,
+	type RangeNothing,
+	type RangeRun,
 	type ServerCaptureState,
+	stepPathOf,
 } from "@graph-bench/contracts";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { countOf } from "../lib/amount-words";
 import { callLabelOf } from "../lib/call-name";
 import {
 	ClockGrid,
-	ClockHead,
 	type ClockWindow,
 	clockWords,
-	RunStrip,
 	type StripItem,
 } from "../lib/clock";
 import { ColumnDollars, decimalsOf } from "../lib/column-dollars";
 import { KindChips } from "../lib/kind-chips";
-import { NameCell, type NameColumn, useNameColumn } from "../lib/name-cell";
-import { NodeFilter } from "../lib/node-filter";
+import { NameCell } from "../lib/name-cell";
+import { NodeFilter, stepKeyOf } from "../lib/node-filter";
+import { Live } from "../lib/pulse";
+import { toggled } from "../lib/toggled";
+import { Fact, Key, matchesFilter, ToolRow } from "../lib/tool-page";
 import {
-	Fact,
-	Key,
-	matchesFilter,
-	ToolPage,
-	ToolRow,
-	useToolList,
-} from "../lib/tool-page";
-import { CallView } from "./call-view";
-import { captureOffWordsOf } from "./capture-off-words";
+	KeptFact,
+	type ListedRun,
+	NextFact,
+	type RangeReading,
+	RunRows,
+	type RunsPlace,
+	RunsTool,
+	saysOf,
+} from "../runs";
+import { captureOffWordsOf, notAllExactWordsOf } from "./capture-off-words";
+import { NestedRunLink, OpenedCallView } from "./opened-call";
 import { stopCellWordsOf } from "./stop-words";
-import type { OpenedCall } from "./use-run-calls";
+import { type CallPlace, useListedCall } from "./use-listed-call";
 import "./calls-tool.css";
 
-const pathOf = (row: CallRow) => row.path.join(" › ") || row.node;
-const nodeOf = (row: CallRow) => row.path.join("/") || row.node;
+const pathWordsOf = (row: Pick<CallRow, "path" | "node" | "nestedRun">) =>
+	stepPathOf(row).join(" › ");
 
 /** The calls of the trace: a custom row is no call, the run's custom events are Client's. */
 const isTraceCall = (row: CallRow): boolean => row.kind !== "custom";
 
-/** How many custom events the run's rows hold: a folded row holds its events. */
-const customEventsOf = (rows: CallRow[]): number =>
-	rows
-		.filter((row) => row.kind === "custom")
-		.reduce((sum, row) => sum + (row.events ?? 1), 0);
-
-const textsOf = (row: CallRow): string[] => [
+const textsOf = ({ row, graphId }: Placed): string[] => [
 	row.number ?? "",
-	pathOf(row),
+	// as the Graph view's link names a step; a called run's own path begins with its graph
+	row.nestedRun ? pathWordsOf(row) : `${graphId} › ${pathWordsOf(row)}`,
+	row.nestedRun ?? "",
 	row.model ?? "",
 	row.name ?? "",
 	row.state,
 	row.stopReason ?? "",
+	row.error ?? "",
 ];
 
 /** The model without its maker's prefix: `opus-5-5`. */
 const modelShort = (model: string) => model.replace(/^claude-/, "");
 
-/** A call on the run's clock, in ms from the run's start; undefined where the stream gave no time. */
+/** A call on its run's clock, in ms from the run's start; undefined where the stream gave no time. */
 interface Placed {
 	row: CallRow;
+	/** Its own among every call of the range: its address, `intake/r812/0003`. */
+	key: string;
+	/** Its node, its graph before it where the range holds several. */
+	graphId: string;
 	fromMs?: number;
 	toMs?: number;
 	/** Where the first token came, as a share of the call's time. */
 	firstShare?: number;
 }
 
-function placedOf(rows: CallRow[], run: RunDetail): Placed[] {
+const keyOf = (each: Placed) => each.key;
+const timeOf = ({ fromMs, toMs }: Placed): ClockWindow | undefined =>
+	fromMs === undefined || toMs === undefined ? undefined : { fromMs, toMs };
+const isOpenable = ({ row }: Placed) => row.number !== null;
+
+function placedOf(row: CallRow, run: RangeRun): Placed {
 	const start = Date.parse(run.startedAt);
-	return rows.map((row) => {
-		if (!row.sentAt) return { row };
-		const fromMs = Math.max(0, Date.parse(row.sentAt) - start);
-		// a call with no end is drawn to now only while it runs
-		const tookMs =
-			row.tookMs ??
-			(isLiveRow(row) ? Math.max(0, Date.now() - start - fromMs) : 0);
-		return {
-			row,
-			fromMs,
-			toMs: fromMs + tookMs,
-			...(row.firstTokenMs !== undefined && tookMs > 0
-				? { firstShare: Math.min(1, row.firstTokenMs / tookMs) }
-				: {}),
-		};
-	});
+	const known = {
+		row,
+		key: `${run.address}/${row.number ?? `row-${row.seq}`}`,
+		graphId: run.graphId,
+	};
+	if (!row.sentAt) return known;
+	const fromMs = Math.max(0, Date.parse(row.sentAt) - start);
+	// a call with no end is drawn to now only while it runs
+	const tookMs =
+		row.tookMs ??
+		(isLiveRow(row) ? Math.max(0, Date.now() - start - fromMs) : 0);
+	return {
+		...known,
+		fromMs,
+		toMs: fromMs + tookMs,
+		...(row.firstTokenMs !== undefined && tookMs > 0
+			? { firstShare: Math.min(1, row.firstTokenMs / tookMs) }
+			: {}),
+	};
+}
+
+/** Where some of a run's calls could be exact and not all are: how many are, and on hover what the others lack. */
+function captureSaysOf(rows: CallRow[], capture?: ServerCaptureState) {
+	const counts = { exact: 0, stream: 0, state: 0 };
+	for (const row of rows) if (row.capture) counts[row.capture]++;
+	// with none exact, full capture was not on for it: nothing is missing
+	if (counts.exact === 0) return undefined;
+	const words = notAllExactWordsOf(counts);
+	return words && { words, title: captureOffWordsOf(counts, capture) };
+}
+
+/** A run's list as made from its rows, kept while they are the same: a run nothing happened to is not placed again. */
+const listedFrom = new WeakMap<CallRow[], ListedRun<Placed>>();
+const NO_ROW: CallRow[] = [];
+
+function listedOf(
+	run: RangeRun,
+	rows: CallRow[],
+	nothing: RangeNothing | undefined,
+	capture: ServerCaptureState | undefined,
+): ListedRun<Placed> {
+	const held = listedFrom.get(rows);
+	if (held?.run === run) return held;
+	const placed = rows.filter(isTraceCall).map((row) => placedOf(row, run));
+	const says =
+		placed.length === 0
+			? saysOf("calls", run, nothing)
+			: captureSaysOf(rows, capture);
+	const listed = {
+		run,
+		rows: placed,
+		spanMs: Math.max(1, ...placed.map(({ toMs }) => toMs ?? 0)),
+		...(says && { says }),
+	};
+	if (rows !== NO_ROW) listedFrom.set(rows, listed);
+	return listed;
 }
 
 export function CallsTool(props: {
-	run: RunDetail;
-	rows: CallRow[];
-	/** The rows are still being read (experience-fixes#D13). */
-	rowsReading?: boolean;
-	opened?: OpenedCall;
-	/** The opened call's address part, `0002`. */
-	openedNumber?: string;
-	/** The capture hook's state in the run's server. */
-	capture?: ServerCaptureState;
-	onOpen: (callNumber: string | undefined) => void;
+	place: RunsPlace;
+	range: RangeReading<"calls">;
+	liveSeq: number;
+	/** The capture hook's state in a graph's server. */
+	captureOf?: (graphId: string) => ServerCaptureState | undefined;
+	onOpen: (call: CallPlace | undefined) => void;
 	/** Opens one of the call's labs on the Experiments screen (call-labs#D27). */
 	onOpenLab?: (name: string) => void;
-	/** Opens the Client tool, where the run's custom events are. */
+	/** Opens the Client view, where the runs' custom events are. */
 	onOpenClient?: () => void;
 }) {
+	const { place, captureOf, onOpen } = props;
+	const { answer } = props.range;
 	const [kinds, setKinds] = useState<ReadonlySet<string>>(new Set());
 	const [node, setNode] = useState<string>();
-	const placed = useMemo(
-		() => placedOf(props.rows.filter(isTraceCall), props.run),
-		[props.rows, props.run],
-	);
-	const models = [
-		...new Set(
-			placed.flatMap(({ row }) =>
-				isModelCall(row) && row.model ? [row.model] : [],
+	const runs = useMemo(
+		() =>
+			answer?.runs.map((run) =>
+				listedOf(
+					run,
+					answer.rows[run.address] ?? NO_ROW,
+					answer.nothing[run.address],
+					captureOf?.(run.graphId),
+				),
 			),
-		),
-	];
-	const modelCount = placed.filter(({ row }) => isModelCall(row)).length;
-	const toolCount = placed.length - modelCount;
-	/** The rows the filters leave; a tool call with no number is shown, and opens nothing. */
-	const shownOf = (filter: string) =>
-		placed.filter(
-			({ row }) =>
-				(kinds.size === 0 || kinds.has(row.kind)) &&
-				(node === undefined || nodeOf(row) === node) &&
-				matchesFilter(filter, ...textsOf(row)),
-		);
-	const openedPlaced = placed.find(
-		({ row }) => row.number !== null && row.number === props.openedNumber,
+		[answer, captureOf],
 	);
+	const totals = answer?.totals;
+	const nodeOf = ({ row, graphId }: Placed) =>
+		stepKeyOf({ graphId, path: stepPathOf(row) });
+
+	const listed = useListedCall(place, runs, props.liveSeq, onOpen);
+	const { rows: placed, key: openedKey, detail: opened } = listed;
+	const openedPlaced = openedKey
+		? (listed.row ?? { key: openedKey, graphId: "", row: listed.unlisted() })
+		: undefined;
+
 	return (
-		<ToolPage
+		<RunsTool
 			name="calls"
+			noun="call"
+			place={place}
+			runs={runs}
+			problem={props.range.problem}
+			totals={totals}
 			facts={
-				<CallsFacts
-					run={props.run}
-					placed={placed}
-					models={models}
-					opened={props.openedNumber}
-					customEvents={customEventsOf(props.rows)}
-					onOpenClient={props.onOpenClient}
-					onOpen={props.onOpen}
-				/>
+				totals && (
+					<CallsFacts
+						totals={totals}
+						placed={placed}
+						place={place}
+						opened={openedKey}
+						onOpenClient={props.onOpenClient}
+						onOpen={listed.goTo}
+					/>
+				)
 			}
-			placeholder="Filter calls"
 			extra={
 				<>
-					{toolCount > 0 && (
+					{totals && totals.tools > 0 && (
 						<KindChips
 							kinds={[
-								{ kind: "model", count: modelCount },
-								{ kind: "tool", count: toolCount },
+								{ kind: "model", count: totals.calls },
+								{ kind: "tool", count: totals.tools },
 							]}
 							pressed={kinds}
-							onToggle={(kind) =>
-								setKinds((held) => {
-									const next = new Set(held);
-									if (!next.delete(kind)) next.add(kind);
-									return next;
-								})
-							}
+							onToggle={(kind) => setKinds((held) => toggled(held, kind))}
 						/>
 					)}
 					<NodeFilter
-						nodes={placed.map(({ row }) => nodeOf(row))}
+						steps={totals?.steps ?? []}
 						node={node}
 						onNode={setNode}
 					/>
 				</>
 			}
-			items={(filter) =>
-				shownOf(filter).filter(({ row }) => row.number !== null)
+			isNarrowed={kinds.size > 0 || node !== undefined}
+			onWiden={() => {
+				setKinds(new Set());
+				setNode(undefined);
+			}}
+			isShown={(each, filter) =>
+				(kinds.size === 0 || kinds.has(each.row.kind)) &&
+				(node === undefined || nodeOf(each) === node) &&
+				matchesFilter(filter, ...textsOf(each))
 			}
-			keyOf={({ row }) => row.number ?? ""}
+			keyOf={keyOf}
+			isOpenable={isOpenable}
 			opened={openedPlaced}
-			onOpen={(each) => props.onOpen(each?.row.number ?? undefined)}
+			onOpen={(each) => listed.open(each?.key)}
 			pane={{
 				label: "the call opened",
 				title: ({ row }) => <CallTitle row={row} />,
-				body: () => (
-					<OpenedCallView opened={props.opened} onOpenLab={props.onOpenLab} />
+				body: ({ row }) => (
+					<>
+						{row.nestedRun && (
+							<NestedRunLink
+								nestedRun={row.nestedRun}
+								onOpenRun={(graphId, name) =>
+									place.onOpenRun({ graphId, name })
+								}
+							/>
+						)}
+						<OpenedCallView opened={opened} onOpenLab={props.onOpenLab} />
+					</>
 				),
 			}}
 		>
-			{(_, filter) => (
+			{(shown, openKeyShown, none) => (
 				<CallsList
-					run={props.run}
-					placed={placed}
-					shown={shownOf(filter)}
-					filter={filter}
-					reading={props.rowsReading}
-					withModel={models.length > 1}
-					capture={props.capture}
-					openedNumber={props.openedNumber}
-					onOpen={props.onOpen}
+					place={place}
+					shown={shown}
+					none={none}
+					decimals={decimalsOf(placed.map(({ row }) => row.cost))}
+					hasFailed={placed.some(({ row }) => row.state === "failed")}
+					withModel={(totals?.models.length ?? 0) > 1}
+					opened={openKeyShown}
+					standsAtRow={listed.standsAtRow}
+					onOpen={listed.open}
 				/>
 			)}
-		</ToolPage>
+		</RunsTool>
 	);
 }
 
 /** An opened call's name, the same wherever a call opens. */
 export function CallTitle(props: {
-	row: Pick<CallRow, "number" | "path" | "node" | "label">;
+	row: Pick<CallRow, "number" | "path" | "node" | "label" | "nestedRun">;
 }) {
 	const label = callLabelOf(props.row);
 	return (
 		<>
 			<span>
 				{label ? `${label} · ` : ""}
-				{pathOf(props.row as CallRow)}
+				{pathWordsOf(props.row)}
 			</span>
 			<small>{props.row.number}</small>
 		</>
 	);
 }
 
-/** The page's line: what is not the same from run to run, and what went wrong, named. The run's count and cost are the header's. */
+/** The view's line: what is not the same from call to call, and what went wrong, named; of the whole range. */
 function CallsFacts(props: {
-	run: RunDetail;
+	totals: RangeCallsTotals;
 	placed: Placed[];
-	models: string[];
+	place: RunsPlace;
 	opened?: string;
-	customEvents: number;
 	onOpenClient?: () => void;
-	onOpen: (number: string) => void;
+	onOpen: (key: string) => void;
 }) {
-	const model = props.placed.filter(({ row }) => isModelCall(row));
-	const failed = props.placed.filter(({ row }) => row.state === "failed");
-	const cut = model.filter(({ row }) => row.stopAbnormal);
-	const live = props.placed.filter(({ row }) => isLiveRow(row));
-	const longest = model.reduce<CallRow | undefined>(
-		(held, { row }) => ((row.tookMs ?? 0) > (held?.tookMs ?? 0) ? row : held),
-		undefined,
-	);
-	const nodes = new Set(model.map(({ row }) => nodeOf(row))).size;
-	if (props.placed.length === 0) return <Fact value="0" label="calls" lead />;
+	const { totals, placed, onOpen } = props;
+	const { longest, models, cut, customEvents } = totals;
+	const words = (n: number) => n.toLocaleString("en-US");
+	const link = { place: props.place, opened: props.opened, onOpen };
+	const keysOf = (is: (each: Placed) => boolean) =>
+		placed.filter((each) => isOpenable(each) && is(each)).map(keyOf);
 	return (
 		<>
-			<Fact
-				lead
-				value={model.length}
-				label={`${model.length === 1 ? "model call" : "model calls"} in ${countOf(nodes, "node")}`}
+			<KeptFact
+				totals={totals}
+				value={totals.calls}
+				label={`${totals.calls === 1 ? "model call" : "model calls"}${totals.calls > 0 ? ` in ${countOf(totals.steps.length, "step")}` : ""}`}
 			/>
-			{live.length > 0 && <Fact value={live.length} label="running now" />}
-			<FactLink
+			{totals.live > 0 && <Fact value={totals.live} label="running now" />}
+			<NextFact
+				{...link}
 				tone="err"
-				calls={failed}
-				words={`${failed.length} failed`}
-				opened={props.opened}
-				onOpen={props.onOpen}
+				all={totals.failedCalls}
+				keys={keysOf(({ row }) => row.state === "failed")}
+				words={`${words(totals.failedCalls)} failed`}
 			/>
-			<FactLink
+			<NextFact
+				{...link}
 				tone="warn"
-				calls={cut}
-				words={`${cut.length} cut by ${[...new Set(cut.map(({ row }) => row.stopReason))].join(", ")}`}
-				opened={props.opened}
-				onOpen={props.onOpen}
+				all={cut.calls}
+				keys={keysOf(({ row }) => isModelCall(row) && !!row.stopAbnormal)}
+				words={`${words(cut.calls)} cut by ${cut.reasons.join(", ")}`}
 			/>
-			{longest?.number && longest.tookMs !== undefined && model.length > 1 && (
+			{longest && totals.calls > 1 && (
 				<span className="fact">
 					longest{" "}
 					<button
 						type="button"
-						onClick={() => props.onOpen(longest.number as string)}
+						title={longest.address}
+						onClick={() => onOpen(longest.address)}
 					>
-						{longest.number} {longest.node}
+						{longest.node}
 					</button>{" "}
 					<b>{clockWords(longest.tookMs)}</b>
 				</span>
 			)}
-			{props.models.length === 1 && (
-				<Fact
-					value={modelShort(props.models[0] as string)}
-					label="throughout"
-				/>
+			{models.length === 1 && (
+				<Fact value={modelShort(models[0] as string)} label="throughout" />
 			)}
-			{props.customEvents > 0 && props.onOpenClient && (
+			{customEvents > 0 && props.onOpenClient && (
 				<span className="fact">
 					<button
 						type="button"
@@ -289,7 +347,8 @@ function CallsFacts(props: {
 						title="the graph's custom stream events are in Client"
 						onClick={props.onOpenClient}
 					>
-						{countOf(props.customEvents, "custom event")}
+						{words(customEvents)} custom{" "}
+						{customEvents === 1 ? "event" : "events"}
 					</button>
 				</span>
 			)}
@@ -297,198 +356,91 @@ function CallsFacts(props: {
 	);
 }
 
-/** A count of calls that opens them: the first, then at each press the next. */
-function FactLink(props: {
-	tone: "err" | "warn";
-	calls: Placed[];
-	words: string;
-	opened?: string;
-	onOpen: (number: string) => void;
-}) {
-	const numbers = props.calls.flatMap(({ row }) =>
-		row.number ? [row.number] : [],
-	);
-	if (props.calls.length === 0) return null;
-	const next =
-		numbers[(numbers.indexOf(props.opened ?? "") + 1) % numbers.length];
-	return (
-		<span className={`fact ${props.tone}`}>
-			<button
-				type="button"
-				disabled={next === undefined}
-				title={`open ${next}`}
-				onClick={() => next && props.onOpen(next)}
-			>
-				{props.words}
-			</button>
-		</span>
-	);
-}
-
 function CallsList(props: {
-	run: RunDetail;
-	placed: Placed[];
-	shown: Placed[];
-	filter: string;
-	reading?: boolean;
+	place: RunsPlace;
+	shown: ListedRun<Placed>[];
+	none: React.ReactNode;
+	decimals: number;
+	hasFailed: boolean;
 	withModel: boolean;
-	capture?: ServerCaptureState;
-	openedNumber?: string;
-	onOpen: (number: string | undefined) => void;
+	opened?: string;
+	standsAtRow?: string;
+	onOpen: (key: string | undefined) => void;
 }) {
-	const { placed, shown } = props;
-	const spanMs = Math.max(1, ...placed.map((each) => each.toMs ?? 0));
-	const {
-		ref: scroller,
-		width,
-		long,
-		lane,
-		inView,
-		toMoment,
-	} = useToolList({
-		rowCount: shown.length,
-		opened: props.openedNumber,
-		spanMs,
-	});
-	const names = useMemo(() => shown.map(({ row }) => nameOf(row)), [shown]);
-	const remarks = useMemo(
-		() =>
-			shown.map(({ row }) =>
-				remarksOf(row)
-					.map((remark) => remark.words)
-					.join("   "),
-			),
-		[shown],
-	);
-	const column = useNameColumn(names, remarks, width);
-	const decimals = decimalsOf(placed.map(({ row }) => row.cost));
-	const failed = placed.some(({ row }) => row.state === "failed");
-	const items = useMemo(
-		(): StripItem[] =>
-			shown.flatMap((each) => {
-				if (each.fromMs === undefined || each.toMs === undefined) return [];
-				return [
-					{
-						id: String(each.row.seq),
-						fromMs: each.fromMs,
-						toMs: each.toMs,
-						parts: partsOf(each),
-						title: titleOf(each),
-						...(isModelCall(each.row) ? {} : { tone: "thin" as const }),
-					},
-				];
-			}),
-		[shown],
-	);
-	const lastSeq = placed.at(-1)?.row.seq;
-	const running = props.run.status === "running";
-	// A run in progress keeps its newest row in view; an ended one opens at its start.
-	useEffect(() => {
-		if (running && lastSeq !== undefined)
-			document
-				.getElementById(`call-seq-${lastSeq}`)
-				?.scrollIntoView({ block: "nearest" });
-	}, [lastSeq, running]);
-	const openSeq = (seq: string) => {
-		const row = placed.find((each) => String(each.row.seq) === seq)?.row;
-		if (row?.number) props.onOpen(row.number);
-		else
-			document
-				.getElementById(`call-seq-${seq}`)
-				?.scrollIntoView({ block: "center" });
-	};
+	const { shown, opened } = props;
+	const isRunOpened = opened?.startsWith("run:") ?? false;
 	return (
-		<>
-			<CaptureOffNotice run={props.run} serverCapture={props.capture} />
-			{props.run.readFromState && (
-				<div className="calls-capture-off" data-testid="calls-read-from-state">
-					{props.run.readFromState.after
-						? `calls after ${props.run.readFromState.after} read from its state: the bench was down while it ran`
-						: "calls read from its state: the bench was down while it ran"}
-				</div>
-			)}
-			{long && items.length > 0 && (
-				<RunStrip
-					items={items}
-					spanMs={spanMs}
-					shown={inView}
-					picked={String(
-						placed.find(({ row }) => row.number === props.openedNumber)?.row
-							.seq ?? "",
-					)}
-					label={`${items.length} calls over ${clockWords(spanMs)}`}
-					onPick={openSeq}
-					onMoment={toMoment}
-				/>
-			)}
-			{placed.length > 0 && (
+		<RunRows
+			runs={shown}
+			place={props.place}
+			keyOf={keyOf}
+			timeOf={timeOf}
+			opened={opened}
+			standsAtRow={props.standsAtRow}
+			className={`calls-list${props.withModel ? " with-model" : ""}`}
+			component="calls-trace"
+			none={props.none}
+			legend={
 				<Key
 					parts={[
 						["var(--waiting)", "waiting for the first token"],
 						["var(--answer)", "answering"],
-						...(failed ? [["var(--err)", "failed"] as [string, string]] : []),
+						...(props.hasFailed
+							? [["var(--err)", "failed"] as [string, string]]
+							: []),
 					]}
 				/>
+			}
+			head={(clock) => (
+				<>
+					<span>call</span>
+					<span>step</span>
+					<span className="calls-model">model</span>
+					<span className="clock-head">{clock}</span>
+					<span className="r">time</span>
+					<span className="r calls-io">in</span>
+					<span className="r calls-io">out</span>
+					<span className="r">cost</span>
+				</>
 			)}
-			<div
-				className={`dt-pane list calls-list${props.withModel ? " with-model" : ""}`}
-				ref={scroller}
-				style={column.style}
-				data-component="calls-trace"
-			>
-				{placed.length > 0 && (
-					<div className="dt-head" data-testid="calls-head">
-						<span>call</span>
-						<span>node</span>
-						<span className="calls-model">model</span>
-						<span className="clock-head">
-							<ClockHead lane={lane} whole={!long} />
-						</span>
-						<span className="r">time</span>
-						<span className="r calls-io">in</span>
-						<span className="r calls-io">out</span>
-						<span className="r">cost</span>
-					</div>
-				)}
-				{props.reading ? null : placed.length === 0 ? (
-					<div className="dt-none" data-testid="calls-empty">
-						{noCallWordsOf(props.run.callsFrom)}
-					</div>
-				) : (
-					<div className="dt-list" data-testid="calls-table">
-						{shown.map((each) => (
-							<CallsRow
-								key={each.row.seq}
-								each={each}
-								lane={lane}
-								column={column}
-								decimals={decimals}
-								open={
-									each.row.number !== null &&
-									each.row.number === props.openedNumber
-								}
-								onToggle={() => {
-									if (each.row.number === null) return;
-									props.onOpen(
-										props.openedNumber === each.row.number
-											? undefined
-											: each.row.number,
-									);
-								}}
-							/>
-						))}
-					</div>
-				)}
-				{shown.length === 0 && placed.length > 0 && (
-					<div className="dt-none" data-testid="calls-no-match">
-						No call matches{" "}
-						{props.filter ? <b>{props.filter}</b> : "this filter"}.
-					</div>
-				)}
-			</div>
-		</>
+			row={(each, { lane }) => (
+				<CallsRow
+					each={each}
+					lane={lane}
+					decimals={props.decimals}
+					open={each.key === opened}
+					isStep={!isRunOpened}
+					onToggle={() =>
+						props.onOpen(each.key === opened ? undefined : each.key)
+					}
+				/>
+			)}
+			strip={{
+				itemsOf: stripItemsOf,
+				picked: opened,
+				onPick: (key, { rows }) => {
+					if (rows.some((each) => each.key === key && isOpenable(each)))
+						props.onOpen(key);
+				},
+			}}
+		/>
 	);
 }
+
+const stripItemsOf = ({ rows }: ListedRun<Placed>): StripItem[] =>
+	rows.flatMap((each) => {
+		const time = timeOf(each);
+		if (!time) return [];
+		return [
+			{
+				id: each.key,
+				...time,
+				parts: partsOf(each),
+				title: titleOf(each),
+				...(isModelCall(each.row) ? {} : { tone: "thin" as const }),
+			},
+		];
+	});
 
 /** A call's time in its parts: waiting for the first token, then answering. */
 function partsOf(each: Placed): StripItem["parts"] {
@@ -505,7 +457,7 @@ function titleOf(each: Placed): string {
 	const { row } = each;
 	return [
 		row.number ?? row.name,
-		pathOf(row),
+		pathWordsOf(row),
 		row.model && modelShort(row.model),
 		row.tookMs !== undefined ? clockWords(row.tookMs) : undefined,
 		row.firstTokenMs !== undefined
@@ -517,31 +469,9 @@ function titleOf(each: Placed): string {
 		.join(" · ");
 }
 
-/** The notice above the trace when not every model call is exact (prototype `capture-off`, field-019#D3). */
-function CaptureOffNotice(props: {
-	run: RunDetail;
-	serverCapture: ServerCaptureState | undefined;
-}) {
-	const words = captureOffWordsOf(props.run.captureCounts, props.serverCapture);
-	if (!words) return null;
-	return (
-		<div
-			className="calls-capture-off"
-			data-component="capture-off"
-			data-testid="capture-off"
-		>
-			{words}
-		</div>
-	);
-}
-
 /** A tool by its own name, a model call by its node's path. */
 const nameOf = (row: CallRow): string[] =>
-	isModelCall(row)
-		? row.path.length
-			? row.path
-			: [row.node]
-		: [`tool ${row.name ?? row.model ?? "—"}`];
+	isModelCall(row) ? stepPathOf(row) : [`tool ${row.name ?? row.model ?? "—"}`];
 
 interface Remark {
 	words: string;
@@ -561,6 +491,7 @@ function remarksOf(row: CallRow): Remark[] {
 		...(row.stopAbnormal
 			? [{ words: stopCellWordsOf(row), tone: "warn" as const }]
 			: []),
+		...(row.nestedRun ? [{ words: `in ${row.nestedRun}` }] : []),
 		...(row.streamed === false ? [{ words: "not streamed" }] : []),
 		...(asked.length
 			? [
@@ -576,9 +507,10 @@ function remarksOf(row: CallRow): Remark[] {
 function CallsRow(props: {
 	each: Placed;
 	lane: ClockWindow;
-	column: NameColumn;
 	decimals: number;
 	open: boolean;
+	/** The keys go from call to call: not while a run is what is opened. */
+	isStep: boolean;
 	onToggle: () => void;
 }) {
 	const { each, lane } = props;
@@ -599,18 +531,15 @@ function CallsRow(props: {
 			]
 				.filter(Boolean)
 				.join(" ")}
-			id={`call-seq-${row.seq}`}
 			component="call-row"
 			address={row.address ? `gbench://${row.address}` : undefined}
-			expanded={model ? props.open : undefined}
+			expanded={model && props.isStep ? props.open : undefined}
 			attributes={{
 				"data-testid": "call-row",
 				"data-kind": row.kind,
 				"data-state": row.state,
 				"data-call": row.number ?? undefined,
-				"data-open-key": row.number ?? undefined,
-				"data-from": each.fromMs?.toString(),
-				"data-to": each.toMs?.toString(),
+				"data-open-key": each.key,
 			}}
 			onOpen={model ? props.onToggle : undefined}
 		>
@@ -618,11 +547,10 @@ function CallsRow(props: {
 			<NameCell
 				path={model ? nameOf(row) : [row.name ?? row.model ?? "—"]}
 				lead={model ? undefined : "tool"}
-				parents={props.column.parents}
 				title={[
 					row.path.length > 1
-						? `${pathOf(row)}, the subgraph's own step ${row.step}`
-						: `${pathOf(row)}, step ${row.step}`,
+						? `${pathWordsOf(row)}, the subgraph's own step ${row.step}`
+						: `${pathWordsOf(row)}, step ${row.step}`,
 					...remarks.map((remark) => remark.words),
 				].join(" · ")}
 			>
@@ -637,6 +565,11 @@ function CallsRow(props: {
 						className={remark.tone ? `remark ${remark.tone}` : "remark"}
 						data-testid={remark.tone === "warn" ? "call-stop" : undefined}
 					>
+						{remark.tone === "live" && (
+							<>
+								<Live />{" "}
+							</>
+						)}
 						{remark.words}
 					</span>
 				))}
@@ -694,40 +627,4 @@ function CallsRow(props: {
 			</span>
 		</ToolRow>
 	);
-}
-
-/** The call asked for, or the state of its reading: never another call's content, never a wait without an end (V4-2). */
-export function OpenedCallView(props: {
-	opened?: OpenedCall;
-	/** The page already says what the cache gave this call (Cache). */
-	withoutCache?: boolean;
-	onOpenLab?: (name: string) => void;
-}) {
-	const opened = props.opened ?? { reading: "pending" };
-	switch (opened.reading) {
-		case "done":
-			return (
-				<CallView
-					call={opened.detail}
-					onOpenLab={props.onOpenLab}
-					withoutCache={props.withoutCache}
-				/>
-			);
-		case "pending":
-			return (
-				<div className="f call-reading" data-testid="call-reading">
-					reading the call…
-				</div>
-			);
-		case "failed":
-			return (
-				<div className="f call-reading" data-testid="call-read-failed">
-					the call could not be read ({opened.problem}); trying again
-				</div>
-			);
-		default: {
-			const unknownReading: never = opened;
-			throw new Error(`an unknown reading: ${String(unknownReading)}`);
-		}
-	}
 }

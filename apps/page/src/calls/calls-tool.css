@@ -4,12 +4,16 @@
 /* number, node, (model), the clock, time, (in, out), cost: the clock never goes, whatever the width */
 .calls-list .dt-head,
 .calls-list .dt-row {
-	grid-template-columns: 36px var(--name) minmax(190px, 1fr) 48px 56px 46px 62px;
+	grid-template-columns: 36px var(--name) minmax(190px, 1fr) 48px 56px 46px 72px;
 	column-gap: 14px;
 }
 .calls-list.with-model .dt-head,
 .calls-list.with-model .dt-row {
-	grid-template-columns: 36px var(--name) 70px minmax(190px, 1fr) 48px 56px 46px 62px;
+	grid-template-columns: 36px var(--name) 70px minmax(190px, 1fr) 48px 56px 46px 72px;
+}
+/* a run's figures stand over its rows': its calls over their tokens */
+.calls-list {
+	--run-calls: 116px;
 }
 .calls-list:not(.with-model) .calls-model {
 	display: none;
@@ -20,7 +24,7 @@
 	}
 	.calls-list.with-model .dt-head,
 	.calls-list.with-model .dt-row {
-		grid-template-columns: 36px var(--name) minmax(190px, 1fr) 48px 56px 46px 62px;
+		grid-template-columns: 36px var(--name) minmax(190px, 1fr) 48px 56px 46px 72px;
 	}
 }
 @container list (max-width: 700px) {
@@ -31,7 +35,7 @@
 	.calls-list .dt-row,
 	.calls-list.with-model .dt-head,
 	.calls-list.with-model .dt-row {
-		grid-template-columns: 34px var(--name) minmax(150px, 1fr) 48px 58px;
+		grid-template-columns: 34px var(--name) minmax(150px, 1fr) 48px 72px;
 		column-gap: 10px;
 	}
 }
@@ -40,7 +44,7 @@
 	.calls-list .dt-row,
 	.calls-list.with-model .dt-head,
 	.calls-list.with-model .dt-row {
-		grid-template-columns: 34px var(--name) minmax(80px, 1fr) 48px 58px;
+		grid-template-columns: 34px var(--name) minmax(80px, 1fr) 48px 72px;
 	}
 }
 .calls-list .dt-row > * {
@@ -90,25 +94,18 @@
 	top: 5px;
 	bottom: 5px;
 }
-.calls-row.live .callbar {
-	animation: call-live 1.6s ease-in-out infinite;
+/* L-6: the opened call was made in a nested run: the way to it, above the call */
+.nested-run-link {
+	display: block;
+	margin: 6px 10px 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--acc);
+	font: var(--t2) var(--mono);
+	cursor: pointer;
+	text-align: left;
 }
-@keyframes call-live {
-	50% {
-		opacity: 0.55;
-	}
-}
-@media (prefers-reduced-motion: reduce) {
-	.calls-row.live .callbar {
-		animation: none;
-	}
-}
-.calls-capture-off {
-	flex: none;
-	margin: 0 20px 6px;
-	padding: 7px 12px;
-	border-radius: var(--r);
-	background: var(--wait-bg);
-	color: var(--ink);
-	font: var(--t2) var(--sans);
+.nested-run-link:hover {
+	text-decoration: underline;
 }

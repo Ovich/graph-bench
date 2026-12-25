@@ -1,11 +1,13 @@
 // One version, the middle panel: what it changed and what it is read against, how far it is, its result question by
 // question, then every case it is run on: the same rows in the same places from its first replay to its last answer. Read against another version, the same cases and outputs stand beside that one's.
-import type {
-	ComparisonDetail,
-	OverviewComparison,
-	OverviewExperiment,
-	OverviewVersion,
-	VersionDiff,
+import {
+	CALIBRATION_PAIRS,
+	type ComparisonDetail,
+	judgedTakenOutWords,
+	type OverviewComparison,
+	type OverviewExperiment,
+	type OverviewVersion,
+	type VersionDiff,
 } from "@graph-bench/contracts";
 import { useMemo, useRef, useState } from "react";
 import { countOf } from "../lib/amount-words";
@@ -13,17 +15,21 @@ import { useVersionedRead } from "../lib/versioned-read";
 import { calibrationAddressOf } from "./calibration-address";
 import { type CaseChoice, CaseList } from "./case-list";
 import { CodeDiff } from "./code-diff";
-import { ComparisonsRun, SET_WORDS } from "./comparisons-run";
+import { CONFIRMING_WORD, ComparisonsRun } from "./comparisons-run";
 import { CriterionGrid } from "./criterion-grid";
 import type { ExperimentPlace } from "./experiment-places";
-import { Progress } from "./progress";
-import { questionsOf } from "./questions";
+import { MoreCases } from "./more-cases";
+import { judgingOf } from "./now-doing";
+import { mainQuestionOf, numbersOf, questionsOf } from "./questions";
 import { comparisonDetailsOf } from "./result-details";
-import { dayTimeOf, sinceOf } from "./verdict-figures";
+import { StageSteps } from "./stage";
+import { boxDurationOf } from "./stage-time";
+import { dayTimeOf, isOnEarlierRubric, sinceOf } from "./verdict-figures";
 import { Tag } from "./verdict-parts";
-import { DecidedTag, placeOf } from "./version-list";
+import { DecidedTag, placeOf, ResultWord, stageOf } from "./version-list";
+import { showWave } from "./wave-segments";
 
-/** What a version can be read against: its newest comparison with each, the original first, then those held back. */
+/** What a version can be read against: its newest comparison with each, the original first, those that confirm it last. */
 export function sidesOf(
 	{ comparisons, versions }: OverviewExperiment,
 	version: string,
@@ -31,13 +37,16 @@ export function sidesOf(
 ): OverviewComparison[] {
 	const original = versions.find((each) => each.original)?.name;
 	const own = comparisons.filter(({ b }) => b === version);
-	const rank = ({ a, set }: OverviewComparison) =>
-		(a === original ? 0 : 2) + (set ? 1 : 0);
+	const rank = ({ a, isConfirming }: OverviewComparison) =>
+		isConfirming ? 2 : a === original ? 0 : 1;
 	return own
 		.filter(
 			(each) =>
 				each.n === shown ||
-				own.find(({ a, set }) => a === each.a && set === each.set) === each,
+				own.find(
+					({ a, isConfirming }) =>
+						a === each.a && isConfirming === each.isConfirming,
+				) === each,
 		)
 		.sort((one, other) => rank(one) - rank(other) || other.n - one.n);
 }
@@ -106,31 +115,64 @@ function VersionCode(props: {
 	);
 }
 
-/** How far it is, always in the same room: its replays, its judges, then when it was judged. */
-function Standing(props: {
-	comparison: ComparisonDetail["comparison"];
-	version?: OverviewVersion;
+/** When its last line started while it is at work or stopped, else when it was judged and how long that took, always in the
+ * same room; how far it is, the boxes under the head say. */
+export function Standing(props: {
+	version: OverviewVersion | undefined;
+	comparison: OverviewComparison | undefined;
 }) {
-	const { comparison, version } = props;
-	const [done, of] = [
-		comparison?.files.reduce((sum, file) => sum + file.answered, 0) ?? 0,
-		comparison?.files.reduce((sum, file) => sum + file.items, 0) ?? 0,
-	];
-	const progress =
-		version?.progress ??
-		(done < of ? { doing: "judging" as const, done, of } : undefined);
+	const { version, comparison } = props;
+	const now = Date.now();
+	const wordsOf = () => {
+		const startedAt =
+			version?.progress?.startedAt ?? version?.stopped?.startedAt;
+		if (startedAt) return `started ${sinceOf(startedAt, now)}`;
+		if (!comparison) {
+			const times = version?.stage?.times ?? [];
+			const itself = times.find((each) => each.at === 3 && each.endedAt);
+			// the original against itself is no comparison of the list: its own judging says when
+			if (itself?.endedAt) return `judged ${sinceOf(itself.endedAt, now)}`;
+			const replayed = times.findLast((each) => each.startedAt);
+			return replayed?.startedAt
+				? `started ${sinceOf(replayed.startedAt, now)}`
+				: "not judged";
+		}
+		const { judgedAt, startedAt: from } = comparison;
+		if (!judgedAt) return `started ${sinceOf(from ?? comparison.at, now)}`;
+		const took =
+			from && !version?.original
+				? ` · ${boxDurationOf(Date.parse(judgedAt) - Date.parse(from))}`
+				: "";
+		return `judged ${sinceOf(judgedAt, now)}${took}`;
+	};
 	return (
-		<span className="xp-standing xp-faint">
-			{progress ? (
-				<Progress {...progress} />
-			) : comparison ? (
-				<span title={`The judges were asked on ${dayTimeOf(comparison.at)}`}>
-					judged {sinceOf(comparison.at, Date.now())}
-				</span>
-			) : (
-				"not judged"
-			)}
+		<span
+			className="xp-standing"
+			title={
+				comparison && `The judges were asked on ${dayTimeOf(comparison.at)}`
+			}
+		>
+			{wordsOf()}
 		</span>
+	);
+}
+
+/** What it came to, beside its name: that it was confirmed, else its result in one word; none while its replays come in
+ * or once its line stopped, which the boxes say. */
+function VersionResult(props: {
+	experiment: OverviewExperiment;
+	version: OverviewVersion | undefined;
+}) {
+	const { experiment, version } = props;
+	if (!version) return null;
+	return (
+		<>
+			<DecidedTag decided={version.decided} />
+			{/* what is judged stays while more of its cases run (runs-cases-waves#D43) */}
+			{version.decided?.kind !== "confirmed" && !stageOf(version)?.halt && (
+				<ResultWord experiment={experiment} version={version} />
+			)}
+		</>
 	);
 }
 
@@ -158,7 +200,7 @@ function StateTags({ comparison }: ComparisonDetail) {
 const SEEN = 200;
 
 /** The cases brought up when too little of them is in sight; else the numbers pressed stay in sight with them. */
-function intoView(cases: HTMLElement | null) {
+export function intoView(cases: HTMLElement | null) {
 	const panel = cases?.parentElement?.getBoundingClientRect();
 	if (panel && cases && cases.getBoundingClientRect().top > panel.bottom - SEEN)
 		cases.scrollIntoView({ block: "start", behavior: "smooth" });
@@ -175,9 +217,15 @@ export function VersionPanel(props: {
 	onPair: (pair: string) => void;
 	onClose: () => void;
 	onAddress: (address: string) => void;
+	/** Beside a case: the panel folded to a strip, the case given its width. */
+	onFold?: () => void;
 }) {
 	const { experiment, detail, onAddress } = props;
 	const { comparison, a, b: name } = detail;
+	/** One judgment is in: from then on its pairs are offered to label. */
+	const isAnyAnswered = comparison?.verdicts.some(
+		({ answered }) => answered.count > 0,
+	);
 	const [openCode, setOpenCode] = useState<string>();
 	const cases = useRef<HTMLDivElement>(null);
 	const version = detail.versions.b;
@@ -187,9 +235,13 @@ export function VersionPanel(props: {
 		const place = each.original ? undefined : placeOf(experiment, each);
 		return place ? [{ ...each, place }] : [];
 	});
+	const shown = experiment.versions.find((each) => each.name === name);
+	/** The comparison open, as the experiment's own reading times it. */
+	const timed = experiment.comparisons.find(({ n }) => n === comparison?.n);
 	const at = readable.findIndex((each) => each.name === name);
 	const sides = sidesOf(experiment, name, comparison?.n);
 	const restsOn = comparisonDetailsOf(detail).join("\n") || undefined;
+	const stage = shown && stageOf(shown);
 	const isCodeOpen = openCode === name;
 	const questions = useMemo(() => questionsOf(detail), [detail]);
 	return (
@@ -199,8 +251,19 @@ export function VersionPanel(props: {
 					{name}
 				</code>
 				{version?.why && <h2>{version.why}</h2>}
-				<DecidedTag decided={readable[at]?.decided} />
+				<VersionResult experiment={experiment} version={shown} />
 				<StateTags {...detail} />
+				{props.onFold && (
+					<button
+						type="button"
+						className="xp-link xp-fold-button"
+						data-testid="version-fold"
+						title="Fold this panel: the case takes its width"
+						onClick={props.onFold}
+					>
+						◂ fold
+					</button>
+				)}
 				<Steps
 					at={at}
 					of={readable.length}
@@ -233,7 +296,7 @@ export function VersionPanel(props: {
 									</button>
 								))
 							) : (
-								// against itself, or read before any judge: there is no other side to choose
+								// read before any judge: there is no other side to choose
 								<button
 									type="button"
 									aria-pressed="true"
@@ -258,20 +321,14 @@ export function VersionPanel(props: {
 							Code · {countOf(version.changes.length, "file")}
 						</button>
 					)}
-					{comparison ? (
-						<ComparisonsRun
-							experiment={experiment}
-							version={name}
-							shown={comparison.n}
-							onComparison={openComparison}
-						/>
-					) : (
-						// the place it will have
-						<span className="xp-to-come" aria-hidden="true">
-							1 comparison ▾
-						</span>
-					)}
-					{experiment.toLabel && (
+					<ComparisonsRun
+						experiment={experiment}
+						against={a}
+						sides={sides}
+						shown={comparison?.n}
+						onComparison={openComparison}
+					/>
+					{experiment.toLabel && isAnyAnswered ? (
 						<button
 							type="button"
 							className="xp-link"
@@ -281,10 +338,40 @@ export function VersionPanel(props: {
 						>
 							{countOf(experiment.toLabel, "pair")} to label
 						</button>
+					) : (
+						!timed?.judgedAt && (
+							// D2-1: the place the pairs to label will have once a version is judged, a draw at its widest:
+							// the links never take a line more when they come
+							<span className="xp-to-come" aria-hidden="true">
+								{CALIBRATION_PAIRS} pairs to label
+							</span>
+						)
 					)}
 				</div>
-				<Standing comparison={comparison} version={readable[at]} />
+				<Standing version={shown} comparison={timed} />
 			</div>
+			{/* W-16: the stage as it stands, running or done, then the table */}
+			{stage && (
+				<StageSteps
+					stage={stage}
+					version={name}
+					against={shown?.against}
+					isJudgeAwaited={judgingOf(experiment, name) === "waiting for a judge"}
+					confirmation={
+						timed?.isConfirming && timed.judgedAt
+							? {
+									// what an earlier confirmation was judged on counts too
+									replays:
+										shown?.stage?.times?.find(({ at }) => at === 4)?.done ??
+										comparison?.pairs ??
+										0,
+									...timed,
+								}
+							: undefined
+					}
+					onWave={(n) => showWave(cases.current, shown?.waves?.[n - 1])}
+				/>
+			)}
 			{isCodeOpen && version && (
 				<VersionCode
 					experiment={experiment.n}
@@ -292,25 +379,46 @@ export function VersionPanel(props: {
 					commit={version.commit}
 				/>
 			)}
-			<div className="xp-block">
-				<CriterionGrid
-					detail={detail}
-					choice={props.choice}
-					onShow={() => intoView(cases.current)}
-					{...(comparison?.beside
-						? { onBeside: () => openComparison(comparison.beside?.n ?? 0) }
-						: {})}
-				/>
-			</div>
+			{comparison?.judgedTakenOut?.length ? (
+				<p className="banner few-cases" data-testid="judged-taken-out">
+					{judgedTakenOutWords(comparison.judgedTakenOut)}
+				</p>
+			) : null}
+			{detail.fewCases && <p className="banner few-cases">{detail.fewCases}</p>}
+			{questions.size > 0 && (
+				<div className="xp-block">
+					<CriterionGrid
+						detail={detail}
+						itself={
+							experiment.versions.find(({ original }) => original)?.itself
+						}
+						isJudging={judgingOf(experiment, name) === "judging"}
+						choice={props.choice}
+						onShow={() => intoView(cases.current)}
+						{...(comparison?.beside
+							? { onBeside: () => openComparison(comparison.beside?.n ?? 0) }
+							: {})}
+					/>
+				</div>
+			)}
 			<div ref={cases}>
 				<CaseList
 					pairs={detail.pairs}
 					cases={detail.cases}
 					threads={detail.conversations}
+					inRound={shown?.inRound}
+					stands={shown?.stands}
+					replaysIn={shown?.replaysIn}
+					everyCase={experiment.everyCase}
+					numbers={numbersOf(detail)}
+					offer={shown && <MoreCases experiment={experiment} version={shown} />}
 					a={a}
 					b={name}
-					isAsked={comparison !== undefined}
+					disputed={detail.experiment.disputed}
+					isOnEarlierRubric={isOnEarlierRubric(detail.comparison)}
+					now={experiment.now}
 					questions={questions}
+					mainQuestion={mainQuestionOf(detail)}
 					choice={props.choice}
 					shown={props.pair}
 					onPair={props.onPair}
@@ -323,28 +431,29 @@ export function VersionPanel(props: {
 /** What a side is, in one sentence. */
 function sideToldOf(
 	{ versions }: OverviewExperiment,
-	{ a, set }: OverviewComparison,
+	{ a, isConfirming }: OverviewComparison,
 ): string {
 	const isOriginal = versions.some(
 		({ name, original }) => original && name === a,
 	);
-	if (!isOriginal) return `Compared with ${a}, the version it was built on.`;
-	return set === "test"
-		? "Compared with the original, on the conversations held back."
-		: set === "fresh"
-			? "Compared with the original, on fresh replays."
-			: "Compared with the original.";
+	if (!isOriginal) return `Compared with ${a}.`;
+	return isConfirming
+		? "Compared with the original, on cases it had not run on."
+		: "Compared with the original.";
 }
 
-/** `original`, `original · held back`; one that isn't the newest of its kind says when it was judged. */
+/** `original`, `original · confirmation`; one that isn't the newest of its kind says when it was judged. */
 const sideWordsOf = (
 	sides: readonly OverviewComparison[],
-	{ n, a, set, at }: OverviewComparison,
+	{ n, a, isConfirming, at }: OverviewComparison,
 ): string =>
 	[
 		a,
-		...(set ? [SET_WORDS[set]] : []),
-		...(sides.some((each) => each.a === a && each.set === set && each.n > n)
+		...(isConfirming ? [CONFIRMING_WORD] : []),
+		...(sides.some(
+			(each) =>
+				each.a === a && each.isConfirming === isConfirming && each.n > n,
+		)
 			? [dayTimeOf(at)]
 			: []),
 	].join(" · ");

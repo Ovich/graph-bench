@@ -1,0 +1,35 @@
+/* what it shows, one with the name over it: held in sight while its answers go sideways (F47) */
+.xp .case-told {
+	position: sticky;
+	left: 0;
+	z-index: 1;
+	grid-column: 1 / -1;
+	justify-self: start;
+	min-width: 0;
+	max-width: calc(100cqi - var(--delta) - 6px);
+	margin: -4px 0 0;
+	padding: 0 10px;
+	border-radius: var(--r);
+	color: var(--mute);
+	font-size: var(--t2);
+	line-height: 20px;
+	text-align: left;
+	text-decoration: none;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.xp button.case-told:hover {
+	background: var(--hov);
+	color: var(--ink);
+}
+.case-run {
+	flex: none;
+	color: var(--acc);
+	font: var(--t2) / 20px var(--sans);
+	text-decoration: none;
+	white-space: nowrap;
+}
+.case-run:hover {
+	text-decoration: underline;
+}

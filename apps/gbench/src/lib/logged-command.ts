@@ -6,6 +6,7 @@
 // PID ends the command too.
 import { type ChildProcess, spawn } from "node:child_process";
 import {
+	appendFileSync,
 	closeSync,
 	existsSync,
 	openSync,
@@ -53,6 +54,16 @@ export function keepEarlier(log: string): void {
 		writeFileSync(nth(1), text.subarray(size - KEPT_MOST_BYTES));
 		rmSync(log, { force: true });
 	}
+}
+
+/** A log appended to for as long as its writer lives (the instance's): past the bound, kept as `<name>.1.log` as a start's is. */
+export function appendRotated(log: string, text: string): void {
+	try {
+		if (statSync(log).size >= KEPT_MOST_BYTES) keepEarlier(log);
+	} catch {
+		// no log yet
+	}
+	appendFileSync(log, text);
 }
 
 export function spawnLogged(

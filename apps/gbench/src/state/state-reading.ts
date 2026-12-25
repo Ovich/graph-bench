@@ -338,10 +338,14 @@ function writerOf(
 	tasks: TaskState[],
 	channel: string,
 	checkpoint: CheckpointState,
+	before: CheckpointState | null | undefined,
 ): string | null {
 	if (checkpoint.source === "input") return INPUT_WRITER;
 	const wrote = tasks.find((task) => task.result && channel in task.result);
 	if (wrote) return wrote.node;
+	// the graph's entry puts the input in the state; an app's steps have no task of it
+	if (!tasks.length && !checkpoint.namespace && before?.source === "input")
+		return "__start__";
 	return tasks.length === 1 ? (tasks[0]?.node ?? null) : null;
 }
 
@@ -352,25 +356,52 @@ function tasksAt(tasks: TaskState[], checkpoint: CheckpointState): TaskState[] {
 	);
 }
 
+/** A run's steps by source, which lives for one answer: its changes, its ranking and its end each read them. */
+const stepsRead = new WeakMap<StateSource, Map<string, StateStep[]>>();
+
 function steps(
 	source: StateSource,
 	run: RunRef,
 	filter: StepFilter = {},
 ): StateStep[] {
+	const read = stepsRead.get(source) ?? new Map<string, StateStep[]>();
+	stepsRead.set(source, read);
+	const all = read.get(runAddressOf(run)) ?? allSteps(source, run);
+	read.set(runAddressOf(run), all);
+	return all.filter(
+		({ checkpoint, nodes }) =>
+			(filter.namespace === undefined ||
+				checkpoint.namespace === filter.namespace) &&
+			(!filter.node || nodes.includes(filter.node)),
+	);
+}
+
+/** A change of which only the channel and its writer are told. */
+const MARK = {
+	...{ change: "set" as const, size: 0, keyedBy: null, summary: "" },
+	...{ appended: [], old: undefined, new: undefined, baseline: null },
+};
+
+function allSteps(source: StateSource, run: RunRef): StateStep[] {
 	const tasks = tasksOnce(source, run);
-	return orderedCheckpoints(source, run)
-		.filter(
-			({ checkpoint }) =>
-				filter.namespace === undefined ||
-				checkpoint.namespace === filter.namespace,
-		)
-		.map(({ checkpoint, stepRef, rootStep, before, baseline }) => {
+	return orderedCheckpoints(source, run).map(
+		({ checkpoint, stepRef, rootStep, before, baseline }) => {
 			const wrote = tasksAt(tasks, checkpoint);
 			const after = checkpoint.values ?? {};
 			const prior = before?.values ?? {};
 			const changes = [
 				...new Set([...Object.keys(prior), ...Object.keys(after)]),
 			].flatMap((channel) => {
+				const isSame = source.isSameChannel?.(prior, after, channel);
+				if (isSame) return [];
+				if (isSame === false && source.marksOnly && !checkpoint.namespace)
+					return [
+						{
+							...MARK,
+							channel,
+							writer: writerOf(wrote, channel, checkpoint, before),
+						},
+					];
 				const observed = observedChange(prior[channel], after[channel]);
 				if (!observed) return [];
 				return [
@@ -378,7 +409,7 @@ function steps(
 						channel,
 						change: observed.change,
 						size: JSON.stringify(after[channel] ?? null).length,
-						writer: writerOf(wrote, channel, checkpoint),
+						writer: writerOf(wrote, channel, checkpoint, before),
 						keyedBy: observed.keyedBy,
 						summary: "",
 						appended: observed.appended,
@@ -396,8 +427,22 @@ function steps(
 				changes,
 				tasks: wrote,
 			};
-		})
-		.filter((step) => !filter.node || step.nodes.includes(filter.node));
+		},
+	);
+}
+
+/** The channels a run's root steps changed, each once in the order first changed: `steps`' own, without their values. */
+function channelNamesChangedBy(source: StateSource, run: RunRef): string[] {
+	const names = new Set<string>();
+	for (const { checkpoint, before } of orderedCheckpoints(source, run)) {
+		if (checkpoint.namespace) continue;
+		const prior = before?.values ?? {};
+		const after = checkpoint.values ?? {};
+		for (const channel of [...Object.keys(prior), ...Object.keys(after)])
+			if (!names.has(channel) && observedChange(prior[channel], after[channel]))
+				names.add(channel);
+	}
+	return [...names];
 }
 
 function turnsOf(source: StateSource, thread: ThreadRef) {
@@ -466,7 +511,12 @@ function runChanges(
 				turn,
 				stepRef,
 				step: checkpoint.step,
-				writer: writerOf(tasksAt(tasks, checkpoint), channel, checkpoint),
+				writer: writerOf(
+					tasksAt(tasks, checkpoint),
+					channel,
+					checkpoint,
+					before,
+				),
 				change: observed.change,
 				old,
 				new: now,
@@ -505,15 +555,20 @@ function channelsChangedBy(
 /** The value a change went from and to, kept beside it for its shape (graph-bench-large-state#D2). */
 type WithValues<Change> = Change & { before: unknown; after: unknown };
 
+/** The state before a run, the turn before's end, and the one it left. */
+const endsOf = (source: StateSource, run: RunRef) => ({
+	prior: previousTurnEnd(source, run)?.values ?? {},
+	after:
+		checkpointsOnce(source, run)
+			.filter((checkpoint) => !checkpoint.namespace)
+			.at(-1)?.values ?? {},
+});
+
 function runChangesWithValues(
 	source: StateSource,
 	run: RunRef,
 ): WithValues<RunChannelChange>[] {
-	const prior = previousTurnEnd(source, run)?.values ?? {};
-	const after =
-		checkpointsOnce(source, run)
-			.filter((checkpoint) => !checkpoint.namespace)
-			.at(-1)?.values ?? {};
+	const { prior, after } = endsOf(source, run);
 	const writers = new Map<string, Set<string>>();
 	for (const step of steps(source, run))
 		for (const change of step.changes)
@@ -524,6 +579,7 @@ function runChangesWithValues(
 				);
 	return [...new Set([...Object.keys(prior), ...Object.keys(after)])].flatMap(
 		(channel) => {
+			if (source.isSameChannel?.(prior, after, channel)) return [];
 			const summary = countedChange(prior[channel], after[channel]);
 			return summary
 				? [
@@ -973,7 +1029,9 @@ export const StateReading = {
 	channelLog,
 	snapshot,
 	steps,
+	endsOf,
 	channelsChangedBy,
+	channelNamesChangedBy,
 	subgraphChannelsChangedBy,
 	changed,
 	find,

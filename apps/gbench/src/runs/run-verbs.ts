@@ -2,13 +2,24 @@
 
 import {
 	EXIT,
+	isAppServer,
+	type ReplaySeedFile,
 	resumeLineOf,
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { ServerRefused } from "@graph-bench/langgraph";
 import { Calls, countsLine } from "../calls";
-import { Cost, capGate, costText, runEstimateOf } from "../cost";
+import {
+	CAP_LINE,
+	Cost,
+	capGate,
+	costText,
+	holdRunEstimate,
+	type RunHold,
+	runEstimateOf,
+	spendingOf,
+} from "../cost";
 import { Discovery, type InputExample, placeholderPathOf } from "../discovery";
 import { aboutAddress, answerOf, refused } from "../lib/verb-answers";
 import type {
@@ -21,8 +32,9 @@ type InstanceContext = VerbContext<Records>;
 type VerbHandler = VerbHandlerOf<Records>;
 
 import { gbenchLine } from "../lib/command-lines";
+import { serverKeyMissingWords } from "../lib/missing-setting";
 import { closestName } from "../lib/verb-table";
-import { Recording } from "../recording";
+import { Versions } from "../versions";
 import {
 	RUN_WAIT_S,
 	RUNS_SCAN_MAX,
@@ -37,6 +49,7 @@ import {
 } from "./folder-runs";
 import { jsonOf, resumeValueOf } from "./given-values";
 import {
+	aliasSkeletonRefusal,
 	cacheEndOf,
 	fileHint,
 	firstRunLineOf,
@@ -44,9 +57,17 @@ import {
 	noLongerServedOf,
 	writeFirstHint,
 } from "./next-lines";
-import { labelRefusal, runAddressOf, validLabelLike } from "./run-names";
+import { nodeRunStartOf } from "./run-labels";
+import {
+	BLANK_THREAD_WHY,
+	isBlankThread,
+	labelRefusal,
+	runAddressOf,
+	validLabelLike,
+} from "./run-names";
 import { exitOfWait, type WaitOutcome } from "./run-waiting";
 import { interruptWords, nodesText } from "./run-words";
+import { seedOfRun, seedOfText, startSeededRun } from "./seeded-run";
 
 /** The newest runs a bare name is looked for in. */
 const RUNS_NAMED_FROM = 1_000;
@@ -84,6 +105,24 @@ export function knownGraph(
 					: "gbench doctor",
 		],
 	);
+}
+
+/** A graph the app alone runs: gbench has no server to start it on, said before a price or a server is asked. */
+function refusedAsApps(
+	runs: FolderRuns,
+	context: InstanceContext,
+	kind: string,
+	graphId: string,
+): VerbAnswer | undefined {
+	const row = runs.discovery.graphRow(graphId);
+	return row && isAppServer(row)
+		? refused(
+				context,
+				kind,
+				`${graphId} is run by your app and no graph server serves it: gbench can't start it`,
+				[gbenchLine("show", graphId)],
+			)
+		: undefined;
 }
 
 async function unreachableAnswer(
@@ -135,6 +174,12 @@ export const refusedKeyHint = (why: string): string[] =>
 			]
 		: [];
 
+/** C3 #10: the graph's server found no model key: named, and where the person puts it. */
+export const missingKeyHint = (why: string): string[] => {
+	const words = serverKeyMissingWords(why);
+	return words ? [`hint: ${words}`] : [];
+};
+
 /** How late a short timer fires in this instance: a busy instance checks its servers late. */
 export async function instanceLagMs(sampleMs = 50): Promise<number> {
 	const at = performance.now();
@@ -179,11 +224,11 @@ async function inputOf(
 		);
 		// run-config#1254: with that run's config, if it had one
 		return last
-			? {
+			? filledOrRefused(context, graphId, {
 					ok: true,
 					value: last.input,
 					...(last.config ? { config: last.config } : {}),
-				}
+				})
 			: {
 					ok: false,
 					why: `${graphId} has no run yet`,
@@ -193,7 +238,7 @@ async function inputOf(
 	if (typed === "@example") {
 		const example = await inputExampleOf(runs, graphId);
 		return example.found
-			? { ok: true, value: example.value }
+			? filledOrRefused(context, graphId, { ok: true, value: example.value })
 			: {
 					ok: false,
 					why: `no example input for ${graphId}: a required field has no default, or a messages state has no message yet`,
@@ -214,6 +259,21 @@ async function inputOf(
 				ok: false,
 				why: `the input still holds the skeleton's placeholder at ${placeholder}: write its value first`,
 				next: [writeFirstHint(graphId, placeholder)],
+			};
+}
+
+/** C3 #11: an input '@example' or '@last' took, refused while it still holds a skeleton's placeholder, never sent so. */
+function filledOrRefused(
+	context: InstanceContext,
+	graphId: string,
+	taken: { ok: true; value: unknown; config?: Record<string, unknown> },
+): typeof taken | { ok: false; why: string; next: string[] } {
+	const placeholder = placeholderPathOf(taken.value);
+	return placeholder === undefined
+		? taken
+		: {
+				ok: false,
+				...aliasSkeletonRefusal(context, graphId, taken.value, placeholder),
 			};
 }
 
@@ -261,7 +321,7 @@ function waitAnswer(
 		outcome === "success" || outcome === "error" || outcome === "interrupted";
 	// fixes#D12: the cache's share on the end line, and its lens after the run's
 	const cache = ended && row ? cacheEndOf(context, row) : NO_CACHE_END;
-	const ran = `${nodes.length ? `\n  nodes: ${nodesText(nodes)}` : ""}${
+	const ran = `${nodes.length ? `\n  steps: ${nodesText(nodes)}` : ""}${
 		ended && row
 			? `\n  ${countsLine(Calls.summary(context, run))} · cost ${costText(Cost.ofRun(context, row).cost)}${cache.words}`
 			: ""
@@ -283,6 +343,7 @@ function waitAnswer(
 				next: [
 					gbenchLine("show", address),
 					...refusedKeyHint(why),
+					...missingKeyHint(why),
 					...cache.next,
 				],
 			};
@@ -317,6 +378,14 @@ function waitAnswer(
 					: [gbenchLine("show", address)],
 			};
 		},
+		unknown: () => ({
+			text: `${address}  unknown: ${row?.error ?? "the bench stopped while it ran, and its server cannot say how it ended"}${ran}`,
+			next: [gbenchLine("show", address)],
+		}),
+		cut: () => ({
+			text: `${address}  cut: its recording stopped while it ran; the run went on on its server, nothing after the stop is kept${ran}`,
+			next: [gbenchLine("show", address)],
+		}),
 		running: () => ({
 			text: `${address}  still running${ran}`,
 			next: [gbenchLine("wait", address)],
@@ -439,13 +508,54 @@ export function sameRunRelabelled(
 }
 
 /** `gbench run <graph_id> --input … [--label l] [--interrupt-before n] [--background]` (D14–D18). */
-/** node-replay#D17: a run gbench starts is paid as its graph's last one was; none priced yet, it goes. */
-function runCapRefusal(
+/** node-replay#D17: a run gbench starts is paid as its graph's last one was; none priced yet, it goes, but a graph's
+ * first run with no cap set is unpriced, and goes only on the person's yes (CLI decision 2). One that goes holds its
+ * estimate on the cap until its cost is in (T93). */
+function runCapGate(
 	records: Records,
 	graphId: string,
 	unpricedOk: string | undefined,
-) {
+	sameRun: string,
+):
+	| { refused: string; next: string[] }
+	| { hold: RunHold; unpricedFirst?: UnpricedFirst } {
 	const estimate = runEstimateOf(records, graphId);
+	const isCapped = Boolean(spendingOf(records));
+	if (estimate.isFirst && !unpricedOk?.trim() && !isCapped)
+		return {
+			refused: `a first run of ${graphId} has no price yet and may pay; with no budget set it goes only on the person's yes; nothing sent`,
+			next: [`${sameRun} --ok '<their words>'`, CAP_LINE],
+		};
+	const over = runCapRefusal(records, graphId, estimate, unpricedOk, sameRun);
+	if (over) return over;
+	const hold = holdRunEstimate(records, estimate.dollars);
+	// T110: no model of it known, no estimate to hold: said once per graph
+	const saidKey = `unpriced-first-said:${graphId}`;
+	if (!estimate.isFirst || !isCapped || records.meta.get(saidKey))
+		return { hold };
+	return {
+		hold,
+		unpricedFirst: {
+			text: `this first run of ${graphId} has no price yet, so the budget can't count it before it runs; it counts it after`,
+			// T117d: kept as said only once the run started; one that never did leaves it to the next
+			said: () => records.meta.set(saidKey, "1"),
+		},
+	};
+}
+
+/** A graph's first run under a cap, holding nothing (T110): its line, and its mark as said. */
+interface UnpricedFirst {
+	text: string;
+	said(): void;
+}
+
+function runCapRefusal(
+	records: Records,
+	graphId: string,
+	estimate: ReturnType<typeof runEstimateOf>,
+	unpricedOk: string | undefined,
+	sameRun: string,
+) {
 	if (estimate.dollars <= 0 && !estimate.unpricedModels.length)
 		return undefined;
 	return capGate(
@@ -454,7 +564,7 @@ function runCapRefusal(
 		`a run of ${graphId} (priced as its last run gbench started, ${estimate.from})`,
 		{
 			models: estimate.unpricedModels,
-			sendLine: `gbench run ${graphId} <the same input>`,
+			sendLine: sameRun,
 			...(unpricedOk ? { ok: unpricedOk } : {}),
 		},
 	);
@@ -465,6 +575,12 @@ export const runVerb: VerbHandler = async (context, request) => {
 	const graph = knownGraph(runs, context, "run", request.args[0]);
 	if (!("graphId" in graph) || "exit" in graph) return graph as VerbAnswer;
 	const { graphId } = graph;
+	// a seeded run is on a server the bench starts itself
+	const apps =
+		request.flags.seed === undefined
+			? refusedAsApps(runs, context, "run", graphId)
+			: undefined;
+	if (apps) return apps;
 	if (await stillUnreachable(runs, graphId))
 		return unreachableAnswer(runs, context, "run", graphId);
 	const label =
@@ -481,6 +597,14 @@ export const runVerb: VerbHandler = async (context, request) => {
 			? undefined
 			: labelRefusal(label, graphIds, runs.namesOf(graphId));
 	const held = runs.records.runs.get({ graphId, name: label ?? "" });
+	// CLI decision 6: the same label while its run goes on is that run waited on, never paid twice
+	if (held && (held.status === "running" || held.status === "pending"))
+		return waitVerb(context, {
+			...request,
+			verb: "wait",
+			args: [`${graphId}/${label}`],
+			flags: {},
+		});
 	const holder = held?.worktree;
 	if (badLabel)
 		return refused(
@@ -504,18 +628,78 @@ export const runVerb: VerbHandler = async (context, request) => {
 	const configured = configOf(request);
 	if ("refused" in configured)
 		return refused(context, "run", configured.refused, ["gbench run --help"]);
-	const overCap = runCapRefusal(
+	const gate = runCapGate(
 		context.records,
 		graphId,
-		typeof request.flags["unpriced-ok"] === "string"
-			? request.flags["unpriced-ok"]
-			: undefined,
+		typeof request.flags.ok === "string" ? request.flags.ok : undefined,
+		// V1-35: the run again as it was typed, else with the input file given; only an input given inline is unsaid
+		request.command ??
+			(request.inputFile
+				? gbenchLine("run", graphId, "--input-file", request.inputFile)
+				: `gbench run ${graphId} <the same input>`),
 	);
-	if (overCap) return refused(context, "run", overCap.refused, overCap.next);
+	if ("refused" in gate)
+		return refused(context, "run", gate.refused, gate.next);
+	return heldWhile(gate, (hold) =>
+		runPastCap(runs, context, graphId, label, request, hold),
+	);
+};
+
+/** A paid run past the cap's gate (T93, T110): `start` gives its hold the run once it started; one that never started holds
+ * nothing. A graph's first run, unpriced, holds nothing either: said once (T110). */
+async function heldWhile(
+	gate: { hold: RunHold; unpricedFirst?: UnpricedFirst },
+	start: (hold: RunHold) => Promise<VerbAnswer>,
+): Promise<VerbAnswer> {
+	let isClaimed = false;
+	let isStarted = false;
+	const claim: RunHold = {
+		toRun: (run) => {
+			isClaimed = true;
+			isStarted = true;
+			gate.hold.toRun(run);
+		},
+		release: () => {
+			isClaimed = true;
+			gate.hold.release();
+		},
+	};
+	try {
+		const answer = await start(claim);
+		if (!gate.unpricedFirst || !isStarted) return answer;
+		gate.unpricedFirst.said();
+		return { ...answer, text: `${answer.text}\n${gate.unpricedFirst.text}` };
+	} finally {
+		if (!isClaimed) gate.hold.release();
+	}
+}
+
+/** A run past the cap's gate, `hold` given the run once it started. */
+async function runPastCap(
+	runs: FolderRuns,
+	context: InstanceContext,
+	graphId: string,
+	label: string | undefined,
+	request: VerbRequest,
+	hold: RunHold,
+): Promise<VerbAnswer> {
+	// refused before the gate when not well given
+	const named = caseOfChecked(request);
+	const configured = configOfChecked(request);
 	if (typeof request.flags.node === "string")
-		return nodeRun(runs, context, graphId, request.flags.node, label, request);
+		return nodeRun(
+			runs,
+			context,
+			graphId,
+			request.flags.node,
+			label,
+			request,
+			hold,
+		);
 	const input = await inputOf(runs, context, graphId, request);
 	if (!input.ok) return refused(context, "run", input.why, input.next);
+	if (typeof request.flags.seed === "string")
+		return seededRun(runs, context, graphId, input.value, request, hold);
 	// run-config#1254: --config-file, else @last's config; --thread copies none
 	const lastConfig =
 		request.flags["config-file"] === "@last"
@@ -546,8 +730,7 @@ export const runVerb: VerbHandler = async (context, request) => {
 		}),
 	);
 	if ("exit" in started) return started;
-	if (!started.recorded)
-		return Recording.notRecordedAnswer(context, "run", started);
+	hold.toRun(started);
 	const address = `${graphId}/${started.name}`;
 	if (request.flags.background)
 		return aboutAddress(
@@ -569,7 +752,7 @@ export const runVerb: VerbHandler = async (context, request) => {
 		started,
 		await runs.wait(started, RUN_WAIT_S * 1000),
 	);
-};
+}
 
 /** run-node#1247: `run <graph> --node <node> --input-file <node input> [--state-file] [--continue]`. */
 async function nodeRun(
@@ -579,6 +762,7 @@ async function nodeRun(
 	node: string,
 	label: string | undefined,
 	request: VerbRequest,
+	hold: RunHold,
 ): Promise<VerbAnswer> {
 	const refuse = (why: string) =>
 		refused(context, "run", why, [gbenchLine("run", "--help")]);
@@ -588,19 +772,19 @@ async function nodeRun(
 		request.flags["interrupt-before"] !== undefined ||
 		request.flags["interrupt-after"] !== undefined
 	)
-		return refuse("--node stops after the node; --continue runs on");
+		return refuse("--node stops after the step; --continue runs on");
 	const typed = request.inputText ?? request.flags.input;
 	if (typeof typed === "string" && typed.startsWith("@"))
 		return refuse(
-			"--node takes the node's own input: --input-file <path> or --input '<json>'",
+			"--node takes the step's own input: --input-file <path> or --input '<json>'",
 		);
 	if (typeof typed !== "string")
-		return refuse("--node needs the node's input: --input-file <path>");
+		return refuse("--node needs the step's input: --input-file <path>");
 	const input = jsonOf(typed);
 	const isObject = (value: unknown) =>
 		typeof value === "object" && value !== null && !Array.isArray(value);
 	if (!input.ok || !isObject(input.value))
-		return refuse("--node needs a JSON object as the node's input");
+		return refuse("--node needs a JSON object as the step's input");
 	const seed =
 		request.stateText === undefined ? undefined : jsonOf(request.stateText);
 	if (seed && (!seed.ok || !isObject(seed.value)))
@@ -618,8 +802,7 @@ async function nodeRun(
 		}),
 	);
 	if ("exit" in started) return started;
-	if (!started.recorded)
-		return Recording.notRecordedAnswer(context, "run", started);
+	hold.toRun(started);
 	const address = `${graphId}/${started.name}`;
 	// exp-reading#1249: what went in, a null marked, so an empty channel shows before its call is read
 	const keysOf = (value: unknown) =>
@@ -682,6 +865,14 @@ async function threadToContinue(
 		]);
 	const threadId = threadIdOf(runs, context, graphId, typed);
 	if (typeof threadId !== "string") return threadId;
+	// SH3-7: the server takes a UUID only; any other id is refused before anything is sent
+	if (!UUID.test(threadId))
+		return refused(
+			context,
+			"run",
+			`--thread ${JSON.stringify(threadId)} is not a UUID, the server's rule for a thread`,
+			[gbenchLine("show", graphId)],
+		);
 	const threadRef = `${graphId}/thread:${threadId}`;
 	let interrupt: Awaited<ReturnType<FolderRuns["pendingInterrupt"]>>;
 	try {
@@ -696,10 +887,7 @@ async function threadToContinue(
 		);
 	}
 	// run-node#1247: a node run's thread holds our own stop after the node, no wait: a new run on it is allowed
-	const nodeRunThread = runs.records.runs
-		.list({ graphId, limit: RUNS_SCAN_MAX })
-		.some((run) => run.threadId === threadId && run.startedAtNode);
-	if (interrupt && !nodeRunThread)
+	if (interrupt && !nodeRunStartOf(runs.records, graphId, threadId))
 		return refused(
 			context,
 			"run",
@@ -716,6 +904,10 @@ function threadIdOf(
 	graphId: string,
 	typed: string,
 ): string | VerbAnswer {
+	if (isBlankThread(typed))
+		return refused(context, "run", BLANK_THREAD_WHY, [
+			gbenchLine("show", graphId),
+		]);
 	if (typed.startsWith("thread:")) return typed.slice("thread:".length);
 	const address = runAddressOf(
 		typed.includes("/") ? typed : `${graphId}/${typed}`,
@@ -797,6 +989,180 @@ export function caseOf(
 	const base = request.inputFile.split(/[\\/]/).pop() ?? "";
 	const name = base.includes(".") ? base.slice(0, base.lastIndexOf(".")) : base;
 	return CASE_NAME.test(name) ? { caseName: name } : {};
+}
+
+/** A thread id the server takes: a UUID. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** `run --seed <file|run>` (CLI decision 10): on the original's hooked server, its store seeded; the pool keeps it. */
+async function seededRun(
+	runs: FolderRuns,
+	context: InstanceContext,
+	graphId: string,
+	input: unknown,
+	request: VerbRequest,
+	hold: RunHold,
+): Promise<VerbAnswer> {
+	const named = caseOf(request);
+	const caseName =
+		("caseName" in named && named.caseName) || `${graphId}-seeded`;
+	let seed: ReturnType<typeof seedOfText>;
+	/** T139: the limit of the kept run it is seeded from, when that run gave one. */
+	let recursionLimit: number | undefined;
+	if (request.seedText !== undefined)
+		seed = seedOfText(request.seedText, caseName);
+	else {
+		const typed = request.flags.seed as string;
+		// T122: the same line, its seed another; a file not there is no run's address
+		// c1v1-1: the line as typed (--input-file and every flag kept), its seed alone changed; else rebuilt
+		const wordOf = (value: string) =>
+			gbenchLine("x", value).slice("gbench x ".length);
+		const typedSeed = ` --seed ${wordOf(typed)}`;
+		const withSeed = (seed: string) =>
+			request.command?.includes(typedSeed)
+				? request.command.replace(typedSeed, ` --seed ${wordOf(seed)}`)
+				: gbenchLine(
+						"run",
+						...request.args,
+						...(request.inputFile ? ["--input-file", request.inputFile] : []),
+						...Object.entries(request.flags).flatMap(([flag, value]) =>
+							value === true
+								? [`--${flag}`]
+								: [`--${flag}`, flag === "seed" ? seed : String(value)],
+						),
+					);
+		const named = runAddressOf(typed);
+		if (
+			/\.json$/i.test(typed) ||
+			(named.kind !== "run" && named.kind !== "last")
+		)
+			return refused(context, "run", `--seed: no file ${typed}`, [
+				`fill: ${withSeed("<file>")}`,
+			]);
+		const address = runOfAddress(runs, context, "run", typed);
+		if ("exit" in address)
+			return {
+				...address,
+				next: address.next.map((line) =>
+					line.startsWith("gbench run ")
+						? withSeed(line.slice("gbench run ".length))
+						: line,
+				),
+			};
+		const row = context.records.runs.get(address);
+		recursionLimit = row
+			? context.records.entries.ofRun(row.runId)?.recursionLimit
+			: undefined;
+		seed = row
+			? seedOfRun(context.records, row, caseName)
+			: { refused: `no run ${address.graphId}/${address.name}` };
+	}
+	if ("refused" in seed)
+		return refused(context, "run", seed.refused, ["gbench run --help"]);
+	// T82: --thread names the thread the seeded run is given on the bench's server, what `{configurable.thread_id}` reads
+	const thread =
+		typeof request.flags.thread === "string"
+			? threadIdOf(runs, context, graphId, request.flags.thread)
+			: undefined;
+	if (typeof thread === "object") return thread;
+	// V1-52: the server makes the thread from this id, and takes a UUID only
+	if (thread !== undefined && !UUID.test(thread))
+		return refused(
+			context,
+			"run",
+			`--thread must be a UUID (the server's rule), not ${JSON.stringify(thread)}`,
+			[`the same line with --thread ${crypto.randomUUID()}`],
+		);
+	try {
+		const label = request.flags.label;
+		// T71: its --label rides on the seed file; the intake names the run so
+		const started = await startSeededRun(
+			Versions.at(context),
+			graphId,
+			input,
+			typeof label === "string" ? { ...seed, label } : seed,
+			{ threadId: thread, recursionLimit },
+		);
+		// T93: held until the intake names the run its server ran, then until its cost is in
+		hold.toRun(
+			started.ended.then((end) =>
+				end.run ? { graphId, name: end.run } : undefined,
+			),
+		);
+		return await seededRunAnswer(
+			context,
+			graphId,
+			seed,
+			started,
+			Boolean(request.flags.background),
+		);
+	} catch (error) {
+		return refused(context, "run", `--seed: ${(error as Error).message}`, [
+			"gbench doctor",
+		]);
+	}
+}
+
+/** A seeded run's answer: at its end, or at once with `background` (T71), the instance reading it to its end. */
+export async function seededRunAnswer(
+	context: InstanceContext,
+	graphId: string,
+	seed: ReplaySeedFile,
+	started: Awaited<ReturnType<typeof startSeededRun>>,
+	background: boolean,
+): Promise<VerbAnswer> {
+	const seeded = `its store seeded with ${seed.items.length} item${seed.items.length === 1 ? "" : "s"} in ${seed.namespaces.length} namespace${seed.namespaces.length === 1 ? "" : "s"}; your project and its store untouched`;
+	const data = {
+		graph: graphId,
+		thread: started.threadId,
+		seeded: started.id,
+	};
+	// T71: --background answers at once; the instance reads the run to its end, the intake keeps it
+	if (background) {
+		started.ended.catch(() => {});
+		return answerOf(
+			context,
+			"run",
+			`${graphId}/thread:${started.threadId}  started in the background on the original's server, ${seeded}`,
+			[gbenchLine("record")],
+			EXIT.stillRunning,
+			data,
+		);
+	}
+	const end = await started.ended;
+	const next = [
+		end.run
+			? gbenchLine("show", `${graphId}/${end.run}`)
+			: gbenchLine("record"),
+	];
+	// SH3-8: one address for the run, its rN once the intake named it; the thread a fact after
+	const named = end.run
+		? `${graphId}/${end.run}`
+		: `${graphId}/thread:${started.threadId}`;
+	const threadFact = end.run ? ` · thread ${started.threadId}` : "";
+	// T83: a seeded run that threw is failed, with its error and where its server logged why
+	if (end.error)
+		return answerOf(
+			context,
+			"run",
+			[
+				`${named}  failed on the original's server: ${end.error}`,
+				...(threadFact ? [`  thread ${started.threadId}`] : []),
+				...(end.log ? [`  its server's log: ${end.log}`] : []),
+				...(await Versions.failureLinesOf(end.log, end.error)),
+			].join("\n"),
+			next,
+			EXIT.failed,
+			{ ...data, error: end.error, ...(end.log ? { log: end.log } : {}) },
+		);
+	return answerOf(
+		context,
+		"run",
+		`${named}  ran on the original's server, ${seeded}${threadFact}`,
+		next,
+		EXIT.done,
+		data,
+	);
 }
 
 /** NEW-20: `--config-file '@last'`: the configurable of the graph's newest recorded run that had one. */
@@ -892,6 +1258,15 @@ export function runOfAddress(
 		return { graphId: address.graphId, name: address.run };
 	const names = runs.namesOf(address.graphId);
 	const guess = closestName(address.run, names);
+	// a graph neither attached nor recorded: its own show would be refused, so the line is one that is not (V1-38)
+	const graph = names.length
+		? undefined
+		: knownGraph(runs, context, kind, address.graphId);
+	if (graph && "exit" in graph)
+		return {
+			...graph,
+			text: `no run ${address.graphId}/${address.run}: ${graph.text}`,
+		};
 	return refused(
 		context,
 		kind,
@@ -947,6 +1322,10 @@ export const waitVerb: VerbHandler = async (context, request) => {
 export const resumeVerb: VerbHandler = async (context, request) => {
 	const runs = folderRunsOf(context);
 	const typed = request.args[0];
+	if (isBlankThread(typed))
+		return refused(context, "resume", BLANK_THREAD_WHY, [
+			"gbench show '@interrupted'",
+		]);
 	const address = typed ? runAddressOf(typed) : undefined;
 	let thread: { graphId: string; threadId: string } | undefined;
 	if (address?.kind === "thread") thread = address;
@@ -960,6 +1339,8 @@ export const resumeVerb: VerbHandler = async (context, request) => {
 		return refused(context, "resume", "which thread?", [
 			"gbench show '@interrupted'",
 		]);
+	const apps = refusedAsApps(runs, context, "resume", thread.graphId);
+	if (apps) return apps;
 	if (await stillUnreachable(runs, thread.graphId))
 		return unreachableAnswer(runs, context, "resume", thread.graphId);
 	const threadRef = `${thread.graphId}/thread:${thread.threadId}`;
@@ -1016,19 +1397,33 @@ export const resumeVerb: VerbHandler = async (context, request) => {
 		return refused(context, "resume", configured.refused, [
 			"gbench resume --help",
 		]);
-	const started = await startAnswered(context, "resume", thread.graphId, () =>
-		runs.resume(resumed.graphId, resumed.threadId, interrupt, value, {
-			...configured,
-		}),
+	// T110: a resume pays as any run: gated on the cap, its estimate held until its cost is in
+	const gate = runCapGate(
+		context.records,
+		thread.graphId,
+		typeof request.flags.ok === "string" ? request.flags.ok : undefined,
+		request.command ?? resumeLineOf(threadRef, interrupt),
 	);
-	if ("exit" in started) return started;
-	if (!started.recorded)
-		return Recording.notRecordedAnswer(context, "resume", started);
-	return waitAnswer(
-		runs,
-		context,
-		"resume",
-		started,
-		await runs.wait(started, RUN_WAIT_S * 1000),
-	);
+	if ("refused" in gate)
+		return refused(context, "resume", gate.refused, gate.next);
+	return heldWhile(gate, async (hold) => {
+		const started = await startAnswered(
+			context,
+			"resume",
+			resumed.graphId,
+			() =>
+				runs.resume(resumed.graphId, resumed.threadId, interrupt, value, {
+					...configured,
+				}),
+		);
+		if ("exit" in started) return started;
+		hold.toRun(started);
+		return waitAnswer(
+			runs,
+			context,
+			"resume",
+			started,
+			await runs.wait(started, RUN_WAIT_S * 1000),
+		);
+	});
 };

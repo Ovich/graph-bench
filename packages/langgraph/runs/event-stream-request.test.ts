@@ -84,3 +84,24 @@ test("nothing listening is said as such", async () => {
 		"/threads/t/runs/stream: the connection was refused (ECONNREFUSED): nothing listens there",
 	);
 });
+
+test("a localhost stream reaches a server on one loopback alone, the Host header as given", async () => {
+	for (const loopback of ["::1", "127.0.0.1"]) {
+		let host = "";
+		const alone = createHttpServer((request, response) => {
+			host = request.headers.host ?? "";
+			response.writeHead(200, { "content-type": "text/event-stream" });
+			response.end();
+		});
+		// loopback-guard: `loopback` is "::1" or "127.0.0.1", each loopback alone in turn
+		await new Promise<void>((done) => alone.listen(0, loopback, done));
+		const port = portOf(alone);
+		const opened = await openEventStream(`http://localhost:${port}/ok`, {
+			method: "GET",
+			headers: {},
+		});
+		alone.close();
+		expect(opened.status).toBe(200);
+		expect(host).toBe(`localhost:${port}`);
+	}
+});

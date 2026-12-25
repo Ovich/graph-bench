@@ -1,18 +1,19 @@
 {
 	"name": "graph-bench",
-	"version": "0.2.3",
+	"version": "0.3.0",
 	"type": "module",
 	"private": true,
 	"workspaces": [
 		"apps/*",
 		"packages/*",
 		"release/*",
-		"tools/*"
+		"tools/*",
+		"verifier"
 	],
 	"scripts": {
 		"build": "bun run --filter '@graph-bench/page' build && bun build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig --minify --define process.env.NODE_ENV='\"production\"' apps/gbench/src/main.ts --outfile dist/gbench",
 		"test": "bun test",
-		"typecheck": "bun run --filter '*' typecheck",
+		"typecheck": "bun run --sequential --filter '*' typecheck",
 		"dev:field": "bun tools/dev-field/dev.ts",
 		"dev:loop": "bun tools/dev-loop/dev-loop.ts",
 		"lint": "biome check .",

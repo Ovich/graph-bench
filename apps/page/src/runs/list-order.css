@@ -1,0 +1,31 @@
+/* the order the list is in */
+.list-order {
+	display: inline-flex;
+	flex: none;
+	border: 1px solid var(--line2);
+	border-radius: var(--r);
+	overflow: hidden;
+}
+.list-order button {
+	padding: 0 10px;
+	border: 0;
+	background: var(--card);
+	color: var(--mute);
+	font: var(--t2) / 24px var(--sans);
+	white-space: nowrap;
+	cursor: pointer;
+}
+.list-order button + button {
+	border-left: 1px solid var(--line2);
+}
+.list-order button:hover {
+	color: var(--ink);
+}
+.list-order button[aria-pressed="true"] {
+	background: var(--sel);
+	color: var(--ink);
+}
+.list-order button:focus-visible {
+	outline: 2px solid var(--acc);
+	outline-offset: -2px;
+}

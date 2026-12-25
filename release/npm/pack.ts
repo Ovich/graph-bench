@@ -12,7 +12,7 @@ const repoRoot = resolve(import.meta.dir, "../..");
 const packedFolder = join(repoRoot, "dist/npm");
 const version = rootPackage.version;
 const description =
-	"A local bench for LangGraph apps: see every run down to each model call, its cost and cache, and know whether a change made it better. Your recorded conversations are replayed on each version and judged blind. Driven by a coding agent, watched on a page.";
+	"A local bench for LangGraph apps: see every run down to each model call, its cost and cache, and know whether a change made it better. Your recorded runs are replayed on each version and judged blind. Driven by a coding agent, watched on a page.";
 const repository = {
 	type: "git",
 	url: "git+https://github.com/Ovich/graph-bench.git",

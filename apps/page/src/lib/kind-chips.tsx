@@ -11,6 +11,8 @@ export function KindChips(props: {
 	kinds: KindCount[];
 	pressed: ReadonlySet<string>;
 	onToggle: (kind: string) => void;
+	/** What the chips count, said before them (G-8: items, not operations). */
+	lead?: string;
 }) {
 	return (
 		<fieldset
@@ -18,6 +20,7 @@ export function KindChips(props: {
 			aria-label="filter by kind"
 			data-component="kind-chips"
 		>
+			{props.lead && <span className="f">{props.lead}</span>}
 			{props.kinds.map(({ kind, count }) => (
 				<button
 					type="button"
@@ -27,7 +30,7 @@ export function KindChips(props: {
 					data-testid={`kind-chip-${kind}`}
 					onClick={() => props.onToggle(kind)}
 				>
-					{kind} <b>{count}</b>
+					{kind} <b>{count.toLocaleString("en-US")}</b>
 				</button>
 			))}
 		</fieldset>

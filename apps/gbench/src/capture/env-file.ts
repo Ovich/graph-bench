@@ -1,9 +1,9 @@
 // The server's env file as `capture on` and `capture off` change it (capture-hook#D20, D32): lines added or taken out
 // by key, the others kept byte for byte, `NODE_OPTIONS` merged rather than duplicated.
 import {
+	composedNodeOptions,
 	hasOurFlag,
 	importFlagFor,
-	withOurFlag,
 	withoutOurFlag,
 } from "./node-options";
 
@@ -134,7 +134,7 @@ export function withNodeImport(
 	lines[existing.index] = rendered(
 		line,
 		NODE_OPTIONS_KEY,
-		withOurFlag(existing.value, flag),
+		composedNodeOptions({ file: existing.value, hookFlag: flag }),
 	);
 	return lines.join("\n");
 }

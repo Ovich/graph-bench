@@ -41,8 +41,6 @@ import { pairSharesOf, type QuestionAnswers, sampleValues } from "./verdicts";
 export interface CalibratedExperiment {
 	n: number;
 	rubric: Pick<Rubric, "criteria">;
-	/** The cases held back, by name: never asked. */
-	heldBack?: readonly string[];
 }
 
 export interface CalibrationRefused {
@@ -138,7 +136,7 @@ export function dueCriteria(
 		.map(({ name }) => name);
 	const compared = records.comparisons
 		.of(experiment.n)
-		.findLast(({ setup }) => !setup.selfCheck && !setup.set);
+		.findLast(({ setup }) => !setup.selfCheck && !setup.isConfirming);
 	return names.filter((name) => {
 		const held = carriedOf(records, experiment, name);
 		// too few pairs to trust: asked again once another comparison brings more
@@ -248,7 +246,6 @@ function candidatesOf(
 	criteria: readonly LlmCriterion[],
 ): Candidate[] {
 	const now = wordsNow(experiment);
-	const testCases = new Set(experiment.heldBack);
 	const asked = new Set(
 		records.calibrations
 			.of(experiment.n)
@@ -280,8 +277,7 @@ function candidatesOf(
 		return setup.pairs.flatMap((pair) => {
 			// never asked before: the same two samples in any comparison
 			const key = `${pair.a}\n${pair.b}`;
-			if (testCases.has(pair.case) || asked.has(key) || settled.has(pair.id))
-				return [];
+			if (asked.has(key) || settled.has(pair.id)) return [];
 			const picks = new Map<string, GraderPick>();
 			for (const criterion of criteria) {
 				const pick = graderPickOf(comparison, judgements, criterion, pair);

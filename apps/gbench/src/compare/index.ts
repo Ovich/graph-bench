@@ -7,26 +7,49 @@ import { selfCommand } from "../lib/self-command";
 import {
 	type ComparisonRecord,
 	type Records,
+	type RecordsReader,
 	type SampleRecord,
 	type ScriptPlaces,
 	scriptMarkOf,
 } from "../records";
 import { checkFileOf, readsReferences, rubricCheckFault } from "./checks";
-import { judgesFor } from "./comparison-draw";
 import {
 	askedOf,
 	comparisonFor,
+	type JudgedExperiment,
+	namesOn,
+	newestOf,
+	reaskOf,
+	type Sides,
 	scriptsOf,
 	standingOf,
 } from "./comparison-for";
-import { comparisonState, filesWaiting, judgesRead } from "./comparison-state";
-import { judgesHomeOf } from "./judge-files";
-import { filesToJudge, handOut, isGivenUp, waitingFiles } from "./judging";
-import { givesOn } from "./question-tries";
+import {
+	comparisonState,
+	filesWaiting,
+	judgeFilesOf,
+	judgesRead,
+	verdictsRead,
+} from "./comparison-state";
+import {
+	formerJudgesHomeOf,
+	isByJudge,
+	judgesFolderOf,
+	judgesHomeOf,
+} from "./judge-files";
+import { handOut, isGivenUp, isOut } from "./judge-turns";
+import {
+	comparisonsToJudge,
+	filesToJudge,
+	filesToJudgeByVersion,
+	waitingFiles,
+} from "./judging";
+import { givesOn, readSizeText } from "./question-tries";
+import { judgingSumOf, judgmentsIn, replaysJudged } from "./replays-judged";
 import { readerError, readerFileOf, samplesRead } from "./sample-reading";
-import { CONVERSATIONS_SPLIT, doubtOf, fewText, settlesText } from "./settles";
-import { looksBefore, verdictBarOf } from "./verdict-bar";
-import { verdictsOf } from "./verdicts";
+import { couldHideOf } from "./settles";
+import { notOutgrown, verdictBarOf } from "./verdict-bar";
+import { ownAnswersOf } from "./verdicts";
 
 export {
 	type CalibratedExperiment,
@@ -38,11 +61,22 @@ export {
 } from "./calibration";
 export { caseSummariesOf } from "./case-summaries";
 export { shareOf } from "./checks";
-export type { CaseSet, JudgedExperiment } from "./comparison-for";
+export type { JudgedExperiment, Sides } from "./comparison-for";
 export { isComparisonAddress, showComparisonAnswer } from "./comparison-show";
+export { type AnsweredBy, answeredBy } from "./comparison-state";
 export { type Confirmation, confirmationOf } from "./confirmation";
-export type { HandedOut } from "./judging";
-export { pairAnswersOf, pairRowsOf } from "./pair-answers";
+export { pairNamesOf } from "./drawn-pairs";
+export type { HandedOut } from "./judge-turns";
+export {
+	aloneRowsOf,
+	answersByPair,
+	judgedTakenOut,
+	ordersOf,
+	pairAnswersOf,
+	pairRowsOf,
+} from "./pair-answers";
+export { readableReplayOf } from "./readable-replay";
+export { caseStoreView, storeViewLines, storeViewOf } from "./store-view";
 
 /** A sample's texts as the comparison's judges read them, kept at its draw. */
 export const readTextsOf = (
@@ -60,54 +94,93 @@ export const Compare = {
 	/** Two versions compared on the samples there are now: the comparison that stands, or one drawn. */
 	drawn: (
 		context: { records: Records },
-		experiment: Parameters<typeof askedOf>[1],
-		of: Parameters<typeof askedOf>[2],
-	): ComparisonRecord =>
-		comparisonFor(context, askedOf(context, experiment, of)),
+		experiment: JudgedExperiment,
+		of: Sides,
+	): ComparisonRecord => comparisonFor(context, askedOf(experiment, of)),
+	/**
+	 * T49, T55: the judges' answers of the comparison of the two that drawing it now does not count, asked again: all of one
+	 * drawn before whole reads, else those on a question asked or read otherwise now (another reader, the default reading).
+	 * By question asked now, with the question as it was asked then; one asked no more is not asked again (V5-5). `asked`:
+	 * those a draw now hands out again, `of` all it holds, and the `replays` they are on; the others take identical hand-outs' answers (T143).
+	 */
+	notCountedNow: (
+		context: { records: Records },
+		experiment: JudgedExperiment,
+		of: Sides,
+	): {
+		was: RubricCriterion;
+		now: RubricCriterion;
+		asked: number;
+		of: number;
+		replays: ReturnType<typeof reaskOf>["replays"];
+	}[] => {
+		const asked = askedOf(experiment, of);
+		const newest = newestOf(context.records, asked);
+		if (!newest) return [];
+		const { criteria, wholeReads } = newest.setup;
+		const judgments = context.records.comparisons
+			.judgements(newest.n)
+			.filter(isByJudge);
+		return criteria.flatMap((was) => {
+			const now = experiment.criteria.find(({ name }) => name === was.name);
+			if (!now) return [];
+			const asNow =
+				wholeReads === true &&
+				Bun.deepEquals(JSON.parse(JSON.stringify(now)), was);
+			const count = asNow
+				? 0
+				: judgments.filter(({ reading }) => reading === was.name).length;
+			return count ? [{ was, now, ...reaskOf(context, asked, now) }] : [];
+		});
+	},
 	/** The comparison of the two that stands, on the samples there are: no judge is asked of it again. */
 	standing: (
 		context: { records: Records },
-		experiment: Parameters<typeof askedOf>[1],
-		of: Parameters<typeof askedOf>[2],
+		experiment: JudgedExperiment,
+		of: Sides,
 	): ComparisonRecord | undefined =>
-		standingOf(context, askedOf(context, experiment, of)),
+		standingOf(context, askedOf(experiment, of)),
+	/** The cases two versions are compared on. */
+	casesOf: namesOn,
 	/** The bar a comparison drawn now on these cases would have, and how many conversations there are for it. */
 	evidenceFor: (
 		{ records }: { records: Records },
-		experiment: Parameters<typeof askedOf>[1],
-		of: Parameters<typeof askedOf>[2],
+		experiment: JudgedExperiment,
+		of: Sides,
 	) => {
-		const names =
-			(of.set === "test" ? experiment.cases.test : experiment.cases.tuning) ??
-			[];
+		const names = namesOn(experiment, of);
 		const bar = verdictBarOf(
 			records,
-			{ ...askedOf({ records }, experiment, of), cases: names },
+			{ ...askedOf(experiment, of), cases: names },
 			0,
 		);
-		const { threads } = Cases.countedOf(Cases.named(records, names));
+		const { threads } = Cases.countedOf(
+			Cases.named(records, experiment.n, names),
+		);
 		return { ...bar, conversations: threads };
 	},
 	/** A comparison's answers read on some of its pairs alone. */
 	readOn: (
 		records: Records,
-		{ n, setup }: ComparisonRecord,
+		comparison: ComparisonRecord,
 		pairs: ComparisonRecord["setup"]["pairs"],
-	) => verdictsOf({ ...setup, pairs }, records.comparisons.judgements(n)),
+	) => verdictsRead(records, comparison, { ...comparison.setup, pairs }),
 	waitingFiles,
+	comparisonsToJudge,
 	filesToJudge,
+	filesToJudgeByVersion,
 	handOut,
 	isGivenUp,
+	judgeFilesOf,
+	isOut,
 	/** Where this project's judge files are: the folder an agent must be allowed to read and write. */
 	judgesFolder: judgesHomeOf,
-	settlesText,
-	judgesFor,
-	/** How many looks were taken at these cases held back, by any experiment. */
-	looksTaken: (records: Records, cases: readonly string[]): number =>
-		looksBefore(records, { cases }).length,
-	fewText,
-	conversationsSplit: CONVERSATIONS_SPLIT,
-	doubtOf,
+	/** Where they stood before T96 #11, kept for what was judged there. */
+	formerJudgesFolder: formerJudgesHomeOf,
+	/** One comparison's hand-outs and answers. */
+	comparisonFolder: judgesFolderOf,
+	couldHideOf,
+	notOutgrown,
 	/** What is wrong with a check or a reader a file names, run on nothing. */
 	checkFault: (places: ScriptPlaces, check: string): string | undefined =>
 		rubricCheckFault(places, check, selfCommand()),
@@ -136,25 +209,45 @@ export const Compare = {
 			self: selfCommand(),
 			...(references ? { references } : {}),
 		}),
+	/** T49: the size of an output as its judges would read it, warned over what a judge reads whole. */
+	readSizeText: (
+		places: ScriptPlaces,
+		question: RubricCriterion,
+		samples: readonly SampleRecord[],
+	) => readSizeText(question, samples, { ...places, self: selfCommand() }),
 	readsReferences,
-	/** A sample as a judge of these steps reads it, through the reader an experiment names for them, when it names one. */
+	/**
+	 * Samples as a judge of these steps reads them, by id, through the reader an experiment names for them, when it names
+	 * one: its program runs once for all.
+	 */
 	asRead: (
 		records: Records,
-		sample: SampleRecord,
+		samples: readonly SampleRecord[],
 		steps: string[],
 		through?: { experiment: number; reader: string },
-	): string => {
-		const read = samplesRead([sample], steps, {
-			...scriptsOf(records, through?.experiment ?? 0),
-			...(through ? { name: through.reader } : {}),
-		}).get(sample.id);
-		return typeof read === "string" ? read : `(${read?.leftOut})`;
-	},
+	): Map<string, string> =>
+		new Map(
+			[
+				...samplesRead(samples, steps, {
+					...scriptsOf(records, through?.experiment ?? 0),
+					...(through ? { name: through.reader } : {}),
+				}),
+			].map(([id, read]) => [
+				id,
+				typeof read === "string" ? read : `(${read.leftOut})`,
+			]),
+		),
+	replaysJudged,
+	judgingSumOf,
+	judgmentsIn,
 	/** A comparison as it stands, its answers as last read in (the watch reads them): no judge file read here. */
-	stateOf: (records: Records, n: number) => {
+	stateOf: (records: RecordsReader, n: number) => {
 		const record = records.comparisons.get(n);
 		return record ? comparisonState(records, record) : undefined;
 	},
+	/** What a version against itself answered on each question that compares no two sides. */
+	ownAnswersOf: (records: RecordsReader, { n, setup }: ComparisonRecord) =>
+		ownAnswersOf(setup, records.comparisons.judgements(n)),
 	/**
 	 * One tick of the instance's judge watch: the answers judges wrote since, recorded for every recent comparison whose
 	 * files are not all in, so the page fills in as they finish. Returns the comparisons that gained answers.
@@ -164,7 +257,8 @@ export const Compare = {
 			.newest(WATCHED_COMPARISONS)
 			.filter((record) => record.setup.files.length)
 			.filter(
-				(record) => filesWaiting(comparisonState(records, record)).length > 0,
+				(record) =>
+					filesWaiting({ files: judgeFilesOf(records, record) }).length > 0,
 			)
 			.flatMap((record) => (judgesRead(records, record) ? [record.n] : [])),
 };

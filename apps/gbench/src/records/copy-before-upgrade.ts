@@ -26,8 +26,8 @@ export interface UpgradeCopy {
 
 /** The records are left in their older schema: no copy of what the upgrade would drop could be made. */
 export class RecordsNotCopied extends Error {
-	constructor(path: string, why: string) {
-		super(
+	static at(path: string, why: string): RecordsNotCopied {
+		return new RecordsNotCopied(
 			`records not opened, nothing changed: what their upgrade would drop could not be copied first (${why}): ${path}`,
 		);
 	}
@@ -54,13 +54,14 @@ export function copyBeforeUpgrade(
 	let partial: string | undefined;
 	let records: Database | undefined;
 	try {
-		const state = stateOf(path);
 		records = new Database(path, { readonly: true, strict: true });
 		records.run(`PRAGMA busy_timeout = ${RECORDS_BUSY_TIMEOUT_MS}`);
 		const fromSchema = schemaOf(records);
 		if (fromSchema === undefined) return undefined;
 		const lost = rowsIn(records, lostFrom(fromSchema));
 		if (!Object.keys(lost).length) return undefined;
+		// P-2: the bytes hashed only for an upgrade that loses rows, never at every open (hundreds of MB)
+		const state = stateOf(path);
 		for (let n = 1; ; n++) {
 			const copy = join(
 				dirname(path),
@@ -82,12 +83,38 @@ export function copyBeforeUpgrade(
 		}
 	} catch (error) {
 		discard(partial);
-		throw new RecordsNotCopied(
+		throw RecordsNotCopied.at(
 			path,
 			error instanceof Error ? error.message : String(error),
 		);
 	} finally {
 		records?.close();
+	}
+}
+
+/** A whole copy of the records at `path` in `copy`, read back with every table's rows before it counts as one (T15b). */
+export function copyWhole(path: string, copy: string): void {
+	const records = new Database(path, { readonly: true, strict: true });
+	try {
+		records.run(`PRAGMA busy_timeout = ${RECORDS_BUSY_TIMEOUT_MS}`);
+		const tables = records
+			.query<{ name: string }, []>(
+				"SELECT name FROM sqlite_master WHERE type = 'table'",
+			)
+			.all();
+		const rows = rowsIn(
+			records,
+			tables.map(({ name }) => name),
+		);
+		rmSync(copy, { force: true });
+		records.run("VACUUM INTO ?", [copy]);
+		const fault = faultOf(copy, rows);
+		if (fault) {
+			discard(copy);
+			throw new Error(`the copy of ${path} is not whole: ${fault}`);
+		}
+	} finally {
+		records.close();
 	}
 }
 

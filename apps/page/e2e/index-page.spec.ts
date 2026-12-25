@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 
-// The index served alone, over a scratch home: it says it is reading until its first answer, then names each project by
-// its repository, as the project's own page does, with the folder inside it where one repository holds two.
+// The index served alone, over a scratch home: it says it is reading until its first answer, then names each repository
+// once, as the project's own page does, its folders as lines under it (T26).
 const source = (path: string) =>
 	resolve(import.meta.dirname, "../../gbench/src", path);
 
@@ -81,18 +81,31 @@ for (const viewport of [
 				await route.continue();
 			});
 			await page.goto(address);
-			await expect(page.getByTestId("index-loading")).toHaveText(
-				"Reading the projects…",
-			);
+			// the one loader (loading-states): after 150 ms the graph mark and its words, the place busy; the head above stays put
+			const loading = page.getByTestId("index-loading");
+			await expect(loading).toHaveText("reading the projects…");
+			await expect(loading).toHaveAttribute("aria-busy", "true");
+			await expect(
+				loading.locator('[data-component="LoadingMark"]'),
+			).toBeVisible();
+			const head = page.locator('[data-component="hub-index"] > :first-child');
+			const headAt = await head.boundingBox();
 			const list = page.locator('[data-component="ProjectList"]');
 			await expect(list).toHaveCount(0);
 			answer();
 			await expect(list).toBeVisible();
 			await expect(page.getByTestId("index-loading")).toHaveCount(0);
-			await expect(page.locator('[data-component="project-name"]')).toHaveText([
-				"app",
-				"apppackages/graph",
+			expect(await head.boundingBox()).toEqual(headAt);
+			// T26: one row per repository, its own columns, its folders as lines under it
+			await expect(page.locator(".hubhead")).toHaveText(
+				"ProjectBudgetLast runExperimentsOn disk",
+			);
+			await expect(page.getByTestId("repository-row")).toHaveCount(1);
+			await expect(page.getByTestId("checkout-line").locator("a")).toHaveText([
+				"main",
+				/packages[\\/]graph/,
 			]);
+			await expect(page.locator(".hubfacts")).toContainText("1 project");
 		} finally {
 			index?.kill();
 		}

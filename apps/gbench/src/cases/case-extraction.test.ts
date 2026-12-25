@@ -1,4 +1,4 @@
-// Case extraction from one recorded run (node-replay#D4, #D6): top level, one subgraph level down, and the refusals.
+// Case extraction from one recorded run (node-replay#D4, #D6): top level, subgraph levels down, and the refusals.
 import { expect, test } from "bun:test";
 import type {
 	CallRecord,
@@ -6,7 +6,7 @@ import type {
 	RunRow,
 	TaskIoRecord,
 } from "../records";
-import { casesOfRun } from "./case-extraction";
+import { callsOfTask, casesOfRun } from "./case-extraction";
 
 const run = {
 	graphId: "app",
@@ -154,7 +154,45 @@ test("a JS server's subgraph namespace names no task id: the parent's one task o
 	});
 });
 
-test("refused, one line each: a missing requires key, two levels down, a fan-out, no state", () => {
+test("a node two subgraph levels down (a JS server's namespaces): each enclosing graph's state, outermost first", () => {
+	const { cases } = casesOfRun(
+		{
+			run,
+			checkpoints: [
+				checkpoint("", 1, ["chapter"], { topic: "t" }),
+				checkpoint("chapter", 1, ["section"], { topic: "t", outline: "o" }),
+				checkpoint("chapter|section", 0, ["write"], { outline: "o" }),
+			],
+			tasks: [
+				task("", "intake", 1, "t-intake"),
+				task("", "chapter", 2, "t-chapter"),
+				task("chapter", "plan", 1, "t-plan"),
+				task("chapter", "section", 2, "t-section"),
+				task("chapter|section", "write", 1, "t-write"),
+			],
+			calls: [modelCall("write", "t-write")],
+		},
+		{ node: "write", requires: [] },
+	);
+	expect(cases[0]).toMatchObject({
+		namespace: "chapter|section",
+		input: { outline: "o" },
+		asNode: "__start__",
+		calls: 1,
+		parent: {
+			node: "chapter",
+			values: { topic: "t" },
+			asNode: "intake",
+			inner: {
+				node: "section",
+				values: { topic: "t", outline: "o" },
+				asNode: "plan",
+			},
+		},
+	});
+});
+
+test("refused, a line per run and reason with its step calls: a missing requires key, a recording before nested tasks were kept, a fan-out, no state", () => {
 	const missing = casesOfRun(
 		{ ...flat, run: { ...run, config: {} } },
 		{ node: "draft", requires: ["configurable.user_id"] },
@@ -163,18 +201,19 @@ test("refused, one line each: a missing requires key, two levels down, a fan-out
 		{
 			source: "r4",
 			why: "recorded without configurable.user_id, which app needs",
+			calls: 1,
 		},
 	]);
 	const deep = casesOfRun(
 		{
 			run,
-			checkpoints: [],
+			checkpoints: [checkpoint("a:1|b:2", 0, ["inner"], {})],
 			tasks: [task("a:1|b:2", "inner", 1, "t1")],
 			calls: [],
 		},
 		{ node: "inner", requires: [] },
 	).refused[0]?.why;
-	expect(deep).toContain("2 subgraph levels down");
+	expect(deep).toBe("recorded before nested tasks were kept: record again");
 	const fanOut = casesOfRun(
 		{
 			run,
@@ -184,10 +223,87 @@ test("refused, one line each: a missing requires key, two levels down, a fan-out
 		},
 		{ node: "draft", requires: [] },
 	).refused;
-	expect(fanOut[0]?.why).toContain("Send fan-out");
+	expect(fanOut.map(({ why, calls }) => [why, calls])).toEqual([
+		["draft ran 2 times in one step (a Send fan-out): not replayed", 2],
+	]);
 	const noState = casesOfRun(
 		{ run, checkpoints: [], tasks: [task("", "draft", 2, "a")], calls: [] },
 		{ node: "draft", requires: [] },
 	).refused[0]?.why;
 	expect(noState).toBe("no recorded state before draft (step 1)");
+});
+
+test("a node inside a subgraph sent several times in one step (a Send fan-out) is refused, saying so; sent once, it is a case", () => {
+	const sent = (parts: string[]) =>
+		casesOfRun(
+			{
+				run,
+				checkpoints: [
+					checkpoint(
+						"",
+						1,
+						parts.map(() => "research"),
+						{ topic: "t" },
+					),
+					...parts.map((id) =>
+						checkpoint(`research:${id}`, 0, ["think"], { part: id }),
+					),
+				],
+				tasks: [
+					task("", "plan", 1, "t-plan"),
+					...parts.map((id) => task("", "research", 2, id)),
+					...parts.map((id) =>
+						task(`research:${id}`, "think", 1, `think-${id}`),
+					),
+				],
+				calls: [],
+			},
+			{ node: "think", requires: [] },
+		);
+	expect(sent(["a", "b"]).refused.map(({ why }) => why)).toEqual([
+		"it runs inside research, which ran 2 times in one step (a Send fan-out): not replayed",
+	]);
+	const once = sent(["a"]);
+	expect(once.refused).toEqual([]);
+	expect(once.cases[0]?.parent).toMatchObject({
+		node: "research",
+		values: { topic: "t" },
+		asNode: "plan",
+	});
+});
+
+test("a task's calls, priced for its estimate, are its own level's: a call of the same node and step in another subgraph is not (T16)", () => {
+	const untagged = (path: string[]) =>
+		({
+			kind: "model",
+			node: "write",
+			step: 2,
+			path,
+			params: {},
+		}) as unknown as CallRecord;
+	const top = untagged(["write"]);
+	const deep = untagged(["chapter", "section", "write"]);
+	expect(callsOfTask([top, deep], task("", "write", 2, "t1"))).toEqual([top]);
+	expect(
+		callsOfTask([top, deep], task("chapter:1|section:2", "write", 2, "t2")),
+	).toEqual([deep]);
+});
+
+test("an app's run on a thread that goes on: its first step was written by the graph's entry", () => {
+	const drafts = (msg: string) =>
+		casesOfRun(
+			{
+				run: { ...run, startedBy: "app" },
+				checkpoints: [
+					{ ...checkpoint("", 7, ["__start__"], {}), source: "input" },
+					checkpoint("", 8, ["draft"], { msg }),
+				],
+				tasks: [task("", "draft", 9, "t-draft")],
+				calls: [modelCall("draft", "t-draft")],
+			},
+			{ node: "draft", requires: [] },
+		);
+	expect(drafts("hi").cases).toMatchObject([
+		{ asNode: "__start__", input: { msg: "hi" }, calls: 1 },
+	]);
 });

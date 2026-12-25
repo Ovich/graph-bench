@@ -1,4 +1,4 @@
-// One instance for every checkout of a repository, each with its own server, runs, record switch and end: real
+// One instance for every checkout of a repository, each with its own server, runs and end: real
 // instances over scratch worktrees, each with its own Agent Server in miniature.
 import { Database } from "bun:sqlite";
 import { afterAll, expect, test } from "bun:test";
@@ -14,7 +14,7 @@ import {
 import { join } from "node:path";
 import { callLines, tagsOf } from "../calls/capture-fixture-files";
 import { setCap } from "../cost/spending-cap";
-import { FILE, recordConversations } from "../experiment/shop.fixture";
+import { FILE, listOf, recordConversations } from "../experiment/shop.fixture";
 import { folderHash } from "../lib/folder-hash";
 import { git, scratchRepository } from "../lib/git-fixture";
 import { processIsAlive } from "../lib/process-alive";
@@ -84,9 +84,20 @@ const runGraph = (
 	gbench: ReturnType<typeof bench>["gbench"],
 	folder: string,
 	...more: string[]
-) => gbench(folder, "run", "agent", "--input", "{}", ...more);
+) =>
+	gbench(
+		folder,
+		"run",
+		"agent",
+		"--input",
+		"{}",
+		// CLI decision 2: a first run with no cap set goes on the person's yes; the servers here are stand-ins
+		"--ok",
+		"a stand-in, nothing paid",
+		...more,
+	);
 
-test("two checkouts with two servers, interleaved: attach, run, @last, record off and --stop stay each one's own", async () => {
+test("two checkouts with two servers, interleaved: attach, run, @last and --stop each one's own, runs kept for the project (T15b)", async () => {
 	const { scratch, main, folders, servers } = checkouts("one", "two");
 	const [one, two] = folders as [string, string];
 	const [ofOne, ofTwo] = servers as [
@@ -105,9 +116,9 @@ test("two checkouts with two servers, interleaved: attach, run, @last, record of
 	// one instance, both servers kept
 	expect(record()).toMatchObject({ pid, port });
 
-	await gbench(one, "record", "on");
-	expect((await gbench(two, "record")).text).toContain("recording: off");
-	await gbench(two, "record", "on");
+	expect((await gbench(two, "record")).text).toStartWith(
+		"runs of app kept (all its checkouts)",
+	);
 
 	expect((await runGraph(gbench, one)).exit).toBe(0);
 	expect((await runGraph(gbench, two)).exit).toBe(0);
@@ -118,11 +129,9 @@ test("two checkouts with two servers, interleaved: attach, run, @last, record of
 	expect((await gbench(one, "show", "agent/@last")).text).toContain("agent/r1");
 	expect((await gbench(two, "show", "agent/@last")).text).toContain("agent/r3");
 	// each run's branch and commit, now that they come from two checkouts
-	const listed = (await gbench(one, "record", "2")).text;
+	const listed = (await gbench(one, "show", "agent")).text;
 	expect(listed).toMatch(/r2 .* two@[0-9a-f]{7}/);
-	expect((await gbench(one, "show", "agent")).text).toMatch(
-		/agent\/r1 .* one@[0-9a-f]{7}/,
-	);
+	expect(listed).toMatch(/agent\/r1 .* one@[0-9a-f]{7}/);
 	// an absolute address is the project's
 	expect((await gbench(one, "show", "agent/r3")).text).toContain("agent/r3");
 
@@ -152,30 +161,14 @@ test("two checkouts with two servers, interleaved: attach, run, @last, record of
 			[ofTwo.url, { name: "two", folder: two }],
 		].sort(([a], [b]) => ((a as string) < (b as string) ? -1 : 1)),
 	);
-	await gbench(one, "record", "off");
-	// neither on nor off on the page: one of the two records
-	expect((await state()).recording).toEqual({
-		on: false,
-		partly: { on: 1, of: 2 },
-	});
 	expect((await state()).servers.map((server) => server.url).sort()).toEqual(
 		[ofOne.url, ofTwo.url].sort(),
 	);
-	expect((await runGraph(gbench, one)).text).toContain("not kept");
-	expect((await runGraph(gbench, two)).text).toContain("success");
-
 	// a label held by the other checkout's run is refused by its name
 	await runGraph(gbench, two, "--label", "try");
 	expect((await runGraph(gbench, one, "--label", "try")).text).toContain(
 		`label try is taken on this graph: its run is success, from ${two}`,
 	);
-	// an open recording's size is read as it stands, from any checkout
-	const sizeOf = async (folder: string, ...id: string[]) =>
-		/rec 2 .* · (\d+ kB)/.exec(
-			(await gbench(folder, "record", ...id)).text,
-		)?.[1];
-	expect(await sizeOf(one)).not.toBe("0 kB");
-	expect(await sizeOf(one)).toBe(await sizeOf(two, "2"));
 
 	const left = await gbench(one, "--stop");
 	expect(left.exit).toBe(0);
@@ -189,25 +182,17 @@ test("two checkouts with two servers, interleaved: attach, run, @last, record of
 	expect((await runGraph(gbench, one)).exit).toBe(0);
 	expect(ofOne.runCount()).toBe(sent + 1);
 
-	await gbench(one, "record", "on");
 	await gbench(one, "--stop");
-	// still open, as when the bench itself stops, and said to record nothing until the checkout is back
-	const shownRec3 = (text: string) =>
-		text.split("\n").find((line) => line.includes("rec 3 "));
-	expect(shownRec3((await gbench(two, "record")).text)).toContain(
-		"(on hold: its checkout stopped)",
-	);
-	expect(shownRec3((await gbench(one, "record")).text)).toContain(
-		"(recording)",
-	);
+	// the project's runs go on being kept whichever checkout stopped
+	for (const folder of [two, one])
+		expect((await gbench(folder, "record")).text).toStartWith(
+			"runs of app kept (all its checkouts)",
+		);
 	await gbench(one, "--stop");
 	expect((await gbench(two, "--stop")).text).toStartWith("stopped");
-	// a checkout's capture folder is there once something is written in it
+	// one project, its capture folder inside it: no checkout's of its own
 	const projects = join(scratch, "bench-home", "projects");
-	for (const key of readdirSync(projects))
-		expect(readdirSync(join(projects, key), { recursive: true })).not.toEqual([
-			"capture",
-		]);
+	expect(readdirSync(projects)).toEqual([folderHash(main)]);
 	expect(processIsAlive(pid)).toBe(false);
 }, 120_000);
 
@@ -216,10 +201,9 @@ test("a checkout with no run of its own reads the project's latest, and is told 
 	const [one, two] = folders as [string, string];
 	const { gbench } = bench(scratch);
 	await gbench(one, "attach", (servers[0] as { url: string }).url);
-	await gbench(one, "record", "on");
 	await runGraph(gbench, one);
 	// one checkout's runs alone: nothing to tell apart
-	expect((await gbench(one, "record", "1")).text).not.toContain("one@");
+	expect((await gbench(one, "show", "agent")).text).not.toContain("one@");
 	for (const typed of ["agent/@last", "@last"]) {
 		const shown = await gbench(two, "show", typed);
 		expect(shown.text).toContain("agent/r1");
@@ -247,8 +231,12 @@ test("three checkouts: --stop names who still uses the bench, and the last one e
 	const rows = (await (
 		await fetch(`http://127.0.0.1:${record().port}/api/activity?since=0`)
 	).json()) as { text: string; mark?: string | null }[];
-	const down = rows.filter((row) => row.text.startsWith("can't reach"));
+	// as bare gbench says it (round 2): "can't reach <url>: …"
+	const down = rows.filter((row) => row.text.startsWith("can't reach "));
 	expect(down).toHaveLength(1);
+	expect(down[0]?.text).toStartWith(
+		`can't reach ${(servers[2] as { url: string }).url}`,
+	);
 	expect(down[0]?.mark).toBeUndefined();
 	expect((await gbench(two, "--stop")).text).toStartWith("stopped");
 	expect(processIsAlive(pid)).toBe(false);
@@ -266,7 +254,6 @@ test("a removed worktree uses nothing, and its runs stay", async () => {
 	expect((alone as { servers: object[] }).servers[0]).not.toHaveProperty(
 		"checkout",
 	);
-	await gbench(one, "record", "on");
 	await runGraph(gbench, one);
 	rmSync(one, { recursive: true, force: true });
 	expect((await gbench(two, "show", "agent/r1")).text).toContain("agent/r1");
@@ -281,7 +268,6 @@ test("calls a second checkout's server captured while no bench ran reach the pro
 	const { gbench, record } = bench(scratch);
 	for (const [index, folder] of folders.entries())
 		await gbench(folder, "attach", (servers[index] as { url: string }).url);
-	await gbench(two, "record", "on");
 	await runGraph(gbench, two);
 	await gbench(one, "--stop");
 	await gbench(two, "--stop");
@@ -294,8 +280,13 @@ test("calls a second checkout's server captured while no bench ran reach the pro
 		return rows;
 	};
 	const [run] = asked<{ run_id: string }>("SELECT run_id FROM runs");
-	// as the hook of the second checkout's server writes, in that checkout's own folder
-	const file = join(projects, folderHash(two), "capture", "999999993.jsonl");
+	// as the hook of the second checkout's server writes, in the project's one folder (T15b)
+	const file = join(
+		projects,
+		folderHash(record().folder),
+		"capture",
+		"999999993.jsonl",
+	);
 	mkdirSync(join(file, ".."), { recursive: true });
 	const lines = callLines(
 		999_999_993,
@@ -316,6 +307,68 @@ test("calls a second checkout's server captured while no bench ran reach the pro
 	await gbench(two, "--stop");
 }, 60_000);
 
+test("T15b: what any checkout's hook writes is kept by the one intake, each entry a run of its own checkout and commit", async () => {
+	const { scratch, folders, servers } = checkouts("one", "two");
+	const [one, two] = folders as [string, string];
+	const { gbench, record } = bench(scratch);
+	const projects = join(scratch, "bench-home", "projects");
+	await gbench(one, "attach", (servers[0] as { url: string }).url);
+	await runGraph(gbench, one);
+	await gbench(one, "--stop");
+	// the instance now runs for the second checkout alone; the project's hook.json is its to write
+	await gbench(two);
+	const captureFolder = join(projects, folderHash(record().folder), "capture");
+	expect(existsSync(join(captureFolder, "hook.json"))).toBe(true);
+	const held = join(projects, folderHash(record().folder), "records.sqlite");
+	const asked = <T>(sql: string) => {
+		const database = new Database(held, { readonly: true });
+		const rows = database.query(sql).all() as T[];
+		database.close();
+		return rows;
+	};
+	const count = () =>
+		asked<{ n: number }>("SELECT COUNT(*) AS n FROM captured_calls")[0]?.n;
+	const before_ = count();
+	// as an app hooked in the first checkout writes, with no gbench command run there
+	writeFileSync(
+		join(captureFolder, "999999994.jsonl"),
+		`${[
+			JSON.stringify({
+				t: Date.now(),
+				pid: 999_999_994,
+				type: "status",
+				phase: "load",
+				cwd: one,
+			}),
+			JSON.stringify({
+				t: Date.now(),
+				pid: 999_999_994,
+				type: "invoke",
+				entry: "e-t15b",
+				root_run_id: "e-t15b",
+				graph: "agent",
+				input: {},
+				configurable: {},
+			}),
+			...callLines(999_999_994, 1, Date.now(), tagsOf("think", {})),
+		].join("\n")}\n`,
+	);
+	const kept = Date.now() + 10_000;
+	while (count() === before_ && Date.now() < kept) await Bun.sleep(200);
+	expect(count()).toBe((before_ ?? 0) + 1);
+	expect(
+		asked<{ worktree: string; commit_sha: string }>(
+			"SELECT r.worktree, r.commit_sha FROM entries e JOIN runs r ON r.run_id = e.run_id WHERE e.entry = 'e-t15b'",
+		),
+	).toEqual([
+		{
+			worktree: one,
+			commit_sha: expect.stringMatching(/^[0-9a-f]{40}(\+[0-9a-f]+)?$/),
+		},
+	]);
+	await gbench(two, "--stop");
+}, 60_000);
+
 test("another build never cuts a checkout's command in progress: it waits, then replaces it", async () => {
 	const { scratch, main, folders } = checkouts("one");
 	const [one] = folders as [string];
@@ -323,9 +376,16 @@ test("another build never cuts a checkout's command in progress: it waits, then 
 	ends.push(holding.stop);
 	const older = bench(scratch, "build-a");
 	await older.gbench(one, "attach", holding.url);
-	await older.gbench(one, "record", "on");
 	const { pid } = older.record();
-	const running = older.start(one, "run", "agent", "--input", "{}");
+	const running = older.start(
+		one,
+		"run",
+		"agent",
+		"--input",
+		"{}",
+		"--ok",
+		"a stand-in, nothing paid",
+	);
 	for (let tries = 0; tries < 100 && holding.runCount() === 0; tries++)
 		await Bun.sleep(100);
 	const newer = bench(scratch, "build-b");
@@ -375,10 +435,10 @@ test("the command that upgrades older records says where they are kept; one that
 	const { scratch, main, folders } = checkouts("one");
 	const [one] = folders as [string];
 	const { gbench } = bench(scratch);
-	const graph = join(main, "packages", "graph");
-	const key = folderHash(graph);
+	// T15: one project a repository, whichever of its folders the command runs in: its records are the main checkout's
+	const key = folderHash(main);
 	const held = join(scratch, "bench-home", "projects", key);
-	const records = Records.open(graph, {
+	const records = Records.open(main, {
 		home: scratch,
 		clock: () => new Date(),
 	});
@@ -407,7 +467,7 @@ test("the command that upgrades older records says where they are kept; one that
 	expect(refused.exit).toBe(2);
 	expect(refused.text).toContain("records not opened, nothing changed");
 	rmSync(`${copy}.partial`, { recursive: true });
-	const line = `records upgraded from schema 9; as they were: ${copy}\nits 3 experiments, 1 comparison and 2 grades can't be shown any more: that file keeps them`;
+	const line = `records upgraded, schema 9 → 13: 3 experiments made before it are removed; runs, calls, recordings and labs stay, and what the experiments cost still counts on the budget\nthe records as they were: ${copy}, kept until `;
 	// a verb says it as the bare command does, once
 	expect((await gbench(here, "record")).text).toContain(line);
 	expect((await gbench(here)).text).not.toContain("as they were");
@@ -419,10 +479,10 @@ test("the command that upgrades older records says where they are kept; one that
 	await gbench(here, "--stop");
 }, 60_000);
 
-test("an earlier project is opened in place and said, its runs read from another checkout; one of an older schema is only named", async () => {
+test("T15b: the checkouts' earlier records gathered into the project at its first start, an earlier build's bench on them replaced first, said once, read from any checkout", async () => {
 	const { scratch, main, folders } = checkouts("one", "two");
 	const [one, two] = folders as [string, string];
-	const { gbench, record } = bench(scratch);
+	const { gbench, start } = bench(scratch);
 	const leave = (folder: string, schema: number) => {
 		const benchHome = join(scratch, "bench-home");
 		// opened as a build before this one did, under the folder's own name, then moved beside this home's instances
@@ -465,27 +525,80 @@ test("an earlier project is opened in place and said, its runs read from another
 	const graph = join(main, "packages", "graph");
 	leave(one, 9);
 	leave(graph, 8);
-	const brief = await gbench(two);
-	expect(brief.text).toContain(
-		`records of ${one}: this repository's earlier project, opened in place`,
+	// a bench of an earlier build serving the worktree's own records, as the client's still runs at the landing
+	const earlier = join(
+		scratch,
+		"bench-home",
+		"instances",
+		`${folderHash(one)}.json`,
 	);
-	expect(brief.text).toContain(`${graph} (1 runs, schema 8)`);
-	expect((await gbench(two, "show", "agent/r1")).text).toContain("agent/r1");
-	expect(record(one).pid).not.toBeNull();
+	const port = 47_861;
+	writeFileSync(
+		earlier,
+		JSON.stringify({ folder: one, port, secret: "s", pid: null }),
+	);
+	const served = start(one, "__serve-instance", one, one);
+	ends.push(() => {
+		if (processIsAlive(served.pid)) process.kill(served.pid);
+	});
+	writeFileSync(
+		earlier,
+		JSON.stringify({
+			folder: one,
+			port,
+			secret: "s",
+			pid: served.pid,
+			startedAt: new Date().toISOString(),
+		}),
+	);
+	const up = Date.now() + 15_000;
+	while (
+		!(await fetch(`http://127.0.0.1:${port}/`).then(
+			() => true,
+			() => false,
+		))
+	) {
+		if (Date.now() > up) throw new Error("the earlier bench never answered");
+		await Bun.sleep(200);
+	}
+	// T56: started by a command that is no brief, the gather waits for the first brief to say it, once
+	const shown = await gbench(two, "show", "agent/r1");
+	expect(processIsAlive(served.pid)).toBe(false);
+	expect(shown.text).toContain("agent/r1");
+	expect(shown.text).not.toContain("gathered");
+	const brief = await gbench(two);
+	expect(brief.text).toMatch(
+		/records of 2 checkouts gathered into this project on \d{4}-\d\d-\d\d \d\d:\d\d: (one|graph) kept, (one|graph) dropped \(their spend since the budget was set counted on it\); copies in /,
+	);
+	expect(brief.text).toContain(
+		join(
+			scratch,
+			"bench-home",
+			"projects",
+			folderHash(main),
+			"checkout-copies",
+		),
+	);
+	expect((await gbench(two)).text).not.toContain("gathered");
+	expect(
+		existsSync(
+			join(scratch, "bench-home", "instances", `${folderHash(one)}.json`),
+		),
+	).toBe(false);
 	await gbench(two, "--stop");
-	// its own worktree deleted: the records stay this project's
+	// a second start gathers nothing
 	rmSync(one, { recursive: true, force: true });
-	expect((await gbench(two)).text).toContain(`records of ${one}:`);
+	expect((await gbench(two)).text).not.toContain("gathered");
 	expect((await gbench(two, "show", "agent/r1")).text).toContain("agent/r1");
 	await gbench(two, "--stop");
 }, 60_000);
 
 test("a line on a version's files is out before the command ends; a worktree is read from the shell's folder", async () => {
-	const { scratch, main, folders } = checkouts("one", "v2");
-	const [one, v2] = folders as [string, string];
+	const { scratch, main, folders } = checkouts("one", "v1");
+	const [one, v1] = folders as [string, string];
 	const fake = join(import.meta.dir, "..", "versions", "fixtures");
 	const serve = `"${process.execPath}" "${join(fake, "fake-agent-server.ts")}" {port} warming`;
-	for (const folder of [one, v2, main]) {
+	for (const folder of [one, v1, main]) {
 		writeFileSync(
 			join(folder, "gbench.json"),
 			JSON.stringify({ versions: { serve, copy: ["private.txt"] } }),
@@ -495,9 +608,9 @@ test("a line on a version's files is out before the command ends; a worktree is 
 		git(folder, "commit", "-qm", "served");
 	}
 	// a copied file this version's commit holds itself
-	writeFileSync(join(v2, "private.txt"), "v2");
-	git(v2, "add", "--force", "private.txt");
-	git(v2, "commit", "-qm", "changed");
+	writeFileSync(join(v1, "private.txt"), "v1");
+	git(v1, "add", "--force", "private.txt");
+	git(v1, "commit", "-qm", "changed");
 	writeFileSync(join(one, "private.txt"), "one");
 	const { gbench, start, record } = bench(scratch);
 	const held = Records.open(main, { home: scratch, clock: () => new Date() });
@@ -512,13 +625,24 @@ test("a line on a version's files is out before the command ends; a worktree is 
 	const here = join(one, "packages", "graph");
 	writeFileSync(
 		join(here, "experiment.yaml"),
-		FILE.replace("  final: shop/send\n", "").replaceAll("shop/", "agent_js/"),
+		FILE.replace("  final: shop/send\n", "")
+			.replaceAll("shop/", "agent_js/")
+			.replace(
+				"  cases: {}\n",
+				listOf(["r1", "r2", "r3", "r4", "r5", "r6"], "agent_js"),
+			),
 	);
 	// its stand-in server runs nothing: the experiment is there, and the version is served beside the original
 	await gbench(here, "start", "experiment.yaml");
-	const trying = start(here, "try", join("..", "..", "..", "v2"));
+	const trying = start(
+		here,
+		"try",
+		join("..", "..", "..", "v1"),
+		"--cases",
+		"6",
+	);
 	const line =
-		"v2 is served with the private.txt its commit holds, not this checkout's";
+		"v1 is served with the private.txt its commit holds, not this checkout's";
 	let said = "";
 	const decoder = new TextDecoder();
 	for await (const chunk of trying.stderr) {
@@ -526,22 +650,45 @@ test("a line on a version's files is out before the command ends; a worktree is 
 		if (said.includes(line)) break;
 	}
 	expect(said).toContain(line);
-	expect(said).toContain("v2 · changed");
+	expect(said).toContain("v1 · changed");
 	// said while its server was still starting
 	expect(trying.exitCode).toBeNull();
 	const answer = await new Response(trying.stdout).text();
 	expect(await trying.exited).not.toBe(0);
 	expect(answer).not.toContain(line);
-	// the version by its name: another commit there since is another one
-	expect(answer).toContain("next: gbench try v2");
-	// the bench killed in the middle: not finished, and the same line is the next one
-	const cut = start(here, "try", join("..", "..", "..", "v2"));
+	// the version by its commit, no version of the experiment as nothing of it ran: another commit there since is another one
+	expect(answer).toMatch(/next: gbench try [0-9a-f]{7}\b/);
+	// the bench killed outright in the middle: not finished, and the same line is the next one
+	const cut = start(here, "try", join("..", "..", "..", "v1"), "--cases", "6");
 	for await (const chunk of cut.stderr)
-		if (decoder.decode(chunk).includes("v2 · changed")) break;
-	process.kill(record(main).pid);
+		if (decoder.decode(chunk).includes("v1 · changed")) break;
+	// SIGKILL: off Windows a bench told to end by any other signal ends its servers itself, as it closes
+	process.kill(record(main).pid, "SIGKILL");
 	const told = await new Response(cut.stdout).text();
 	expect(await cut.exited).toBe(3);
 	expect(told).toContain("the same line goes on");
 	expect(told).toMatch(/next: gbench try '?\.\./);
-	await gbench(one, "--stop");
+	// SH-4: killed, it could end none of its servers: the stop does, and says so
+	const left = serverPidsIn(join(scratch, "bench-home", "projects"));
+	expect(left.map(processIsAlive)).toEqual([true, true]);
+	expect((await gbench(one, "--stop")).text).toStartWith(
+		"no instance running; 2 version servers a killed bench had left are stopped",
+	);
+	expect(left.map(processIsAlive)).toEqual([false, false]);
+	expect((await gbench(one, "--stop")).text).toBe("no instance running\n");
 }, 90_000);
+
+/** The version servers written down in the one project of a home, by PID. */
+function serverPidsIn(projects: string): number[] {
+	const [project = ""] = readdirSync(projects);
+	const records = new Database(join(projects, project, "records.sqlite"), {
+		readonly: true,
+	});
+	const rows = records
+		.query<{ pid: number }, []>(
+			"SELECT pid FROM versions WHERE pid IS NOT NULL ORDER BY name",
+		)
+		.all();
+	records.close();
+	return rows.map(({ pid }) => pid);
+}

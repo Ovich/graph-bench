@@ -11,16 +11,26 @@ import {
 	type ServerConnection,
 	Runs as ServerRuns,
 	type StreamPart,
+	type Thread,
 	Threads,
 } from "@graph-bench/langgraph";
 import { Calls } from "../calls";
-import { countUnkeptRun, streamDollars } from "../cost";
 import { type AttachedGraphs, Discovery } from "../discovery";
 import { branchOf } from "../lib/repository";
 import type { VerbContext } from "../lib/verb-handler";
-import { graphMarkNow, type Records, Records as RecordsOf } from "../records";
+import {
+	graphMarkNow,
+	isHookRun,
+	type Records,
+	Records as RecordsOf,
+} from "../records";
 import { type NodeStart, seededThreadOf } from "./node-seed";
-import { commitOf, labelsOfThread } from "./run-labels";
+import {
+	commitNowOf,
+	commitOfSoon,
+	labelsOfThread,
+	nodeRunStartOf,
+} from "./run-labels";
 import { RunStartFailed } from "./run-start-failed";
 
 export { RunStartFailed };
@@ -31,8 +41,9 @@ import {
 	BENCH_STARTER,
 	BENCH_STREAM_MODES,
 	HISTORY_STATES_MAX,
+	MOVED_THREADS_PAGE,
 	OBSERVED_SINCE_KEY,
-	OUTSIDE_THREADS_PER_TICK,
+	RUN_FACTS_LIMIT_MS,
 	RUN_START_LIMIT_MS,
 	RUNS_SCAN_MAX,
 } from "./consts";
@@ -50,13 +61,18 @@ export interface StartedRun {
 	graphId: string;
 	name: string;
 	threadId: string;
-	/** False when the bench does not record (recording#D3): the run went to its server, nothing of it is kept. */
-	recorded: boolean;
 	/** run-node#1247: the node the thread was written "as" before a `run --node`. */
 	seededAs?: string;
 }
 
-const terminal: RunStatus[] = ["success", "error", "interrupted", "timeout"];
+const terminal: RunStatus[] = [
+	"success",
+	"error",
+	"interrupted",
+	"timeout",
+	"unknown",
+	"cut",
+];
 
 /** The runs of one folder's records: the bench's own, followed, and the others' observed (plan §3 runs). */
 export class FolderRuns {
@@ -67,8 +83,9 @@ export class FolderRuns {
 	constructor(
 		readonly records: Records,
 		private readonly context: InstanceContext,
+		rejoin?: ConstructorParameters<typeof FollowedRuns>[2],
 	) {
-		this.followed = new FollowedRuns(records, context.clock);
+		this.followed = new FollowedRuns(records, context.clock, rejoin);
 		this.discovery = Discovery.open(records, context);
 		for (const run of records.runs.list({ limit: RUNS_SCAN_MAX }))
 			this.knownRunIds.add(run.runId);
@@ -99,10 +116,7 @@ export class FolderRuns {
 			.map((run) => run.name);
 	}
 
-	/**
-	 * Reads the stream up to its `metadata` part (the run's id), records the run, follows the rest in the background.
-	 * While the bench does not record (recording#D3), nothing of it is kept but what it costs: false.
-	 */
+	/** Reads the stream up to its `metadata` part (the run's id), records the run, follows the rest in the background. */
 	private async startFollowing(
 		server: ServerConnection,
 		run: Omit<FollowedRun, "runId" | "byBench">,
@@ -116,17 +130,23 @@ export class FolderRuns {
 			/** run-config#1254: the run's `configurable`. */
 			config?: Record<string, unknown>;
 		},
-	): Promise<boolean> {
+	): Promise<void> {
 		const iterator = stream[Symbol.asyncIterator]();
+		const askedAt = this.context.clock().getTime();
+		// read while the server answers, so the instance is never held by it (T38)
+		const commit = commitOfSoon(this.context.folder);
 		const first = await Promise.race([
 			iterator.next(),
 			Bun.sleep(RUN_START_LIMIT_MS).then(() => "silent" as const),
 		]);
-		if (first === "silent")
+		// a server that names its run in its headers (`Content-Location`) answers at once, its run queued or not
+		if (first === "silent") {
+			void iterator.return?.();
 			throw new RunStartFailed(
-				`the server sent nothing in ${RUN_START_LIMIT_MS / 1000} s`,
+				`the server sent nothing in ${RUN_START_LIMIT_MS / 1000} s, not even the run's id; if it took the run later, it is recorded then`,
 				EXIT.serverUnreachable,
 			);
+		}
 		const metadata = first.done
 			? undefined
 			: (first.value.data as { run_id?: string });
@@ -134,11 +154,13 @@ export class FolderRuns {
 		if (!runId)
 			throw new RunStartFailed("the server's stream named no run", EXIT.failed);
 		this.knownRunIds.add(runId);
-		if (this.records.recordings.current() === undefined) {
-			this.countUnkept(run.graphId, iterator);
-			return false;
-		}
+		const answeredAt = this.context.clock().getTime();
+		const createdAt = await createdAtOf(server, run.threadId, runId);
 		this.records.runs.create({
+			// between the asking and the answer, where the two clocks differ: its parts are timed by the bench's
+			startedAt: new Date(
+				Math.min(Math.max(createdAt ?? answeredAt, askedAt), answeredAt),
+			).toISOString(),
 			graphId: run.graphId,
 			name: run.name,
 			threadId: run.threadId,
@@ -151,7 +173,7 @@ export class FolderRuns {
 				? { startedAtNode: recorded.startedAtNode }
 				: {}),
 			worktree: this.context.folder,
-			commit: commitOf(this.context.folder),
+			commit: await commit,
 			branch: branchOf(this.context.folder),
 			status: "running",
 			...(recorded.caseName ? { caseName: recorded.caseName } : {}),
@@ -180,18 +202,6 @@ export class FolderRuns {
 			},
 			rest,
 		);
-		return true;
-	}
-
-	/** A run with recording off is paid all the same: its stream is read to its end for what it costs, and nothing else. */
-	private countUnkept(
-		graphId: string,
-		iterator: AsyncIterator<StreamPart>,
-	): void {
-		const counted = streamDollars(this.records, {
-			[Symbol.asyncIterator]: () => iterator,
-		}).then((dollars) => countUnkeptRun(this.records, graphId, dollars));
-		this.context.holdFor?.(counted);
 	}
 
 	private metadataOf(name: string): Record<string, unknown> {
@@ -247,7 +257,7 @@ export class FolderRuns {
 			...(opts.interruptAfter ? { interruptAfter: opts.interruptAfter } : {}),
 			...(opts.config ? { config: { configurable: opts.config } } : {}),
 		});
-		const recorded = await this.startFollowing(
+		await this.startFollowing(
 			server,
 			{ graphId, name, threadId: thread.thread_id },
 			stream,
@@ -264,7 +274,6 @@ export class FolderRuns {
 			graphId,
 			name,
 			threadId: thread.thread_id,
-			recorded,
 			...(seeded ? { seededAs: seeded.asNode } : {}),
 		};
 	}
@@ -279,7 +288,11 @@ export class FolderRuns {
 			Threads.get(server, threadId),
 			Threads.state(server, threadId),
 		]);
-		return pendingInterruptOf(thread, state);
+		return pendingInterruptOf(
+			thread,
+			state,
+			nodeRunStartOf(this.records, graphId, threadId),
+		);
 	}
 
 	/** A new run on the thread, with no interrupt_before/after (D21). */
@@ -306,17 +319,12 @@ export class FolderRuns {
 			metadata: this.metadataOf(name),
 			...(config ? { config: { configurable: config } } : {}),
 		});
-		const recorded = await this.startFollowing(
-			server,
-			{ graphId, name, threadId },
-			stream,
-			{
-				// a resume's Command is no graph input: @last and @example skip it (R13)
-				input: undefined,
-				...(labels.caseName ? { caseName: labels.caseName } : {}),
-				...(config ? { config } : {}),
-			},
-		);
+		await this.startFollowing(server, { graphId, name, threadId }, stream, {
+			// a resume's Command is no graph input: @last and @example skip it (R13)
+			input: undefined,
+			...(labels.caseName ? { caseName: labels.caseName } : {}),
+			...(config ? { config } : {}),
+		});
 		// the earlier runs on this thread are no longer waiting (the interrupted mark clears, D21)
 		for (const earlier of this.records.runs.list({
 			graphId,
@@ -328,13 +336,24 @@ export class FolderRuns {
 				earlier.name !== name
 			)
 				this.records.runs.update(earlier, { threadStatus: "resumed" });
-		return { graphId, name, threadId, recorded };
+		return { graphId, name, threadId };
 	}
 
 	wait(
 		run: { graphId: string; name: string },
 		forMs: number,
 	): Promise<WaitOutcome> {
+		const held = this.records.runs.get(run);
+		// L-1: an app's run is read from its capture, never from a server: its calls are its progress
+		if (held && isHookRun(held))
+			return waitForRun(
+				{
+					status: () => this.records.runs.get(run)?.status,
+					parts: () => this.records.captured.countOfRunTree(held.runId),
+					unreachable: () => false,
+				},
+				forMs,
+			);
 		return waitForRun(
 			{
 				status: () => this.records.runs.get(run)?.status,
@@ -353,7 +372,8 @@ export class FolderRuns {
 			checkout: this.context.folder,
 			limit: RUNS_SCAN_MAX,
 		})) {
-			if (terminal.includes(run.status)) continue;
+			// L-1: an app's run is no server's to ask: the intake closes it from its root's end, or its process's
+			if (terminal.includes(run.status) || isHookRun(run)) continue;
 			void this.settleLeftRunning({ ...run, byBench: run.byBench });
 		}
 	}
@@ -397,13 +417,50 @@ export class FolderRuns {
 		await this.followed.follow(server, run, stream, true);
 	}
 
-	/** When the server's graphs were attached: the earliest `since` of its graph rows. */
 	private attachedAt(url: string): string | undefined {
-		return this.records.graphs
-			.list()
-			.filter((graph) => graph.url === url)
-			.map((graph) => graph.since)
-			.sort()[0];
+		return this.records.servers.list().find((server) => server.url === url)
+			?.attachedAt;
+	}
+
+	/**
+	 * Whether a server's outside run is kept: one begun since its attach (D19) while the bench runs, or, the bench down,
+	 * under the hook. From fixed times, never the last look's: a turn sent while its thread's earlier one was read is
+	 * seen some looks later, and is kept (runs-cases-waves#D1).
+	 */
+	private isKept(
+		url: string,
+		{ run_id, created_at }: Pick<Run, "run_id" | "created_at">,
+	): boolean {
+		const begunMs = Date.parse(created_at);
+		if (begunMs < Date.parse(this.attachedAt(url) ?? "")) return false;
+		const { recordings, captured, entries } = this.records;
+		return (
+			begunMs >= Date.parse(recordings.current()?.startedAt ?? "") ||
+			captured.ofRun(run_id).length > 0 ||
+			entries.ofRun(run_id) !== undefined
+		);
+	}
+
+	/** The server's threads that moved since a time, the last moved first. */
+	private async threadsMovedSince(
+		server: ServerConnection,
+		since: string,
+	): Promise<Thread[]> {
+		const moved = new Map<string, Thread>();
+		for (let offset = 0; ; offset += MOVED_THREADS_PAGE) {
+			const page = await Threads.search(server, {
+				limit: MOVED_THREADS_PAGE,
+				offset,
+				sortBy: "updated_at",
+			});
+			const knownBefore = moved.size;
+			for (const thread of page)
+				if (Date.parse(thread.updated_at) >= Date.parse(since))
+					moved.set(thread.thread_id, thread);
+			// a page not all new: the rest moved before
+			if (moved.size - knownBefore < MOVED_THREADS_PAGE)
+				return [...moved.values()];
+		}
 	}
 
 	/** One tick for one server that is up (D19): runs on its attached graphs that no one here started are recorded. */
@@ -412,24 +469,33 @@ export class FolderRuns {
 		const nowIso = this.context.clock().toISOString();
 		// kept in the records, so a start catches up on what ran while the instance was down (R17)
 		const sinceKey = `${OBSERVED_SINCE_KEY}${url}`;
-		// the first look at this server counts from its attach, not from now: runs that ended before the attach are not
-		// imported (D19), one started between the attach and this tick is (T5, R1)
-		const since =
-			this.records.meta.get(sinceKey) ?? this.attachedAt(url) ?? nowIso;
-		const threads = (
-			await Threads.search(server, {
-				limit: OUTSIDE_THREADS_PER_TICK,
-				sortBy: "updated_at",
-			})
-		).filter((thread) => Date.parse(thread.updated_at) >= Date.parse(since));
-		// nothing moved on the server: nothing is written, so an idle bench writes nothing and no page reads again
-		if (threads.length) this.records.meta.set(sinceKey, nowIso);
+		const lastLook = this.records.meta.get(sinceKey);
+		// the first look at this server counts from its attach, not from now (T5, R1)
+		const threads = await this.threadsMovedSince(
+			server,
+			lastLook ?? this.attachedAt(url) ?? nowIso,
+		);
+		// runs whose server stopped answering past every rejoin: settled now that it answers
+		for (const left of this.followed.takeLeftForServer())
+			if (this.discovery.graphRow(left.graphId)?.url === url)
+				await this.settleLeftRunning(left);
+		let lookedUpToMs = Date.parse(nowIso);
 		for (const thread of threads) {
+			// T38: a thread whose run this bench reads now moves each second; listed once its run ends, so it still counts
+			// as moved then
+			if (this.followed.followsThread(thread.thread_id)) {
+				lookedUpToMs = Math.min(lookedUpToMs, Date.parse(thread.updated_at));
+				continue;
+			}
 			this.leftInterrupted(thread.thread_id, thread.status);
-			const runs = await ServerRuns.list(server, thread.thread_id);
-			for (const run of runs.slice().reverse())
-				await this.observeRun(server, url, thread.metadata, run, since);
+			for (const run of await ServerRuns.list(server, thread.thread_id))
+				await this.observeRun(server, url, thread.metadata, run);
 		}
+		// written once every thread was looked at: a list the server failed to give is asked again. Nothing moved, nothing
+		// written, so an idle bench writes nothing and no page reads again
+		const lookedUpTo = new Date(lookedUpToMs).toISOString();
+		if (threads.length && lookedUpTo !== lastLook)
+			this.records.meta.set(sinceKey, lookedUpTo);
 	}
 
 	/** A recorded interrupted thread that left `interrupted`, whoever resumed it, is no longer listed (R15, D21). */
@@ -454,16 +520,22 @@ export class FolderRuns {
 		url: string,
 		threadMetadata: Record<string, unknown>,
 		run: Run,
-		since: string,
 	) {
 		if (this.knownRunIds.has(run.run_id)) return;
 		// a server attached from two checkouts: the other one's watch kept it
 		if (this.records.runs.ofRunId(run.run_id)) return;
-		if (Date.parse(run.created_at) < Date.parse(since)) return;
-		// recording#D3: while the bench does not record, an outside run is not kept either
-		if (this.records.recordings.current() === undefined) return;
 		const metadata = run.metadata ?? {};
-		if (metadata.gbench_folder === this.records.project.id) return;
+		const isOurs = metadata.gbench_folder === this.records.project.id;
+		// our own run whose start gave up before the server named it: adopted once the start is past its bound, whenever
+		// its thread moves, so the run is recorded once and a retry never pays for it twice
+		const adopted =
+			isOurs &&
+			typeof metadata.gbench_run === "string" &&
+			Date.now() - Date.parse(run.created_at) > RUN_START_LIMIT_MS
+				? metadata.gbench_run
+				: undefined;
+		if (isOurs && !adopted) return;
+		if (!adopted && !this.isKept(url, run)) return;
 		const graphId =
 			this.discovery.graphOfAssistant(run.assistant_id) ??
 			(typeof threadMetadata.graph_id === "string"
@@ -471,8 +543,11 @@ export class FolderRuns {
 				: undefined);
 		if (!graphId || this.discovery.graphRow(graphId)?.url !== url) return;
 		this.knownRunIds.add(run.run_id);
-		const name = this.newRunName(graphId);
-		const startedBy = startedByOf(run);
+		const name =
+			adopted && !this.namesOf(graphId).includes(adopted)
+				? adopted
+				: this.newRunName(graphId);
+		const startedBy = adopted ? BENCH_STARTER : startedByOf(run);
 		const ended = terminal.includes(run.status as RunStatus);
 		this.records.runs.create({
 			graphId,
@@ -480,11 +555,15 @@ export class FolderRuns {
 			threadId: run.thread_id,
 			runId: run.run_id,
 			startedBy,
-			byBench: false,
+			byBench: Boolean(adopted),
+			...(run.created_at
+				? { startedAt: new Date(run.created_at).toISOString() }
+				: {}),
 			input: (run.kwargs as { input?: unknown } | undefined)?.input,
-			// the checkout its server is attached from; which commit that server runs is not known
+			// the checkout its server is attached from, as it was when the run came in: what the app is taken to run on
+			// (runs-cases-waves, rule 11)
 			worktree: this.context.folder,
-			commit: "",
+			commit: commitNowOf(this.context.folder),
 			branch: branchOf(this.context.folder),
 			status: ended ? (run.status as RunStatus) : "running",
 		});
@@ -493,7 +572,9 @@ export class FolderRuns {
 			act: false,
 			graphId,
 			run: name,
-			text: `outside run ${graphId}/${name} started by ${startedBy}`,
+			text: adopted
+				? `run ${graphId}/${name} started (recorded once its server named it)`
+				: `outside run ${graphId}/${name} started by ${startedBy}`,
 			...(ended
 				? {}
 				: {
@@ -509,10 +590,11 @@ export class FolderRuns {
 			name,
 			threadId: run.thread_id,
 			runId: run.run_id,
+			// a late join: its calls are read from its state at its end, as an outside run's
 			byBench: false,
 		};
 		const finish = async () => {
-			await this.followed.end(server, followed);
+			await this.followed.end(server, followed, undefined, true);
 			await this.recordHistory(server, followed);
 			await Calls.fromState(this.context, followed, server);
 		};
@@ -522,7 +604,7 @@ export class FolderRuns {
 		}
 		const stream = RunStream.join(server, run.thread_id, run.run_id);
 		void this.followed
-			.follow(server, followed, stream)
+			.follow(server, followed, stream, true)
 			.then(() => this.recordHistory(server, followed))
 			.then(() => Calls.fromState(this.context, followed, server));
 	}
@@ -547,15 +629,22 @@ export class FolderRuns {
 	}
 }
 
-/** Names given out, recorded or not yet: a bench run waits on its stream before its row exists, while the observer names outside runs. */
-const givenNamesByProject = new WeakMap<Records, Map<string, Set<string>>>();
-
-function givenNamesOf(records: Records): Map<string, Set<string>> {
-	const project = RecordsOf.ofProject(records);
-	const held = givenNamesByProject.get(project) ?? new Map();
-	givenNamesByProject.set(project, held);
-	return held;
+/** When the server made the run; undefined where it does not say, or not soon. */
+async function createdAtOf(
+	server: ServerConnection,
+	threadId: string,
+	runId: string,
+): Promise<number | undefined> {
+	const run = await Promise.race([
+		ServerRuns.get(server, threadId, runId).catch(() => undefined),
+		Bun.sleep(RUN_FACTS_LIMIT_MS).then(() => undefined),
+	]);
+	return run?.created_at ? Date.parse(run.created_at) || undefined : undefined;
 }
+
+/** Names given out, recorded or not yet: a bench run waits on its stream before its row exists, while the observer names outside runs. */
+const givenNamesOf = (records: Records): Map<string, Set<string>> =>
+	RecordsOf.memoryOf(records, "given names", () => new Map());
 
 const folderRunsByRecords = new WeakMap<Records, FolderRuns>();
 

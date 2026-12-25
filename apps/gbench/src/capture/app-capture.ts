@@ -10,13 +10,13 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
+import { Calls } from "../calls";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
 import { PTH_FILE_NAME } from "./capture-plan";
-import { readRetentionDays } from "./capture-retention";
-import { NOTHING_WRITTEN, whatCaptureDoes } from "./capture-text";
+import { isOkGiven, NOTHING_WRITTEN, whatCaptureDoes } from "./capture-text";
 import { CAPTURE_DIR_KEY, NODE_OPTIONS_KEY } from "./env-file";
 import { captureFolderOf, fileUrlOf, type PinnedHook } from "./hook-location";
-import { importFlagFor, withOurFlag, withoutOurFlag } from "./node-options";
+import { composedNodeOptions, importFlagFor } from "./node-options";
 import type { PythonEnvironment } from "./python-environment";
 
 /** What the app path leans on: the verb's own services, narrowed. */
@@ -42,6 +42,12 @@ function languagesOf(folder: string) {
 	};
 }
 
+/** An app folder whose project files are Python's alone. */
+export function isPythonAppFolder(folder: string): boolean {
+	const { node, python } = languagesOf(folder);
+	return python && !node;
+}
+
 const quoted = {
 	powershell: (value: string) => `'${value.replaceAll("'", "''")}'`,
 	bash: (value: string) => `'${value.replaceAll("'", `'\\''`)}'`,
@@ -65,7 +71,10 @@ function nodeLines(
 	return [
 		"node: start your app with the hook's variables set, one line per shell:",
 		...shellLines([
-			[NODE_OPTIONS_KEY, withOurFlag(withoutOurFlag(nodeOptionsNow), flag)],
+			[
+				NODE_OPTIONS_KEY,
+				composedNodeOptions({ shell: nodeOptionsNow, hookFlag: flag }),
+			],
 			[CAPTURE_DIR_KEY, captureFolder],
 		]),
 		`  or, in a start command that takes node flags (node, tsx): add ${flag} and set ${CAPTURE_DIR_KEY}=${captureFolder}`,
@@ -75,7 +84,7 @@ function nodeLines(
 const commonLines = (captureFolder: string) => [
 	`records: ${captureFolder}`,
 	'name a graph in the bench: pass { metadata: { graph_id: "<name>" } } when you invoke it; unnamed runs show under app',
-	"recording: calls are kept only while recording is on; calls before gbench record on are not kept",
+	"its runs are kept whenever it runs so, the bench running or not",
 ];
 
 const answerOf = (
@@ -168,7 +177,10 @@ export async function appCaptureAnswer(
 		// the one file written outside the bench's home: shown first, and asked for, as for a server
 		const told = [
 			project,
-			...whatCaptureDoes(captureFolder, readRetentionDays(captureFolder)),
+			...whatCaptureDoes(
+				captureFolder,
+				Calls.captured.retentionDaysOf(captureFolder),
+			),
 			"",
 			`writes ${pth}:`,
 			...pthLines(services.hookPaths()).map((line) => `  ${line}`),
@@ -182,8 +194,7 @@ export async function appCaptureAnswer(
 				["gbench capture on"],
 			);
 		const isAgreed =
-			request.flags.yes === true ||
-			(await services.saysYes("write this file?"));
+			isOkGiven(request.flags) || (await services.saysYes("write this file?"));
 		if (!isAgreed)
 			return answerOf(
 				request.address,
@@ -216,6 +227,6 @@ export async function appCaptureAnswer(
 		EXIT.done,
 		lines,
 		{ on: request.mode === "on", app: true, captureFolder },
-		request.mode === "on" ? ["gbench record on"] : ["gbench capture on"],
+		request.mode === "on" ? [] : ["gbench capture on"],
 	);
 }

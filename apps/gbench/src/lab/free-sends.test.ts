@@ -24,7 +24,7 @@ function labContext(more: Partial<LabContext> = {}, dollars = 1): LabContext {
 	};
 }
 
-test("a changed send of an unpriced model is refused naming it, next: its price or --unpriced-ok", () => {
+test("a changed send of an unpriced model is refused naming it, next: its price or --ok", () => {
 	const context = labContext({ command: "gbench resend house-lab --n 2" });
 	const stopped = paidSendRefusal(
 		context,
@@ -34,11 +34,11 @@ test("a changed send of an unpriced model is refused naming it, next: its price 
 		["house-model-7"],
 	);
 	expect(stopped?.why).toBe(
-		"a changed send of v:house-lab-2 calls house-model-7, with no price: it would pass the cap as $0; nothing sent",
+		"a changed send of v:house-lab-2 calls house-model-7, with no price: it would pass the budget as $0; nothing sent",
 	);
 	expect(stopped?.next[0]).toContain('add "house-model-7"');
 	expect(stopped?.next[1]).toBe(
-		"gbench resend house-lab --n 2 --unpriced-ok '<their words>'",
+		"gbench resend house-lab --n 2 --ok '<their words>'",
 	);
 	// once a budget is set, a lab's first samples and its asks are held to it as well
 	for (const kind of ["free", "ask"] as const)
@@ -47,7 +47,7 @@ test("a changed send of an unpriced model is refused naming it, next: its price 
 		).toBe(2);
 });
 
-test("--unpriced-ok lets that send go; a priced model goes within the cap as before", () => {
+test("--ok lets that send go; a priced model goes within the cap as before", () => {
 	const context = labContext({ unpricedOk: "a local model, free" });
 	expect(
 		paidSendRefusal(context, "counted", null, "a changed send", [
@@ -65,7 +65,7 @@ test("with no budget set a lab's first samples and its asks go; a budget spent h
 	for (const kind of ["free", "ask"] as const) {
 		expect(paidSendRefusal(none, kind, 0.02, "a send")).toBeUndefined();
 		expect(paidSendRefusal(spent, kind, 0.02, "a send")?.why).toContain(
-			"over the project's cap: a send (est. $0.020)",
+			"over the project's budget: a send (est. $0.020)",
 		);
 	}
 });

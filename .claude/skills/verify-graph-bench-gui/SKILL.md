@@ -19,11 +19,9 @@ You are the quality owner of graph-bench's page, and of this skill. Its consumer
 
 ## Run it
 
-Through `run-graph-bench`: the binary, the test home (`GBENCH_HOME=~/.graph-bench-test`, `GBENCH_NO_HUB=1`), never the person's `~/.graph-bench`. Your own Chromium and profile; never CDP 9222 or 9333, nor a Playwright MCP browser. Open what `gbench` prints; any deep address opens.
+Read `verifier/README.md` (roles, never-touch, the environment) and pick flows in `verifier/FLOWS.md`, the walk steps' one owner. The setup seat prepares the environment and gives `env.json` (the page's address, the fixtures); you never set up. **One verifier walks a flow whole**, its CLI and its page: there is no CLI/GUI pair. Read the page through its accessibility snapshot; take screenshots only for what is visual (layout, contrast, cuts). The page-design pass of a full walk (sizes, themes, keyboard, prototype fidelity) runs this skill alone, with no CLI.
 
-**A second bench on a copied home takes over the first one's port**, its record (`<home>/instances/*.json`) being copied with it: delete those files from the copy before it is first served.
-
-Data: the runs of the paired walk; the examples on the stand-in (no key); the large run, `bun tests/large-records/write-large-records.ts --folder <project> --home <scratch home>` (200 calls), served with `GBENCH_HOME=<scratch home>/.graph-bench`.
+Your own Chromium and profile; never CDP 9222 or 9333, nor a Playwright MCP browser. Any deep address opens. **Never follow a link that leaves your own bench's port** (the hub's 4174, an Agent Server's port, another home's): the page offering one is a finding; stop there and report it.
 
 ## Look
 
@@ -44,8 +42,9 @@ Stable hooks are `data-testid` and `data-component`; `apps/page/e2e/components-g
 
 | Address | What it shows |
 |---|---|
-| `#experiments` | `ProjectList`: each experiment in a line, its best version, what got better or worse, or `Progress` alone while one is under way; `finished` or `stopped` once ended, no word at rest; the project's budget |
-| `#exp:1` | `VersionList` alone: newest first, a mark a question, what became of each, `Progress` (a bar, `replaying 14 of 30`, `judging 40 of 216`) or `not judged` in place of marks |
+| `#experiments` | `ProjectList`: every experiment in one flat list, drafts first, then newest first: its state (`draft`, `running`, `stopped`, `finished`), its goal, on how many questions it is better or worse, its size; under it `CasePool`, a line a graph, its tags under it once pressed. Read as it opens and at each return, never live |
+| `#setup:experiments/intake.yaml` | `DraftPage`: a draft opened from its line: its goal, `SetupSteps`, `CaseMix`; the list once it is started |
+| `#exp:1` | `VersionList` alone: newest first, a mark a question, what became of each, `StageTrack` (its bars, `replaying 14 of 30`, `judging 40 of 216`) or `not judged` in place of marks |
 | `#exp:1/compare:2` | that version beside the list: `CriterionGrid` (what you see, to improve, must not get worse; Worse, Same, Better, the score, its confidence interval), then every case, a `CaseGrid` each on the same tracks (`NodeCases`) |
 | `#exp:1/v4` | a version from its first replay on: every criterion, case and pair in its place, a cell an outline (to replay), plain (to judge), then its answer; once judged, the same address shows its comparison |
 | `…/p1` | the case beside it: both outputs, the judges' words; the list is now `VersionMenu`. With a final step, its output first, the step improved one press away |
@@ -71,7 +70,3 @@ Each part on three counts: **done as specified, usable, finished**.
 **Weights**. *Blocker*: a story stopped, data lost, a wrong or missing figure, an acting control, a key or personal data shown or written, an error on the page. *Major*: the page showing what did not happen, a figure that differs from the CLI's, something cut or scrolling sideways at the two sizes, a layout that is not the prototype's, a freeze, an act of the agent closing what was open. *Minor*: the rest.
 
 **Verdict**: `ready` with no blocker or major standing, else `not ready`. The report goes to whoever asked: the inputs, the verdict, one table `# · weight · where · what · expected (source) · seen by`, the minors in a line each, then the questions the sources leave open.
-
-## The paired walk
-
-With `verify-graph-bench-cli`, that one drives and you watch: never run a verb or start a server, open the link it posts, hold that page, answer each step seen or not seen with a picture. Alone, run the commands yourself, bounded.

@@ -1,20 +1,19 @@
 // What the hooks' tests share: the examples' stand-in on a free port, a client run under a hook, and the records read back.
 
 import {
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
 	writeFileSync,
 } from "node:fs";
-import { createServer } from "node:net";
 import { platform, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { type Subprocess, spawn, spawnSync } from "bun";
+import { freeLoopbackPort } from "../src/lib/free-port";
 
 export const FAKE_KEY = "sk-ant-FAKE-REDACTION-TEST-0123456789abcdef";
-const FIRST_TEST_PORT = 2170;
-const LAST_TEST_PORT = 2199;
 const capturePackage = import.meta.dir;
 const repoRoot = resolve(capturePackage, "../../..");
 
@@ -22,23 +21,11 @@ const nodeHookFile = join(capturePackage, "node/capture.mjs");
 export const pythonHookFolder = join(capturePackage, "python");
 const clientsFolder = join(capturePackage, "fixtures");
 
-async function freePort(): Promise<number> {
-	for (let port = FIRST_TEST_PORT; port <= LAST_TEST_PORT; port++) {
-		const free = await new Promise<boolean>((done) => {
-			const probe = createServer();
-			probe.once("error", () => done(false));
-			probe.listen(port, "127.0.0.1", () => probe.close(() => done(true)));
-		});
-		if (free) return port;
-	}
-	throw new Error(`no free port in ${FIRST_TEST_PORT}-${LAST_TEST_PORT}`);
-}
-
 export type StandIn = { url: string; stop(): void };
 
 /** The examples' stand-in for Anthropic, answering at once, stopped by the PID this started. */
 export async function startStandIn(): Promise<StandIn> {
-	const port = await freePort();
+	const port = freeLoopbackPort();
 	const process = spawn(
 		[
 			"node",
@@ -77,6 +64,7 @@ type ClientRun = {
 	exitCode: number;
 	output: {
 		lengths?: number[];
+		digests?: string[];
 		firstBody?: string;
 		failedCall?: number;
 		error?: string;
@@ -139,18 +127,13 @@ export async function runClient(
 		mkdtempSync(join(tmpdir(), "gbench-capture-")),
 		"capture",
 	);
-	// recording#D5: the hook keeps a call only while the bench records; `GBENCH_TEST_RECORDING: "off"` leaves the flag out
-	const { GBENCH_TEST_RECORDING, ...addedEnv } = extraEnv;
-	if (GBENCH_TEST_RECORDING !== "off") {
-		mkdirSync(captureDir, { recursive: true });
-		writeFileSync(join(captureDir, "recording"), "on\n");
-	}
+	mkdirSync(captureDir, { recursive: true });
 	const env = {
 		...Bun.env,
 		FAKE_KEY,
 		GBENCH_CAPTURE_DIR: captureDir,
 		CI: "",
-		...addedEnv,
+		...extraEnv,
 	};
 	const args = [baseUrl, mode, String(count)];
 	const command =
@@ -335,4 +318,103 @@ export async function runHookLoadedWithoutCaptureDir(
 	]);
 	if (exitCode !== 0) throw new Error(`${hook} script failed: ${stdout}`);
 	return stdout.trim();
+}
+
+const jsExample = join(repoRoot, "examples/js-graph");
+
+/** The JS example's dependencies, installed once as the run-graph-bench skill does (`uv run` does the same for Python). */
+function jsExampleInstalled(): void {
+	if (existsSync(join(jsExample, "node_modules/@langchain/langgraph"))) return;
+	const installed = spawnSync(
+		["npx", "-y", "yarn@1.22.22", "install", "--frozen-lockfile"],
+		{ cwd: jsExample, stdout: "pipe", stderr: "pipe", windowsHide: true },
+	);
+	if (installed.exitCode !== 0)
+		throw new Error(
+			`examples/js-graph: yarn install failed: ${installed.stderr.toString().slice(-2000)}`,
+		);
+}
+
+export type IntakeAppRun = {
+	exitCode: number;
+	output: {
+		notes?: string[][];
+		appStore?: string[];
+		/** The app store's ops in the order they reached it (`store-safety-app.ts`). */
+		received?: string[];
+		error?: string;
+	};
+	lines: CapturedLine[];
+};
+
+/**
+ * Runs one of the JS example's in-process apps (`scripts/intake-app.ts` unless `script` names another) under the Node hook, against the stand-in: `hook.json`
+ * as given (none for null), the Record switch on unless `recording` is false, a replay's seeds in their own folder; into
+ * a capture folder of its own unless given one, whose hook.json and switch are then left as they are.
+ */
+export async function runIntakeApp(
+	baseUrl: string,
+	args: string[],
+	{
+		hookSettings = { servedGraphs: ["intake_js", "profile_reading_js"] },
+		seeds = {},
+		runner = "node",
+		captureDir: given,
+		script = "scripts/intake-app.ts",
+		isVersionServer = Object.keys(seeds).length > 0,
+	}: {
+		hookSettings?: object | null;
+		seeds?: Record<string, object>;
+		runner?: "node" | "tsx";
+		captureDir?: string;
+		script?: string;
+		/** A version's server has GBENCH_STORE_SEEDS set; an app or the instance's own server does not. */
+		isVersionServer?: boolean;
+	} = {},
+): Promise<IntakeAppRun> {
+	jsExampleInstalled();
+	const folder = mkdtempSync(join(tmpdir(), "gbench-store-"));
+	const captureDir = given ?? join(folder, "capture");
+	const seedsDir = join(folder, "store-seeds");
+	mkdirSync(captureDir, { recursive: true });
+	mkdirSync(seedsDir);
+	if (!given && hookSettings)
+		writeFileSync(join(captureDir, "hook.json"), JSON.stringify(hookSettings));
+	for (const [replay, seed] of Object.entries(seeds))
+		writeFileSync(
+			join(seedsDir, `${encodeURIComponent(replay)}.json`),
+			JSON.stringify(seed),
+		);
+	const hookImport = ["--import", pathToFileUrl(nodeHookFile)];
+	const command =
+		runner === "node"
+			? ["node", ...hookImport, script, ...args]
+			: ["npx", "-y", "tsx@4", script, ...args];
+	const process = spawn(command, {
+		cwd: jsExample,
+		env: {
+			...Bun.env,
+			CI: "",
+			ANTHROPIC_API_KEY: FAKE_KEY,
+			ANTHROPIC_BASE_URL: baseUrl,
+			GBENCH_CAPTURE_DIR: captureDir,
+			...(isVersionServer ? { GBENCH_STORE_SEEDS: seedsDir } : {}),
+			...(runner === "tsx" ? { NODE_OPTIONS: hookImport.join(" ") } : {}),
+		},
+		stdout: "pipe",
+		stderr: "pipe",
+		windowsHide: true,
+	});
+	const [stdout, stderr, exitCode] = await Promise.all([
+		new Response(process.stdout).text(),
+		new Response(process.stderr).text(),
+		process.exited,
+	]);
+	let output: IntakeAppRun["output"];
+	try {
+		output = JSON.parse(stdout.trim().split("\n").at(-1) ?? "");
+	} catch {
+		output = { error: `${stdout}\n${stderr}`.slice(-3000) };
+	}
+	return { exitCode, output, lines: capturedLines(captureDir) };
 }

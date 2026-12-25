@@ -3,12 +3,14 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { freeLoopbackPort } from "../lib/free-port";
 import { Records } from "../records";
 import { OBSERVED_SINCE_KEY } from "./consts";
 import { FolderRuns } from "./folder-runs";
 import { runEndingOf } from "./followed-runs";
 
-const port = 4194;
+// a port the system gives: two suites at once never share one
+const port = freeLoopbackPort();
 const url = `http://127.0.0.1:${port}`;
 const threadState = { status: "busy" };
 const threadId = "thread-1";
@@ -25,18 +27,17 @@ const fakeServer = Bun.serve({
 			metadata: { graph_id: "review_js" },
 		};
 		if (path === "/threads/search") return Response.json([thread]);
-		if (path === `/threads/${threadId}/runs`)
-			return Response.json([
-				{
-					run_id: "run-1",
-					thread_id: threadId,
-					assistant_id: "assistant-review",
-					status: "success",
-					created_at: "2026-12-04T10:00:01Z",
-					updated_at: "2026-12-04T10:00:05Z",
-					metadata: { started_by: "the developer's app" },
-				},
-			]);
+		const run = {
+			run_id: "run-1",
+			thread_id: threadId,
+			assistant_id: "assistant-review",
+			status: "success",
+			created_at: "2026-12-04T10:00:01Z",
+			updated_at: "2026-12-04T10:00:05Z",
+			metadata: { started_by: "the developer's app" },
+		};
+		if (path === `/threads/${threadId}/runs`) return Response.json([run]);
+		if (path === `/threads/${threadId}/runs/run-1`) return Response.json(run);
 		if (path === `/threads/${threadId}`) return Response.json(thread);
 		if (path === `/threads/${threadId}/state`)
 			return Response.json({
@@ -54,10 +55,12 @@ const fakeServer = Bun.serve({
 const home = mkdtempSync(join(tmpdir(), "gbench-runs-"));
 const folder = join(home, "project");
 mkdirSync(folder);
-const clock = () => new Date("2026-12-04T10:00:10Z");
+let nowIso = "2026-12-04T09:58:00Z";
+const clock = () => new Date(nowIso);
 const records = Records.open(folder, { home, clock });
 // recording#D3: an outside run is kept only while the bench records
 records.recordings.start();
+nowIso = "2026-12-04T10:00:10Z";
 afterAll(() => {
 	fakeServer.stop(true);
 	records.close();
@@ -101,6 +104,9 @@ test("a run created while the instance was down is recorded at the next start's 
 		runId: "run-1",
 		startedBy: "the developer's app",
 		byBench: false,
+		// the server's own times, whenever the bench saw it
+		startedAt: "2026-12-04T10:00:01.000Z",
+		endedAt: "2026-12-04T10:00:05.000Z",
 	});
 });
 

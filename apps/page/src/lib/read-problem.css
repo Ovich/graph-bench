@@ -28,3 +28,10 @@
 .read-retry:hover {
 	background: var(--sel);
 }
+/* a read the bench did not answer: waiting for it, quietly; the shell's banner says why */
+.read-waiting {
+	max-width: 560px;
+	margin: 24px auto;
+	color: var(--faint);
+	font: var(--t3) / 1.5 var(--sans);
+}

@@ -1,357 +1,196 @@
-// Recording (recording#D1-D7): each checkout's own switch, off by default. While it is on, the bench keeps the runs started
-// in the open recording, their calls, states and the capture hook's exact calls; while off, nothing new is kept. The page's
-// Record button and `gbench record on|off` drive it. The capture hook reads the switch per call from a flag file in its
-// capture folder (recording#D5), so turning it on or off needs no server restart.
-import {
-	existsSync,
-	mkdirSync,
-	rmdirSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
-import { dirname, join } from "node:path";
-import {
-	EXIT,
-	type RecordingSummary,
-	type RecordingSwitch,
-	shownStatusOf,
-	type VerbAnswer,
-} from "@graph-bench/contracts";
+// Recording: what runs is the switch. The bench keeps the runs of its attached servers while it runs; the capture hook
+// writes an app's whether the bench runs or not, read in at its next start. No setting turns either on or off.
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { EXIT, type RecordingSwitch } from "@graph-bench/contracts";
 import { Calls } from "../calls";
-import { gbenchLine } from "../lib/command-lines";
-import { idsApart } from "../lib/ids-apart";
+import { Capture, thisBuildsHook } from "../capture";
+import { CAPTURE_ON_LINE, gbenchLine } from "../lib/command-lines";
+import { localTimeText } from "../lib/local-time";
+import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
-import type { VerbContext, VerbHandler } from "../lib/verb-handler";
-import type { RecordingRecord, Records } from "../records";
-import { folderRunsOf } from "../runs/folder-runs";
-import { codeWords } from "../runs/run-words";
+import type { VerbHandler } from "../lib/verb-handler";
+import type { Records } from "../records";
+import { Versions } from "../versions";
+import {
+	declaredWalkWords,
+	hookErrorsLines,
+	hookErrorsOf,
+	poolBriefLines,
+	poolGraphsOf,
+	poolLines,
+	stepRunsByGraph,
+} from "./pool-status";
+import {
+	retagForChangedProgram,
+	tagEntries,
+	tagsFaultOf,
+	takeRetaggedUnsaid,
+} from "./pool-tags";
 
-type InstanceContext = VerbContext<Records>;
-
-/** `14:05`, the machine's local time, as the CLI prints an attach's. */
-function localTimeOf(iso: string): string {
-	const time = new Date(iso);
-	return `${String(time.getHours()).padStart(2, "0")}:${String(time.getMinutes()).padStart(2, "0")}`;
-}
-
-/** The flag file the capture hook checks before keeping a call (recording#D5); its presence is the switch. */
-export const RECORDING_FLAG_FILE = "recording";
-
-export const RECORD_ON_LINE = gbenchLine("record", "on");
-
-/** The bytes of a closed recording never change; an open one's are read each time. */
-const bytesKept = new WeakMap<Records, Map<number, number>>();
+/** What a hook of a build before this one looks for before it keeps a call: always there, so it goes on recording. */
+const OLDER_HOOKS_FLAG_FILE = "recording";
 
 function switchOf(records: Records): RecordingSwitch {
 	const open = records.recordings.current();
-	return open
-		? { on: true, id: open.id, since: open.startedAt }
-		: { on: false };
+	const { now, earlier } = hookErrorsOf(records);
+	return {
+		on: true,
+		...(open ? { id: open.id, since: open.startedAt } : {}),
+		...(now ? { hookErrors: now } : {}),
+		// an older hook's errors, folded: never red, never counted as now's
+		...(earlier
+			? {
+					hookErrorsEarlier: {
+						...earlier,
+						before: thisBuildsHook(),
+					},
+				}
+			: {}),
+	};
 }
 
-/** The flag file follows the records' switch: written while on, removed while off (recording#D5). */
-function syncFlag(records: Records): void {
-	const flag = join(records.project.captureFolder, RECORDING_FLAG_FILE);
+/** What the project's hooks read, kept as the checkouts' files say now: why they cannot keep the store, when they cannot. */
+function keepHookSettings(records: Records): string | undefined {
+	const { captureFolder, folder } = records.project;
 	try {
-		if (records.recordings.current()) {
-			// with its inherited access on Windows and 0700 elsewhere, so the hook only ever writes into it (D34c)
-			mkdirSync(records.project.captureFolder, {
-				recursive: true,
-				...(process.platform === "win32" ? {} : { mode: 0o700 }),
-			});
-			if (!existsSync(flag)) writeFileSync(flag, "on\n");
-		} else {
-			rmSync(flag, { force: true });
-			// nothing else in it: the folder the switch made goes with it
-			rmdirSync(records.project.captureFolder);
-			rmdirSync(dirname(records.project.captureFolder));
-		}
-	} catch {
-		// the capture folder unwritable: the hook keeps what it kept before; the records' switch still holds
-	}
-}
-
-const nameOf = (recording: RecordingRecord) =>
-	recording.before ? "before recordings" : `rec ${recording.id}`;
-
-function bytesOf(records: Records, recording: RecordingRecord): number {
-	let all = bytesKept.get(records);
-	if (!all) {
-		all = new Map();
-		bytesKept.set(records, all);
-	}
-	const bytes =
-		all.get(recording.id) ?? records.recordings.bytesOf(recording.id);
-	if (recording.endedAt !== undefined) all.set(recording.id, bytes);
-	return bytes;
-}
-
-/** `GET /api/recordings`: every recording, newest first (recording#D2); read when the selector opens, never on the poll. */
-function summaries(
-	records: Records,
-	checkouts?: InstanceContext["checkouts"],
-): RecordingSummary[] {
-	const isOnHold = ({ endedAt, before, checkout }: RecordingRecord) =>
-		endedAt === undefined && !before && checkouts?.uses(checkout) === false;
-	return records.recordings.list().map((recording) => ({
-		id: recording.id,
-		name: nameOf(recording),
-		startedAt: recording.startedAt,
-		...(recording.endedAt ? { endedAt: recording.endedAt } : {}),
-		live:
-			recording.endedAt === undefined &&
-			!recording.before &&
-			!isOnHold(recording),
-		...(isOnHold(recording) ? { onHold: true as const } : {}),
-		runCount: recording.runCount,
-		graphs: recording.graphs,
-		bytes: bytesOf(records, recording),
-		cut: recording.cut,
-	}));
-}
-
-/** Turns recording on: a new recording opens, unless one is open. */
-function start(context: InstanceContext): RecordingRecord {
-	const { records } = context;
-	const already = records.recordings.current();
-	const opened = already ?? records.recordings.start();
-	syncFlag(records);
-	if (!already)
-		records.activity.add({
-			kind: "event",
-			act: true,
-			text: `recording ${nameOf(opened)} started: runs of this checkout are kept`,
+		// with its inherited access on Windows and 0700 elsewhere, so the hook only ever writes into it (D34c)
+		mkdirSync(captureFolder, {
+			recursive: true,
+			...(process.platform === "win32" ? {} : { mode: 0o700 }),
 		});
-	return opened;
-}
-
-/** Turns recording off: the open recording closes, a run of it still running is cut (recording#D4). */
-function stop(
-	context: InstanceContext,
-): { recording: RecordingRecord; cut: number } | undefined {
-	const { records } = context;
-	const open = records.recordings.current();
-	if (!open) {
-		syncFlag(records);
-		return undefined;
-	}
-	const cut = folderRunsOf(context).followed.cutRecording(open.id);
-	const closed = records.recordings.stop() ?? open;
-	syncFlag(records);
-	records.activity.add({
-		kind: "event",
-		act: true,
-		text: `recording ${nameOf(closed)} stopped: ${closed.runCount} run${closed.runCount === 1 ? "" : "s"} kept${cut ? `, ${cut} cut by stop` : ""}; nothing new is kept`,
-	});
-	return { recording: closed, cut };
-}
-
-/** The brief's line (recording#D1): on since when, or off with what to do. */
-function briefLine(records: Records): string {
-	const open = records.recordings.current();
-	return open
-		? `recording: on (${nameOf(open)}, since ${localTimeOf(open.startedAt)})`
-		: "recording: off · nothing new is kept · ask the human to press Record on the page, or: gbench record on";
-}
-
-/** The answer of a `run` or `resume` while the bench does not record (recording#D3): the run went on, nothing kept. */
-function notRecordedAnswer(
-	context: InstanceContext,
-	verb: "run" | "resume",
-	started: { graphId: string; threadId: string },
-): VerbAnswer {
-	return answerOf(
-		context,
-		verb,
-		`${started.graphId}/thread:${started.threadId}  started on its server, not kept: recording: off; what it costs counts on the budget all the same\nask the human to press Record on the page, or: ${RECORD_ON_LINE}`,
-		[RECORD_ON_LINE],
-		EXIT.done,
-		{ recorded: false, graph: started.graphId, thread: started.threadId },
-	);
-}
-
-const sizeWords = (bytes: number): string =>
-	bytes === 0
-		? "0 kB"
-		: bytes < 1_000_000
-			? `${Math.max(1, Math.round(bytes / 1000))} kB`
-			: `${(bytes / 1_000_000).toFixed(1)} MB`;
-
-/** One recording's line, as the selector shows it. */
-function recordingLine(recording: RecordingSummary): string {
-	return `${recording.live ? "● " : "  "}${recording.name}  ${localTimeOf(recording.startedAt)}${recording.endedAt ? `-${localTimeOf(recording.endedAt)}` : recording.onHold ? " (on hold: its checkout stopped)" : " (recording)"} · ${recording.runCount} run${recording.runCount === 1 ? "" : "s"} · ${recording.graphs.join(", ") || "no graph yet"} · ${sizeWords(recording.bytes)}${recording.cut ? ` · ${recording.cut} cut by stop` : ""}`;
-}
-
-/** `17:08:12`, local, for a run's line. */
-function localSecondsOf(iso: string): string {
-	return new Date(iso).toTimeString().slice(0, 8);
-}
-
-/** An app run's nodes, first three, `…`, last: the hint that tells its runs apart; a nested graph's node in parentheses. */
-function nodePathOf(nodes: readonly string[]): string {
-	const shown = nodes.map((node) =>
-		node.includes(" › ") ? `(${node})` : node,
-	);
-	return (
-		shown.length > 4 ? [...shown.slice(0, 3), "…", shown.at(-1)] : shown
-	).join(" › ");
-}
-
-/** `HH:MM[:SS]` today, local, as a time of day in seconds; undefined when it does not read so. */
-function secondsOfDay(text: string): number | undefined {
-	const match = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(text);
-	if (!match) return undefined;
-	const [hours, minutes, seconds] = [match[1], match[2], match[3] ?? "0"].map(
-		Number,
-	) as [number, number, number];
-	return hours < 24 && minutes < 60 && seconds < 60
-		? hours * 3600 + minutes * 60 + seconds
-		: undefined;
-}
-
-const localSecondsOfDay = (iso: string): number => {
-	const time = new Date(iso);
-	return time.getHours() * 3600 + time.getMinutes() * 60 + time.getSeconds();
-};
-
-/** `gbench record <id> [--from HH:MM[:SS]] [--to HH:MM[:SS]]`: one recording's runs, one per line, by graph then thread, oldest first (recording#D7). */
-function recordingRunsAnswer(
-	context: InstanceContext,
-	id: number,
-	window: { from?: number; to?: number },
-): VerbAnswer {
-	// what the hook wrote since the last tick is read first, so the counts agree with a `show` right after
-	Calls.captured.readNow(context.records, {
-		folder: context.records.project.captureFolder,
-	});
-	const recording = summaries(context.records, context.checkouts).find(
-		(each) => each.id === id,
-	);
-	if (!recording)
-		return refused(context, "record", `no recording ${id}`, [
-			gbenchLine("record"),
+		const olderHooksFlag = join(captureFolder, OLDER_HOOKS_FLAG_FILE);
+		if (!existsSync(olderHooksFlag)) writeFileSync(olderHooksFlag, "on\n");
+		// the checkout these records are read for first, then the others still on disk
+		return Versions.writeHookSettings(captureFolder, [
+			folder,
+			...records.checkouts
+				.seen()
+				.filter((each) => each !== folder && existsSync(each)),
 		]);
-	const runs = context.records.runs
-		.listings({ recording: id, limit: 500 })
-		.filter(
-			(run) =>
-				(window.to === undefined ||
-					localSecondsOfDay(run.startedAt) <= window.to) &&
-				(window.from === undefined ||
-					localSecondsOfDay(run.endedAt ?? new Date().toISOString()) >=
-						window.from),
-		);
-	const lines = [recordingLine(recording)];
-	const isSeveral = context.records.checkouts.haveRunsOfSeveral();
-	for (const graphId of [...new Set(runs.map((run) => run.graphId))].sort()) {
-		lines.push(`  ${graphId}`);
-		const ofGraph = runs.filter((run) => run.graphId === graphId).reverse();
-		const threads = [...new Set(ofGraph.map((run) => run.threadId))];
-		const short = idsApart(threads);
-		for (const [at, threadId] of threads.entries()) {
-			lines.push(`    ${threadId ? `thread ${short[at]}` : "no thread"}`);
-			for (const run of ofGraph.filter((each) => each.threadId === threadId)) {
-				const code = isSeveral ? codeWords(run) : "";
-				lines.push(
-					`      ${run.name} ${localSecondsOf(run.startedAt)} ${shownStatusOf(run)} ${run.calls} call${run.calls === 1 ? "" : "s"}${run.startedAtNode ? ` (at ${run.startedAtNode})` : ""}${code && ` ${code}`}${run.nodes ? ` [${nodePathOf(run.nodes)}]` : ""}`,
-				);
-			}
-		}
+	} catch (error) {
+		// the hook keeps what it kept before
+		return `${captureFolder} not writable: ${(error as Error).message}`;
 	}
-	if (!runs.length) lines.push("  no run in that window");
-	// runs come newest first: a window is read in time order, so its next: is its first run; else the latest
-	const windowed = window.from !== undefined || window.to !== undefined;
-	const pointed = windowed ? runs.at(-1) : runs[0];
-	return answerOf(
-		context,
-		"record",
-		lines.join("\n"),
-		pointed ? [gbenchLine("show", `${pointed.graphId}/${pointed.name}`)] : [],
-		EXIT.done,
-		{ recording, runs },
+}
+
+/** A capture folder a checkout had before one a project (T15b): an older hook started with it keeps nothing more there. */
+function retireCaptureFolder(before: string): void {
+	for (const file of [OLDER_HOOKS_FLAG_FILE, Versions.HOOK_SETTINGS_FILE])
+		rmSync(join(before, file), { force: true });
+}
+
+/** What the page's sources line reads at the end of the status line. */
+const NO_HOOKED_APP = " (no hooked app running)";
+
+/**
+ * `runs of <project> kept (all its checkouts)`, and `(no hooked app running)` while no hooked process writes its capture
+ * folder, never taken for a capture under way (T116a); undefined while its bench does not run. No time to it: the runs go
+ * back further than the bench's start.
+ */
+function keptWordsOf(records: {
+	recordings: Pick<Records["recordings"], "current">;
+	project: { name: string; captureFolder: string };
+}): string | undefined {
+	return (
+		records.recordings.current() &&
+		`runs of ${records.project.name} kept (all its checkouts)${Capture.hookedAppRunning(records.project.captureFolder) ? "" : NO_HOOKED_APP}`
 	);
 }
 
-/** `gbench record [on|off|<id>]` (recording#D1): the same switch as the page's Record button; a recording's runs. */
+/** The brief's first line and the page's (T126, V4-7): whose runs are kept, and why the hook keeps no store when it
+ * cannot. */
+function statusLine(
+	records: Records,
+	idle = keepHookSettings(records),
+): string {
+	const walk = declaredWalkWords(records);
+	return [keptWordsOf(records), idle ? `store capture idle: ${idle}` : walk]
+		.filter((each) => each)
+		.join(" · ");
+}
+
+/** The brief's lines: the status line, and why the cases lack tags (TAG-1). */
+function briefLine(records: Records, idle?: string): string {
+	const untagged = tagsFaultOf(records);
+	return [
+		statusLine(records, idle),
+		...(untagged ? [`case tags: ${untagged.fault}`] : []),
+	].join("\n");
+}
+
+const ALWAYS = "the bench always records while it runs";
+
+/** `gbench record`: what was recorded; `on` and `off`, typed out of habit, say there is no switch. */
 export const recordVerb: VerbHandler<Records> = async (context, request) => {
-	const which = request.args[0];
-	if (which !== undefined && /^\d+$/.test(which) && request.args.length === 1) {
-		const window: { from?: number; to?: number } = {};
-		for (const edge of ["from", "to"] as const) {
-			const given = request.flags[edge];
-			if (given === undefined) continue;
-			const seconds =
-				typeof given === "string" ? secondsOfDay(given) : undefined;
-			if (seconds === undefined)
-				return refused(
-					context,
-					"record",
-					`--${edge} takes a local time, HH:MM or HH:MM:SS`,
-					[gbenchLine("record", `${which} --from 17:07 --to 17:10`)],
-				);
-			window[edge] = seconds;
-		}
-		return recordingRunsAnswer(context, Number(which), window);
-	}
-	if (request.args.length > 1 || (which && which !== "on" && which !== "off"))
+	const { records } = context;
+	const [typed] = request.args;
+	if (typed === "on") return answerOf(context, "record", ALWAYS, [], EXIT.done);
+	if (typed !== undefined)
 		return refused(
 			context,
 			"record",
-			"record takes on, off, or a recording's number",
-			[RECORD_ON_LINE, gbenchLine("record", "off")],
+			typed === "off"
+				? ALWAYS
+				: "record takes your app's start command, or nothing: what was recorded",
+			[gbenchLine("record")],
 		);
-	if (which === "on") {
-		const opened = start(context);
-		return answerOf(
+	// what the hook wrote since the last tick is read first, so the counts agree with a `show` right after
+	Calls.captured.readNow(records, { folder: records.project.captureFolder });
+	const storeIdle = keepHookSettings(records);
+	const ofSteps = stepRunsByGraph(records);
+	const newest = records.range.newestStart({ graphs: [] });
+	const day = newest && localTimeText(newest).slice(0, 10);
+	const count = records.runs.countsByGraph();
+	return {
+		...answerOf(
 			context,
 			"record",
-			`recording: on (${nameOf(opened)}, since ${localTimeOf(opened.startedAt)}) · every run of this checkout is kept until: gbench record off`,
-			[gbenchLine("record", "off")],
+			[
+				briefLine(records, storeIdle),
+				...poolLines(records, ofSteps),
+				day
+					? `${plural(
+							count.reduce((sum, each) => sum + each.count, 0),
+							"run",
+						)} recorded, the newest on ${day}`
+					: "no run recorded yet",
+			].join("\n"),
+			[
+				// V1-57: what makes the runs to come usable
+				...([...ofSteps.values()].some(({ callsUnkept }) => callsUnkept)
+					? [CAPTURE_ON_LINE]
+					: []),
+				...(day ? [gbenchLine("show", `@${day}`)] : []),
+			],
 			EXIT.done,
-			{ recording: switchOf(context.records) },
-		);
-	}
-	if (which === "off") {
-		const stopped = stop(context);
-		return answerOf(
-			context,
-			"record",
-			stopped
-				? `recording: off · ${nameOf(stopped.recording)} kept ${stopped.recording.runCount} run${stopped.recording.runCount === 1 ? "" : "s"}${stopped.cut ? `, ${stopped.cut} cut by stop` : ""}`
-				: "recording: off (it was not on)",
-			[RECORD_ON_LINE],
-			EXIT.done,
-			{ recording: switchOf(context.records) },
-		);
-	}
-	const recordings = summaries(context.records, context.checkouts);
-	return answerOf(
-		context,
-		"record",
-		[
-			briefLine(context.records),
-			...(recordings.length ? ["recordings, newest first:"] : []),
-			...recordings.map(recordingLine),
-		].join("\n"),
-		[
-			context.records.recordings.current()
-				? gbenchLine("record", "off")
-				: RECORD_ON_LINE,
-			...(recordings[0]
-				? [gbenchLine("record", String(recordings[0].id))]
-				: []),
-		],
-		EXIT.done,
-		{ recording: switchOf(context.records), recordings },
-	);
+			{
+				recording: {
+					...switchOf(records),
+					...(storeIdle ? { storeIdle } : {}),
+				},
+				pool: poolGraphsOf(records),
+			},
+		),
+		// the Activity keeps its rows: never that no app runs, asked as one is started
+		said: `runs of ${records.project.name} kept`,
+	};
 };
 
 export const Recording = {
 	switchOf,
-	summaries,
-	start,
-	stop,
-	syncFlag,
+	keptWordsOf,
+	keepHookSettings,
+	retireCaptureFolder,
+	tagEntries,
+	retagForChangedProgram,
+	takeRetaggedUnsaid,
+	tagsFaultOf,
+	poolGraphsOf,
+	poolBriefLines,
 	briefLine,
-	notRecordedAnswer,
+	statusLine,
+	hookErrorsOf,
+	declaredWalkWords,
+	hookErrorsLines,
 };

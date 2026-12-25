@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 // GB_BASE_URL is the bench's plain page address (index#1242 A).
 const baseUrl = process.env.GB_BASE_URL;
 
-test("the frame renders in both themes, shows the empty state, and says when the bench stops", async ({
+test("the frame renders in both themes, opens on the experiment's frame, and says when the bench stops", async ({
 	page,
 }) => {
 	test.skip(!baseUrl, "GB_BASE_URL is not set");
@@ -19,12 +19,15 @@ test("the frame renders in both themes, shows the empty state, and says when the
 	const html = page.locator("html");
 	await expect(page.getByTestId("app-shell")).toBeVisible();
 	await expect(html).toHaveAttribute("data-theme", "light");
-	// the smoke's folder has no langgraph.json: an app project (app-project#1261), so no server advice
-	await expect(page.getByTestId("empty-state")).toContainText(
-		"App project: no run yet.",
+	// nothing recorded: the first of the moments before a version, the person's turn (runs-cases-waves#D36)
+	const empty = page.getByTestId("overview-empty");
+	await expect(empty).toBeVisible();
+	await expect(page.getByTestId("now-line")).toContainText(
+		"Tell your agent what should get better in your app.",
 	);
+	// the smoke's folder has no langgraph.json: an app project (app-project#1261), so no server advice
 	await expect(page.getByTestId("sources-line")).toContainText(
-		"app · calls captured",
+		"app project: no run yet",
 	);
 	await expect(page.getByTestId("sidebar-no-graph")).toHaveCount(0);
 
@@ -38,7 +41,12 @@ test("the frame renders in both themes, shows the empty state, and says when the
 	await expect(page.getByTestId("disconnected-banner")).toBeVisible({
 		timeout: 15_000,
 	});
-	await expect(page.getByTestId("empty-state")).toBeVisible();
+	// T26: said in words, with no command; the page tries again, and at once on "try now"
+	const banner = page.getByTestId("disconnected-banner");
+	await expect(banner).toContainText("The bench is not answering since");
+	await expect(banner).not.toContainText("gbench");
+	await expect(banner.getByTestId("try-now")).toBeVisible();
+	await expect(empty).toBeVisible();
 
 	expect(consoleErrors).toEqual([]);
 });

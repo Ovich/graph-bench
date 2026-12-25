@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { Capture } from "../../apps/gbench/src/capture";
 import { git } from "../../apps/gbench/src/lib/git-fixture";
 import { Records } from "../../apps/gbench/src/records";
 import { Versions } from "../../apps/gbench/src/versions";
@@ -46,9 +47,10 @@ for (const example of servedExamples) {
 			const records = Records.open(folder, { clock: () => new Date() });
 			const at = { records, folder };
 			try {
-				const { commit, worktree } = await Versions.pinOriginal(at, "HEAD");
-				expect(Versions.packagesOf(folder, commit).installs).toBeDefined();
-				const served = await Versions.serve(at, "original");
+				const { worktree } = await Versions.pinOriginal(at, "HEAD");
+				const served = await Versions.serve(at, "original", {
+					hook: Capture.versionHook(),
+				});
 				expect(served.installed).toBe(true);
 				expect(existsSync(join(worktree, INSTALLED[lang]))).toBe(true);
 				const { ok } = await fetch(`${served.url}/ok`);

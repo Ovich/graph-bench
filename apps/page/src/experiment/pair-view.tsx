@@ -1,10 +1,12 @@
-// One pair whole, the case panel: what was asked, both versions' outputs, the judges' words a line a question; under them,
-// on demand, what the judges read, the model calls, what each call was sent on one side and the other, the case's input.
+// One pair whole, the case panel: both versions' outputs, a whole graph's store each left, the judges' words
+// a line a question; under them, on demand, what the judges read, the model calls, what each call was sent on one side and
+// the other, the case's input.
 import {
+	callsByStep,
 	type PairDetail,
 	type PairJudgement,
 	type PairReadingSummary,
-	type ReadText,
+	type ReadableText,
 	type RubricCriterion,
 	reasonInNames,
 	type SampleCallView,
@@ -12,11 +14,19 @@ import {
 } from "@graph-bench/contracts";
 import { countOf, denseDollarsOf } from "../lib/amount-words";
 import { callLabelOf } from "../lib/call-name";
+import { useWidth } from "../lib/clock";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
+import { StoreDiff } from "../store";
 import { contextChangeOf, FoldedDiff } from "./code-diff";
-import { CriterionName } from "./criterion-name";
-import { type PairAnswer, pairAnswerOf } from "./pair-answer";
-import { askedIn, ReadableOutput } from "./readable-output";
+import { CriterionName, identifierWidthOf } from "./criterion-name";
+import { JudgesAnswer } from "./mark-tips";
+import {
+	type PairAnswer,
+	pairAnswerOf,
+	replayNameOf,
+	replaysAnswerOf,
+} from "./pair-answer";
+import { ReadableOutput } from "./readable-output";
 
 /** Dollars by the page's rule for a dense place; a model with no price says so. */
 const dollars = (value: number | null) =>
@@ -170,39 +180,45 @@ function CallPath(props: {
 	);
 }
 
-/** What the judges read of this side, each text once with the criteria that read it (GUI-2). */
-const ReadLines = (props: { read: readonly ReadText[] }) => (
+/** What is read of this side, each text once with the criteria that read it (GUI-2), or why there is none. */
+const ReadLines = (props: { read: readonly ReadableText[] }) => (
 	<div data-testid="read-text">
 		{props.read.map((each) => (
 			<div key={each.readings.join(",")}>
 				{props.read.length > 1 && (
 					<span className="xp-faint">{each.readings.join(", ")}</span>
 				)}
-				<pre className="xd-output">{each.text}</pre>
+				{"text" in each ? (
+					<pre className="xd-output">{each.text}</pre>
+				) : (
+					<p className="xp-faint">{each.leftOut}</p>
+				)}
 			</div>
 		))}
 	</div>
 );
 
-interface Side {
+export interface Side {
 	label: string;
 	sample?: SampleView;
-	/** Its text as the judges read it, when the draw kept it. */
-	read: readonly ReadText[];
+	/** Its text through the project's readers, the judges' own where one read it, or why a reader gives none. */
+	read: readonly ReadableText[];
 }
 
 /** One version's output of the node shown: a card, read as one thing. */
-function PairSide(props: {
+export function PairSide(props: {
 	side: Side;
 	node: string;
 	/** The project's reader made the text judged: that is shown, the node's output behind a fold. */
 	isReadFirst: boolean;
-	/** A replay is judged once both sides are in: before that, one missing is still to come. */
-	isJudged: boolean;
+	/** Why it has no replay. */
+	noSample: string;
 	onSample?: (id: string) => void;
 }) {
 	const { label, sample, read } = props.side;
 	const output = sample?.nodes.find((each) => each.node === props.node);
+	/** A reader that gives nothing says why, over the output as it is. */
+	const isRead = props.isReadFirst && read.some((each) => "text" in each);
 	return (
 		<article className="side" data-component="PairSide">
 			<header>
@@ -219,23 +235,18 @@ function PairSide(props: {
 					</button>
 				)}
 			</header>
-			{!sample && (
-				<p className="xp-faint">
-					{props.isJudged
-						? "This replay is gone from the records."
-						: "Not replayed yet."}
-				</p>
-			)}
+			{!sample && <p className="xp-faint">{props.noSample}</p>}
 			{sample?.failed && (
 				<p className="xp-err" data-testid="sample-failed">
 					failed · {sample.failed}
 				</p>
 			)}
-			{props.isReadFirst && read.length > 0 ? (
+			{props.isReadFirst && read.length > 0 && (
 				<div data-testid="read-first">
 					<ReadLines read={read} />
 				</div>
-			) : output ? (
+			)}
+			{isRead ? null : output ? (
 				<ReadableOutput output={output.output} name={props.node} />
 			) : (
 				sample &&
@@ -247,9 +258,13 @@ function PairSide(props: {
 	);
 }
 
-interface Answer extends PairAnswer {
+interface Answer extends Omit<PairAnswer, "short"> {
 	reading: string;
 	asked?: RubricCriterion | undefined;
+	/** Judges pick one of the two on it. */
+	isPicked: boolean;
+	/** Its two judgments picked the same. */
+	isAgreed?: boolean;
 	/** Each reason, whose it is said before it. */
 	reasons: { of?: string; why: string }[];
 }
@@ -259,6 +274,7 @@ const TONE_OF: Record<PairAnswer["lean"], string> = {
 	a: "xp-err",
 	t: "xp-faint",
 	none: "xp-faint",
+	differs: "",
 };
 
 /** Two outputs alike, or one that failed: why no judge was asked. */
@@ -268,7 +284,7 @@ const unaskedOf = (held: readonly PairJudgement[], a: string, b: string) => {
 	const failed = held.find((each) => each.failed && each.side === "pair");
 	return (
 		failed &&
-		`${failed.value === 0.5 ? "Both failed" : `${failed.value === 1 ? b : a} failed`}: counted as the worst answer.`
+		`${failed.value === 0.5 ? "Both failed" : `${failed.value === 1 ? b : a} failed`}: counted as the worst there is.`
 	);
 };
 
@@ -291,10 +307,13 @@ export function answersOf(
 	a: string,
 	b: string,
 	questions?: ReadonlyMap<string, RubricCriterion>,
+	/** Two replays of the same code, by their places. */
+	replays?: readonly number[],
 ): Answer[] {
 	return readings.map((each) => {
 		const { reading } = each;
 		const asked = questions?.get(reading);
+		const isPick = isPicked(each);
 		// half its answers say nothing yet
 		if (each.pending)
 			return {
@@ -302,17 +321,25 @@ export function answersOf(
 				asked,
 				words: "",
 				lean: "none",
+				isPicked: isPick,
 				isSplit: false,
 				title: "",
 				reasons: [],
 			};
 		const held = judgements.filter(({ reading }) => reading === each.reading);
-		const answer = pairAnswerOf(each, a, b);
+		const answer = replays
+			? replaysAnswerOf(each, replays)
+			: pairAnswerOf(each, a, b);
 		return {
 			reading,
 			asked,
 			...answer,
+			isPicked: isPick,
 			title: unaskedOf(held, a, b) ?? answer.title,
+			isAgreed:
+				isPick &&
+				!answer.isSplit &&
+				held.filter(({ shownFirst }) => shownFirst).length > 1,
 			reasons: held.flatMap((judgement) => {
 				const { why, shownFirst } = judgement;
 				const of = saidOf(judgement, a, b);
@@ -329,70 +356,138 @@ export function answersOf(
 	});
 }
 
-const answerColumns: GridColumn<Answer>[] = [
-	{
-		key: "criterion",
-		head: "Criterion",
-		isKey: true,
-		givesWay: 2,
-		least: 80,
-		cell: ({ reading, asked, reasons }) => (
-			<CriterionName
-				name={reading}
-				asked={asked}
-				isInRow={reasons.length > 0}
-			/>
-		),
-	},
-	{
-		key: "picked",
-		head: "Picked",
-		room: 110,
-		cell: ({ words, lean, isSplit, title }) => (
-			<code
-				className={`${TONE_OF[lean]}${isSplit ? " xp-split" : ""}`}
-				title={title}
-			>
-				{words}
-			</code>
-		),
-	},
-	{
-		key: "why",
-		head: "Why",
-		fills: true,
-		least: 60,
-		isRead: true,
-		cell: ({ reasons }) => (
-			<span className="xp-mute">
-				{[...new Set(reasons.map(({ why }) => why))].join(" · ")}
-			</span>
-		),
-	},
-];
+const AGREED = "same answer twice";
+/** `same answer twice`, what parts it from the pick before it, a cell's room around its words, in pixels. */
+const AGREED_WIDTH = 138;
+const PARTED = 10;
+const AROUND_WORDS = 20;
+/** The longest a grade, a yes or a check says of two sides. */
+const LONGEST_ANSWERS = "99 % → 99 %";
+/** With less than this for the reasons, that both agree goes under the pick (F14). */
+const WHY_ROOM = 190;
+
+const isPicked = ({ grader }: PairReadingSummary) => grader === "pairwise";
+
+/** How the pick's column stands: as wide as the longest it can say of these questions, the same before the judges answer,
+ * and over two lines where the pane has no room for one. */
+function pickedColumnOf(
+	readings: readonly PairReadingSummary[],
+	a: string,
+	b: string,
+	pane: number,
+): { room: number; isOverTwoLines: boolean } {
+	const answered = readings.every(isPicked)
+		? 0
+		: identifierWidthOf(LONGEST_ANSWERS);
+	if (!readings.some(isPicked))
+		return { room: answered + AROUND_WORDS, isOverTwoLines: false };
+	const name = Math.max(
+		...[a, b, "better", "worse", "same"].map(identifierWidthOf),
+	);
+	const names = Math.max(
+		...readings.map(({ reading }) => identifierWidthOf(reading)),
+	);
+	const onOne = Math.max(answered, name + PARTED + AGREED_WIDTH) + AROUND_WORDS;
+	const isOverTwoLines = names + AROUND_WORDS + onOne + WHY_ROOM > pane;
+	return {
+		room: isOverTwoLines
+			? Math.max(answered, name, AGREED_WIDTH) + AROUND_WORDS
+			: onOne,
+		isOverTwoLines,
+	};
+}
+
+export const answerColumnsOf = (
+	readings: readonly PairReadingSummary[],
+	a: string,
+	b: string,
+	/** How wide the pane is. */
+	pane: number,
+): GridColumn<Answer>[] => {
+	const { room, isOverTwoLines } = pickedColumnOf(readings, a, b, pane);
+	return [
+		{
+			key: "criterion",
+			head: "Criterion",
+			isKey: true,
+			givesWay: 2,
+			least: 80,
+			cell: ({ reading, asked, reasons }) => (
+				<CriterionName
+					name={reading}
+					asked={asked}
+					isInRow={reasons.length > 0}
+				/>
+			),
+		},
+		{
+			key: "picked",
+			head: "Judged",
+			room,
+			cell: (answer) => {
+				const said = <JudgesAnswer {...answer} tone={TONE_OF[answer.lean]} />;
+				return isOverTwoLines && answer.isPicked ? (
+					<>
+						<span className="picked-line">{said}</span>
+						<span className="picked-line xp-faint">
+							{answer.isAgreed && AGREED}
+						</span>
+					</>
+				) : (
+					<>
+						{said}
+						{answer.isAgreed && <span className="xp-faint"> · {AGREED}</span>}
+					</>
+				);
+			},
+		},
+		{
+			key: "why",
+			head: "Why",
+			fills: true,
+			least: 60,
+			isRead: true,
+			cell: ({ reasons }) => (
+				<span className="xp-mute">
+					{[...new Set(reasons.map(({ why }) => why))].join(" · ")}
+				</span>
+			),
+		},
+	];
+};
 
 /** The judges' words, a line a question; pressed, each reason whole and whose it is. */
-const JudgesWords = (props: { answers: Answer[] }) => (
-	<DataGrid
-		component="JudgesWords"
-		label="the judges' words"
-		columns={answerColumns}
-		groups={[{ rows: props.answers }]}
-		keyOf={({ reading }) => reading}
-		rowOf={({ reasons }) =>
-			reasons.length
-				? {
-						more: reasons.map(({ of, why }) => (
-							<p key={`${of} ${why}`} className="reason">
-								{of && <span className="xp-faint">{of} · </span>}
-								{why}
-							</p>
-						)),
-					}
-				: {}
-		}
-	/>
-);
+function JudgesWords(props: {
+	readings: readonly PairReadingSummary[];
+	answers: Answer[];
+	a: string;
+	b: string;
+}) {
+	const { ref, width } = useWidth<HTMLDivElement>();
+	return (
+		<div ref={ref}>
+			<DataGrid
+				component="JudgesWords"
+				label="the judges' words"
+				columns={answerColumnsOf(props.readings, props.a, props.b, width)}
+				groups={[{ rows: props.answers }]}
+				keyOf={({ reading }) => reading}
+				rowOf={({ reasons }) =>
+					reasons.length
+						? {
+								more: reasons.map(({ of, why }) => (
+									<p key={`${of} ${why}`} className="reason">
+										{of && <span className="xp-faint">{of} · </span>}
+										{why}
+									</p>
+								)),
+							}
+						: {}
+				}
+			/>
+		</div>
+	);
+}
 
 /** What stands under the words, read on demand. */
 const Fold = (props: {
@@ -422,85 +517,113 @@ const Fold = (props: {
 		</details>
 	);
 
-const Both = (props: { children: (at: 0 | 1) => React.ReactNode }) => (
+/** The two sides of a fold beside each other, each under its name: whose it is is never left to the order. */
+const Both = (props: {
+	sides: readonly [Side, Side];
+	children: (at: 0 | 1) => React.ReactNode;
+}) => (
 	<div className="both">
-		<div>{props.children(0)}</div>
-		<div>{props.children(1)}</div>
+		{([0, 1] as const).map((at) => (
+			<div key={at}>
+				<div className="fold-side">
+					<code>{props.sides[at].label}</code>
+				</div>
+				{props.children(at)}
+			</div>
+		))}
 	</div>
 );
-
-/** Each call of the first version beside the same call of the second, by order: what its context changed. */
-interface CallChange {
-	at: number;
-	call: SampleCallView;
-	change: ReturnType<typeof contextChangeOf>;
-}
 
 /** A call's name in the context: its label, else "call n"; never a class name. */
 const ctxNameOf = (call: SampleCallView, at: number) =>
 	callLabelOf(call) ?? `call ${at + 1}`;
 
 /**
- * What each call was sent, the first version beside the second, on demand: folded, how many calls changed and in
- * which nodes; opened, the path node by node, each changed call with its diff inline, the unchanged ones one line.
+ * What each call was sent, the first version beside the second, on demand: folded, how many calls changed and how many one
+ * side alone has; opened, the path step by step, each changed call with its diff inline, the unchanged ones one line.
  */
-function ContextDiffs(props: { a?: SampleView; b?: SampleView }) {
-	const count = Math.max(
-		props.a?.calls.length ?? 0,
-		props.b?.calls.length ?? 0,
+function ContextDiffs(props: {
+	a?: SampleView;
+	b?: SampleView;
+	names: readonly [string, string];
+}) {
+	const steps = callsByStep(props.a?.calls ?? [], props.b?.calls ?? []).map(
+		({ step, pairs }) => ({
+			step,
+			both: pairs.flatMap(({ a, b }) =>
+				a && b
+					? [
+							{
+								...b,
+								change: contextChangeOf(a.call.request, b.call.request),
+								isRecorded:
+									a.call.request !== undefined && b.call.request !== undefined,
+							},
+						]
+					: [],
+			),
+			lone: pairs.flatMap(({ a, b }) => {
+				const [its, name] = b ? [b, props.names[1]] : [a, props.names[0]];
+				return its && !(a && b)
+					? [
+							{
+								...its,
+								only: `only in ${name === "original" ? "the original" : name}`,
+							},
+						]
+					: [];
+			}),
+		}),
 	);
-	if (!count) return null;
-	const calls: (CallChange & { isRecorded: boolean })[] = Array.from(
-		{ length: count },
-		(_, at) => {
-			const before = props.a?.calls[at];
-			const after = props.b?.calls[at];
-			return {
-				at,
-				call: (after ?? before) as SampleCallView,
-				change: contextChangeOf(before?.request, after?.request),
-				isRecorded:
-					before?.request !== undefined && after?.request !== undefined,
-			};
-		},
+	if (!steps.length) return null;
+	const both = steps.flatMap((each) => each.both);
+	const isSame = ({ isRecorded, change }: (typeof both)[number]) =>
+		isRecorded && change.changed === 0;
+	const changed = both.filter((each) => each.isRecorded && !isSame(each));
+	const lone = Map.groupBy(
+		steps.flatMap((each) => each.lone),
+		({ only }) => only,
 	);
-	const changed = calls.filter(
-		(each) => each.isRecorded && each.change.changed > 0,
-	);
-	const nodes = [...new Set(calls.map((each) => each.call.node))];
 	return (
 		<Fold
 			name="Prompt changes"
 			component="ContextDiff"
-			fact={`${changed.length} of ${countOf(count, "call")}`}
+			fact={[
+				`${changed.length} of ${countOf(both.length, "call")}`,
+				...[...lone].map(([only, { length }]) => `${length} ${only}`),
+			].join(" · ")}
 		>
 			<ol className="calls-path">
-				{nodes.map((node) => {
-					const mine = calls.filter((each) => each.call.node === node);
-					const shown = mine.filter(
-						(each) => !each.isRecorded || each.change.changed > 0,
-					);
-					const same = mine.filter(
-						(each) => each.isRecorded && each.change.changed === 0,
-					);
+				{steps.map(({ step, ...its }) => {
+					const same = its.both.filter(isSame);
 					return (
-						<li key={node}>
-							<code className="calls-node">{node}</code>
+						<li key={step}>
+							<code className="calls-node">{step}</code>
 							<ul>
-								{shown.map(({ at, call, change, isRecorded }) => (
-									<li key={at} data-testid="ctx-changed-call">
+								{its.both
+									.filter((each) => !isSame(each))
+									.map(({ at, call, change, isRecorded }) => (
+										<li key={at} data-testid="ctx-changed-call">
+											<div className="xp-file">
+												<code>{ctxNameOf(call, at)}</code>
+												{isRecorded ? (
+													<>
+														<span className="xp-ok">+{change.added}</span>
+														<span className="xp-err">−{change.removed}</span>
+													</>
+												) : (
+													<span>request not recorded</span>
+												)}
+											</div>
+											{isRecorded && <FoldedDiff lines={change.lines} />}
+										</li>
+									))}
+								{its.lone.map(({ at, call, only }) => (
+									<li key={`${only} ${at}`} data-testid="ctx-lone-call">
 										<div className="xp-file">
 											<code>{ctxNameOf(call, at)}</code>
-											{isRecorded ? (
-												<>
-													<span className="xp-ok">+{change.added}</span>
-													<span className="xp-err">−{change.removed}</span>
-												</>
-											) : (
-												<span>request not recorded</span>
-											)}
+											<span>{only}</span>
 										</div>
-										{isRecorded && <FoldedDiff lines={change.lines} />}
 									</li>
 								))}
 								{same.length > 0 && (
@@ -525,7 +648,7 @@ function ContextDiffs(props: { a?: SampleView; b?: SampleView }) {
 
 /**
  * The steps whose outputs can be read: the one improved and the one finally seen, where the replay was to run on to it;
- * with no such step, every one it ran.
+ * with no such step, every one it ran. Before either side is replayed, both have their place.
  */
 const stepsShown = (
 	{ a, b }: PairDetail,
@@ -533,7 +656,9 @@ const stepsShown = (
 	improved: string | undefined,
 	final: string | undefined,
 ): readonly string[] =>
-	improved && final && [a, b].some((each) => each?.through === final)
+	improved &&
+	final &&
+	((!a && !b) || [a, b].some((each) => each?.through === final))
 		? [improved, final]
 		: ran;
 
@@ -556,8 +681,15 @@ export function PairView(props: {
 	/** Its judges were asked: both sides were there. */
 	isAsked?: boolean;
 	questions?: ReadonlyMap<string, RubricCriterion>;
+	/** Two replays of the same code, or one left over, by their places in the case (runs-cases-waves#D23). */
+	replays?: readonly number[] | undefined;
 }) {
-	const { pair, a, b, onSample, final, readings = [] } = props;
+	const { pair, onSample, final, replays, readings = [] } = props;
+	/** What each side is called in the judges' words and under them; its own head says whose replay it is. */
+	const [a = "", b = ""] = replays?.map(replayNameOf) ?? [props.a, props.b];
+	const headOf = (version: string, name: string) =>
+		[version, ...(replays && name ? [name] : [])].join(" · ");
+	const isLeftOver = replays?.length === 1;
 	const ran = nodesOf(pair);
 	const steps = stepsShown(pair, ran, props.node, final?.step);
 	const node =
@@ -569,12 +701,12 @@ export function PairView(props: {
 	const isFinal = node === final?.step;
 	const sides: [Side, Side] = [
 		{
-			label: a,
+			label: headOf(props.a, a),
 			read: pair.read?.a ?? [],
 			...(pair.a ? { sample: pair.a } : {}),
 		},
 		{
-			label: b,
+			label: headOf(props.b, b),
 			read: pair.read?.b ?? [],
 			...(pair.b ? { sample: pair.b } : {}),
 		},
@@ -592,7 +724,6 @@ export function PairView(props: {
 	});
 	const outputOn = (at: 0 | 1) =>
 		sides[at].sample?.nodes.find((each) => each.node === node)?.output;
-	const asked = askedIn(pair.sources);
 	const improved = props.node ?? steps[0];
 	/** What a step is to the experiment: the one the versions change, the one its questions are asked on, both, or neither. */
 	const stepTold = (step: string): { words: string; title: string } => {
@@ -604,7 +735,7 @@ export function PairView(props: {
 			step === final?.step
 				? pair.finalReader !== undefined
 				: isWorkedOn && pair.reader !== undefined;
-		const judged = `The step the questions are asked on${isRead ? "; shown as the judges read it" : ""}.`;
+		const judged = `The step that is judged${isRead ? "; shown as the judges read it" : ""}.`;
 		if (isWorkedOn && isJudged)
 			return {
 				words: "worked on · judged",
@@ -613,21 +744,16 @@ export function PairView(props: {
 		if (isWorkedOn)
 			return {
 				words: "worked on",
-				title: "The step the versions change. No question is asked here.",
+				title: "The step the versions change. Nothing is judged here.",
 			};
 		if (isJudged) return { words: "judged", title: judged };
 		return {
 			words: "",
-			title: "A step the replay ran through. No question is asked here.",
+			title: "A step the replay ran through. Nothing is judged here.",
 		};
 	};
 	return (
 		<>
-			{asked && (
-				<p className="asked" title={asked}>
-					{asked}
-				</p>
-			)}
 			{steps.length > 1 && (
 				<div className="xp-seg xp-step" data-component="ReplayChain">
 					{steps.map((each) => {
@@ -654,20 +780,43 @@ export function PairView(props: {
 						side={isReadFirst ? readHere(sides[at]) : sides[at]}
 						node={node}
 						isReadFirst={isReadFirst}
-						isJudged={props.isAsked ?? false}
+						noSample={
+							at === 1 && isLeftOver
+								? "No second replay to judge it against."
+								: props.isAsked
+									? "This replay is gone from the records."
+									: "Not replayed yet."
+						}
 						{...(onSample ? { onSample } : {})}
 					/>
 				))}
 			</div>
+			{pair.a?.store && (
+				<StoreDiff
+					a={pair.a.store}
+					{...(pair.b?.store ? { b: pair.b.store } : {})}
+					labels={[a, b]}
+				/>
+			)}
 			{readings.length > 0 && (
 				<JudgesWords
-					answers={answersOf(readings, pair.judgements, a, b, props.questions)}
+					answers={answersOf(
+						readings,
+						pair.judgements,
+						a,
+						b,
+						props.questions,
+						replays,
+					)}
+					readings={readings}
+					a={a}
+					b={b}
 				/>
 			)}
 			<div className="xp-folds">
 				{isReadFirst ? (
 					<Fold name={`${node}'s output`} testId="node-output">
-						<Both>
+						<Both sides={sides}>
 							{(at) => <ReadableOutput output={outputOn(at)} name={node} />}
 						</Both>
 					</Fold>
@@ -678,7 +827,9 @@ export function PairView(props: {
 							testId="judges-read"
 							isEmpty={!pair.read}
 						>
-							<Both>{(at) => <ReadLines read={sides[at].read} />}</Both>
+							<Both sides={sides}>
+								{(at) => <ReadLines read={sides[at].read} />}
+							</Both>
 						</Fold>
 					)
 				)}
@@ -686,12 +837,12 @@ export function PairView(props: {
 					<Fold
 						name="Model calls"
 						fact={sides
-							.flatMap(({ label, sample }) =>
-								sample ? [`${label} ${dollars(sample.cost)}`] : [],
+							.flatMap(({ sample }, at) =>
+								sample ? [`${[a, b][at]} ${dollars(sample.cost)}`] : [],
 							)
 							.join(" · ")}
 					>
-						<Both>
+						<Both sides={sides}>
 							{(at) => {
 								const { sample } = sides[at];
 								return (
@@ -708,7 +859,7 @@ export function PairView(props: {
 						</Both>
 					</Fold>
 				)}
-				<ContextDiffs a={pair.a} b={pair.b} />
+				<ContextDiffs a={pair.a} b={pair.b} names={[a, b]} />
 				<Fold name="Case input" testId="case-input">
 					<ReadableOutput output={pair.sources} name="input" />
 				</Fold>

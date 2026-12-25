@@ -2,20 +2,26 @@
 // person's words, no period; alone, the cap with what is spent and left, split by where it went.
 import {
 	EXIT,
+	spendKeptWordsOf,
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import { moneyText } from "../lib/money-text";
+import { gbenchLine, pathFromCaller } from "../lib/command-lines";
+import { localTimeText } from "../lib/local-time";
+import { dollarsOf, moneyText } from "../lib/money-text";
+import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
-import type { Records } from "../records";
+import { okRefusalOf } from "../lib/verb-table";
+import { type Records, SPENT_ON_DROPPED_KEY } from "../records";
 import { CAP_LINE, setCap, spendingOf } from "./spending-cap";
 
-/** `5`, `$5`, `2.50`: dollars, 0 or more; undefined for anything else. */
-function dollarsOf(typed: string): number | undefined {
-	const figure = typed.trim().replace(/^\$/, "");
-	if (!/^\d+(\.\d+)?$/.test(figure)) return undefined;
-	return Number(figure);
+/** The brief's line (T116d): `budget: $3.20 left of $5.00`, or that none is set and so nothing paid is sent. */
+export function budgetBriefLine(records: Records): string {
+	const spending = spendingOf(records);
+	return spending
+		? `budget: ${moneyText(spending.left)} left of ${moneyText(spending.cap.dollars)} · ${spendKeptWordsOf(spending)}`
+		: `budget: none set, nothing paid is sent: ${CAP_LINE}`;
 }
 
 function shownAnswer(context: VerbContext<Records>): VerbAnswer {
@@ -24,19 +30,22 @@ function shownAnswer(context: VerbContext<Records>): VerbAnswer {
 		return answerOf(
 			context,
 			"budget",
-			"no spending cap set: nothing paid is sent (an experiment's replays, a lab's changed sends, runs gbench starts) until the person sets one; a lab's original context up to 3 samples, and its asks, go",
+			"no budget set: nothing paid is sent (an experiment's replays, a lab's changed sends, runs gbench starts) until the person sets one; free meanwhile: a lab's first 3 samples of its original context, and questions asked of a try (gbench resend --ask)",
 			[CAP_LINE],
 			EXIT.done,
 			{ cap: null },
 		);
-	const { cap, spent, left } = spending;
+	const { cap, spent, left, before } = spending;
+	const carried = Number(context.records.meta.get(SPENT_ON_DROPPED_KEY) ?? 0);
+	const estimated = context.records.samples.estimatedSince(cap.since);
+	const unanswered = context.records.samples.unansweredSince(cap.since);
 	return answerOf(
 		context,
 		"budget",
 		[
-			`cap ${moneyText(cap.dollars)} · spent ${moneyText(spent.total)} · left ${moneyText(left)}`,
-			`  experiments ${moneyText(spent.experiments)} · labs ${moneyText(spent.labs)} · recordings ${moneyText(spent.recordings)}`,
-			`set ${cap.at}: "${cap.ok}"${cap.since === cap.at ? "" : ` · counted since ${cap.since}`}`,
+			`budget ${moneyText(cap.dollars)} · spent ${moneyText(spent.total)} · left ${moneyText(left)} · ${spendKeptWordsOf(spending)}`,
+			`  experiments ${moneyText(spent.experiments)}${carried ? ` (${moneyText(carried)} carried from experiments an upgrade dropped)` : ""}${estimated ? ` (${moneyText(estimated)} estimated: calls answered without token counts)` : ""}${unanswered ? ` (${plural(unanswered, "call")} never answered, refused by the API or the run cut: not billed)` : ""}${before ? ` (${moneyText(before)} more before the budget was set, not counted in it)` : ""} · labs ${moneyText(spent.labs)} · recordings ${moneyText(spent.recordings)}`,
+			`set ${localTimeText(cap.at)}: "${cap.ok}"${cap.since === cap.at ? "" : ` · counted since ${localTimeText(cap.since)}`}`,
 		].join("\n"),
 		[],
 		EXIT.done,
@@ -55,18 +64,32 @@ export async function budgetVerb(
 		return refused(
 			context,
 			"budget",
-			`a cap is dollars, 0 or more: not ${typed}`,
+			`a budget is dollars, 0 or more: not ${typed}`,
 			[CAP_LINE],
 		);
-	const ok =
-		typeof request.flags.ok === "string" ? request.flags.ok.trim() : "";
-	if (!ok)
-		return refused(
-			context,
-			"budget",
-			"a cap is the person's: --ok '<their words>' quotes them",
-			[`gbench budget ${typed.replace(/^\$/, "")} --ok '<their words>'`],
-		);
-	setCap(context.records, dollars, ok, new Date().toISOString());
-	return shownAnswer(context);
+	const withoutOk = okRefusalOf("budget", request.args, request.flags);
+	if (withoutOk)
+		return refused(context, "budget", withoutOk.why, withoutOk.next);
+	setCap(
+		context.records,
+		dollars,
+		String(request.flags.ok).trim(),
+		new Date().toISOString(),
+	);
+	return { ...shownAnswer(context), next: unblockedNext(context) };
+}
+
+/**
+ * What a cap set unblocks (V1-53): the running experiment, where it is at; else the draft whose questions are
+ * written (store-capture §15 step 4b); else the bench's start.
+ */
+function unblockedNext(context: VerbContext<Records>): string[] {
+	const running = context.records.experiments.running();
+	if (running) return [gbenchLine("show", `exp:${running.n}`)];
+	const [waiting] = context.records.setups
+		.list()
+		.filter(({ done }) => done >= 2);
+	return waiting
+		? [gbenchLine("start", pathFromCaller(context, waiting.path))]
+		: ["gbench"];
 }

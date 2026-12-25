@@ -1,0 +1,32 @@
+// What a view has opened of a run: kept by run and in the address, so a reload, Back or another view and back finds it. The run itself opened closes it.
+import type { RangeRun } from "@graph-bench/contracts";
+import { useEffect, useState } from "react";
+import { keep, keptAt } from "../lib/kept";
+import type { RunsPlace } from "./runs-place";
+
+/** Where what a view opened of a run is kept: a link from another view leaves its thing there. */
+export const openedKeyOf = (view: string, graphId: string, run: string) =>
+	`${view}:${graphId}/${run}`;
+
+export function useOpenedOfRun(
+	view: string,
+	{ at, onRun }: Pick<RunsPlace, "at" | "onRun">,
+): [
+	string | undefined,
+	(run: Pick<RangeRun, "graphId" | "name">, opened: string | undefined) => void,
+] {
+	const [, setTold] = useState(0);
+	const key = at && openedKeyOf(view, at.graphId, at.run);
+	const isRun = at?.pane === "run";
+	useEffect(() => {
+		if (key && isRun) keep(key, undefined);
+	}, [key, isRun]);
+	return [
+		key && !isRun ? keptAt<string>(key) : undefined,
+		(run, opened) => {
+			keep(openedKeyOf(view, run.graphId, run.name), opened);
+			setTold((count) => count + 1);
+			onRun(run);
+		},
+	];
+}

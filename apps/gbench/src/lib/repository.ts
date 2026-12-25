@@ -1,11 +1,5 @@
 // The git repository a folder is in, read from git's own files: every command asks it, and a git process costs 30 ms.
-import {
-	existsSync,
-	readdirSync,
-	readFileSync,
-	realpathSync,
-	statSync,
-} from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 
 interface Checkout {
@@ -69,20 +63,21 @@ export function mainFolderOf(folder: string): string {
 		: folder;
 }
 
-/** The repository's other checkouts on disk, the main one first. */
-export function otherCheckoutsOf(folder: string): string[] {
-	const checkout = checkoutOf(folder);
-	if (!checkout) return [];
-	const linked = join(checkout.common, "worktrees");
-	const roots = (existsSync(linked) ? readdirSync(linked) : []).flatMap(
-		(name) => {
-			const dotGit = textOf(join(linked, name, "gitdir"));
-			return dotGit && existsSync(dotGit) ? [resolve(dirname(dotGit))] : [];
-		},
-	);
-	return [...(checkout.main ? [checkout.main] : []), ...roots].filter(
-		(root) => relative(root, checkout.root) !== "",
-	);
+/** One folder however it is written: separators, a trailing one, and on Windows its letters' case (T132). */
+export const isSameFolder = (one: string, other: string): boolean => {
+	const plain = (folder: string) => {
+		const resolved = resolve(folder);
+		return process.platform === "win32" ? resolved.toLowerCase() : resolved;
+	};
+	return plain(one) === plain(other);
+};
+
+/** The same folder as `folder` in the checkout holding `inside`, of one repository (T15b); `folder` itself otherwise. */
+export function sameFolderIn(inside: string, folder: string): string {
+	const [there, here] = [checkoutOf(inside), checkoutOf(folder)];
+	return there && here && there.common === here.common
+		? join(there.root, relative(here.root, resolve(folder)))
+		: folder;
 }
 
 /** The branch checked out in `folder`; undefined when detached or outside git. */

@@ -4,6 +4,7 @@ import type { JudgeStanding } from "./calibration";
 import type { ComparisonState } from "./comparison";
 import type { ExperimentState } from "./experiment";
 import type { CriterionGrader } from "./rubric";
+import type { StoreView } from "./store";
 
 /** A version as the detail names it: its code at a commit, and its files against the experiment's original. */
 export interface ComparedVersion {
@@ -24,10 +25,79 @@ export interface PairReadingSummary {
 	b?: number;
 	/** Pairwise: the second version's share of the picks, 0 to 1 (½ a tie). */
 	bShare?: number;
-	/** Pairwise: the judges picked differently with the replies shown one way round and the other. */
+	/** Pairwise: the pair's two judgments disagreed (each order the replies were shown in is one). */
 	ordersDisagree?: true;
+	/** Pairwise, asked both ways round: the second version's share of the picks with it shown first, and shown second (T146). */
+	orders?: { bFirst: number; bSecond: number };
 	/** An answer on it is still to come; what is in of it says nothing yet, and is left out. */
 	pending?: true;
+}
+
+/** A judge's answer by its share of the picks: the second version better, the first, or the two the same. */
+const pickedOf = (bShare: number, a: string, b: string) =>
+	bShare > 0.5 ? `${b} better` : bShare < 0.5 ? `${a} better` : "same";
+
+/** T146: the two answers where a pair's judges disagree, the first version's, then the second's, then the same, whichever
+ * order said which (the person: that is not important); none where they agreed or it was judged once. Without each order's
+ * share, read from the pair's: an even share is one better each, any other one side better and the same. */
+export function disagreedPicksOf(
+	{
+		bShare,
+		ordersDisagree,
+		orders,
+	}: Pick<PairReadingSummary, "bShare" | "ordersDisagree" | "orders">,
+	a: string,
+	b: string,
+): [string, string] | undefined {
+	if (!ordersDisagree) return undefined;
+	const picks = orders
+		? [pickedOf(orders.bFirst, a, b), pickedOf(orders.bSecond, a, b)]
+		: bShare === undefined
+			? []
+			: bShare === 0.5
+				? [`${a} better`, `${b} better`]
+				: [pickedOf(bShare, a, b), "same"];
+	const [one, other] = [`${a} better`, `${b} better`, "same"].filter((said) =>
+		picks.includes(said),
+	);
+	return one && other ? [one, other] : undefined;
+}
+
+/** T146, the CLI's per pair and the page's split cell: `judges disagree: v2 better and same`. */
+export function disagreedWordsOf(
+	summary: Pick<PairReadingSummary, "bShare" | "ordersDisagree" | "orders">,
+	a: string,
+	b: string,
+): string | undefined {
+	const picks = disagreedPicksOf(summary, a, b);
+	return picks && `judges disagree: ${picks.join(" and ")}`;
+}
+
+/** T146: on one question, the pairs whose two judgments disagreed, of those judged twice. */
+export function disagreedCountOf(
+	pairs: readonly PairRow[],
+	reading: string,
+): { disagreed: number; of: number } {
+	const judgedTwice = pairs.flatMap(({ readings }) =>
+		readings.filter((each) => each.reading === reading && each.orders),
+	);
+	return {
+		disagreed: judgedTwice.filter((each) => each.ordersDisagree).length,
+		of: judgedTwice.length,
+	};
+}
+
+/** T146, beside a question's A/A line: `judges disagree on 2 of 12 comparisons`; nothing where none disagreed, or
+ * none was judged twice. */
+export function disagreedCountWords({
+	disagreed,
+	of,
+}: {
+	disagreed: number;
+	of: number;
+}): string | undefined {
+	if (!disagreed) return undefined;
+	return `judges disagree on ${disagreed} of ${of} comparisons`;
 }
 
 export interface PairRow {
@@ -36,12 +106,35 @@ export interface PairRow {
 	case: string;
 	/** A replay of it is still to come. */
 	toReplay?: true;
+	/** Not of the comparison read: a later one judged it, on questions changed since. It counts in nothing here. */
+	onLaterRubric?: true;
+	/** The original's own, by their place in the case, from 1: the two judged against each other, or one left over. */
+	replays?: number[];
+	/** Of those two, how far one is ahead of the other: in while the other is to come, judged while the other is not yet. */
+	oneOfTwo?: "in" | "judged";
 	readings: PairReadingSummary[];
+}
+
+/** Where a case was recorded, as somebody reads it. */
+export interface CaseRecorded {
+	/** Who or what its conversation is, where the project's case tags group it. */
+	title?: string;
+	/** What the conversation opens on: the person's first message. */
+	opens: string;
+	/** What was said where the case was taken. */
+	said: string;
+	/** Which turn of the conversation it is, from 1, of how many recorded; none outside a conversation. */
+	turn?: number;
+	turns?: number;
+	/** ISO. */
+	at: string;
 }
 
 /** A case over its pairs (research recs 1 and 2): how the second version did on it, and how much its own samples vary. */
 export interface CaseSummary {
 	case: string;
+	/** Which way it went on the question the version is told by; absent until it has a result there. */
+	goal?: Way;
 	/** What a result counts it with: its thread or its recorded input, which other cases may share. */
 	conversation?: string;
 	pairs: number;
@@ -51,6 +144,16 @@ export interface CaseSummary {
 	spread: { value: number; reading?: string };
 	/** The spread reaches ½ (two grade points, a check passing and failing, picks one way and the other): too unsteady to trust one sample. */
 	unstable: boolean;
+	/** Picked by name: it counts as any other. */
+	picked?: true;
+	/** Absent once its record is gone. */
+	recorded?: CaseRecorded;
+}
+
+/** A case of the experiment a version was not tried on. */
+export interface UntriedCase extends Pick<CaseSummary, "case" | "recorded"> {
+	/** What the original has on it; absent while it ran on none of it, and for the original itself. */
+	original?: "judged" | "replayed";
 }
 
 /** Which way a conversation went on a question. */
@@ -78,6 +181,12 @@ export function casesByWay(
 	return went;
 }
 
+/** What the original answered by itself on a question: how many of its replays a yes or a pass, or their mean grade; each
+ * replay once, by its first answer. */
+export type OwnAnswers =
+	| { yes: number; of: number }
+	| { mean: number; of: number };
+
 /**
  * One version beside another, every case both were run on: `GET /api/comparisons/:n`, or, before any judge was asked,
  * `GET /api/experiments/:n/versions/:version`, the version beside the original as their replays come in: every case and
@@ -98,10 +207,18 @@ export interface ComparisonDetail {
 	pairs: PairRow[];
 	/** Each case of the pairs, in the order they were recorded. */
 	cases: CaseSummary[];
+	/** The original against itself alone: what it answered on each question that doesn't compare two sides. */
+	answers?: Record<string, OwnAnswers>;
+	/** The experiment's other cases, in the order they were recorded: `b` was asked to run on none of them, and nothing here
+	 * counts them (runs-cases-waves#D28). */
+	untried?: UntriedCase[];
 	/** The conversations those cases come from: what a result counts. */
 	conversations: number;
 	/** For each question that must not worsen and reads neither better nor worse: how many of those counted could be down. */
 	couldHide?: Record<string, number>;
+	/** On fewer than six cases, once its judges are done: what that means and what to do, in one sentence, as show says it
+	 * (runs-cases-waves#D25). */
+	fewCases?: string;
 	/** Those of its questions asked as they were at the start, beside those in force: what confirms a version reads both. */
 	firstAsked?: string[];
 	/** Each LLM-graded criterion's judge against the person's labels, by criterion; none on a self-check. */
@@ -141,6 +258,8 @@ export interface SampleView {
 	ms: number;
 	/** The error its replay ended on. */
 	failed?: string;
+	/** A whole graph's sample: its run's store against the case's seed (store-capture §5). */
+	store?: StoreView;
 	at: string;
 }
 
@@ -167,6 +286,11 @@ export interface ReadText {
 	text: string;
 }
 
+/** A sample through the project's reader some questions name, or why the reader gives nothing of it. */
+export type ReadableText =
+	| ReadText
+	| (Pick<ReadText, "readings"> & { leftOut: string });
+
 /** One pair whole, both samples and every answer on it: `/pairs/:pair` under either of the two above. */
 export interface PairDetail {
 	id: string;
@@ -175,8 +299,8 @@ export interface PairDetail {
 	sources: unknown;
 	a?: SampleView;
 	b?: SampleView;
-	/** Each side's text as the judges read it, kept at the draw; absent before any judge was asked. */
-	read?: { a: ReadText[]; b: ReadText[] };
+	/** Each side's texts as its judges read it, kept at the draw, and through the project's readers where no judge did (F19); absent before any judge was asked, where no question names a reader. */
+	read?: { a: ReadableText[]; b: ReadableText[] };
 	/** The project's reader that made the text of the case's own step; none: it is the step's output as it is. */
 	reader?: string;
 	/** The one that made the text of the later step the replays ran on to. */
@@ -215,3 +339,48 @@ export const reasonInNames = (
 		(_, letter) => (letter === "A" ? first : second),
 	);
 };
+
+/** A call with its place among those of its side. */
+interface PlacedCall<Call> {
+	call: Call;
+	at: number;
+}
+
+export interface CallsOfStep<Call> {
+	step: string;
+	/** Its nth call on each side, beside each other; one that a side alone has stands without the other. */
+	pairs: { a?: PlacedCall<Call>; b?: PlacedCall<Call> }[];
+}
+
+/** Two replays' calls beside each other: by step, in the order the steps ran, and by the nth call there (F44). */
+export function callsByStep<Call extends { node: string }>(
+	a: readonly Call[],
+	b: readonly Call[],
+): CallsOfStep<Call>[] {
+	const placed = (calls: readonly Call[]) =>
+		Map.groupBy(
+			calls.map((call, at): PlacedCall<Call> => ({ call, at })),
+			({ call }) => call.node,
+		);
+	const [before, after] = [placed(a), placed(b)];
+	const steps = [...after.keys()];
+	// one the first side alone has stands after the step it ran after
+	let last = -1;
+	for (const step of before.keys()) {
+		if (!after.has(step)) steps.splice(last + 1, 0, step);
+		last = steps.indexOf(step);
+	}
+	return steps.map((step) => {
+		const [ofA = [], ofB = []] = [before.get(step), after.get(step)];
+		return {
+			step,
+			pairs: Array.from(
+				{ length: Math.max(ofA.length, ofB.length) },
+				(_, nth) => ({
+					...(ofA[nth] ? { a: ofA[nth] } : {}),
+					...(ofB[nth] ? { b: ofB[nth] } : {}),
+				}),
+			),
+		};
+	});
+}

@@ -1,10 +1,9 @@
 // The page's attention (see-graph#D4, #D28): new Activity rows through `Attention`; the place is the human's.
 import type { ActivityRow } from "@graph-bench/contracts";
 import { useEffect, useRef, useState } from "react";
+import { ACTIVITY_READ_SPACING_MS, ActivityFeed } from "./activity-feed";
 import { Attention, type PageAddress, type PageState } from "./page-attention";
 
-/** At most this many rows per `/api/activity` page; the catch-up reads every page (v2-F15). */
-const ACTIVITY_PAGE_MAX = 500;
 /** Where the page remembers the graphs whose `new` mark the human saw (the browser's, as the theme is; v2-F15). */
 const NEW_SEEN_KEY = "graph-bench.new-seen";
 const storedNewSeen = (): Record<string, true> => {
@@ -26,18 +25,9 @@ interface PageAttention {
 	show: (address: PageAddress) => void;
 }
 
-async function rowsAfter(since: number): Promise<ActivityRow[]> {
-	const read: ActivityRow[] = [];
-	let after = since;
-	for (;;) {
-		const response = await fetch(`/api/activity?since=${after}`);
-		if (!response.ok) return read;
-		const page = (await response.json()) as ActivityRow[];
-		read.push(...page);
-		const last = page[page.length - 1];
-		if (!last || page.length < ACTIVITY_PAGE_MAX) return read;
-		after = last.seq;
-	}
+async function activityPageAfter(since: number): Promise<ActivityRow[]> {
+	const response = await fetch(`/api/activity?since=${since}`);
+	return response.ok ? ((await response.json()) as ActivityRow[]) : [];
 }
 
 /**
@@ -46,49 +36,54 @@ async function rowsAfter(since: number): Promise<ActivityRow[]> {
  */
 export function usePageAttention(
 	liveSeq: number,
-	/** Where a page with nothing newer to show opens; absent while that is not known. */
-	landing?: PageAddress,
+	/** Where a page with no place opens, from the rows read (the newest place, G-1); undefined while not known. */
+	landingOf: (rows: ActivityRow[]) => PageAddress | undefined,
 	addressAtLoad?: PageAddress,
 ): PageAttention {
 	const [page, setPage] = useState<PageState>(() => {
-		const opened: PageState = { marks: {}, newSeen: storedNewSeen() };
+		const opened: PageState = {
+			marks: {},
+			newSeen: storedNewSeen(),
+		};
 		if (!addressAtLoad) return opened;
 		return Attention.show(opened, addressAtLoad);
 	});
 	const [rows, setRows] = useState<ActivityRow[]>([]);
-	const readUpTo = useRef<number | null>(null);
-	// that is where the page lands only once Activity, read first, names no newer place
+	const feed = useRef<ReturnType<typeof ActivityFeed.open> | null>(null);
+	// the page lands only once Activity is read: its acts weigh in the newest place
 	const [caughtUp, setCaughtUp] = useState(false);
 
+	const landing =
+		caughtUp && page.shown === undefined ? landingOf(rows) : undefined;
+	// biome-ignore lint/correctness/useExhaustiveDependencies: the landing's words, not its object, say when it changed.
 	useEffect(() => {
-		if (caughtUp && page.shown === undefined && landing)
-			setPage((current) => Attention.show(current, landing));
-	}, [caughtUp, landing, page.shown]);
+		if (landing)
+			setPage((current) =>
+				current.shown ? current : Attention.show(current, landing),
+			);
+	}, [JSON.stringify(landing)]);
 
-	// biome-ignore lint/correctness/useExhaustiveDependencies: each live seq reads the rows after the last one read (see-graph#D25).
 	useEffect(() => {
-		let current = true;
-		const since = readUpTo.current ?? 0;
-		const catchingUp = readUpTo.current === null;
-		rowsAfter(since)
-			.then((fresh) => {
-				if (!current) return;
-				readUpTo.current = fresh[fresh.length - 1]?.seq ?? since;
-				if (fresh.length === 0) return;
+		const opened = ActivityFeed.open({
+			readPage: activityPageAfter,
+			spacingMs: ACTIVITY_READ_SPACING_MS,
+			onRows: (fresh, catchingUp) => {
 				setRows((held) => [...held, ...fresh].slice(-ROWS_KEPT));
 				setPage((start) =>
 					catchingUp
 						? Attention.catchUp(start, fresh)
 						: fresh.reduce(Attention.read, start),
 				);
-			})
-			.catch(() => undefined)
-			.finally(() => {
-				if (current) setCaughtUp(true);
-			});
-		return () => {
-			current = false;
-		};
+			},
+			onCaughtUp: () => setCaughtUp(true),
+		});
+		feed.current = opened;
+		return () => opened.close();
+	}, []);
+
+	// biome-ignore lint/correctness/useExhaustiveDependencies: each live seq reads the rows after the last one read (see-graph#D25).
+	useEffect(() => {
+		feed.current?.wake();
 	}, [liveSeq]);
 
 	// The graphs whose `new` the human saw stay seen across a restart (v2-F15).

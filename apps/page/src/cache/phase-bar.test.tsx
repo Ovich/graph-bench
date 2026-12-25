@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import type { CacheCall } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
-import { clockOf, PhaseBar, PromptBar } from "./phase-bar";
+import { PhaseBar, PromptBar } from "./phase-bar";
 
 const call = {
 	call: "0001",
@@ -23,9 +23,10 @@ const call = {
 } as unknown as CacheCall;
 
 test("a call's bar carries its phases on the run's clock", () => {
-	const clock = clockOf([call]);
-	if (!clock) throw new Error("no clock");
-	const html = renderToStaticMarkup(<PhaseBar call={call} clock={clock} />);
+	const html = renderToStaticMarkup(
+		<PhaseBar call={call} lane={{ fromMs: 0, toMs: 2000 }} />,
+	);
+	expect(html).toContain("left:0%;width:50%");
 	expect(html).toContain('class="an"');
 	expect(html).toContain('data-component="cache-phase-bar"');
 });

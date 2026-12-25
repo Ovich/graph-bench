@@ -1,13 +1,17 @@
 // The addresses the bench prints, each opening its place; how many panels show one, and where Escape goes from it.
 import { expect, test } from "bun:test";
 import { experiment, versionNamed } from "./experiment.fixture";
-import { pairAfter, placeRead } from "./experiment-page";
+import {
+	pairAfter,
+	placeFollowed,
+	placeRead,
+	rowOfPlace,
+} from "./experiment-page";
 import {
 	experimentAddressOf,
 	experimentsPlaceOf,
 	isExperimentsAddress,
 	LABS_ADDRESS,
-	setupAddressOf,
 } from "./experiment-places";
 import {
 	keptShares,
@@ -27,6 +31,17 @@ test("an experiment, a comparison of it and a pair open at what the bench prints
 		// replayed and not judged: there is no comparison to name
 		"exp:1/v4": { experiment: 1, version: "v4" },
 		"exp:1/v4/p2": { experiment: 1, version: "v4", pair: "p2" },
+		// F21: a case by its own name; a name that only begins as a pair's is one
+		"exp:1/original/r264": {
+			experiment: 1,
+			version: "original",
+			caseName: "r264",
+		},
+		"exp:1/original/p2-late": {
+			experiment: 1,
+			version: "original",
+			caseName: "p2-late",
+		},
 	};
 	for (const [address, place] of Object.entries(places)) {
 		expect(experimentsPlaceOf(address)).toEqual({
@@ -38,13 +53,8 @@ test("an experiment, a comparison of it and a pair open at what the bench prints
 	}
 });
 
-test("the other places: every experiment, a setup, the labels, a sample's run, the labs; a lab's bare name stays a lab", () => {
+test("the other places: every experiment, the labels, a sample's run, the labs; a lab's bare name stays a lab", () => {
 	expect(experimentsPlaceOf("").screen).toBe("overview");
-	expect(experimentsPlaceOf(setupAddressOf(1, 2))).toEqual({
-		screen: "setup",
-		experiment: 1,
-		rubric: 2,
-	});
 	expect(experimentsPlaceOf("exp:2/calibration").screen).toBe("calibration");
 	const id = "exp:1/c1/v2/3";
 	expect(experimentsPlaceOf(id)).toEqual({ screen: "sample", id });
@@ -55,6 +65,19 @@ test("the other places: every experiment, a setup, the labels, a sample's run, t
 	});
 	expect(isExperimentsAddress("tone-fix")).toBe(false);
 	expect(isExperimentsAddress("")).toBe(false);
+});
+
+test("an address kept from a page there is no more lands: a setup's on its experiment, a draft's on the list", () => {
+	for (const setup of ["exp:3/setup", "exp:3/setup/rubric:2"]) {
+		expect(experimentsPlaceOf(setup)).toEqual({
+			screen: "experiment",
+			experiment: 3,
+		});
+		expect(isExperimentsAddress(setup)).toBe(true);
+	}
+	const draft = "setup:experiments/a b/exp:1 100%.yaml";
+	expect(experimentsPlaceOf(draft)).toEqual({ screen: "overview" });
+	expect(isExperimentsAddress(draft)).toBe(true);
 });
 
 test("an experiment's address opens its versions alone: none is chosen for the person", () => {
@@ -82,6 +105,31 @@ test("the address of a version's replays is its comparison's once its judges are
 	expect(placeRead(experiment, none)).toEqual(none);
 });
 
+test("F40: left open on a version's result, the page goes on with its next, judged on other questions too; so with a pair open, the same pair; an earlier one opened on purpose stays", () => {
+	const withResult = (result: number) => ({
+		...experiment,
+		versions: [versionNamed("v1", { result })],
+	});
+	const place = { experiment: 1, comparison: 2 };
+	const first = placeFollowed(withResult(2), place, undefined);
+	expect(first.read).toEqual(place);
+	const reading = { ...place, pair: "p3" };
+	const whileRead = placeFollowed(withResult(2), reading, first.soFar);
+	expect(whileRead.read).toEqual(reading);
+	expect(placeFollowed(withResult(4), reading, whileRead.soFar).read).toEqual({
+		...reading,
+		comparison: 4,
+	});
+	const next = placeFollowed(withResult(4), place, first.soFar);
+	expect(next.read.comparison).toBe(4);
+	// a pair pressed there opens there, never back on the one the address names
+	expect(placeFollowed(withResult(4), reading, next.soFar).read).toEqual({
+		...reading,
+		comparison: 4,
+	});
+	expect(placeFollowed(withResult(4), place, undefined).read).toEqual(place);
+});
+
 test("as deep as the address says: the versions, one beside them, then its case beside it, the versions out of sight", () => {
 	expect([2560, 900, 899].map(roomIn)).toEqual([2, 2, 1]);
 	const places = [
@@ -89,18 +137,35 @@ test("as deep as the address says: the versions, one beside them, then its case 
 		{ experiment: 1, comparison: 3 },
 		{ experiment: 1, comparison: 3, pair: "p1" },
 	];
-	expect(places.map((place) => panesAt(place, 2))).toEqual([
+	expect(places.map((place) => panesAt(panesOpen(place), 2))).toEqual([
 		["versions"],
 		["versions", "version"],
 		["version", "case"],
 	]);
-	expect(places.map((place) => panesAt(place, 1))).toEqual([
+	expect(places.map((place) => panesAt(panesOpen(place), 1))).toEqual([
 		["versions"],
 		["version"],
 		["case"],
 	]);
 	// what is out of sight is still open: it comes back as it was
 	expect(places.map((place) => panesOpen(place).length)).toEqual([1, 2, 3]);
+});
+
+test("F21: a case open by its name is as deep as a pair, and closes to the same place", () => {
+	const original = { experiment: 1, version: "original" };
+	const place = { ...original, caseName: "r264" };
+	expect(panesOpen(place)).toEqual(["versions", "version", "case"]);
+	expect(placeAbove(place)).toEqual(original);
+	// a version judged since is read at its comparison, the same case open
+	expect(
+		placeRead(
+			{
+				...experiment,
+				versions: [versionNamed("v4", { result: 7 })],
+			},
+			{ experiment: 1, version: "v4", caseName: "r264" },
+		),
+	).toEqual({ experiment: 1, comparison: 7, caseName: "r264" });
 });
 
 test("the deepest panel closes first: the case, then the version, then the experiment", () => {
@@ -114,18 +179,22 @@ test("the deepest panel closes first: the case, then the version, then the exper
 	expect(placeAbove(replayed)).toEqual({ experiment: 1 });
 });
 
-test("a line moves the two panels beside it, neither under its least; the widths are kept by how many stand there", () => {
+test("a line moves the two panels beside it, neither under its least; the widths are kept by which panels stand there, a version first wider than its list", () => {
 	const three = [0.4, 0.3, 0.3];
 	const near = (shares: number[]) => shares.map((each) => +each.toFixed(2));
 	expect(near(sharesMoved(three, 0, 0.05))).toEqual([0.45, 0.25, 0.3]);
 	expect(near(sharesMoved(three, 1, 0.5))).toEqual([0.4, 0.38, 0.22]);
 	expect(near(sharesMoved(three, 0, -0.9))).toEqual([0.22, 0.48, 0.3]);
-	const kept = new Map([[sharesKeyOf(2), "[0.6,0.4]"]]);
+	const kept = new Map([[sharesKeyOf(["version", "case"]), "[0.6,0.4]"]]);
 	const storage = { getItem: (key: string) => kept.get(key) ?? null };
-	expect(keptShares(2, storage)).toEqual([0.6, 0.4]);
-	expect(keptShares(3, storage)).toEqual([1 / 3, 1 / 3, 1 / 3]);
+	expect(keptShares(["version", "case"], true, storage)).toEqual([0.6, 0.4]);
+	expect(keptShares(["versions", "version"], true, storage)).toEqual([
+		0.38, 0.62,
+	]);
 	for (const held of ["[0.6]", "[1,1]", "nonsense", "null"])
-		expect(keptShares(2, { getItem: () => held })).toEqual([0.5, 0.5]);
+		expect(
+			keptShares(["versions", "case"], true, { getItem: () => held }),
+		).toEqual([0.5, 0.5]);
 });
 
 test("a step goes to the pair after or before as the cases are listed, and not past either end", () => {
@@ -134,4 +203,20 @@ test("a step goes to the pair after or before as the cases are listed, and not p
 	expect(pairAfter(pairs, "p1", -1)).toBe("p4");
 	expect(pairAfter(pairs, "p9", 1)).toBeUndefined();
 	expect(pairAfter(pairs, "p4", -1)).toBeUndefined();
+});
+
+test("F21: a case's own address opens its first row, on the original or a version; a pair's still opens that pair, a replay's the two it was judged in", () => {
+	const rows = [
+		{ id: "p1", case: "c1", replays: [1, 2], readings: [] },
+		{ id: "p3", case: "c1", replays: [3], readings: [] },
+		{ id: "p4", case: "c2", replays: [1], readings: [] },
+	];
+	const at = (place: { pair?: string; caseName?: string }) =>
+		rowOfPlace(rows, place)?.id;
+	expect(at({ caseName: "c2" })).toBe("p4");
+	expect(at({ caseName: "c1" })).toBe("p1");
+	expect(at({ caseName: "c9" })).toBeUndefined();
+	expect(at({ pair: "p2" })).toBe("p1");
+	expect(at({ pair: "p3" })).toBe("p3");
+	expect(at({})).toBeUndefined();
 });

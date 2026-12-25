@@ -7,12 +7,11 @@ import type { HeldRubric, Rubric } from "./rubric";
 /** It runs until it is finished, or another takes its place; nothing in it ever waits for the person. */
 export type ExperimentPhase = "running" | "ended";
 
-/** Cases on one side: how many, from how many conversations (one input counts as one too), and how many a result needs. */
-export interface CountedCases {
-	count: number;
-	threads: number;
-	needed: number;
-}
+/** `no case yet`, `no rubric yet` while it goes on; without the `yet` once it ended with none. */
+export const noneWordsOf = (
+	what: "case" | "rubric",
+	phase: ExperimentPhase,
+): string => `no ${what}${phase === "ended" ? "" : " yet"}`;
 
 export interface ExperimentState {
 	n: number;
@@ -31,15 +30,11 @@ export interface ExperimentState {
 	by: Record<string, DecidedBy>;
 	/** The cases where it is unclear what is right. */
 	disputed: string[];
-	/** Its cases to work on, and those held back to confirm on. */
-	cases: { tuning: CountedCases; test?: CountedCases };
 	/** Its versions, in the order they joined, the original first. */
 	versions: {
 		name: string;
 		commit: string;
 		original: boolean;
-		/** Set aside (`gbench set-aside`): judged no more; `rubric`, the questions its results are from. */
-		setAside?: { rubric?: number };
 	}[];
 	/** The questions in force, and every set that held, oldest first. */
 	rubric: Rubric;

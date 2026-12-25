@@ -8,12 +8,23 @@ import type {
 	PurgeOlderAnswer,
 } from "@graph-bench/contracts";
 import { useCallback, useEffect, useState } from "react";
-import { type ListedProject, ProjectList } from "../experiment";
-import { useThemeToggle } from "../theme";
-import { agoWords, projectWords, purgeWords, sizeWords } from "./index-words";
+import { IndexHead } from "./index-head";
+import {
+	listedAgeWords,
+	projectWords,
+	purgeWords,
+	sizeWords,
+} from "./index-words";
 import { type Confirming, PurgeConfirm } from "./purge-confirm";
 import { PurgeControl } from "./purge-control";
+import {
+	isAtWork,
+	isOpenable,
+	RepositoryList,
+	repositoriesOf,
+} from "./repository-list";
 import "./index-page.css";
+import { Loading } from "../lib/loading";
 
 const REFRESH_MS = 15_000;
 
@@ -35,8 +46,8 @@ function goneNote(): string | null {
 }
 
 export function IndexPage() {
-	const { theme, toggleTheme } = useThemeToggle();
 	const [listing, setListing] = useState<ProjectsAnswer | null>(null);
+	const [readAt, setReadAt] = useState(0);
 	const [experiments, setExperiments] = useState<ProjectsExperiments>({});
 	const [failed, setFailed] = useState<string | null>(null);
 	const [results, setResults] = useState<Record<string, string>>({});
@@ -52,6 +63,7 @@ export function IndexPage() {
 				),
 			);
 			setListing(projects as ProjectsAnswer);
+			setReadAt(Date.now());
 			setExperiments(held as ProjectsExperiments);
 			setFailed(null);
 		} catch (error) {
@@ -109,8 +121,8 @@ export function IndexPage() {
 		const purgeable =
 			listing?.projects.filter((p) => !p.folderGone && !p.newer).length ?? 0;
 		setAsked({
-			title: `Clear recordings older than ${words} in ${entry ? projectWords(entry) : `all ${purgeable} projects`}?`,
-			body: `${entry ? `${entry.folder ?? entry.key}, ${sizeWords(entry.bytes)} on disk. Its` : `${sizeWords(listing?.totalBytes ?? 0)} on disk. Their`} runs, calls, states and labs older than that go; the open recording stays. This cannot be undone.`,
+			title: `Clear runs older than ${words} in ${entry ? projectWords(entry) : `all ${purgeable} projects`}?`,
+			body: `${entry ? `${entry.folder ?? entry.key}, ${sizeWords(entry.bytes)} on disk. Its` : `${sizeWords(listing?.totalBytes ?? 0)} on disk. Their`} runs older than that go, with their calls, states and labs; a run that fills a case stays. This cannot be undone.`,
 			ok: "Clear",
 			run: () => void purge(cutoff, entry?.key),
 		});
@@ -125,40 +137,26 @@ export function IndexPage() {
 		});
 
 	const note = goneNote();
-	const isAtWork = (entry: ProjectEntry) =>
-		entry.state === "running" && isOpenable(entry);
-	const projects = [...(listing?.projects ?? [])].sort(
-		(a, b) =>
-			Number(isAtWork(b)) - Number(isAtWork(a)) ||
-			Number(a.folderGone) - Number(b.folderGone) ||
-			(b.lastRun?.startedAt ?? "").localeCompare(a.lastRun?.startedAt ?? ""),
-	);
-	const running = projects.filter(isAtWork);
-	const busyGraphs = running.filter((entry) => entry.graphRunning).length;
-	const gone = projects.filter((entry) => entry.folderGone).length;
+	const repositories = repositoriesOf(listing?.projects ?? []);
+	// a repository runs when any of its benches does (T26)
+	const running = repositories.filter(({ entries }) => entries.some(isAtWork));
+	const busyGraphs = running.filter(({ entries }) =>
+		entries.some((entry) => entry.graphRunning),
+	).length;
+	const gone = (listing?.projects ?? []).filter(
+		(entry) => entry.folderGone,
+	).length;
 	return (
 		<div className="hubidx" data-component="hub-index">
-			<header className="hubh" data-component="hub-header">
-				<b>graph-bench</b>
-				<span className="f">localhost:4174</span>
-				<span className="hubsp" />
-				<button
-					type="button"
-					className="theme"
-					title="theme"
-					onClick={toggleTheme}
-				>
-					{theme === "dark" ? "☀" : "☾"}
-				</button>
-			</header>
+			<IndexHead />
 			{note && <div className="hubnote">{note}</div>}
 			{failed && (
 				<div className="hubnote">the index could not list: {failed}</div>
 			)}
 			{listing && (
 				<p className="hubfacts">
-					<b>{listing.projects.length}</b>{" "}
-					{listing.projects.length === 1 ? "project" : "projects"}
+					<b>{repositories.length}</b>{" "}
+					{repositories.length === 1 ? "project" : "projects"}
 					<span>
 						<b>{running.length}</b> running
 					</span>
@@ -183,12 +181,13 @@ export function IndexPage() {
 							<b>{gone}</b> whose folder is gone
 						</span>
 					)}
+					<span className="f" title={listedAgeWords(readAt).title}>
+						{listedAgeWords(readAt).words}
+					</span>
 				</p>
 			)}
 			{!listing && !failed && (
-				<p className="f" data-testid="index-loading">
-					Reading the projects…
-				</p>
+				<Loading testId="index-loading" what="reading the projects…" />
 			)}
 			{listing && listing.projects.length === 0 && (
 				<p className="f">
@@ -197,28 +196,17 @@ export function IndexPage() {
 				</p>
 			)}
 			{listing && listing.projects.length > 0 && (
-				<ProjectList
-					projects={projects.map(
-						(entry): ListedProject => ({
-							key: entry.key,
-							name: <ProjectName entry={entry} />,
-							...experimentsOf(experiments, entry),
-							aside: (
-								<ProjectFacts
-									entry={entry}
-									busy={busy}
-									result={results[entry.key]}
-									onDelete={() => askDelete(entry)}
-								/>
-							),
-						}),
+				<RepositoryList
+					rows={repositories}
+					experiments={experiments}
+					actionsOf={(entry) => (
+						<ProjectActions
+							entry={entry}
+							busy={busy}
+							result={results[entry.key]}
+							onDelete={() => askDelete(entry)}
+						/>
 					)}
-					rowOf={(key, n) => {
-						const entry = projects.find((each) => each.key === key);
-						return entry && isOpenable(entry)
-							? { href: `${openPathOf(entry)}#exp:${n}` }
-							: {};
-					}}
 				/>
 			)}
 			{listing && listing.projects.length > 0 && (
@@ -239,72 +227,21 @@ export function IndexPage() {
 			)}
 			<footer className="hubf f" data-component="hub-footer">
 				This machine only, nothing to sign in to. Your agents read the same
-				projects. <code>GBENCH_PORT</code> moves the port.
+				projects.
 			</footer>
 			{asked && <PurgeConfirm asked={asked} onClose={closeAsked} />}
 		</div>
 	);
 }
 
-/** Opening it starts its bench when it is stopped. */
-const openPathOf = ({ key }: ProjectEntry) =>
-	`/open/${encodeURIComponent(key)}`;
-
-const isOpenable = ({ folderGone, newer }: ProjectEntry) =>
-	!folderGone && !newer;
-
-const experimentsOf = (
-	held: ProjectsExperiments,
-	{ key }: ProjectEntry,
-): Pick<ListedProject, "experiments" | "budget"> =>
-	held[key] ?? { experiments: [] };
-
-/** Its name, the way in, and what it is doing. */
-function ProjectName({ entry }: { entry: ProjectEntry }) {
-	const isRunning = isOpenable(entry) && entry.state === "running";
-	const kind = entry.kind === "app" ? "an app, no Agent Server" : undefined;
-	const state = entry.newer
-		? "kept by a newer gbench"
-		: entry.folderGone
-			? "folder gone"
-			: isRunning
-				? entry.graphRunning
-					? "a graph is at work"
-					: "running"
-				: "stopped; opening it starts it";
-	return (
-		<span className="hubname" data-component="project-name">
-			<i className={isRunning ? "dot" : "dot off"} title={state} />
-			{isOpenable(entry) ? (
-				<a
-					href={openPathOf(entry)}
-					title={[entry.folder, kind, entry.port && `localhost:${entry.port}`]
-						.filter(Boolean)
-						.join("\n")}
-				>
-					{entry.name}
-				</a>
-			) : (
-				<span title={entry.folder ?? undefined}>{entry.name}</span>
-			)}
-			{entry.within && (
-				<span className="hubwithin" data-testid="project-within">
-					{entry.within}
-				</span>
-			)}
-		</span>
-	);
-}
-
-/** Its last run and its size, at the end of its band; a project whose folder is gone can only be deleted. */
-function ProjectFacts(props: {
+/** What can be done with a project home at the end of its line: a purge's result; one whose folder is gone, its delete. */
+function ProjectActions(props: {
 	entry: ProjectEntry;
 	busy: boolean;
 	result?: string;
 	onDelete: () => void;
 }) {
 	const { entry } = props;
-	const { lastRun } = entry;
 	return (
 		<>
 			{props.result && (
@@ -312,40 +249,18 @@ function ProjectFacts(props: {
 					{props.result}
 				</span>
 			)}
-			{entry.newer && <span>kept by a newer gbench</span>}
 			{entry.folderGone && !entry.newer && (
-				<>
-					<span>folder gone</span>
-					<button
-						type="button"
-						className="btn"
-						data-component="home-delete"
-						title="removes what the bench kept of it: no bench can run there"
-						disabled={props.busy}
-						onClick={props.onDelete}
-					>
-						Delete
-					</button>
-				</>
-			)}
-			{lastRun && (
-				<span
-					data-component="project-last-run"
-					title={`${lastRun.graph}/${lastRun.run} · ${
-						lastRun.status === "unknown"
-							? "the bench stopped while it ran: how it ended is not known"
-							: lastRun.status
-					}`}
+				<button
+					type="button"
+					className="btn"
+					data-component="home-delete"
+					title="removes what the bench kept of it: no bench can run there"
+					disabled={props.busy}
+					onClick={props.onDelete}
 				>
-					last run {agoWords(lastRun.startedAt)}
-				</span>
+					Delete
+				</button>
 			)}
-			<span data-component="project-size" title={runsWords(entry.runs)}>
-				{sizeWords(entry.bytes)}
-			</span>
 		</>
 	);
 }
-
-const runsWords = (runs: number) =>
-	`${runs} ${runs === 1 ? "run" : "runs"} kept`;

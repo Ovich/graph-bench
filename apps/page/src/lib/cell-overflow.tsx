@@ -7,8 +7,10 @@ import "./cell-overflow.css";
 /** How many ancestors up from the pointer's target are looked at for the cut cell. */
 const CELL_DEPTH = 4;
 
+/** Cut, its whole words read elsewhere in sight (`data-read-whole-elsewhere`): no overlay over what stands beside it. */
 const isCut = (element: Element, overlay: HTMLElement): boolean => {
 	if (!(element instanceof HTMLElement) || element === overlay) return false;
+	if (element.dataset.readWholeElsewhere !== undefined) return false;
 	if (!element.textContent?.trim()) return false;
 	return (
 		getComputedStyle(element).textOverflow === "ellipsis" &&

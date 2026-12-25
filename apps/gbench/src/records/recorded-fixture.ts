@@ -20,6 +20,8 @@ export function asRecordedCall(
 		join(benchHomeOf(home), "projects", folderHash(folder), "records.sqlite"),
 	);
 	try {
+		// one write to disk, not two
+		database.run("BEGIN");
 		database.run(
 			`UPDATE labs SET source = json_set(
 				json_object('from', 'call', 'address', ?, 'graphId', 'g', 'node', 'n', 'n', ?),
@@ -31,6 +33,7 @@ export function asRecordedCall(
 			"UPDATE labs SET source = json_remove(source, '$.case') WHERE name = ? AND json_extract(source, '$.case') IS NULL",
 			[name],
 		);
+		database.run("COMMIT");
 	} finally {
 		database.close();
 	}
@@ -55,7 +58,7 @@ export const setupOf = (
 		read: {
 			see: "warmer?",
 			workOn: { graph: "agent", step: "draft" },
-			cases: { recordings: [1] },
+			cases: {},
 			better: criteria,
 			mustNotWorsen: [],
 			disputed: [],
@@ -64,10 +67,18 @@ export const setupOf = (
 			by: {},
 		},
 	},
-	replays: 1,
-	cases: { tuning: [] },
 	versions: ["original"],
 	original: "abc1234",
 	rubric: { criteria, at: "2026-12-18T12:00:00.000Z" },
 	...more,
 });
+
+/** The file of an experiment that lists these cases. */
+export const fileListing = (
+	names: readonly string[],
+	criteria: RubricCriterion[] = [],
+): ExperimentSetup["file"] => {
+	const { file } = setupOf(criteria);
+	const cases = Object.fromEntries(names.map((name) => [name, {}]));
+	return { ...file, read: { ...file.read, cases } };
+};

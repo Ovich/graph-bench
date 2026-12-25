@@ -1,5 +1,5 @@
 # The npm release (plan graph-bench-npm-package §3, D5, D7): a v* tag packs the six packages,
-# proves each on its own OS, and publishes behind the person's gates. RELEASING.md says how.
+# proves each on its own OS, and publishes behind the person's gates; a Mac's proof holds nothing. RELEASING.md says how.
 name: release
 
 on:
@@ -43,6 +43,7 @@ jobs:
             dist/npm/SHA256SUMS
           if-no-files-found: error
 
+  # Windows and both Linux: all three green, or `publish` does not run (a skipped or cancelled one stops it too).
   prove:
     needs: pack
     strategy:
@@ -50,10 +51,37 @@ jobs:
       matrix:
         include:
           - { runner: windows-latest, target: win32-x64 }
-          - { runner: macos-15-intel, target: darwin-x64 }
-          - { runner: macos-latest, target: darwin-arm64 }
           - { runner: ubuntu-latest, target: linux-x64 }
           - { runner: ubuntu-24.04-arm, target: linux-arm64 }
+    name: prove ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-tarballs
+          path: dist/npm
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - run: bun run prove:npm
+
+  # On their own: `publish` waits for none of it, so a Mac that GitHub never starts, or a red one, holds no release.
+  prove-mac:
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15-intel, target: darwin-x64 }
+          - { runner: macos-26, target: darwin-arm64 }
     name: prove ${{ matrix.target }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20

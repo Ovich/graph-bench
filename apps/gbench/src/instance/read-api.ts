@@ -2,8 +2,7 @@
 import { join } from "node:path";
 import type {
 	ActivityRow,
-	AgentServerState,
-	GraphState,
+	ExperimentsDropped,
 	InstanceState,
 	LanggraphConfigState,
 	LiveMessage,
@@ -11,22 +10,31 @@ import type {
 	RunDetail,
 	RunListing,
 	RunSummary,
+	StoreView,
 } from "@graph-bench/contracts";
-import { APP_RUNS_URL } from "@graph-bench/contracts";
+import { isRangeView } from "@graph-bench/contracts";
 import { Cache } from "../cache";
 import { Calls } from "../calls";
-import { Capture, captureFieldsOf } from "../capture";
+import { Capture } from "../capture";
 import { Client } from "../client";
 import { Cost, spendingOf } from "../cost";
 import type { AttachedGraphs } from "../discovery";
 import { Overview } from "../experiment";
 import { Lab } from "../lab";
 import { benchHomeOf, isOwnHome } from "../lib/bench-home";
-import { checkoutNameOf } from "../lib/repository";
+import { codeWords } from "../lib/code-words";
+import { homeHubUrlOf } from "../lib/home-hub";
+import { invokedText } from "../lib/invoked-text";
 import { Project } from "../project";
 import { Recording } from "../recording";
-import type { Records, RunFacts, RunListingRow, RunRow } from "../records";
-import { codeWords } from "../runs";
+import {
+	EXPERIMENTS_DROPPED_KEY,
+	Records,
+	type RunFacts,
+	type RunListingRow,
+	type RunRow,
+} from "../records";
+import { nestedInOf, Runs } from "../runs";
 import { State } from "../state";
 import {
 	ACTIVITY_PAGE_MAX,
@@ -34,6 +42,7 @@ import {
 	LIVE_CHECK_INTERVAL_MS,
 	NEWEST_RUNS_SIZE,
 } from "./consts";
+import { notAttachedOf, serversOfAll } from "./menu-servers";
 import { runCallsSummaryOf, runCostSummaryOf } from "./run-calls-summaries";
 import type { InstanceContext } from "./verb-routes";
 
@@ -46,8 +55,6 @@ interface ReadApiOptions {
 		records: Records;
 		discovery: Pick<AttachedGraphs, "assistantOf">;
 	}[];
-	/** The switch over the checkouts in use; these records' own when not given. */
-	recording?: InstanceState["recording"];
 	/** The port the start command names, while nothing is attached. */
 	startPort?: number;
 	instance: InstanceState["instance"];
@@ -69,6 +76,7 @@ function codeField(
 function runSummaryOf(records: Records, run: RunFacts): RunSummary {
 	return {
 		...codeField(records, run),
+		...nestedField(records, run.runId),
 		graphId: run.graphId,
 		name: run.name,
 		address: `gbench://${records.project.name}/${run.graphId}/${run.name}`,
@@ -118,6 +126,34 @@ export function costResponse(records: Records, params: CallsParams): Response {
 	return Response.json(Cost.ofRun({ records }, run));
 }
 
+/** `GET /api/runs/:graphId/:run/store`: the run's `StoreView`, as `show <run> --store` reads it (store-capture §5); a run
+ * recorded without the store hook answers an empty view, so the page's read never fails (T65), with why where its graph is
+ * Python (V4-1); 404 for no such run. */
+export function storeResponse(records: Records, params: CallsParams): Response {
+	const run = records.runs.get({
+		graphId: params.graphId ?? "",
+		name: params.run ?? "",
+	});
+	if (!run)
+		return new Response(`no run ${params.graphId}/${params.run}`, {
+			status: 404,
+		});
+	const kept = Runs.storeOf(records, run)?.view;
+	if (kept) return Response.json(kept);
+	const uncaptured = Project.storeGapOf(records.project.folder, run.graphId);
+	return Response.json(
+		uncaptured ? { ...noStoreCalls, uncaptured } : noStoreCalls,
+	);
+}
+
+const noStoreCalls: StoreView = {
+	seed: [],
+	seedNamespaces: [],
+	changes: [],
+	misses: [],
+	ops: [],
+};
+
 /** `GET /api/state/:graphId/:run`: `RunStateView`, the State tool's (graph-bench-state#D11, US10). */
 export function stateViewResponse(
 	records: Records,
@@ -129,6 +165,20 @@ export function stateViewResponse(
 	);
 	return view
 		? Response.json(view)
+		: new Response(`no run ${params.graphId}/${params.run}`, { status: 404 });
+}
+
+/** `GET /api/state/:graphId/:run/head`: `RunStateHead`, the run header's and picker's: read whatever tool is shown. */
+export function stateHeadResponse(
+	records: Records,
+	params: CallsParams,
+): Response {
+	const head = State.head(
+		{ records },
+		{ graphId: params.graphId ?? "", name: params.run ?? "" },
+	);
+	return head
+		? Response.json(head)
 		: new Response(`no run ${params.graphId}/${params.run}`, { status: 404 });
 }
 
@@ -196,109 +246,6 @@ function factsOf(records: Records, run: { graphId: string; name: string }) {
 	return held ? Cache.facts({ records }, held) : undefined;
 }
 
-/** The hook's state in one server, as `doctor` reads it (capture-hook#D29): off when the folder has no langgraph.json. */
-function captureFieldsOfServer(
-	records: Records,
-	discovery: Pick<AttachedGraphs, "assistantOf">,
-	graphIds: string[],
-) {
-	return captureFieldsOf(
-		Capture.stateOfGraphs(
-			records,
-			(graphId) => discovery.assistantOf(graphId),
-			graphIds,
-		),
-	);
-}
-
-function serversOf(
-	records: Records,
-	discovery: Pick<AttachedGraphs, "assistantOf">,
-): AgentServerState[] {
-	const graphs = records.graphs.list();
-	const servers = new Map<string, AgentServerState>(
-		records.servers
-			.list()
-			// app-project#1261: the app's graphs carry their own entry; a server row a watch once wrote for it is stale
-			.filter((server) => server.url !== APP_RUNS_URL)
-			.map((server) => [
-				server.url,
-				{
-					url: server.url,
-					language: server.language,
-					up: server.state === "up",
-					state: server.state,
-					...(server.attachedAt ? { attachedAt: server.attachedAt } : {}),
-					...(server.attachedBy ? { attachedBy: server.attachedBy } : {}),
-					graphs: [],
-				},
-			]),
-	);
-	for (const graph of graphs) {
-		const server: AgentServerState = servers.get(graph.url) ?? {
-			url: graph.url,
-			language: graph.language,
-			up: graph.state === "up",
-			state: graph.state === "gone" ? undefined : graph.state,
-			graphs: [],
-		};
-		server.graphs.push({
-			graph_id: graph.graphId,
-			assistant_id: graph.graphId,
-			name: graph.graphId,
-			state: graph.state,
-			since: graph.since,
-			markSources: records.activity.markSeqsOf(graph.graphId),
-			runCount: records.runs.countOf(graph.graphId),
-		});
-		servers.set(graph.url, server);
-	}
-	return [...servers.values()].map((server) => ({
-		...server,
-		...captureFieldsOfServer(
-			records,
-			discovery,
-			server.graphs.map((graph) => graph.graph_id),
-		),
-	}));
-}
-
-/** Every checkout's servers, each said whose it is when there are several. */
-function serversOfAll(options: ReadApiOptions): AgentServerState[] {
-	const { records, discovery, attached } = options;
-	const of = attached ?? (discovery ? [{ records, discovery }] : []);
-	return of
-		.flatMap((each) => {
-			const { folder } = each.records.project;
-			const servers = serversOf(each.records, each.discovery);
-			if (of.length === 1) return servers;
-			const checkout = { name: checkoutNameOf(folder), folder };
-			return servers.map((server) => ({ ...server, checkout }));
-		})
-		.sort((one, other) => (one.url < other.url ? -1 : 1));
-}
-
-/** The graphs whose runs are recorded and that no attached server gives: a server gone, or another checkout's. */
-function notAttachedOf(
-	records: Records,
-	servers: readonly AgentServerState[],
-): GraphState[] {
-	const given = new Set(
-		servers.flatMap(({ graphs }) => graphs.map((each) => each.graph_id)),
-	);
-	return records.runs
-		.countsByGraph()
-		.filter(({ graphId }) => !given.has(graphId))
-		.map(({ graphId, count }) => ({
-			graph_id: graphId,
-			assistant_id: graphId,
-			name: graphId,
-			state: "not-attached",
-			markSources: records.activity.markSeqsOf(graphId),
-			runCount: count,
-		}));
-}
-
 const graphIdsOf = (records: Records): string[] =>
 	records.graphs.list().map((graph) => graph.graphId);
 
@@ -318,7 +265,13 @@ function langgraphConfigOf(
 				configFile: config.configFile,
 				language: config.language,
 				graphs: config.graphs.map((graph) => graph.id),
-				startCommand: Project.startCommand(config, folder, port),
+				// T125, V3-18: the brief's serve line, record form where the store capture works, as gbench was invoked
+				startCommand: invokedText(
+					Capture.servedRecordedLine(
+						config.language,
+						Project.startCommand(config, folder, port),
+					),
+				),
 			}
 		: null;
 }
@@ -341,16 +294,29 @@ const listingOf =
 		startedBy: row.startedBy,
 		calls: row.calls,
 		...(row.startedAtNode ? { startedAtNode: row.startedAtNode } : {}),
+		...nestedField(records, row.runId),
 	});
 
-function homeField(): Pick<InstanceState, "home"> {
+/** T127 (V2-6): where an app or seeded run is nested, the one origin the CLI's show says; none for any other run. */
+function nestedField(
+	records: Records,
+	runId: string,
+): Pick<RunListing, "nestedIn"> {
+	const nestedIn = nestedInOf(records, runId);
+	return nestedIn ? { nestedIn } : {};
+}
+
+function homeField(): Pick<InstanceState, "home" | "hub"> {
 	const home = benchHomeOf();
-	return isOwnHome(home) ? {} : { home };
+	const hub = homeHubUrlOf(home);
+	return { ...(isOwnHome(home) ? {} : { home }), ...(hub ? { hub } : {}) };
 }
 
 /** The poll (recording#D7): the selector's fields of the newest runs, read from stored rows; nothing computed per run. */
 export function stateOf(options: ReadApiOptions): InstanceState {
 	const { records } = options;
+	// T151b: a poll takes no line said once from the CLI; it shows each in the Activity, for good
+	records.activity.addSaidOnce();
 	const servers = serversOfAll(options);
 	return {
 		project: { folder: records.project.folder, name: records.project.name },
@@ -365,18 +331,38 @@ export function stateOf(options: ReadApiOptions): InstanceState {
 		activity: records.activity
 			.tail(ACTIVITY_TAIL_SIZE)
 			.map((row) => placedRow({ records }, row)),
-		recording: options.recording ?? Recording.switchOf(records),
+		recording: Recording.switchOf(records),
 		...spendingField(records),
 		...experimentsField(records),
+		...gatheredField(records),
 	};
 }
 
-/** The rail's count of experiments; absent while there is none. */
+/** T56, T151b: the banner's notices of the last day, every poll's: the CLI's line is never taken here. */
+function gatheredField(records: Records): Pick<InstanceState, "gathered"> {
+	const gathered = Records.recentSaidOnce(records.project.recordsFolder);
+	return gathered.length ? { gathered } : {};
+}
+
+/** The rail's count of experiments, the list's lines; absent while there is none. */
 function experimentsField(
 	records: Records,
 ): Pick<InstanceState, "experiments"> {
-	const count = records.experiments.count();
-	return count ? { experiments: { count } } : {};
+	const count = Overview.lineCount(records);
+	const dropped = droppedOf(records.meta.get(EXPERIMENTS_DROPPED_KEY));
+	return count || dropped
+		? { experiments: { count, ...(dropped ? { dropped } : {}) } }
+		: {};
+}
+
+/** The last drop of older experiments, as the upgrade kept it; none when it did not, or it does not read. */
+function droppedOf(kept: string | undefined): ExperimentsDropped | undefined {
+	if (!kept) return undefined;
+	try {
+		return JSON.parse(kept) as ExperimentsDropped;
+	} catch {
+		return undefined;
+	}
 }
 
 /** The cap's spend (node-replay#D17): sums in the database, an ended run's dollars read once. */
@@ -385,40 +371,16 @@ function spendingField(records: Records): Pick<InstanceState, "spending"> {
 	return spending ? { spending } : {};
 }
 
-/** Most runs one recording lists in the selector. */
-const RECORDING_RUNS_MOST = 500;
-
-/**
- * `GET /api/runs?graph=<id>`: a graph's newest runs, each summed (the run's own tools read them);
- * `GET /api/runs?recording=<id>`: one recording's runs as the selector lists them, stored fields only (recording#D7).
- */
-export function runsResponse(records: Records, url: URL): Response {
-	const graphId = url.searchParams.get("graph") ?? undefined;
-	const recording = url.searchParams.get("recording");
-	if (recording !== null)
-		return Response.json(
-			records.runs
-				.listings({
-					recording: Number(recording),
-					...(graphId ? { graphId } : {}),
-					limit: RECORDING_RUNS_MOST,
-				})
-				.map(listingOf(records)),
-		);
-	return Response.json(
+/** `GET /api/runs?graph=<id>`: a graph's newest runs, each summed (the run's own tools read them). */
+export const runsResponse = (records: Records, url: URL): Response =>
+	Response.json(
 		records.runs
-			.heads({ graphId, limit: NEWEST_RUNS_SIZE })
+			.heads({
+				graphId: url.searchParams.get("graph") ?? undefined,
+				limit: NEWEST_RUNS_SIZE,
+			})
 			.map((run) => runSummaryOf(records, run)),
 	);
-}
-
-/** `GET /api/recordings` (recording#D2): every recording, newest first; read when the selector opens. */
-export function recordingsResponse(
-	records: Records,
-	checkouts?: InstanceContext["checkouts"],
-): Response {
-	return Response.json(Recording.summaries(records, checkouts));
-}
 
 export function runDetailResponse(
 	records: Records,
@@ -427,8 +389,14 @@ export function runDetailResponse(
 ): Response {
 	const run = records.runs.get({ graphId, name });
 	if (!run) return new Response(`no run ${graphId}/${name}`, { status: 404 });
+	const summary = runSummaryOf(records, run);
+	// L-6: the detail names the parent's call made in the run, which the run's header leads back to
+	const call = summary.nestedIn && Runs.parentCallOf(records, run.runId);
 	const detail: RunDetail = {
-		...runSummaryOf(records, run),
+		...summary,
+		...(summary.nestedIn && call
+			? { nestedIn: { ...summary.nestedIn, call } }
+			: {}),
 		...runCostSummaryOf(records, run),
 		tasks: records.tasks.list(run),
 		checkpoints: records.checkpoints.list(run),
@@ -442,6 +410,39 @@ export function runDetailResponse(
 		commit: run.commit,
 	};
 	return Response.json(detail);
+}
+
+/** An ISO moment as the records write one; undefined when not given, null when it is no moment. */
+function momentOf(typed: string | null): string | undefined | null {
+	if (!typed) return undefined;
+	const at = new Date(typed);
+	return Number.isNaN(at.getTime()) ? null : at.toISOString();
+}
+
+/** `GET /api/range/<view>`: a time range's runs in one answer (`packages/contracts/range.ts`). */
+export async function rangeResponse(
+	records: Records,
+	view: string,
+	url: URL,
+): Promise<Response> {
+	const asked = url.searchParams;
+	const from = momentOf(asked.get("from"));
+	const to = momentOf(asked.get("to"));
+	if (from === null || to === null)
+		return new Response("from and to are ISO moments", { status: 400 });
+	const answer = isRangeView(view)
+		? await Runs.range(records, view, {
+				from,
+				to,
+				graph: asked.getAll("graph"),
+				thread: asked.get("thread") ?? undefined,
+				before: asked.get("before") ?? undefined,
+				changed: asked.get("changed") ?? undefined,
+			})
+		: undefined;
+	return answer
+		? Response.json(answer)
+		: new Response(`no view ${view} of a range`, { status: 404 });
 }
 
 type CallsParams = { graphId?: string; run?: string; call?: string };

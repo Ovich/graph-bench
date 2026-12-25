@@ -1,6 +1,12 @@
 import { expect, test } from "bun:test";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
-import { envelopeText, nextLinesBeyond, plainMarks } from "./cli-output";
+import {
+	envelopeText,
+	linesByKind,
+	nextLinesBeyond,
+	plainMarks,
+	statusNextOf,
+} from "./cli-output";
 import { runsAsPrinted } from "./command-lines";
 
 test("GBENCH_ASCII=1: the answers' marks become ASCII, other text is kept", () => {
@@ -126,7 +132,7 @@ test("piped, the marks stay UTF-8, so the block for the human reaches the chat a
 test("next: holds only what runs as printed; what is left to fill in, or is no command, is a hint", () => {
 	const runs = [
 		"gbench show v2/r4",
-		"gbench why v2/r4/1 'is 3 < 4, and why?'",
+		"gbench resend warm --why 'is 3 < 4, and why?'",
 		"npx @langchain/langgraph-cli dev --no-browser",
 		'cd "../a b" && uv run langgraph dev',
 		"git worktree add ../app-work -b app-work 1a2b3c4",
@@ -135,7 +141,7 @@ test("next: holds only what runs as printed; what is left to fill in, or is no c
 		"gbench budget 2.00 --ok '<their words>'",
 		"gbench attach <url>",
 		"gbench purge '<graph_id>'",
-		"gbench why <version>/<case> '<question>'",
+		"gbench show <version>/<case>",
 		"gbench resend … (a value no shell quoting carries: not runnable as printed)",
 		"if your server moved: the same with its new URL",
 		'fix gbench.json: { "versions": {} }',
@@ -161,4 +167,84 @@ test("the typed line again is kept while it still runs; once it failed another c
 	]);
 	expect(next(EXIT.failed, "gbench show")).toEqual(["gbench show"]);
 	expect(next(EXIT.refused)).toEqual(["gbench try ../v7"]);
+	// V8-7: a hint saying the fix is no other line to run: the typed one stays the next, after it
+	const fixFirst = {
+		...answer(EXIT.failed),
+		next: ["fix the code its log names and commit, then:", "gbench try ../v7"],
+	};
+	expect(nextLinesBeyond(fixFirst, "gbench try ../v7")).toEqual(fixFirst.next);
+});
+
+test("CLI decision 2: next: runs as printed, the person's yes is an ask:, a value to write a fill:, the rest a hint:", () => {
+	const answer = (...next: string[]): VerbAnswer => ({
+		kind: "k",
+		address: "a",
+		data: {},
+		truncated: false,
+		next,
+		text: "",
+		exit: EXIT.refused,
+	});
+	expect(
+		linesByKind(
+			answer(
+				"gbench budget 5 --ok '<their words>'",
+				"gbench run intake --input-file <input.json> --seed <file|run>",
+				"fill: gbench record -- <your app's start command>",
+				"fill: its rubric, under better and must not worsen",
+				"if your server moved: the same with its new URL",
+				"gbench show intake",
+			),
+			["run", "intake"],
+		),
+	).toEqual({
+		hint: ["if your server moved: the same with its new URL"],
+		ask: ["gbench budget 5 --ok '<their words>'"],
+		fill: [
+			"gbench run intake --input-file <input.json> --seed <file|run>",
+			"gbench record -- <your app's start command>",
+			"its rubric, under better and must not worsen",
+		],
+		next: ["gbench show intake"],
+	});
+	const envelope = JSON.parse(
+		envelopeText(answer(), ["gbench show intake"], false, {
+			ask: ["gbench budget 5 --ok '<their words>'"],
+			fill: [],
+		}),
+	);
+	expect(envelope).toMatchObject({
+		ask: ["gbench budget 5 --ok '<their words>'"],
+		next: ["gbench show intake"],
+	});
+	expect(envelope).not.toHaveProperty("fill");
+});
+
+test("T116d: a verb's answer with nothing to do points to bare gbench; bare gbench, a refusal or a line to act on never", () => {
+	const none = { next: [], ask: [], fill: [] };
+	const done = { exit: EXIT.done };
+	expect(statusNextOf(done, ["budget"], none)).toEqual(["gbench"]);
+	expect(statusNextOf(done, ["show", "agent/r1", "--store"], none)).toEqual([
+		"gbench",
+	]);
+	// bare gbench, with or without a URL, is the status itself
+	expect(statusNextOf(done, [], none)).toEqual([]);
+	expect(statusNextOf(done, ["http://localhost:2391"], none)).toEqual([]);
+	// a refusal says what to type, or nothing
+	expect(statusNextOf({ exit: EXIT.refused }, ["budget", "x"], none)).toEqual(
+		[],
+	);
+	// its own next, or the person's ask, comes first
+	expect(
+		statusNextOf(done, ["run", "agent"], {
+			...none,
+			next: ["gbench wait agent"],
+		}),
+	).toEqual(["gbench wait agent"]);
+	expect(
+		statusNextOf(done, ["budget"], {
+			...none,
+			ask: ["gbench budget 5 --ok '<their words>'"],
+		}),
+	).toEqual([]);
 });

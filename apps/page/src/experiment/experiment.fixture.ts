@@ -1,7 +1,8 @@
-// A made-up experiment as the page reads it: v2 and v3 against the original, v3 confirmed, on three cases of two conversations.
+// A made-up experiment as the page reads it: v2 and v3 against the original, v3 confirmed, on three cases of two threads.
 import type {
 	ComparisonDetail,
 	CriterionVerdict,
+	ExperimentSetup,
 	ExperimentState,
 	OverviewExperiment,
 	OverviewVersion,
@@ -17,10 +18,10 @@ export const tone: CriterionVerdict = {
 	answered: { count: 12, of: 12 },
 	n: 6,
 	cases: 6,
-	needed: 6,
 	moved: { up: 5, down: 1 },
 	winRate: { value: 0.83, low: 0.54, high: 1 },
 	standing: "better",
+	went: { better: 1, same: 0, worse: 2 },
 	deltas: [],
 };
 
@@ -31,10 +32,11 @@ export const length: CriterionVerdict = {
 	nodes: ["write"],
 	answered: { count: 0, of: 0 },
 	moved: { up: 0, down: 3 },
+	went: undefined,
 	winRate: undefined,
 	difference: { value: -0.5, low: -0.78, high: -0.22 },
-	standing: "no clear difference",
-	guardrail: "breached",
+	standing: "worse",
+	guardrail: true,
 	failsNow: [{ case: "r4", before: "3/3", now: "0/3" }],
 };
 
@@ -71,6 +73,7 @@ const compared = (n: number, a: string, b: string, more = {}) => ({
 	a,
 	b,
 	verdicts: [tone, length],
+	judgedAt: AT,
 	...more,
 });
 
@@ -92,7 +95,8 @@ export const experiment: OverviewExperiment = {
 	},
 	step: "agent/write",
 	cases: 6,
-	heldBack: 0,
+	recorded: 6,
+	everyCase: [],
 	spent: 0.42,
 	questions,
 	versions: [
@@ -106,14 +110,33 @@ export const experiment: OverviewExperiment = {
 	],
 	comparisons: [
 		compared(6, "original", "v2"),
-		compared(5, "original", "v3", { set: "test" }),
+		compared(5, "original", "v3", { isConfirming: true }),
 		compared(4, "v2", "v3"),
 		compared(3, "original", "v3"),
 		compared(2, "original", "v2"),
 	],
 };
 
-/** Three cases: two of one conversation that cancel out, one alone that went down. */
+/** An experiment before its first version: three cases with their run, its original alone. */
+export const beforeAnyVersion: OverviewExperiment = {
+	n: 7,
+	question: "The reply says when they can start",
+	phase: "running",
+	at: AT,
+	step: "agent/write",
+	cases: 0,
+	recorded: 3,
+	everyCase: ["c1", "c2", "c3"].map((name) => ({
+		case: name,
+		run: `agent/${name}`,
+	})),
+	spent: 0.09,
+	questions: [],
+	versions: [versionNamed("original")],
+	comparisons: [],
+};
+
+/** Three cases: two of one thread that cancel out, one alone that went down. */
 export const cases: ComparisonDetail["cases"] = [
 	{ name: "c1", conversation: "t1", delta: 1 },
 	{ name: "c2", conversation: "t1", delta: -1 },
@@ -160,7 +183,6 @@ export const detail = {
 		workOn: "agent/write",
 		by: {},
 		disputed: [],
-		cases: { tuning: { count: 3, threads: 2, needed: 6 } },
 		versions: [],
 		spent: 0.42,
 		samples: { own: 12, reused: 0 },
@@ -214,3 +236,23 @@ export const replayed: ComparisonDetail = {
 	cases: cases.slice(0, 2).map((each) => ({ ...each, deltas: [] })),
 	conversations: 1,
 };
+
+/** intake's experiment as `start intake` drafted it, then at each later step. */
+const drafted: ExperimentSetup = {
+	file: "experiments/intake.yaml",
+	graph: "intake",
+	goal: "intake should place every result the CV states, nothing invented",
+	at: "2026-12-18T10:43:00.000Z",
+	done: 1,
+	questions: { written: 0, of: 2 },
+};
+
+export const setupAt = (
+	done: ExperimentSetup["done"],
+	more: Partial<ExperimentSetup> = {},
+): ExperimentSetup => ({
+	...drafted,
+	done,
+	...(done >= 2 && { questions: { ...drafted.questions, written: 2 } }),
+	...more,
+});

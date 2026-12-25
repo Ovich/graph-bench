@@ -71,3 +71,52 @@ test("with no thread a run stands for itself, and an empty state joins nothing",
 	expect(threadsIn(nine(() => ({ input: {} })))).toBe(9);
 	expect(threadsIn(nine(() => ({ sourceRun: "r1" })))).toBe(1);
 });
+
+test("T14: a group (a person, a source) counts once, whatever threads its cases are from", () => {
+	const cases = Array.from({ length: 24 }, (_, n) =>
+		caseOf(n, { group: `person:${n % 12}`, thread: `t${n}` }),
+	);
+	expect(Cases.countedOf(cases)).toEqual({ count: 24, threads: 12 });
+});
+
+test("T131: a whole graph's cases are joined by input only on the same seed: 12 app conversations, ids in their inputs, are 12", () => {
+	const id = (n: number) =>
+		`0000000${n % 10}-aaaa-4bbb-8ccc-${String(n).padStart(12, "0")}`;
+	// 132 cases: 11 an application thread, each application its id in the input and its own items in its seed
+	const cases = Array.from({ length: 132 }, (_, n) => {
+		const app = Math.floor(n / 11);
+		return caseOf(n, {
+			node: "app",
+			thread: `thread-${app}`,
+			input: { userId: `u${app % 4}`, applicationId: id(app) },
+			seed: {
+				namespaces: [["applications", id(app)]],
+				items: [{ namespace: ["applications", id(app)], key: "cv", value: n }],
+			},
+		});
+	});
+	expect(threadsIn(cases)).toBe(12);
+	// one input on one seed, recorded on two threads: two conversations, each its root's thread (T131 reopened)
+	const seed = { namespaces: [["a"]], items: [] };
+	expect(
+		threadsIn([
+			caseOf(1, { thread: "t1", input: { a: 1 }, seed }),
+			caseOf(2, { thread: "t2", input: { a: 1 }, seed }),
+		]),
+	).toBe(2);
+});
+
+test("a tag never splits a thread: its turns are one conversation whichever of them are tagged, under the first group named", () => {
+	const at = (minute: number) => `2026-12-19T10:0${minute}:00.000Z`;
+	const turns = [
+		caseOf(1, { thread: "ana", startedAt: at(1), group: "ana" }),
+		caseOf(2, { thread: "ana", startedAt: at(2) }),
+		caseOf(3, { thread: "ana", startedAt: at(3), group: "somebody else" }),
+		// the same person on another thread (T14)
+		caseOf(4, { thread: "ana again", startedAt: at(4), group: "ana" }),
+		caseOf(5, { thread: "ben", startedAt: at(5) }),
+	];
+	expect(threadsIn(turns)).toBe(2);
+	expect(threadsIn(turns.toReversed())).toBe(2);
+	expect(Cases.threadsOf(turns.toReversed()).get("c3")).toBe("ana");
+});

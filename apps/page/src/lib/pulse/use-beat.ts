@@ -12,7 +12,7 @@ export function useBeat(seen: number): number {
 		if (seen === before) return;
 		last.current.seen = seen;
 		const now = performance.now();
-		if (before === 0 || now - at < RING_MS) return;
+		if (now - at < RING_MS) return;
 		last.current.at = now;
 		setBeat((count) => count + 1);
 	}, [seen]);

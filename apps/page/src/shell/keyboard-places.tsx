@@ -1,20 +1,32 @@
 // The graph switcher (`g`) and the address field (`/`) of the prototype v17's p-find (see-graph#D27). Read-only: they only move the page.
-import type { GraphMark, GraphState } from "@graph-bench/contracts";
+import type { ActivityMark, GraphState } from "@graph-bench/contracts";
 import { useState } from "react";
 import type { PageAddress } from "../attention";
-import { addressFrom, type HeldPlaces } from "./page-address";
+import { useKeyboardTip } from "../lib/explained";
+import { graphMarkOf, graphMarkWordsOf } from "./graph-mark-words";
+import { addressFrom } from "./page-address";
+import { SERVING_WORD } from "./sources-line";
 
 export function GraphSwitcher(props: {
 	graphs: GraphState[];
-	marks: Record<string, GraphMark>;
+	/** Those that ran in the time shown, the most used first. */
+	ran: string[];
+	/** What Activity marks on the graphs. */
+	marks: Record<string, ActivityMark>;
+	/** The graphs the CLI says no server serves now: their mark says so (V3-1). */
+	notServed: Set<string>;
 	onGo: (graphId: string) => void;
 	onClose: () => void;
 }) {
 	const [filter, setFilter] = useState("");
 	const [chosen, setChosen] = useState(0);
-	const shown = props.graphs.filter((graph) =>
-		graph.graph_id.includes(filter.trim()),
-	);
+	const rankOf = ({ graph_id }: GraphState) => {
+		const at = props.ran.indexOf(graph_id);
+		return at < 0 ? props.ran.length : at;
+	};
+	const shown = props.graphs
+		.filter((graph) => graph.graph_id.includes(filter.trim()))
+		.toSorted((one, other) => rankOf(one) - rankOf(other));
 	const go = (graphId?: string) => {
 		if (graphId) props.onGo(graphId);
 		props.onClose();
@@ -46,29 +58,42 @@ export function GraphSwitcher(props: {
 					}}
 					onKeyDown={(event) => switcherKeys[event.key]?.()}
 				/>
-				{shown.map((graph, index) => (
-					<button
-						type="button"
-						key={graph.graph_id}
-						className={index === chosen ? "pal-row on" : "pal-row"}
-						data-testid={`switcher-${graph.graph_id}`}
-						onClick={() => go(graph.graph_id)}
-					>
-						<span className="mono">{graph.graph_id}</span>
-						<span className="f">{graph.state ?? ""}</span>
-						{props.marks[graph.graph_id] && (
+				{shown.map((graph, index) => {
+					const mark = graphMarkOf(graph, props.marks);
+					return (
+						<button
+							type="button"
+							key={graph.graph_id}
+							className={index === chosen ? "pal-row on" : "pal-row"}
+							data-testid={`switcher-${graph.graph_id}`}
+							onClick={() => go(graph.graph_id)}
+						>
 							<span
-								className={`gmark ${props.marks[graph.graph_id]}`}
-								title={props.marks[graph.graph_id]}
-							/>
-						)}
-					</button>
-				))}
+								className={
+									props.ran.includes(graph.graph_id) ? "mono" : "mono f"
+								}
+							>
+								{graph.graph_id}
+							</span>
+							<span className="f">
+								{graph.state && graph.state !== "up"
+									? SERVING_WORD[graph.state]
+									: ""}
+							</span>
+							{mark && (
+								<span
+									className={`gmark ${mark}`}
+									title={graphMarkWordsOf(mark, graph, props.notServed)}
+								/>
+							)}
+						</button>
+					);
+				})}
 				{shown.length === 0 && (
 					<div className="pal-none">
 						{props.graphs.length
 							? "no graph matches"
-							: "No graph is attached, so no run is recorded. Your agent attaches your graph; then runs are kept while Record is on."}
+							: "No graph is attached yet. Ask your agent to attach yours."}
 					</div>
 				)}
 			</div>
@@ -79,10 +104,14 @@ export function GraphSwitcher(props: {
 /** The place shown, whole, at the foot: click, `/` or Enter to go to another. */
 export function AddressBar(props: {
 	address: string;
+	/** The address names what the CLI reads too: a run, a call, a lab. */
+	isAgents: boolean;
 	/** A link that names nothing: the page stayed where it was. */
 	problem?: string;
 	onOpen: () => void;
 }) {
+	const says = `gbench://${props.address}: ${props.isAgents ? "the address your agent takes; " : ""}click to go to another`;
+	const { reached, tip } = useKeyboardTip(says);
 	return (
 		<>
 			{props.problem && (
@@ -93,13 +122,15 @@ export function AddressBar(props: {
 			<button
 				type="button"
 				className="addr"
-				title={`gbench://${props.address}: the address your agent takes; click to go to another`}
+				title={says}
+				{...reached}
 				data-testid="address-bar"
 				data-component="address-bar"
 				onClick={props.onOpen}
 			>
 				<span className="f">gbench://</span>
 				<b>{props.address}</b>
+				{tip}
 			</button>
 		</>
 	);
@@ -108,7 +139,6 @@ export function AddressBar(props: {
 export function AddressField(props: {
 	projectName: string;
 	graphIds: string[];
-	held: HeldPlaces;
 	onGo: (address: PageAddress) => void;
 	onClose: () => void;
 }) {
@@ -133,12 +163,7 @@ export function AddressField(props: {
 					if (event.key === "Escape") props.onClose();
 					if (event.key !== "Enter") return;
 					// the page stays where it is if the address is not there
-					const reading = addressFrom(
-						typed,
-						props.projectName,
-						props.graphIds,
-						props.held,
-					);
+					const reading = addressFrom(typed, props.projectName, props.graphIds);
 					if ("problem" in reading) return setProblem(reading.problem);
 					props.onGo(reading.goTo);
 					props.onClose();

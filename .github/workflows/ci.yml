@@ -4,6 +4,12 @@ name: ci
 # push and pull_request triggers off while Actions billing is down (the person, 2026-12-04); restored before the merge
 on:
   workflow_dispatch:
+    inputs:
+      jobs:
+        description: "all: Linux and Windows; macos: the Mac alone, in a run of its own (T90: its minutes approved per run)"
+        type: choice
+        default: all
+        options: [all, macos]
 
 # Least privilege: the jobs only read the repository (no job writes, comments or releases).
 permissions:
@@ -11,8 +17,9 @@ permissions:
 
 jobs:
   check:
+    if: inputs.jobs != 'macos'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,9 +39,15 @@ jobs:
         run: bun test
 
   # The page's smoke test against the real binary, started in a scratch folder with a fresh link.
+  # In three parts at once, each one test at a time: 118 tests in a row took longer than 10 minutes.
   smoke:
+    if: inputs.jobs != 'macos'
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,7 +70,7 @@ jobs:
           [ -n "$url" ] || { echo "::error::gbench printed no page address"; exit 1; }
           echo "GB_BASE_URL=$url" >> "$GITHUB_ENV"
       - name: Playwright smoke
-        run: timeout 300 bunx playwright test --reporter=list
+        run: timeout 600 bunx playwright test --reporter=list --shard=${{ matrix.part }}/3
       - name: the index at localhost:4174 (CI starts no hub by itself, so this step asks for one)
         run: |
           cd "$RUNNER_TEMP/scratch"
@@ -71,18 +84,16 @@ jobs:
           cd "$RUNNER_TEMP/scratch" 2>/dev/null && timeout 30 "$RUNNER_TEMP/gbench" --stop || true
           timeout 30 "$RUNNER_TEMP/gbench" hub stop || true
 
-  # The binary on each OS, downloadable (grounding#D2, #D5; no release).
+  # The binary on each OS, downloadable (grounding#D2, #D5; no release). The Mac's goes with the Mac's run: one GitHub has
+  # no machine for never turns the others' run red, and one that fails is red there, alone.
   compile:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-latest
-            bin: gbench.exe
-          - os: macos-latest
-            bin: gbench
-          - os: ubuntu-latest
-            bin: gbench
+        include: >-
+          ${{ fromJSON(inputs.jobs == 'macos'
+          && '[{ "os": "macos-26", "bin": "gbench" }]'
+          || '[{ "os": "windows-latest", "bin": "gbench.exe" }, { "os": "ubuntu-latest", "bin": "gbench" }]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     defaults:
@@ -119,14 +130,16 @@ jobs:
   # The examples served by their own `langgraph dev` against their stand-in for Anthropic (calls#D24), read by
   # `gbench doctor`: each serves `agent_*`, `research_*` (calls#D25) and `review_*` (see-graph#D29), no key.
   examples:
+    if: inputs.jobs != 'macos'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
+          # not 2024: an instance's start probe attaches what answers there, and US7 serves its own copy (T91)
           - example: js-graph
-            port: 2024
+            port: 2034
             lang: js
           - example: py-graph
             port: 2025
@@ -173,25 +186,30 @@ jobs:
           LANGSMITH_TRACING: "false"
         run: |
           if [ -f package.json ]; then
-            nohup npx --yes @langchain/langgraph-cli@1.9.0 dev --port ${{ matrix.port }} --no-browser > "$RUNNER_TEMP/server.log" 2>&1 &
+            # bound to `localhost` langgraphjs takes ::1 on Linux, where gbench reaches 127.0.0.1 (T77)
+            nohup npx --yes @langchain/langgraph-cli@1.9.0 dev --port ${{ matrix.port }} --host 127.0.0.1 --no-browser > "$RUNNER_TEMP/server.log" 2>&1 &
           else
             nohup uv run --with "langgraph-cli[inmem]==0.4.45" langgraph dev --port ${{ matrix.port }} --no-browser > "$RUNNER_TEMP/server.log" 2>&1 &
           fi
           for _ in $(seq 1 90); do
-            curl -sf "http://localhost:${{ matrix.port }}/ok" > /dev/null && exit 0
+            curl -sf "http://127.0.0.1:${{ matrix.port }}/ok" > /dev/null && exit 0
             sleep 2
           done
           cat "$RUNNER_TEMP/server.log"; echo "::error::${{ matrix.example }}'s langgraph dev did not answer /ok within 180 s"; exit 1
+      # T68c: at the repository's root (several servers) gbench opens no project: it runs from the example's folder
       - name: gbench doctor finds agent_${{ matrix.lang }}, research_${{ matrix.lang }} and review_${{ matrix.lang }}
+        working-directory: examples/${{ matrix.example }}
         run: |
-          timeout 60 "$RUNNER_TEMP/gbench" doctor --url http://localhost:${{ matrix.port }} | tee doctor.out
+          timeout 60 "$RUNNER_TEMP/gbench" doctor --url http://127.0.0.1:${{ matrix.port }} | tee "$RUNNER_TEMP/doctor.out"
+          # it reads the graphs from langgraph.json too: only its exit says the server answered
+          [ "${PIPESTATUS[0]}" -eq 0 ] || { echo "::error::doctor did not reach ${{ matrix.example }}'s server"; cat "$RUNNER_TEMP/server.log"; exit 1; }
           for graph in agent_${{ matrix.lang }} research_${{ matrix.lang }} review_${{ matrix.lang }}; do
-            grep -qw "$graph" doctor.out || { echo "::error::doctor did not report graph_id $graph on ${{ matrix.example }}"; cat "$RUNNER_TEMP/server.log"; exit 1; }
+            grep -qw "$graph" "$RUNNER_TEMP/doctor.out" || { echo "::error::doctor did not report graph_id $graph on ${{ matrix.example }}"; cat "$RUNNER_TEMP/server.log"; exit 1; }
           done
       - name: the runs client against review_${{ matrix.lang }} (run, interrupt, resume; no key)
         run: |
           # see-graph#D36: the gated tests read the served example's URL; the other one stays unset and skips.
-          if [ "${{ matrix.lang }}" = js ]; then export GBENCH_EXAMPLE_JS=http://localhost:${{ matrix.port }}; else export GBENCH_EXAMPLE_PY=http://127.0.0.1:${{ matrix.port }}; fi
+          if [ "${{ matrix.lang }}" = js ]; then export GBENCH_EXAMPLE_JS=http://127.0.0.1:${{ matrix.port }}; else export GBENCH_EXAMPLE_PY=http://127.0.0.1:${{ matrix.port }}; fi
           timeout 120 bun test packages/langgraph/runs 2>&1 | tee runs-test.out
           [ "${PIPESTATUS[0]}" -eq 0 ] || exit 1
           # only the other example's test skips: this one ran
@@ -201,7 +219,7 @@ jobs:
         timeout-minutes: 6
         env:
           G: review_${{ matrix.lang }}
-          B: http://${{ matrix.lang == 'js' && 'localhost' || '127.0.0.1' }}:${{ matrix.port }}
+          B: http://127.0.0.1:${{ matrix.port }}
         run: |
           mkdir -p "$RUNNER_TEMP/flow" && cd "$RUNNER_TEMP/flow"
           gb() { echo "\$ gbench $*"; set +e; timeout 120 "$RUNNER_TEMP/gbench" "$@" > out.txt 2>&1; code=$?; set -e; cat out.txt; echo "exit $code"; }
@@ -209,14 +227,15 @@ jobs:
           thread_of() { grep -oE "$G/thread:[A-Za-z0-9-]+" out.txt | head -1; }
 
           gb attach "$B"; expect 0 "attach"
-          gb record on; expect 0 "recording on (off by default)"
-          gb run "$G" --input '@example'; expect 6 "a run stops at the dynamic interrupt"
+          # CLI decision 2: a graph's first uncapped run goes on the person's yes, quoted by --ok; here the stand-in's runs,
+          # nothing paid (as tests/calls-flow/gbench-session.ts quotes it)
+          gb run "$G" --input '@example' --ok "the stand-in, nothing paid"; expect 6 "a run stops at the dynamic interrupt"
           grep -q "Publish this draft?" out.txt || { echo "::error::the interrupt's payload is not printed"; exit 1; }
           T=$(thread_of); [ -n "$T" ] || { echo "::error::no thread address printed"; exit 1; }
           gb resume "$T" --value yes; expect 0 "the resume ends success"
           gb show "$G/@last"; expect 0 "show the resumed run"
 
-          gb run "$G" --input '@example' --interrupt-before approve; expect 6 "a static interrupt before approve"
+          gb run "$G" --input '@example' --interrupt-before approve --ok "the stand-in, nothing paid"; expect 6 "a static interrupt before approve"
           T=$(thread_of); line=$(grep -oE "^next: gbench resume $G/thread:[A-Za-z0-9-]+\$" out.txt | head -1)
           [ -n "$line" ] || { echo "::error::the static interrupt's next: line is missing"; exit 1; }
           gb resume "$T"; expect 6 "the static resume runs on into approve's own interrupt"
@@ -240,8 +259,10 @@ jobs:
           GBENCH_NO_HUB: "1"
         run: |
           export GBENCH_HOME="$RUNNER_TEMP/gbench-home"
-          if [ "${{ matrix.lang }}" = js ]; then export GBENCH_EXAMPLE_JS=http://localhost:${{ matrix.port }}; else export GBENCH_EXAMPLE_PY=http://127.0.0.1:${{ matrix.port }}; fi
-          timeout 840 bun test tests/calls-flow tests/lab-flow tests/experiment-flow tests/cost-cache-flow 2>&1 | tee flows.out
+          if [ "${{ matrix.lang }}" = js ]; then export GBENCH_EXAMPLE_JS=http://127.0.0.1:${{ matrix.port }}; else export GBENCH_EXAMPLE_PY=http://127.0.0.1:${{ matrix.port }}; fi
+          # CI unset, as on a developer's machine: gbench refuses `capture on` under CI and the store hook does nothing there
+          # (capture.mjs, graph_bench_capture.py), so US7 and a whole graph's replay need it gone (T91)
+          env -u CI GBENCH_NO_UPDATE_CHECK=1 timeout 840 bun test tests/calls-flow tests/lab-flow tests/experiment-flow tests/cost-cache-flow 2>&1 | tee flows.out
           [ "${PIPESTATUS[0]}" -eq 0 ] || { tail -60 "$RUNNER_TEMP/server.log"; exit 1; }
           # this language's stories ran: some pass, none fail
           grep -qE '^ *[1-9][0-9]* pass' flows.out || { echo "::error::the flow suites ran no story"; exit 1; }
@@ -251,11 +272,84 @@ jobs:
         if: matrix.lang == 'js'
         timeout-minutes: 6
         run: |
-          export GBENCH_EXAMPLE_JS=http://localhost:${{ matrix.port }}
+          export GBENCH_EXAMPLE_JS=http://127.0.0.1:${{ matrix.port }}
           bunx playwright test calls-tool --reporter=list
       # see-graph#D36, US3: the page's Graph tool on a review run stopped at approve.
       - name: the page's Graph tool e2e on review_${{ matrix.lang }}
         timeout-minutes: 6
         run: |
-          if [ "${{ matrix.lang }}" = js ]; then export GBENCH_EXAMPLE_JS=http://localhost:${{ matrix.port }}; else export GBENCH_EXAMPLE_PY=http://127.0.0.1:${{ matrix.port }}; fi
+          if [ "${{ matrix.lang }}" = js ]; then export GBENCH_EXAMPLE_JS=http://127.0.0.1:${{ matrix.port }}; else export GBENCH_EXAMPLE_PY=http://127.0.0.1:${{ matrix.port }}; fi
           bunx playwright test graph-tool-review --reporter=list
+
+  # T90: the unit suite and the flows on macOS, t1's Linux validation toolchain (bun 1.4.5, node 26, yarn 1.22.22,
+  # pnpm 12, uv 0.11.3, Python 3.13.5); the flows on the examples' stand-in for Anthropic, no key. Logs as an artifact.
+  macos:
+    if: inputs.jobs == 'macos'
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      GBENCH_NO_HUB: "1"
+      GBENCH_NO_DISCOVER: "1"
+      NO_COLOR: "1"
+      UV_PYTHON: "3.13.5"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.11.3
+      - name: yarn and pnpm, Python 3.13.5
+        run: |
+          npm install -g yarn@1.22.22 pnpm@12
+          uv python install 3.13.5
+          echo "bun $(bun --version), node $(node --version), yarn $(yarn --version), pnpm $(pnpm --version), $(uv --version), $(uv run --no-project python --version)"
+      - name: install the workspace and the examples (tools/e2e.mjs needs them once)
+        run: |
+          bun install --frozen-lockfile
+          (cd examples/js-graph && yarn install --frozen-lockfile)
+          (cd examples/py-graph && uv sync --frozen)
+          mkdir -p "$RUNNER_TEMP/logs" "$RUNNER_TEMP/tmp"
+      # Each suite's outcome is kept, so the flows run after a unit failure; the last step fails the job.
+      - name: unit suite (test-leftovers, junit)
+        id: unit
+        continue-on-error: true
+        timeout-minutes: 20
+        run: |
+          export GBENCH_HOME="$(mktemp -d "$RUNNER_TEMP/gbench-home-unit.XXXX")" TMPDIR="$RUNNER_TEMP/tmp"
+          node tools/test-leftovers.mjs bun test --reporter=junit --reporter-outfile="$RUNNER_TEMP/logs/junit.xml" 2>&1 | tee "$RUNNER_TEMP/logs/unit.log"
+          exit "${PIPESTATUS[0]}"
+        shell: bash
+      - name: flows on the examples' stack (tools/e2e.mjs, as t1 runs them)
+        id: flows
+        continue-on-error: true
+        timeout-minutes: 20
+        run: |
+          export GBENCH_HOME="$(mktemp -d "$RUNNER_TEMP/gbench-home-flows.XXXX")" TMPDIR="$RUNNER_TEMP/tmp"
+          # the examples' langgraph.json names an .env; made only now, as gbench refuses to run where bun read one (main.test)
+          touch examples/js-graph/.env examples/py-graph/.env
+          # capture refuses under CI and the hook goes idle (w4, T91): the flows run as off CI, as the examples job does
+          env -u CI GBENCH_NO_UPDATE_CHECK=1 node tools/e2e.mjs 47760 tests/calls-flow tests/lab-flow tests/cost-cache-flow tests/experiment-flow packages/langgraph/runs 2>&1 | tee "$RUNNER_TEMP/logs/flows.log"
+          exit "${PIPESTATUS[0]}"
+        shell: bash
+      - name: what is still running after the suites
+        if: always()
+        run: ps -axo pid,ppid,command | grep -vE 'ps -axo|grep' | grep -E 'graph-bench|gbench|langgraph|anthropic-stub' > "$RUNNER_TEMP/logs/left.txt" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: macos-logs
+          path: |
+            ${{ runner.temp }}/logs
+            ${{ runner.temp }}/tmp/gbench-e2e-logs-*
+          if-no-files-found: warn
+      - name: the suites passed
+        run: |
+          echo "unit: ${{ steps.unit.outcome }}, flows: ${{ steps.flows.outcome }}"
+          [ "${{ steps.unit.outcome }}" = success ] && [ "${{ steps.flows.outcome }}" = success ]

@@ -1,10 +1,15 @@
 // What one Activity row does to the page, pure: it marks a graph. It never changes the place
-// shown (the human, 2026-12-14): a page opened with no place lands once, where the agent last worked; after that only
-// the human moves it.
-import type { ActivityRow, GraphMark } from "@graph-bench/contracts";
+// shown (the human, 2026-12-14): a page opened with no place lands once, on the newest place (the shell's landing,
+// G-1: the newest run, or the agent's last act when newer); after that only the human moves it.
+import type { ActivityMark, ActivityRow } from "@graph-bench/contracts";
 
-/** Where the page is: a graph's place, or the Experiments screen's (call-labs#D26). */
-export type PageAddress = GraphPlace | LabPlace;
+/** Where the page is: the Runs page, with a run of it or a graph named or not, or the Experiments screen (call-labs#D26). */
+export type PageAddress = RunsAddress | GraphPlace | LabPlace;
+
+/** The Runs page, nothing of it named. */
+export interface RunsAddress {
+	runs: true;
+}
 
 /** A graph and, when one is picked, a run of it and a model call of the run (calls#D21). */
 export interface GraphPlace {
@@ -12,6 +17,8 @@ export interface GraphPlace {
 	run?: string;
 	/** A model call's address part, `0002`. */
 	call?: string;
+	/** The run itself is what is opened: its input, its output, how it went. */
+	pane?: "run";
 	/** State opened from a Client `change` row: the state write it points at, and the row to go back to (one-design#D13). */
 	fromClient?: FromClient;
 }
@@ -31,9 +38,12 @@ export interface LabPlace {
 export const isLabPlace = (address: PageAddress): address is LabPlace =>
 	"lab" in address;
 
+export const isGraphPlace = (address: PageAddress): address is GraphPlace =>
+	"graphId" in address;
+
 export interface PageState {
 	shown?: PageAddress;
-	marks: Record<string, GraphMark>;
+	marks: Record<string, ActivityMark>;
 	/** The newest Activity row read: a row at or before it is stale (a re-read, a late answer) and does nothing. */
 	lastSeq?: number;
 	/** The graphs whose `new` mark the human has seen: a later `new` for them is no mark (D40 (6), v4-F4). */
@@ -65,7 +75,7 @@ function marked(page: PageState, row: ActivityRow): PageState {
 /** A graph shown loses its `new` mark (see-graph#D40 (6)). */
 function seen(page: PageState): PageState {
 	const { shown } = page;
-	if (!shown || isLabPlace(shown) || page.marks[shown.graphId] !== "new")
+	if (!shown || !isGraphPlace(shown) || page.marks[shown.graphId] !== "new")
 		return page;
 	const { [shown.graphId]: _new, ...marks } = page.marks;
 	return {
@@ -87,16 +97,9 @@ function read(page: PageState, row: ActivityRow): PageState {
 	return page.shown || !place ? next : show(next, place);
 }
 
-/**
- * The rows from before the page opened: their marks, then a page with no place yet lands on the newest act (v2-F16). A
- * page that opened at an address (a reload) stays there.
- */
+/** The rows from before the page opened: their marks. Where a page with no place lands is the shell's (G-1). */
 function catchUp(page: PageState, rows: ActivityRow[]): PageState {
-	const next = rows.reduce(marked, page);
-	const place = newestActOf(rows);
-	return page.shown || !place
-		? next
-		: show(next, placeOf(place) as PageAddress);
+	return rows.reduce(marked, page);
 }
 
 /** Where the agent is: the newest act that names a place. */

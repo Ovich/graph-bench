@@ -1,114 +1,328 @@
 // The experiments as the page and the index list them: each with its versions, their results against the original, how far
 // the one under way is, and its best version so far. Worked out from the records alone: no reader, judge or git runs here.
+import { dirname } from "node:path";
 import {
+	type Decision,
 	type ExperimentLine,
+	type ExperimentStage,
 	type ExperimentState,
 	type ExperimentsOverview,
+	hasResult,
+	type NowDoing,
 	type OverviewComparison,
 	type OverviewExperiment,
 	type OverviewVersion,
 	standingWordOf,
-	type VersionProgress,
+	type VersionStop,
 } from "@graph-bench/contracts";
-import { Compare } from "../compare";
-import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
-import { stateOf } from "./experiment-state";
+import { Compare, judgedTakenOut } from "../compare";
+import { sameFolderIn } from "../lib/repository";
+import {
+	type ComparisonRecord,
+	type ExperimentRecord,
+	isListedIn,
+	type Records,
+	type RecordsReader,
+	versionNumbersOf,
+} from "../records";
+import { casesShown } from "./cases-listed";
+import {
+	caseStandsOf,
+	partialMarkOf,
+	perCaseOf,
+	replaysInOf,
+} from "./cases-tried";
+import { originalIn, referenceOf, stateOf } from "./experiment-state";
+import { Halts } from "./halts";
 import { heldReplays } from "./held-replays";
+import { ASKED_LATELY_MS, nowDoing } from "./now-doing";
+import { isForJudges, itselfOf } from "./original-alone";
+import { isJudgesStop } from "./scored";
+import { setupsHeld, setupsOf } from "./setups";
+import { inFlightWords } from "./stage-pace";
+import {
+	soFarWords,
+	stageNameOf,
+	stageTimesOf,
+	startTimesOf,
+} from "./stage-times";
+import {
+	comparisonOf,
+	comparisonsShown,
+	comparisonTimesOf,
+	isJudged,
+	judgedAnewIn,
+	newestComparisonOf,
+} from "./standing-comparison";
+import { threadsUnnamed } from "./threads-free";
+import {
+	byWaveOf,
+	isLeft,
+	judgingIn,
+	replaysStandingOf,
+	type Standing,
+	standingOf,
+} from "./version-standing";
+import { addedByWave, wantedOf, wavesOf } from "./waves";
 import { Work } from "./work";
+import { yourTurnOf } from "./your-turn";
+
+/** An experiment as its own tables say it. */
+export type ExperimentShown = Omit<
+	OverviewExperiment,
+	"cases" | "recorded" | "everyCase"
+>;
 
 const isSelfCheck = ({ setup }: ComparisonRecord) => setup.a === setup.b;
 
-function comparisonShown(
-	records: Records,
-	{ n, at, setup }: ComparisonRecord,
-): OverviewComparison {
+/** What a comparison came to on each question, as the page and the index show it. */
+function verdictsShown(
+	records: RecordsReader,
+	{ n }: ComparisonRecord,
+): OverviewComparison["verdicts"] {
 	const verdicts = Compare.stateOf(records, n)?.verdicts ?? [];
+	return verdicts.map(({ reading, grader, ...each }) =>
+		!hasResult(each)
+			? {
+					reading,
+					grader,
+					standing: "not judged yet",
+					...(each.spread ? { spread: each.spread } : {}),
+				}
+			: {
+					reading,
+					grader,
+					standing: each.standing,
+					n: each.n,
+					cases: each.cases,
+					moved: each.moved,
+					...(each.went ? { went: each.went } : {}),
+					...(each.noVerdict ? { noVerdict: each.noVerdict } : {}),
+					...(each.winRate ? { winRate: each.winRate } : {}),
+					...(each.difference ? { difference: each.difference } : {}),
+					...(each.guardrail ? { guardrail: each.guardrail } : {}),
+					...(each.spread ? { spread: each.spread } : {}),
+					...(each.identicalCases
+						? { identicalCases: each.identicalCases }
+						: {}),
+				},
+	);
+}
+
+function comparisonShown(
+	records: RecordsReader,
+	experiment: ExperimentRecord,
+	{ comparison, tookOn }: ReturnType<typeof comparisonsShown>[number],
+): OverviewComparison {
+	const { n, at, setup } = comparison;
 	return {
 		n,
 		at,
 		a: setup.a,
 		b: setup.b,
-		...(setup.set ? { set: setup.set } : {}),
-		verdicts: verdicts.map(({ reading, grader, answered, ...each }) =>
-			// half its answers are no result
-			answered.count < answered.of
-				? { reading, grader, standing: "not judged yet" }
-				: {
-						reading,
-						grader,
-						standing: each.standing,
-						...(each.winRate ? { winRate: each.winRate } : {}),
-						...(each.difference ? { difference: each.difference } : {}),
-						...(each.guardrail ? { guardrail: each.guardrail } : {}),
-					},
+		...(setup.isConfirming ? { isConfirming: true as const } : {}),
+		verdicts: verdictsShown(records, comparison),
+		...comparisonTimesOf(records, experiment, comparison),
+		...(tookOn.length ? { tookOn } : {}),
+	};
+}
+
+const unitOf = ({ doing }: Pick<Standing, "doing">) =>
+	doing === "judging" ? "replays judged" : "replays";
+
+/** What a stage left short with no line at work on it ends on: the page's word for it, and show's head (D5-1). */
+const STOPPED_SHORT = ", stopped";
+
+/** A standing in the words the page and the CLI both say: `replaying v21 · 7 of 18 replays`, `judging v21 · 18 of 24 replays judged`. */
+function stageWordsOf(
+	{ at, done, of, doing }: Standing,
+	version: string,
+	isUnderway: boolean,
+	paceWords = "",
+	cameTo?: Decision["kind"],
+): string {
+	// all in is done, the line under way or not (V2-28): it waits on what comes next, never replays what is in. A version's
+	// own replays, and those that confirm it, keep their count until its judges are asked, a moment later: a word between
+	// the two would only flash
+	const isAboutToJudge =
+		isUnderway && (at === 2 || (at === 4 && doing !== "judging"));
+	if (done === of && (of > 0 || !isUnderway) && !isAboutToJudge)
+		return at === 3
+			? `${version} judged`
+			: at === 4
+				? `confirmation ${cameTo ? `· ${cameTo}` : "done"}`
+				: `${version} replayed`;
+	const count = `${done} of ${of} ${unitOf({ doing })}${done === of ? "" : paceWords}`;
+	const words =
+		at === 3
+			? `judging ${version} · ${count}`
+			: at === 4
+				? `confirmation · ${count}`
+				: `replaying ${at === 1 ? "the original" : version} · ${count}`;
+	return `${words}${doing === "waiting on the rate limit" ? " · waiting on the rate limit" : ""}${isUnderway ? "" : STOPPED_SHORT}`;
+}
+
+/** When the count under way last moved, from its records alone: its newest item in, else when the stage started. */
+function lastMoveOf({ timed }: Standing): string | undefined {
+	const at = timed.doneAt.at(-1) ?? timed.startedAt;
+	return at === undefined ? undefined : new Date(at).toISOString();
+}
+
+/**
+ * How the count under way goes, after it: its time left, told from the records' times (T150); for replays, those in
+ * flight too, as of the read (D4-2).
+ */
+function paceWordsOf(
+	records: RecordsReader,
+	standing: Standing,
+	leftWords: string,
+): string {
+	if (standing.doing === "judging") return leftWords;
+	// its server still starting is no replay late
+	if (Work.isBeforeReplays(records)) return "";
+	const { doneAt, startedAt = 0 } = standing.timed;
+	// F24: a line takes its time to start its servers: no replay is out before it is sent
+	const quietMs =
+		Date.now() -
+		Math.max(doneAt.at(-1) ?? startedAt, Work.inFlightSince(records) ?? 0);
+	return leftWords + inFlightWords(Work.inFlight(records), quietMs);
+}
+
+function stageOf(
+	records: RecordsReader,
+	standing: Standing,
+	version: string,
+	isUnderway: boolean,
+	{
+		against,
+		besideReplays,
+		linesBegan = [],
+		byWave = {},
+		firstAskedAt,
+		judgedIn,
+		cameTo,
+	}: {
+		/** The version it is judged against, where that isn't the original. */
+		against?: string | undefined;
+		/** Those of what it is judged against, on its cases. */
+		besideReplays?: Standing | undefined;
+		linesBegan?: readonly number[];
+		byWave?: ReturnType<typeof byWaveOf>;
+		firstAskedAt?: string | undefined;
+		judgedIn?: ComparisonRecord | undefined;
+		cameTo?: Decision["kind"] | undefined;
+	} = {},
+): ExperimentStage {
+	const nextTry = Work.nextTry(records);
+	const since = isUnderway ? lastMoveOf(standing) : undefined;
+	// T149: each stage of the track begun so far, timed by its records; T150: the one under way its time left
+	const timed = [
+		...(besideReplays && standing.at !== 1 ? [besideReplays] : []),
+		...standing.track,
+		standing,
+	].map((each) =>
+		stageTimesOf(
+			{
+				...each,
+				name: stageNameOf(each.at, version, against),
+				lineBegan: Work.began(records),
+				linesBegan,
+				...(each === besideReplays ? { besideFrom: firstAskedAt } : {}),
+			},
+			isUnderway && each === standing,
 		),
+	);
+	const times = timed.map(({ times: its }) => ({
+		...its,
+		...(byWave[its.at] ? { waves: byWave[its.at] } : {}),
+	}));
+	const own = [...standing.track, standing].find(({ at }) => at <= 2);
+	const start = startTimesOf(
+		own?.timed,
+		besideReplays?.timed,
+		linesBegan,
+		// with replays reused from before there is no first one to wait for
+		isUnderway && !own?.done ? Work.began(records) : undefined,
+	);
+	const judged =
+		standing.at < 3 && judgedIn ? judgingIn(records, [judgedIn]) : undefined;
+	return {
+		at: standing.at,
+		done: standing.done,
+		of: standing.of,
+		unit: unitOf(standing),
+		words:
+			start && !start.endedAt
+				? `starting ${version}`
+				: stageWordsOf(
+						standing,
+						version,
+						isUnderway,
+						isUnderway
+							? paceWordsOf(records, standing, timed.at(-1)?.paceWords ?? "")
+							: undefined,
+						cameTo,
+					),
+		...(standing.at === 4 && !isUnderway && cameTo ? { cameTo } : {}),
+		...(since ? { since } : {}),
+		...(isUnderway && standing.judgments?.of && isLeft(standing)
+			? { judgments: standing.judgments }
+			: {}),
+		times,
+		...(judged?.done
+			? {
+					judged: {
+						done: judged.done,
+						of: judged.of,
+						...(byWave[3] ? { waves: byWave[3] } : {}),
+					},
+				}
+			: {}),
+		...(start ? { start } : {}),
+		...(isUnderway && nextTry && standing.doing === "waiting on the rate limit"
+			? { nextTry: new Date(nextTry).toISOString() }
+			: {}),
 	};
 }
 
-/** A version's newest comparison with the original on the cases worked on: under the questions in force, else as it last was. */
-function resultOf(
-	comparisons: readonly ComparisonRecord[],
-	{ versions, rubrics }: ExperimentState,
+/** V1-43: its server didn't start, with none of its replays in: it stands at its start. */
+const notStarted = (
+	stage: ExperimentStage,
 	version: string,
-): ComparisonRecord | undefined {
-	const original = versions.find((each) => each.original)?.name;
-	const its = comparisons.filter(
-		({ setup }) => setup.a === original && setup.b === version && !setup.set,
-	);
-	return (
-		its.findLast(({ setup }) => setup.rubric === rubrics.length) ?? its.at(-1)
-	);
+	{ startedAt, at }: VersionStop,
+): ExperimentStage => ({
+	...stage,
+	at: 0,
+	words: `starting ${version}${STOPPED_SHORT}`,
+	...(startedAt ? { start: { startedAt, endedAt: at } } : {}),
+});
+
+/**
+ * V2-29: `4 judge files waiting: gbench judge`; D4-9: files of several versions, how many each, so the count a stopped
+ * line says of its own version is found in it: `95 judge files waiting (92 of v2, 3 of v1): gbench judge`.
+ */
+export function judgeFilesWaitingWords(
+	byVersion: readonly { version: string; files: number }[],
+): string {
+	const files = byVersion.reduce((sum, each) => sum + each.files, 0);
+	const split =
+		byVersion.length > 1
+			? ` (${byVersion.map(({ version, files }) => `${files} of ${version}`).join(", ")})`
+			: "";
+	return `${files} judge file${files === 1 ? "" : "s"} waiting${split}: gbench judge`;
 }
 
-/** How far the line under way is on a version: its replays, then its judges, then the same on what confirms it. */
-function progressOf(
-	records: Records,
-	experiment: ExperimentRecord,
+/** D3-4: some of its replays still to judge. */
+const isJudgingLeft = ({ unit, done = 0, of = 0 }: ExperimentStage) =>
+	unit === "replays judged" && done < of;
+
+/** The comparison that confirmed a version, while that is what was last found of it. */
+function confirmationIn(
+	{ decisions }: ExperimentState,
 	version: string,
-	its: readonly ComparisonRecord[],
-): VersionProgress | undefined {
-	const { cases, replays } = experiment.setup;
-	const [named = ""] = Work.doing(records).split(": ");
-	const isNamed = named.split(", ").includes(version);
-	const replaysIn = (
-		set: readonly string[],
-		isFresh = false,
-	): VersionProgress => {
-		const names = new Set(set);
-		const done = heldReplays(records, experiment, isFresh).filter(
-			(each) => each.version === version && names.has(each.caseName),
-		).length;
-		return { doing: "replaying", done, of: names.size * replays };
-	};
-	const judgesIn = ({ n }: ComparisonRecord): VersionProgress => {
-		const files = Compare.stateOf(records, n)?.files ?? [];
-		return {
-			doing: "judging",
-			done: files.reduce((sum, file) => sum + file.answered, 0),
-			of: files.reduce((sum, file) => sum + file.items, 0),
-		};
-	};
-	const isLeft = ({ done, of }: VersionProgress) => done < of;
-	const worked = replaysIn(cases.tuning);
-	// all in, they stand until its judges are asked
-	if (isNamed && (isLeft(worked) || !its.length)) return worked;
-	// those it is judged in are drawn together, against the original and the version it was made from: one count
-	const before = Work.before(records);
-	const all = its
-		.map((each) => ({ ...judgesIn(each), isNew: each.n > before }))
-		.filter((each) => each.isNew || isLeft(each));
-	const judging: VersionProgress = {
-		doing: "judging",
-		done: all.reduce((sum, { done }) => sum + done, 0),
-		of: all.reduce((sum, { of }) => sum + of, 0),
-	};
-	if (isLeft(judging)) return judging;
-	if (!isNamed) return undefined;
-	// what confirms it is replayed by `finish` alone: no other line has any of these in
-	const confirming = cases.test
-		? replaysIn(cases.test)
-		: replaysIn(cases.tuning, true);
-	return confirming.done && isLeft(confirming) ? confirming : undefined;
+): number | undefined {
+	const last = decisions.findLast((each) => each.version === version);
+	return last?.kind === "confirmed" ? last.comparison : undefined;
 }
 
 /** What `finish` last found of a version. */
@@ -125,8 +339,8 @@ function decidedOn(
  * experiment opened since says it was `start`.
  */
 function endedAs(
-	records: Records,
-	{ n, ended }: ExperimentState,
+	records: RecordsReader,
+	{ n, ended }: Pick<ExperimentState, "n" | "ended">,
 ): ExperimentLine["ended"] {
 	if (!ended) return undefined;
 	const by =
@@ -138,24 +352,23 @@ function endedAs(
 }
 
 /**
- * The version confirmed, else the one better on most questions, those it is worse on taken off; the newest of two alike.
- * Each by its last comparison judged whole, up to that one: half a version's answers make none the best.
+ * The version confirmed, else the one better on most questions to improve, those it is worse on taken off; the newest of
+ * two alike. One judged by earlier questions alone is not among them (runs-cases-waves#D9).
+ * Each by its last comparison with an answer on every question, of those given.
  */
 function bestOf(
 	versions: readonly OverviewVersion[],
 	comparisons: readonly OverviewComparison[],
 	questions: ExperimentState["rubric"]["criteria"],
-	upTo: number,
 ): ExperimentLine["best"] {
 	const original = versions.find((each) => each.original)?.name;
-	const read = versions.flatMap(({ name, result, decided, setAside }) => {
-		if (setAside) return [];
+	const onQuestionsNow = versions.filter((each) => !each.earlierQuestions);
+	const read = onQuestionsNow.flatMap(({ name, result, decided }) => {
 		const whole = comparisons.filter(
-			({ n, a, b, set, verdicts }) =>
-				n <= upTo &&
+			({ a, b, isConfirming, verdicts }) =>
 				a === original &&
 				b === name &&
-				!set &&
+				!isConfirming &&
 				verdicts.every(({ standing }) => standing !== "not judged yet"),
 		);
 		const { verdicts = [] } =
@@ -181,93 +394,384 @@ function bestOf(
 					]
 				: [];
 		});
-		const better = results.filter((each) => each.standing === "better").length;
+		// T51: better only on a question to improve; one that must not get worse never makes a version the best
+		const better = results.filter(
+			(each) =>
+				each.standing === "better" &&
+				!questions.find(({ name }) => name === each.criterion)?.guardrail,
+		).length;
 		return better || decided?.kind === "confirmed"
 			? [
 					{
 						version: name,
 						results,
-						isConfirmed: decided?.kind === "confirmed",
+						decided: decided?.kind,
 						score: 2 * better - results.length,
 					},
 				]
 			: [];
 	});
 	const best =
-		read.findLast((each) => each.isConfirmed) ??
+		read.findLast((each) => each.decided === "confirmed") ??
 		read.reduce<(typeof read)[number] | undefined>(
 			(most, each) => (most && most.score > each.score ? most : each),
 			undefined,
 		);
-	return best && { version: best.version, results: best.results };
+	return (
+		best && {
+			version: best.version,
+			...(best.decided ? { decided: best.decided } : {}),
+			results: best.results,
+		}
+	);
+}
+
+/** What stopped its line last, while it runs and nothing is under way: `try` or `finish` refused, stopped or failed. */
+function haltOn(
+	records: RecordsReader,
+	{ n, phase, opened }: ExperimentState,
+	isUnderway: boolean,
+): ExperimentStage["halt"] {
+	const halt = Halts.last(records);
+	if (!halt || halt.verb === "start" || phase !== "running" || isUnderway)
+		return undefined;
+	if (halt.at < opened) return undefined;
+	if (
+		isJudgesStop(halt.cause) &&
+		!Compare.filesToJudge(records, n, Work.judgedFor(records)).length
+	)
+		return undefined;
+	const { cause, at } = halt;
+	// the budget it wanted was given since: its line is the agent's to type again
+	if (Halts.isBudgets(halt) && !Halts.waitsForBudget(records, halt))
+		return { cause, who: "agent", at };
+	return {
+		cause,
+		...(halt.next ? { next: halt.next } : {}),
+		who: halt.who ?? "agent",
+		at,
+	};
+}
+
+/** How it ended, in words: `finish` with what it found of the version it confirmed on, or another experiment started. */
+function endedStage(
+	{ decisions }: ExperimentState,
+	ended: ExperimentLine["ended"],
+): ExperimentStage | undefined {
+	if (!ended) return undefined;
+	const last = decisions.at(-1);
+	return {
+		at: 5,
+		words:
+			ended === "stopped"
+				? "stopped: another experiment took its place"
+				: `finished${last ? ` · ${last.version} ${last.kind}` : ""}`,
+	};
+}
+
+/**
+ * V5-m15: one line judging several versions at once (start re-asking on a changed question): the stage counts every
+ * judgment it asked, the original against itself once, under the names of all it judges; none for one version alone.
+ */
+function lineJudgingStage(
+	records: RecordsReader,
+	judgedIn: ReadonlyMap<string, ComparisonRecord>,
+	originalName: string | undefined,
+	judged: readonly OverviewVersion[],
+): ExperimentStage | undefined {
+	const names = judged
+		.filter(
+			({ original, progress }) => !original && progress?.doing === "judging",
+		)
+		.map(({ name }) => name);
+	if (names.length < 2) return undefined;
+	const judging = judgingIn(
+		records,
+		[...names, originalName ?? ""].flatMap((each) => judgedIn.get(each) ?? []),
+	);
+	return isLeft(judging)
+		? stageOf(records, judging, names.join(", "), true)
+		: undefined;
 }
 
 function experimentShown(
-	records: Records,
+	records: RecordsReader,
 	record: ExperimentRecord,
-): OverviewExperiment {
+): ExperimentShown {
 	const state = stateOf(records, record);
 	const drawn = records.comparisons
 		.of(state.n)
 		.filter((each) => !isSelfCheck(each));
-	const comparisons = drawn
-		.map((each) => comparisonShown(records, each))
-		.sort((one, other) => other.n - one.n);
+	const shownOf = (its: readonly ComparisonRecord[]) =>
+		comparisonsShown(records, its)
+			.map((each) => comparisonShown(records, record, each))
+			.sort((one, other) => other.n - one.n);
+	const comparisons = shownOf(drawn);
 	const isUnderway = state.phase === "running" && Work.isUnderway(records);
 	const replayed = new Set(
 		heldReplays(records, record).map(({ version }) => version),
 	);
-	const versions = state.versions.map(
-		({ name, original, commit, setAside }): OverviewVersion => {
-			const result = resultOf(drawn, state, name);
+	const halt = haltOn(records, state, isUnderway);
+	// a version left behind has files too: only the last line's are with the judges
+	const judgedFor = Work.judgedFor(records);
+	const isAsked = (n: number) => judgedFor?.includes(n) ?? true;
+	const replayLinesBegan = (record.setup.replayLinesBegan ?? []).map((at) =>
+		Date.parse(at),
+	);
+	const originalName = state.versions.find((each) => each.original)?.name;
+	const isAgainstOriginal = (version: string) =>
+		version !== originalName &&
+		referenceOf(records, record, version) === originalName;
+	// what a version is judged against, on its cases: another version only has those it was asked itself, never sent for it
+	const besideReplaysOf = (version: string) => {
+		if (originalName === undefined || version === originalName)
+			return undefined;
+		const its = wantedOf(record.setup, version);
+		const beside = referenceOf(records, record, version);
+		const wanted =
+			beside === originalName
+				? its
+				: new Map(
+						[...wantedOf(record.setup, beside)].flatMap(([name, replays]) => {
+							const compared = Math.min(replays, its.get(name) ?? 0);
+							return compared ? [[name, compared] as const] : [];
+						}),
+					);
+		return replaysStandingOf(records, record, beside, wanted, 1);
+	};
+	const namedNow = isUnderway ? Work.namedNow(records) : [];
+	// W-5: a line that names no version yet (its version being made, its server starting) stands as the records do, never
+	// as if nothing were there: the stage never goes back to the start
+	const isNaming =
+		isUnderway && state.versions.some(({ name }) => namedNow.includes(name));
+	// W-16: in progress, the versions its line names; D4-6: naming none yet (another line taking over, its version being
+	// made), none is: each reads as its records stand, a stopped one stopped (W-5: never back to the start)
+	// what a version was asked last on the cases worked on; the original's against itself is its own, counted in no version's
+	const judgedIn = new Map(
+		state.versions.flatMap(({ name }) => {
+			const newest = newestComparisonOf(
+				records,
+				record,
+				referenceOf(records, record, name),
+				name,
+			);
+			return newest ? [[name, newest] as const] : [];
+		}),
+	);
+	const lineBegan = Work.began(records)?.recordedAt;
+	// the original beside a version is at work from that version's start until its own replays are in, then, where it is to
+	// be judged on some of this line, until it is; from there on it holds still
+	const isOriginalAtWork = (original: string) => {
+		const wanted = wantedOf(record.setup, original);
+		const its = replaysStandingOf(records, record, original, wanted, 1);
+		const lastIn = its.timed.doneAt.at(-1) ?? 0;
+		return (
+			namedNow.join() === original ||
+			(namedNow.includes(original) && isLeft(its)) ||
+			namedNow.some((version) => {
+				const beside = isAgainstOriginal(version)
+					? besideReplaysOf(version)
+					: undefined;
+				return beside && isLeft(beside);
+			}) ||
+			(lineBegan !== undefined &&
+				lastIn >= lineBegan &&
+				isForJudges(records, record, original) &&
+				(judgedIn.get(original)?.n ?? 0) <= Work.before(records))
+		);
+	};
+	const isAtWork = (version: string) =>
+		isNaming &&
+		(version === originalName
+			? isOriginalAtWork(version)
+			: namedNow.includes(version));
+	const standings = state.versions.map(({ name, original }) =>
+		standingOf(
+			records,
+			record,
+			{ name, original },
+			{
+				judgedIn: judgedIn.get(name),
+				confirmedIn: drawn.findLast(
+					({ setup }) => setup.b === name && setup.isConfirming,
+				),
+			},
+			isNaming ? namedNow.includes(name) || isAtWork(name) : undefined,
+		),
+	);
+	// D1-2: a halt stands on the version its line stopped at, the newest the records stand on, even with none of its
+	// count in yet (a try stopped on its judge files)
+	const haltedName =
+		halt &&
+		(
+			state.versions.find(
+				({ name }) => /^(\S+?)(?:'s)?(?: |$)/.exec(halt.cause)?.[1] === name,
+			) ??
+			state.versions.findLast((_, at) => {
+				const standing = standings[at];
+				// the original alone, with all it was asked in, did not stop: the first version did, before it joined
+				return (
+					standing && (state.versions.length > 1 || standing.done < standing.of)
+				);
+			})
+		)?.name;
+	const shown = state.versions.map(
+		({ name, original, commit }, at): OverviewVersion => {
+			const result = original
+				? undefined
+				: comparisonOf(
+						records,
+						record,
+						referenceOf(records, record, name),
+						name,
+					);
+			const stopped = Halts.stopOf(records, state.n, name);
+			const against = referenceOf(records, record, name);
+			const waves = addedByWave(record.setup, name);
+			// judged again on a changed rubric, all its cases are the line's, whichever its last wave added
+			const anew = judgedAnewIn(records, record, against, name);
+			const round = anew
+				? [...new Set(anew.setup.pairs.map((pair) => pair.case))]
+				: waves.at(-1)?.map((each) => each.case);
+			const itself = original ? itselfOf(records, record) : undefined;
 			const isUnjudged = comparisons
 				.filter(({ b }) => b === name)
 				.every(({ verdicts }) =>
 					verdicts.every(({ standing }) => standing === "not judged yet"),
 				);
 			const why = records.versions.get(name)?.why;
+			const takenOut = original ? [] : judgedTakenOut(records, state.n, name);
 			const decided = decidedOn(state, name);
-			const progress =
-				isUnderway &&
-				progressOf(
-					records,
-					record,
-					name,
-					drawn.filter(({ setup }) => setup.b === name),
-				);
+			const standing = standings[at];
+			const isJudging = standing?.doing === "judging";
+			// W-16: one not in the line under way stands as when none runs; in progress only while its judges still answer.
+			// Judged, it is done, though its line still waits for the original against itself
+			const isWorkedOn =
+				(isAtWork(name) && !(isJudging && !isLeft(standing))) ||
+				(isUnderway &&
+					isJudging &&
+					isLeft(standing) &&
+					isAsked(judgedIn.get(name)?.n ?? 0));
+			const progress = isWorkedOn &&
+				standing && {
+					doing: standing.doing,
+					done: standing.done,
+					of: standing.of,
+					...(lineBegan === undefined
+						? {}
+						: { startedAt: new Date(lineBegan).toISOString() }),
+				};
+			const confirmation = confirmationIn(state, name);
+			const isNotStarted =
+				stopped?.kind === "not started" && !standing?.done && !isWorkedOn;
+			// D3-4: one past its replays, its judges not yet answering, still stands at judging
+			const stage =
+				standing &&
+				(standing.done ||
+					standing.track.length ||
+					original ||
+					progress ||
+					stopped ||
+					name === haltedName)
+					? stageOf(records, standing, name, isWorkedOn, {
+							against: against === originalName ? undefined : against,
+							besideReplays: besideReplaysOf(name),
+							linesBegan: replayLinesBegan,
+							byWave: byWaveOf(
+								records,
+								record,
+								name,
+								isAgainstOriginal(name) ? originalName : undefined,
+								judgedIn.get(name),
+							),
+							firstAskedAt: wavesOf(record.setup, name)[0]?.at,
+							judgedIn: judgedIn.get(name),
+							cameTo: decided?.kind,
+						})
+					: undefined;
 			return {
 				name,
 				original,
 				commit,
 				...(why ? { why } : {}),
 				...(result ? { result: result.n } : {}),
-				...(isUnjudged && !original && (replayed.has(name) || progress)
+				...(takenOut.length ? { judgedTakenOut: takenOut } : {}),
+				...(confirmation === undefined ? {} : { confirmation }),
+				...(against === originalName ? {} : { against }),
+				...(result && result.setup.rubric < state.rubrics.length
+					? { earlierQuestions: true as const }
+					: {}),
+				...(itself ? { itself: verdictsShown(records, itself) } : {}),
+				...(isUnjudged &&
+				!original &&
+				(replayed.has(name) || progress || stopped)
 					? { unjudged: true as const }
 					: {}),
 				...(decided ? { decided } : {}),
 				...(progress ? { progress } : {}),
-				...(setAside ? { setAside } : {}),
+				...(stopped ? { stopped } : {}),
+				...(stage
+					? { stage: isNotStarted ? notStarted(stage, name, stopped) : stage }
+					: {}),
+				...(waves.length > 1 ? { waves } : {}),
+				// those that confirm it are none of its list
+				...(progress &&
+				round &&
+				// a version's line asks the original for replays on its own cases
+				!(
+					original &&
+					state.versions.some((each) => !each.original && isAtWork(each.name))
+				) &&
+				!Work.isConfirming(records)
+					? { inRound: round }
+					: {}),
 			};
 		},
 	);
-	const atWork = versions.findLast((each) => each.progress);
+	const atWork = shown.findLast((each) => each.progress);
+	const judgingNow = isUnderway
+		? lineJudgingStage(records, judgedIn, originalName, shown)
+		: undefined;
+	// V2-29: judge files waiting, said on the stage the page shows and the brief prints, one source
+	const judgeFiles =
+		state.phase === "running"
+			? Compare.filesToJudgeByVersion(records, state.n, judgedFor)
+			: [];
+	const waiting = judgeFiles.length
+		? { waiting: judgeFilesWaitingWords(judgeFiles) }
+		: {};
+	// D2-2: the version its line stopped at says the files waiting too: its next line follows from them; D3-4: so does
+	// one whose judges are still to answer with no line at work on it (a line's own judging says its count, never a wait)
+	const versions = shown.map((each) => {
+		if (!each.stage) return each;
+		if (halt && each.name === haltedName)
+			return { ...each, stage: { ...each.stage, halt, ...waiting } };
+		return !each.progress && isJudgingLeft(each.stage)
+			? { ...each, stage: { ...each.stage, ...waiting } }
+			: each;
+	});
 	// what is under way changes the best once it is done, never on the way
 	const best = bestOf(
 		versions,
-		comparisons,
+		atWork
+			? shownOf(drawn.filter(({ n }) => n <= Work.before(records)))
+			: comparisons,
 		state.rubric.criteria,
-		atWork ? Work.before(records) : Number.POSITIVE_INFINITY,
 	);
 	const ended = endedAs(records, state);
 	const draw = records.calibrations.of(state.n).at(-1);
-	const toLabel = (draw?.pairs ?? []).filter((pair) =>
-		draw?.criteria.some((each) => pair.labels[each] === undefined),
+	const isListed = isListedIn(record.setup.file.read);
+	const toLabel = (draw?.pairs ?? []).filter(
+		(pair) =>
+			isListed(pair.case) &&
+			draw?.criteria.some((each) => pair.labels[each] === undefined),
 	).length;
 	return {
 		n: state.n,
 		question: state.question,
 		phase: state.phase,
 		at: [state.opened, state.ended ?? "", ...drawn.map(({ at }) => at)].reduce(
+			// biome-ignore lint/complexity/useMathMinMax: ISO timestamps compared as strings; Math.max would give NaN
 			(last, at) => (at > last ? at : last),
 		),
 		...(ended ? { ended } : {}),
@@ -275,10 +779,20 @@ function experimentShown(
 		...(atWork?.progress
 			? { doing: { ...atWork.progress, on: atWork.why ?? atWork.name } }
 			: {}),
+		stage: {
+			...(endedStage(state, ended) ??
+				judgingNow ??
+				versions.findLast((each) => each.progress)?.stage ??
+				versions.findLast((each) => each.stage)?.stage ?? {
+					at: 1,
+					words: "no version tried yet",
+				}),
+			// a line that stopped before its version had anything to show
+			...(halt && !versions.some((each) => each.stage?.halt) ? { halt } : {}),
+			...waiting,
+		},
 		step: state.workOn,
 		...(state.final ? { final: state.final } : {}),
-		cases: state.cases.tuning.count + (state.cases.test?.count ?? 0),
-		heldBack: state.cases.test?.count ?? 0,
 		spent: state.spent,
 		questions: state.rubric.criteria,
 		versions,
@@ -287,16 +801,193 @@ function experimentShown(
 	};
 }
 
+/** What a line is doing, and a minute more of it while in flight (how long they have been out is said by the minute). */
+const workMarkOf = (records: Records): string =>
+	`${Work.markOf(records)} ${Work.doing(records)} ${Work.judgedFor(records)} ${Work.isJudgeInLoop(records, ASKED_LATELY_MS)}${Work.isUnderway(records) ? ` ${Math.floor(Date.now() / 60_000)}` : ""}`;
+
+/** Every experiment as the list shows it, newest first. */
+const experimentsShown = (records: RecordsReader): ExperimentShown[] =>
+	records.experiments
+		.list()
+		.map((each) => experimentShown(records, each))
+		.sort((one, other) => other.n - one.n);
+
+/**
+ * The name of the version to come, while the original stands alone: once it is judged, or replayed where no judge is to be
+ * asked, there is something to measure a version from.
+ */
+function nextToComeOf(
+	records: Records,
+	record: ExperimentRecord,
+): string | undefined {
+	if (record.ended || record.setup.versions.length > 1) return undefined;
+	const original = originalIn(records, record);
+	// one judged since on more cases is over too, not the earlier one alone
+	const newest = newestComparisonOf(records, record, original, original);
+	const replays = replaysStandingOf(
+		records,
+		record,
+		original,
+		wantedOf(record.setup, original),
+		1,
+	);
+	const isReady = isForJudges(records, record, original)
+		? newest !== undefined && isJudged(records, newest)
+		: replays.done > 0 && !isLeft(replays);
+	return isReady ? versionNumbersOf(records, record).next : undefined;
+}
+
+/** Each with its cases and what goes on on it now. */
+const withCases = (
+	records: Records,
+	experiments: readonly ExperimentShown[],
+): OverviewExperiment[] =>
+	experiments.flatMap((each) => {
+		const record = records.experiments.get(each.n);
+		if (!record) return [];
+		const nextToCome = nextToComeOf(records, record);
+		const yourTurn = yourTurnOf(records, record);
+		const unnamed = threadsUnnamed(records, record);
+		const now = nowDoing(records, record, each);
+		return [
+			{
+				...each,
+				checkout: sameFolderIn(
+					dirname(record.setup.file.path),
+					records.project.folder,
+				),
+				...casesShown(records, record),
+				...(unnamed ? { unnamed } : {}),
+				// by their place: shown, a version may go by the experiment's own number
+				versions: each.versions.map((version, at) => {
+					const kept = record.setup.versions[at];
+					if (!kept) return version;
+					const stands = caseStandsOf(records, record, kept, version);
+					const perCase = perCaseOf(records, record, kept);
+					return {
+						...version,
+						...(stands ? { stands } : {}),
+						...(stands?.includes("in this wave")
+							? { replaysIn: replaysInOf(records, record, kept) }
+							: {}),
+						...(perCase ? { perCase } : {}),
+					};
+				}),
+				...(nextToCome ? { nextToCome } : {}),
+				...(yourTurn ? { yourTurn } : {}),
+				...(now ? { now } : {}),
+			},
+		];
+	});
+
 export const Overview = {
-	of: (records: Records): ExperimentsOverview => ({
-		experiments: records.experiments
+	/** What goes on on an experiment now, as the page is told it (S40.2). */
+	nowOf: (records: Records, record: ExperimentRecord): NowDoing | undefined =>
+		nowDoing(records, record, experimentShown(records, record)),
+	of: (records: Records): ExperimentsOverview => {
+		const setups = setupsOf(records);
+		return {
+			experiments: withCases(records, experimentsShown(records)),
+			...(setups.length ? { setups } : {}),
+		};
+	},
+	/** G-2: the experiments alone, read from their own tables; the setups apart, their spend read from the records. */
+	experimentsOf: experimentsShown,
+	withCases,
+	setupsOf,
+	/** How many lines `of` lists, experiments and setups alike, counted without reading them: the rail's count (D1-11). */
+	lineCount: (records: Records): number =>
+		records.experiments.count() + setupsHeld(records).length,
+	/**
+	 * D1-2, V8-9, D5-1: the experiment's state word, one for show's head and the brief, true to the page's stage: `running`
+	 * only while a line is at work on it; with none, `stopped` while its line stands halted or its stage was left short
+	 * (the page's `, stopped`), else `idle`, as the page's list says one another experiment took the place of; finished,
+	 * its phase.
+	 */
+	stateWordOf: (
+		records: Records,
+		state: Pick<ExperimentState, "n" | "phase" | "ended">,
+		stage: ExperimentStage | undefined,
+	): string => {
+		if (endedAs(records, state) === "stopped") return "idle";
+		if (state.phase !== "running") return state.phase;
+		if (Work.isUnderway(records) && !stage?.halt) return "running";
+		return stage?.halt || stage?.words.endsWith(STOPPED_SHORT)
+			? "stopped"
+			: "idle";
+	},
+	/**
+	 * The line next where it stands, show's and the brief's first: V2-29 the judging agent's while judge files wait; none
+	 * else.
+	 */
+	nextLineOf: (stage: ExperimentStage | undefined): string | undefined =>
+		stage?.waiting ? "gbench judge" : undefined,
+	/** Where an experiment stands, in the words the page shows: its stage under way, what stopped it, or how it ended. */
+	stageIn: (records: Records, experiment: ExperimentRecord): ExperimentStage =>
+		experimentShown(records, experiment).stage as ExperimentStage,
+	/** How `finish` ended it, in its stage's words (`finished · v2 confirmed`); none while it runs or once another start stopped it. */
+	finishedWordsOf: (
+		records: Records,
+		experiment: ExperimentRecord,
+	): string | undefined => {
+		const state = stateOf(records, experiment);
+		const ended = endedAs(records, state);
+		return ended === "finished" ? endedStage(state, ended)?.words : undefined;
+	},
+	/** Where the running experiment stands, in the words the page shows; none when none runs. */
+	stageNow: (records: Records): ExperimentStage | undefined => {
+		const running = records.experiments
 			.list()
-			.map((each) => experimentShown(records, each))
-			.sort((one, other) => other.n - one.n),
-	}),
-	/** Changes when what it says may have: the records, or what a line is doing. */
+			.findLast((each) => stateOf(records, each).phase === "running");
+		return running && experimentShown(records, running).stage;
+	},
+	/**
+	 * The brief's lines of the experiment side (T116d): `instance: idle` or `instance: busy · exp:3, below`, then the
+	 * running experiment's stage and its judge files waiting, `experiment exp:3 running: judging v2 · 18 of 24 replays judged · 4
+	 * judge files waiting`.
+	 */
+	briefLines: (records: Records): string[] => {
+		const running = records.experiments.running();
+		const stage = running && Overview.stageNow(records);
+		const busy = Work.isUnderway(records);
+		// SH3-3: the experiment's own numbering, as show says its versions (T16)
+		const { shown } = versionNumbersOf(records, running);
+		const newest = running?.setup.versions.at(-1);
+		// at rest, its newest version's result is what stands there
+		const partial =
+			running && newest && !busy && newest !== originalIn(records, running)
+				? partialMarkOf(records, running, newest)
+				: undefined;
+		const stateWord =
+			running &&
+			Overview.stateWordOf(records, { n: running.n, phase: "running" }, stage);
+		return [
+			// the stage itself is the experiment's line: said once
+			busy
+				? `instance: busy · ${running ? `exp:${running.n}, below` : Work.doing(records) || "an experiment's line"}`
+				: "instance: idle",
+			...(running
+				? [
+						[
+							// V5-m12: halted, `stopped` is said once, by the state word; its words and cause follow bare
+							`experiment exp:${running.n} ${stateWord}: ${stateWord === "stopped" ? stage?.words.replace(/, stopped$/, "") : (stage?.words ?? "nothing under way")}${busy ? soFarWords(stage?.times) : ""}`,
+							...(stage?.halt ? [stage.halt.cause] : []),
+							...(stage?.waiting ? [stage.waiting] : []),
+						]
+							.map(shown)
+							.join(" · "),
+						// its own line: which version, and the stage above stays as the page has it
+						...(partial ? [shown(`  ${newest} · ${partial}`)] : []),
+					]
+				: []),
+		];
+	},
+	/** Changes when what it says may have: the records, what a line is doing, or a minute more of it. */
 	markOf: (records: Records): string =>
-		`${records.project.recordsFolder}\n${records.changeMark()}\n${Work.isUnderway(records)} ${Work.doing(records)}`,
+		`${records.project.recordsFolder}\n${records.changeMark()}\n${workMarkOf(records)}`,
+	/** G-2: as `markOf`, the experiments' own tables for the records: what a recording writes moves none of it. */
+	experimentsMarkOf: (records: Records): string =>
+		`${records.project.recordsFolder}\n${records.markOf("experiments")}\n${workMarkOf(records)}`,
 	/** An experiment in its line alone. */
 	lineOf: ({
 		n,
@@ -306,7 +997,8 @@ export const Overview = {
 		ended,
 		best,
 		doing,
-	}: OverviewExperiment): ExperimentLine => ({
+		stage,
+	}: ExperimentLine): ExperimentLine => ({
 		n,
 		question,
 		phase,
@@ -314,5 +1006,6 @@ export const Overview = {
 		...(ended ? { ended } : {}),
 		...(best ? { best } : {}),
 		...(doing ? { doing } : {}),
+		...(stage ? { stage } : {}),
 	}),
 };

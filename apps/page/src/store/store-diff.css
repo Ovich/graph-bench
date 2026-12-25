@@ -1,0 +1,91 @@
+/* StoreDiff: one band, each changed item a block in it; a change's path, its sign, its value whole and wrapped */
+.sd h4 {
+	margin: 18px 0 6px;
+	font: 600 var(--t3) var(--sans);
+}
+.sd h4 .xp-faint {
+	font-weight: 400;
+}
+.sd-body {
+	padding: 4px 0;
+	border-radius: var(--r);
+	background: var(--bg);
+}
+.sd-item {
+	padding: 8px 14px;
+}
+.sd-key {
+	display: flex;
+	gap: 10px;
+	align-items: baseline;
+	font: 600 var(--t2) var(--mono);
+}
+.sd-ns {
+	color: var(--faint);
+	font-weight: 400;
+}
+.sd-lines {
+	display: grid;
+	grid-template-columns: minmax(80px, max-content) 14px minmax(0, 1fr);
+	gap: 2px 8px;
+	margin-top: 4px;
+	font: var(--t2) / 1.5 var(--mono);
+}
+.sd-lines > span {
+	display: contents;
+}
+.sd-path {
+	color: var(--mute);
+	overflow-wrap: anywhere;
+}
+.sd-sign {
+	text-align: center;
+}
+.sd-old .sd-sign {
+	color: var(--err);
+}
+.sd-new .sd-sign {
+	color: var(--ok);
+}
+.sd-value {
+	justify-self: start;
+	padding: 0 4px;
+	border-radius: 3px;
+	color: var(--ink);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.sd-old .sd-value {
+	background: var(--worse-fill);
+}
+.sd-new .sd-value {
+	background: var(--better-fill);
+}
+.sd-fold {
+	padding: 0 14px;
+}
+.sd-fold button {
+	min-height: 28px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--acc);
+	font: var(--t2) var(--sans);
+	cursor: pointer;
+}
+.sd-names {
+	margin: 0 0 8px;
+	color: var(--mute);
+	font: var(--t2) / 1.5 var(--mono);
+	overflow-wrap: anywhere;
+}
+.sd-outside {
+	margin: 0;
+	padding: 6px 14px;
+	list-style: none;
+	font: var(--t2) var(--sans);
+}
+.sd-outside code {
+	font: var(--t2) var(--mono);
+	overflow-wrap: anywhere;
+}

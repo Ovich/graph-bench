@@ -8,6 +8,7 @@ test("every VerbName is in VERB_NAMES", () => {
 		attach: true,
 		detach: true,
 		run: true,
+		case: true,
 		wait: true,
 		resume: true,
 		show: true,
@@ -20,9 +21,7 @@ test("every VerbName is in VERB_NAMES", () => {
 		start: true,
 		try: true,
 		finish: true,
-		why: true,
 		judge: true,
-		"set-aside": true,
 	};
 	expect<string[]>([...VERB_NAMES].sort()).toEqual(Object.keys(every).sort());
 });

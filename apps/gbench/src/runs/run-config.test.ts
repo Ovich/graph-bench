@@ -8,13 +8,15 @@ import { join } from "node:path";
 import { EXIT, type VerbRequest } from "@graph-bench/contracts";
 import { budgetVerb } from "../cost";
 import { folderHash } from "../lib/folder-hash";
+import { freeLoopbackPort } from "../lib/free-port";
 import { Records } from "../records";
 import { FolderRuns } from "./folder-runs";
 import { configHashOf } from "./run-labels";
 import { configOf, runVerb, sameRunRelabelled } from "./run-verbs";
 
 const clock = () => new Date("2026-12-11T10:00:00Z");
-const port = 4203;
+// a port the system gives: two suites at once never share one
+const port = freeLoopbackPort();
 const bodies: { path: string; body: Record<string, unknown> }[] = [];
 let threads = 0;
 
@@ -79,10 +81,12 @@ function attached(at = clock) {
 
 const runCreates = () =>
 	bodies.filter((each) => each.path.endsWith("/runs/stream"));
+/** The person's yes a graph's first run needs with no cap set (CLI decision 2): the server here is a stand-in. */
+const STAND_IN_OK = "a stand-in server, nothing paid";
 const request = (over: Partial<VerbRequest>): VerbRequest => ({
 	verb: "run",
 	args: ["g"],
-	flags: { background: true },
+	flags: { background: true, ok: STAND_IN_OK },
 	folder: "",
 	...over,
 });
@@ -152,6 +156,44 @@ test("--node: the goto run carries the config, the seed's state writes none", as
 	});
 });
 
+test("CLI decision 2: a graph's first run with no cap set is unpriced: refused with the ask line, then it goes on --ok", async () => {
+	const { context } = attached();
+	const sent = runCreates().length;
+	const asked = await runVerb(
+		context,
+		request({ flags: { background: true }, inputText: "{}" }),
+	);
+	expect(asked.exit).toBe(EXIT.refused);
+	expect(asked.text).toContain("a first run of g has no price yet");
+	expect(asked.next[0]).toBe(
+		"gbench run g <the same input> --ok '<their words>'",
+	);
+	// V1-35: the input given is said again, never a placeholder: its file, or the command as typed
+	const fromFile = await runVerb(
+		context,
+		request({ flags: {}, inputText: "{}", inputFile: "input.json" }),
+	);
+	expect(fromFile.next[0]).toBe(
+		"gbench run g --input-file input.json --ok '<their words>'",
+	);
+	const typed = await runVerb(
+		context,
+		request({
+			flags: {},
+			inputText: "{}",
+			inputFile: "input.json",
+			command: "gbench run g --input-file C:/p/input.json --background",
+		}),
+	);
+	expect(typed.next[0]).toBe(
+		"gbench run g --input-file C:/p/input.json --background --ok '<their words>'",
+	);
+	expect(runCreates()).toHaveLength(sent);
+	const ran = await runVerb(context, request({ inputText: "{}" }));
+	expect(ran.exit).toBe(EXIT.stillRunning);
+	expect(runCreates()).toHaveLength(sent + 1);
+});
+
 test("@last reuses that run's config; --config-file wins; a last run with none gives none", async () => {
 	const { context } = attached();
 	await runVerb(
@@ -213,7 +255,7 @@ test("a run given by --input-file counts on the cap as any other, and the next o
 				request({ inputText: '{"q":1}', inputFile: "in/arrival.json" }),
 			);
 		if (cap) await budget([cap], "so much");
-		// none of its graph priced yet: it goes
+		// none of its graph priced yet: it goes, on the person's yes where no cap is set
 		expect((await run()).exit).toBe(EXIT.stillRunning);
 		const [first] = records.runs.list({ limit: 1 });
 		expect(first?.caseName).toBe("arrival");
@@ -233,11 +275,11 @@ test("a run given by --input-file counts on the cap as any other, and the next o
 	};
 	const none = await priced();
 	expect(none.next.exit).toBe(EXIT.refused);
-	expect(none.next.text).toContain("no spending cap set: a run of g");
+	expect(none.next.text).toContain("no budget set: a run of g");
 	const over = await priced("0.75");
 	expect(over.told).toContain("recordings $0.50");
 	expect(over.next.exit).toBe(EXIT.refused);
-	expect(over.next.text).toContain("over the project's cap: a run of g");
+	expect(over.next.text).toContain("over the project's budget: a run of g");
 	expect((await priced("5")).next.exit).toBe(EXIT.stillRunning);
 });
 

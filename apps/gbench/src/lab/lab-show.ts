@@ -3,12 +3,14 @@
 import {
 	EXIT,
 	type LabFileChange,
+	labMatchLineOf,
 	matchWordsOf,
+	tryCostWordsOf,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { ChatUsage } from "@graph-bench/langgraph";
 import { gbenchLine } from "../lib/command-lines";
-import { moneyText } from "../lib/money-text";
+import { plural } from "../lib/plural";
 import { replyMissNote, replyValueAt } from "../lib/reply-paths";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { LabRecord, TryRecord, VariantRecord } from "../records";
@@ -115,7 +117,10 @@ function labShown(context: LabContext, lab: LabRecord): VerbAnswer {
 	const hint = fillHint(readFiles(lab.folder, index).files);
 	const lines = [
 		`lab:${lab.name}  from ${sourceText(lab)}`,
-		`match: ${match ? matchWordsOf(match) : variants.length ? "none, its answers are compared with no recorded one" : "not sent yet"}`,
+		labMatchLineOf({
+			...(match ? { match } : {}),
+			variantCount: variants.length,
+		}),
 		budgetText(context, lab),
 		...(lab.error ? [`the call failed: ${lab.error}`] : []),
 		...(index.note ? [index.note] : []),
@@ -126,7 +131,7 @@ function labShown(context: LabContext, lab: LabRecord): VerbAnswer {
 		variants.length ? "variants:" : "no variant yet",
 		...variants.map((variant) => {
 			const tries = context.records.tries.ofVariant(variant.name);
-			return `  ${variantAddress(variant.name)}${originWordsOf(variant, lab)}  ${changesText(variant.changes)}  ${tries.length} samples  ${costText(tries)}${variant.match ? `  ${matchWordsOf(variant.match)}` : ""}`;
+			return `  ${variantAddress(variant.name)}${originWordsOf(variant, lab)}  ${changesText(variant.changes)}  ${plural(tries.length, "sample")}  ${costText(tries)}${variant.match ? `  ${matchWordsOf(variant.match)}` : ""}`;
 		}),
 	];
 	const last = variants.at(-1);
@@ -157,12 +162,12 @@ function tryLine(each: TryRecord, k: number): string {
 			: tryAddress(each.variant, each.n);
 	if (each.status === "sending") return `  ${address}  still answering`;
 	if (each.status === "failed")
-		return `  ${address}  failed  ${each.error ?? ""}  no cost`;
+		return `  ${address}  failed  ${each.error ?? ""}  ${tryCostWordsOf(each)}`;
 	const took =
 		each.endedMs && each.sentMs
 			? `  ${((each.endedMs - each.sentMs) / 1000).toFixed(1)} s`
 			: "";
-	return `  ${address}  answered  ${each.cost === undefined ? "cost —" : moneyText(each.cost)}${took}  ${each.kind === "ask" ? `asked: ${each.question ?? ""}  → ${firstLineOf(each.response)}` : firstLineOf(each.response)}`;
+	return `  ${address}  answered  ${tryCostWordsOf(each)}${took}  ${each.kind === "ask" ? `asked: ${each.question ?? ""}  → ${firstLineOf(each.response)}` : firstLineOf(each.response)}`;
 }
 
 /** Where a variant comes from: its parent, the failed call it was opened from (call-labs#D14), or the baseline. */
@@ -243,7 +248,7 @@ function tryShown(
 			? tryAddress(address.variant, address.n)
 			: `${tryAddress(address.variant, address.n)}/ask:${address.k}`;
 	const lines = [
-		`${about}  ${held.status}${held.cost === undefined ? "" : `  ${moneyText(held.cost)}`}`,
+		`${about}  ${held.status}${held.cost === undefined ? "" : `  ${tryCostWordsOf(held)}`}`,
 		...(held.question ? [`asked: ${held.question}`] : []),
 		...(usage.reported === "whole"
 			? [
@@ -267,20 +272,25 @@ function tryShown(
 		context,
 		about,
 		lines.join("\n"),
-		// exp-reading-3#1253: a try already asked points to its newest ask; an ask view keeps its own next
-		[
-			address.kind === "try" && asks > 0
-				? gbenchLine(
+		// exp-reading-3#1253: a try already asked points to its newest ask; an ask view keeps its own next. T119: a try
+		// that did not answer has nothing to ask: its variant instead, whose next sends it again
+		address.kind === "try" && asks > 0
+			? [
+					gbenchLine(
 						"show",
 						`${tryAddress(address.variant, address.n)}/ask:${asks}`,
-					)
-				: gbenchLine(
-						"resend",
-						tryAddress(address.variant, address.n),
-						"--ask",
-						"why did you answer this way?",
 					),
-		],
+				]
+			: held.status !== "answered"
+				? [gbenchLine("show", `v:${address.variant}`)]
+				: [
+						gbenchLine(
+							"resend",
+							tryAddress(address.variant, address.n),
+							"--ask",
+							"why did you answer this way?",
+						),
+					],
 		{ try: held },
 	);
 }
@@ -415,7 +425,7 @@ function readShown(
 		context,
 		variantAddress(variant.name),
 		[
-			`${variantAddress(variant.name)}  ${tries.length} answered samples`,
+			`${variantAddress(variant.name)}  ${plural(tries.length, "answered sample")}`,
 			...lines,
 		].join("\n"),
 		[gbenchLine("show", `v:${variant.name}`)],

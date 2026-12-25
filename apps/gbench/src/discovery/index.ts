@@ -6,7 +6,6 @@ import {
 	assistantFor,
 	firstRunLine,
 	inputExample,
-	knownFirstRunLine,
 	schemas,
 } from "./graph-input";
 
@@ -15,6 +14,7 @@ export type {
 	DiscoveryRecords,
 	ServerView,
 } from "./attached-servers";
+export { alsoServesLine } from "./brief-serving";
 export {
 	ATTACH_EVERY_TICKS,
 	AUTH_ENV,
@@ -22,13 +22,19 @@ export {
 	discoveryOff,
 	SERVER_WATCH_EVERY_MS,
 } from "./consts";
-
 export { attachVerb, briefVerb, detachVerb } from "./discovery-verbs";
 export type { Reachability } from "./reachability";
-export { startPort } from "./running-servers";
-export { unreachableWords } from "./unreachable-words";
+export {
+	recordServedServers,
+	runningServers,
+	serverFolderServing,
+	sharedFolderLines,
+	startPort,
+} from "./running-servers";
+export { appProjectLine, serverStatusOf } from "./status-words";
+export { notAgentServerNext, unreachableWords } from "./unreachable-words";
 
-/** `/assistants/{id}/graph`, live, never stored (PD52); subgraphs drawn inside unless `xray` is false (calls#D36). */
+/** `/assistants/{id}/graph`, live; subgraphs drawn inside unless `xray` is false (calls#D36). */
 async function structure(
 	discovery: AttachedGraphs,
 	graphId: string,
@@ -38,6 +44,23 @@ async function structure(
 	return found
 		? AgentServer.graph(found.connection, found.assistantId, { xray })
 		: undefined;
+}
+
+/** A served graph's steps by name, a subgraph and its own among them; none where no server answers for it. */
+async function stepsServed(
+	discovery: AttachedGraphs,
+	graphId: string,
+): Promise<string[] | undefined> {
+	const drawing = await structure(discovery, graphId).catch(() => undefined);
+	return (
+		drawing && [
+			...new Set(
+				drawing.nodes
+					.flatMap(({ id }) => id.split(":"))
+					.filter((step) => !step.startsWith("__")),
+			),
+		]
+	);
 }
 
 /**
@@ -61,6 +84,7 @@ export type AttachedGraphs = Pick<
 	| "connectionTo"
 	| "assistantOf"
 	| "graphOfAssistant"
+	| "recordStructures"
 >;
 
 function open(
@@ -75,9 +99,9 @@ export { inputSkeletonOf, placeholderPathOf } from "./graph-input";
 
 export const Discovery = {
 	/** The graph's first-run line without the network, for the read API (fixes#D7, v2-F4). */
-	knownFirstRunLine,
 	open,
 	structure,
+	stepsServed,
 	schemas,
 	inputExample,
 	firstRunLine,

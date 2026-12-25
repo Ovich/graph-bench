@@ -1,4 +1,5 @@
 // The instance's record, `~/.graph-bench/instances/<hash(realpath)>.json`, readable by the user alone (grounding §5, #D19).
+
 import {
 	closeSync,
 	existsSync,
@@ -14,7 +15,8 @@ import { join } from "node:path";
 import { benchHomeOf } from "../lib/bench-home";
 import { folderHash } from "../lib/folder-hash";
 import { restrictToOwner } from "../lib/owner-only-access";
-import { Records } from "../records";
+import { processIsAlive } from "../lib/process-alive";
+import { Records, RecordsNotCopied } from "../records";
 
 export interface InstanceRecord {
 	/** The project's folder, its name in the main checkout; it may not be there when only a branch has it. */
@@ -29,6 +31,8 @@ export interface InstanceRecord {
 	/** Null once stopped: the port stays recorded, so it is the same at the next start. */
 	pid: number | null;
 	startedAt: string | null;
+	/** T108b: it stopped itself, idle (graph-bench-connect#D3); a start writes the record anew, without it. */
+	stoppedIdle?: true;
 }
 
 export function canonicalFolder(folder: string): string {
@@ -37,7 +41,7 @@ export function canonicalFolder(folder: string): string {
 
 /** The folder naming the project `folder` belongs to: one for every checkout of a repository. */
 export const projectFolderOf = (folder: string): string =>
-	Records.placeOf(presentFolder(folder), benchHomeFolder()).folder;
+	Records.keyOf(presentFolder(folder));
 
 /** Its real path; a project's folder that is in no checkout on disk is named as recorded. */
 function presentFolder(folder: string): string {
@@ -66,6 +70,103 @@ export function readInstanceRecord(canonical: string): InstanceRecord | null {
 		) as InstanceRecord;
 	} catch {
 		return null;
+	}
+}
+
+/** What the instance is busy with, beside its record (`<hash>.busy.json`), so a command it cannot answer can say it. */
+const busyPath = (canonical: string) =>
+	recordPath(canonical).replace(/\.json$/, ".busy.json");
+
+/** Written by the instance itself around work that keeps it from answering (its start, an upgrade); null clears it. */
+export function writeBusyWith(
+	canonical: string,
+	what: string | { schemas: string } | null,
+): void {
+	if (what === null) rmSync(busyPath(canonical), { force: true });
+	else
+		writeFileSync(
+			busyPath(canonical),
+			JSON.stringify({
+				pid: process.pid,
+				...(typeof what === "string"
+					? { what }
+					: { upgrade: { ...what, since: Date.now() } }),
+			}),
+		);
+}
+
+/** An upgrade of the records under way (UP-1): the instance making it, `11 → 12`, and since when. */
+export interface UpgradeAtWork {
+	pid: number;
+	schemas: string;
+	/** Epoch ms. */
+	since: number;
+}
+
+export const upgradeWords = ({ pid, schemas, since }: UpgradeAtWork) =>
+	`upgrading its records, schema ${schemas} (pid ${pid}): at work for ${Math.max(1, Math.round((Date.now() - since) / 1000))} s so far, nothing is lost`;
+
+/** What the instance said beside its record; one a process that has ended wrote is cleared. */
+function busyNoteOf(canonical: string):
+	| {
+			pid: number;
+			what?: string;
+			upgrade?: Omit<UpgradeAtWork, "pid">;
+	  }
+	| undefined {
+	try {
+		const said = JSON.parse(readFileSync(busyPath(canonical), "utf8"));
+		if (processIsAlive(said.pid)) return said;
+		rmSync(busyPath(canonical), { force: true });
+	} catch {
+		// nothing said, or being written
+	}
+	return undefined;
+}
+
+/** What the instance with this pid said it is busy with; undefined when it said nothing, or another process did. */
+export function busyWithOf(canonical: string, pid: number): string | undefined {
+	const said = busyNoteOf(canonical);
+	return said?.pid === pid ? said.what : undefined;
+}
+
+/** The upgrade this folder's instance is making, its process alive. */
+export function upgradeAtWork(canonical: string): UpgradeAtWork | undefined {
+	const said = busyNoteOf(canonical);
+	return said?.upgrade && { pid: said.pid, ...said.upgrade };
+}
+
+/** Why an instance could not start, written by it as it ends, read once by whoever started it. */
+const faultPath = (canonical: string) =>
+	recordPath(canonical).replace(/\.json$/, ".fault.json");
+
+export function writeStartFault(canonical: string, error: unknown): void {
+	writeFileSync(
+		faultPath(canonical),
+		JSON.stringify({
+			pid: process.pid,
+			why: error instanceof Error ? error.message : String(error),
+			isNotCopied: error instanceof RecordsNotCopied,
+		}),
+	);
+}
+
+/** Why the instance with this pid ended as it started, what it said read and cleared. */
+export function startFaultOf(canonical: string, pid: number): Error {
+	const ended = "the instance ended as it started";
+	try {
+		const said = JSON.parse(readFileSync(faultPath(canonical), "utf8")) as {
+			pid: number;
+			why: string;
+			isNotCopied: boolean;
+		};
+		rmSync(faultPath(canonical), { force: true });
+		if (said.pid !== pid) return new Error(ended);
+		return said.isNotCopied
+			? new RecordsNotCopied(said.why)
+			: new Error(`${ended}: ${said.why}`);
+	} catch {
+		return new Error(ended);
 	}
 }
 

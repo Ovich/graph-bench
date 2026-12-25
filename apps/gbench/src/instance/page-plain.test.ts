@@ -4,12 +4,14 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { freeLoopbackPort } from "../lib/free-port";
 import { Records } from "../records";
 import { pageUrlOf } from ".";
 import { servePage } from "./page-server";
 
 const scratchHome = mkdtempSync(join(tmpdir(), "gbench-plain-"));
-const port = 4423;
+// a port the system gives: two suites at once never share one
+const port = freeLoopbackPort();
 const origin = `http://localhost:${port}`;
 const records = Records.open(import.meta.dir, {
 	home: scratchHome,
@@ -51,4 +53,54 @@ test("the read API answers with no cookie, from any Host", async () => {
 test("no link route is left", async () => {
 	const minted = await fetch(`${origin}/_instance/link`, { method: "POST" });
 	expect(minted.status).toBe(404);
+});
+
+test("a simple cross-site POST (no-cors, text/plain) to stop the bench is refused (415) and stops nothing (T98)", async () => {
+	const refused = await fetch(`${origin}/_instance/stop`, {
+		method: "POST",
+		headers: { "content-type": "text/plain;charset=UTF-8" },
+		body: "{}",
+	});
+	expect(refused.status).toBe(415);
+	expect(refused.headers.get("access-control-allow-origin")).toBeNull();
+	expect((await fetch(`${origin}/api/state`)).status).toBe(200);
+});
+
+test("a simple cross-site POST to a calibration label is refused (415) and labels nothing (T98, T114)", async () => {
+	const refused = await fetch(`${origin}/api/experiments/1/calibration`, {
+		method: "POST",
+		headers: { "content-type": "text/plain;charset=UTF-8" },
+		body: JSON.stringify({ label: "a", item: "1" }),
+	});
+	expect(refused.status).toBe(415);
+	expect(refused.headers.get("access-control-allow-origin")).toBeNull();
+	expect(records.calibrations.of(1)).toEqual([]);
+	// the page's own JSON reaches the route (its answer the experiment's, never the 415)
+	const asked = await fetch(`${origin}/api/experiments/1/calibration`, {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify({ label: "a", item: "1" }),
+	});
+	expect(asked.status).not.toBe(415);
+});
+
+test("a GET-only route refuses any other method with 405 and its Allow (T118); the page's own GETs and actions still answer", async () => {
+	for (const path of ["/", "/calls/application/turn%205/0001", "/api/state"]) {
+		const refused = await fetch(`${origin}${path}`, {
+			method: "POST",
+			headers: { "content-type": "text/plain;charset=UTF-8" },
+			body: "{}",
+		});
+		expect([path, refused.status]).toEqual([path, 405]);
+		expect(refused.headers.get("allow")).toBe("GET, HEAD");
+		expect(await refused.text()).not.toContain("<html");
+	}
+	expect((await fetch(`${origin}/`)).status).toBe(200);
+	expect((await fetch(`${origin}/api/state`)).status).toBe(200);
+	// a route made for POST names its own method; a path that is not there is 404 for every method
+	const asGet = await fetch(`${origin}/_instance/stop`);
+	expect([asGet.status, asGet.headers.get("allow")]).toEqual([405, "POST"]);
+	expect(
+		(await fetch(`${origin}/api/nothing-here`, { method: "POST" })).status,
+	).toBe(404);
 });

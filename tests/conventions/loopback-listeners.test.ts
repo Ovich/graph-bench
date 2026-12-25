@@ -1,25 +1,32 @@
 // Every listener binds loopback only (node-replay FIX11): a server or probe on every interface makes Windows ask the
 // person to allow public network access. `Bun.serve` and `Bun.listen` name a loopback `hostname`; a `.listen(…)` names
 // a loopback host. A justified exception carries `loopback-guard: <why>` on the line before it.
+
 import { expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { git } from "../../apps/gbench/src/lib/git";
 
 const repoRoot = resolve(import.meta.dir, "../..");
-const LOOPBACK = /["'`](127\.0\.0\.1|localhost|::1)["'`]|LOOPBACK/;
+// a record's lifeline (capture/app-launch.ts) is a named pipe or a unix socket: local by nature, no interface at all
+const LOOPBACK =
+	/["'`](127\.0\.0\.1|localhost|::1)["'`]|LOOPBACK|recordLifelinePath\(/;
 const EXCEPTION = "loopback-guard:";
 /** How far into a call its host is looked for. */
 const CALL_REACH = 160;
 
 /** The repository's sources and tests that can listen, as git lists them. */
 function sourceFiles(): string[] {
-	const listed = spawnSync(
-		"git",
-		["-C", repoRoot, "ls-files", "*.ts", "*.tsx", "*.mjs", "*.js", "*.cjs"],
-		{ encoding: "utf8", windowsHide: true },
+	const listed = git(
+		repoRoot,
+		"ls-files",
+		"*.ts",
+		"*.tsx",
+		"*.mjs",
+		"*.js",
+		"*.cjs",
 	);
-	return listed.stdout
+	return listed.output
 		.split("\n")
 		.filter((path) => path && !path.includes("node_modules"))
 		.map((path) => join(repoRoot, path));

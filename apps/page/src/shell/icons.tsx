@@ -19,6 +19,13 @@ function Icon(props: { children: ReactNode }) {
 	);
 }
 
+/** The Runs page: runs one after another in time. */
+export const RunsIcon = () => (
+	<Icon>
+		<path d="M2.5 4h6M4.5 8h9M7.5 12h6" />
+	</Icon>
+);
+
 export const TOOL_ICONS: Record<PageTool, ReactNode> = {
 	client: (
 		<Icon>
@@ -55,6 +62,12 @@ export const TOOL_ICONS: Record<PageTool, ReactNode> = {
 		<Icon>
 			<ellipse cx="8" cy="4.25" rx="5" ry="1.9" />
 			<path d="M3 4.25v7.5c0 1.05 2.24 1.9 5 1.9s5-.85 5-1.9v-7.5M3 8c0 1.05 2.24 1.9 5 1.9s5-.85 5-1.9" />
+		</Icon>
+	),
+	store: (
+		<Icon>
+			<rect x="2.25" y="2.75" width="11.5" height="3.5" rx="1" />
+			<path d="M3.25 6.25v6a1 1 0 0 0 1 1h7.5a1 1 0 0 0 1-1v-6M6.5 9h3" />
 		</Icon>
 	),
 };

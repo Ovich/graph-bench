@@ -3,8 +3,12 @@ import {
 	ASSISTANTS_PAGE_SIZE,
 	ASSISTANTS_PAGES_MAX,
 	CONNECT_TIMEOUT_MS,
+	DRAWING_READ_LIMIT_MS,
+	REQUEST_BOUND_TICK_MS,
 	REQUEST_TIMEOUT_MS,
+	REQUEST_WALL_LIMIT_FACTOR,
 	RETRY_PAUSE_MS,
+	SCHEMAS_READ_LIMIT_MS,
 } from "./consts";
 
 export interface ServerInfo {
@@ -26,6 +30,8 @@ export interface Graph {
 export interface ServerConnection {
 	url: string;
 	headers: Record<string, string>;
+	/** How long the caller waits on one read (default `REQUEST_TIMEOUT_MS`). */
+	readLimitMs?: number;
 }
 
 export interface Connected {
@@ -54,8 +60,16 @@ export class AssistantsRefused extends Error {
 	constructor(
 		readonly why: "needs-credentials" | "failed",
 		readonly status: number,
+		/** No answer at all: in time, or a connection at all. */
+		unanswered?: "timeout" | "refused",
 	) {
-		super(`/assistants/search answered ${status}`);
+		super(
+			unanswered === "timeout"
+				? "/assistants/search: no answer in time"
+				: unanswered === "refused"
+					? "/assistants/search: the connection was refused"
+					: `/assistants/search answered ${status}`,
+		);
 	}
 }
 
@@ -117,16 +131,41 @@ type Fetched =
 	| { kind: "answered"; response: Response }
 	| { kind: "failed"; why: "refused" | "timeout" };
 
+/**
+ * A request's bound counted in the server's time, not the bench's (V4-3b): of each look at the clock, only the tick it
+ * was due after counts, so a bench too busy to take an answer in time never reads it as the server's silence. Bounded
+ * by the clock too, at `REQUEST_WALL_LIMIT_FACTOR` times the limit. Aborts as `AbortSignal.timeout` does.
+ */
+function serverTimeLimit(limitMs: number): AbortSignal {
+	const bound = new AbortController();
+	const startedAt = performance.now();
+	let lookedAt = startedAt;
+	let serverTimeMs = 0;
+	const look = setInterval(() => {
+		const now = performance.now();
+		serverTimeMs += Math.min(now - lookedAt, REQUEST_BOUND_TICK_MS);
+		lookedAt = now;
+		const overClock = now - startedAt >= limitMs * REQUEST_WALL_LIMIT_FACTOR;
+		if (serverTimeMs < limitMs && !overClock) return;
+		clearInterval(look);
+		bound.abort(new DOMException("no answer in time", "TimeoutError"));
+	}, REQUEST_BOUND_TICK_MS);
+	// a bound never keeps a verb's process alive, as `AbortSignal.timeout` does not
+	look.unref();
+	return bound.signal;
+}
+
 async function fetchBounded(
 	url: string,
 	headers: Record<string, string>,
 	init: RequestInit = {},
+	limitMs = REQUEST_TIMEOUT_MS,
 ): Promise<Fetched> {
 	try {
 		const response = await fetch(url, {
 			...init,
 			headers: { ...headers, ...(init.headers as Record<string, string>) },
-			signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+			signal: serverTimeLimit(limitMs),
 		});
 		return { kind: "answered", response };
 	} catch (error) {
@@ -215,7 +254,8 @@ function connectedTo(
 	return { ok: true, info, connection, graphs: () => graphs(connection) };
 }
 
-/** Every graph the server serves, one per `graph_id`, read from `/assistants/search` page by page. */
+/** Every graph the server serves, one per `graph_id`, read from `/assistants/search` page by page, each page waited on
+ * the connection's `readLimitMs` (default `REQUEST_TIMEOUT_MS`). */
 async function graphs(connection: ServerConnection): Promise<Graph[]> {
 	const byGraphId = new Map<string, Graph>();
 	for (let page = 0; page < ASSISTANTS_PAGES_MAX; page++) {
@@ -230,8 +270,10 @@ async function graphs(connection: ServerConnection): Promise<Graph[]> {
 					offset: page * ASSISTANTS_PAGE_SIZE,
 				}),
 			},
+			connection.readLimitMs,
 		);
-		if (fetched.kind === "failed") throw new AssistantsRefused("failed", 0);
+		if (fetched.kind === "failed")
+			throw new AssistantsRefused("failed", 0, fetched.why);
 		const { response } = fetched;
 		if (response.status === 401 || response.status === 403)
 			throw new AssistantsRefused("needs-credentials", response.status);
@@ -333,7 +375,7 @@ export class ServerRefused extends Error {
 		readonly path: string,
 		readonly status: number,
 		/** No answer: what the connection itself said, when it said something. */
-		failure?: unknown,
+		readonly failure?: unknown,
 	) {
 		super(
 			status || failure === undefined
@@ -343,6 +385,19 @@ export class ServerRefused extends Error {
 	}
 	get needsCredentials(): boolean {
 		return this.status === 401 || this.status === 403;
+	}
+	/** The server took the request and answered nothing within its bound: alive, not answering. */
+	get isUnansweredInTime(): boolean {
+		return (
+			!this.status &&
+			(this.failure as { name?: string } | undefined)?.name === "TimeoutError"
+		);
+	}
+	/** No server at the address: the connection was refused, nothing listens on the port. */
+	get nothingListens(): boolean {
+		return (
+			(this.failure as { code?: string } | undefined)?.code === "ECONNREFUSED"
+		);
 	}
 }
 
@@ -370,6 +425,8 @@ async function readJson(
 	const fetched = await fetchBounded(
 		`${connection.url}${path}`,
 		connection.headers,
+		{},
+		connection.readLimitMs,
 	);
 	if (fetched.kind === "failed") throw new ServerRefused(path, 0);
 	if (!fetched.response.ok)
@@ -418,7 +475,7 @@ export function seedCandidatesOf(drawing: GraphDrawing): {
 	return { nodes, candidates: [...sinks, ...ending] };
 }
 
-/** `/assistants/{id}/graph`, read live, never kept. */
+/** `/assistants/{id}/graph`, read live, never kept; bounded by `DRAWING_READ_LIMIT_MS` unless the caller names one. */
 async function graph(
 	connection: ServerConnection,
 	assistantId: string,
@@ -426,7 +483,10 @@ async function graph(
 ): Promise<GraphDrawing> {
 	const query = opts.xray ? "?xray=1" : "";
 	return (await readJson(
-		connection,
+		{
+			...connection,
+			readLimitMs: connection.readLimitMs ?? DRAWING_READ_LIMIT_MS,
+		},
 		`/assistants/${encodeURIComponent(assistantId)}/graph${query}`,
 	)) as GraphDrawing;
 }
@@ -445,22 +505,51 @@ async function schemas(
 	connection: ServerConnection,
 	assistantId: string,
 ): Promise<GraphSchemas> {
-	return (await readJson(
+	return (await readShared(
 		connection,
 		`/assistants/${encodeURIComponent(assistantId)}/schemas`,
 	)) as GraphSchemas;
 }
 
-/** `/assistants/{id}/subgraphs/{namespace}`: a subgraph's schemas, by its namespace (`refine`). */
+/**
+ * `/assistants/{id}/subgraphs`: every subgraph's schemas at any depth, by its namespace (`refine`, `chapter|section`).
+ */
 async function subgraphSchemas(
 	connection: ServerConnection,
 	assistantId: string,
-	namespace: string,
 ): Promise<Record<string, GraphSchemas>> {
-	return (await readJson(
+	return (await readShared(
 		connection,
-		`/assistants/${encodeURIComponent(assistantId)}/subgraphs/${encodeURIComponent(namespace)}`,
+		`/assistants/${encodeURIComponent(assistantId)}/subgraphs?recurse=true`,
 	)) as Record<string, GraphSchemas>;
+}
+
+/** The schemas reads in flight, by server and path: every reader waits on the one request (T34). */
+const sharedReads = new Map<string, Promise<unknown>>();
+
+/**
+ * A schemas read shared by every caller while it runs: a JS server infers an Annotation graph's schemas in a new worker
+ * thread on each read until one ends (a full TypeScript program each), so a second request would stack another. The one
+ * request is bounded by `SCHEMAS_READ_LIMIT_MS`; each caller waits its own `readLimitMs`, the request going on without it.
+ */
+function readShared(connection: ServerConnection, path: string) {
+	const key = `${connection.url}${path}`;
+	let reading = sharedReads.get(key);
+	if (!reading) {
+		reading = readJson(
+			{ ...connection, readLimitMs: SCHEMAS_READ_LIMIT_MS },
+			path,
+		).finally(() => sharedReads.delete(key));
+		sharedReads.set(key, reading);
+	}
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const givenUp = new Promise<never>((_, reject) => {
+		timer = setTimeout(
+			() => reject(new ServerRefused(path, 0)),
+			connection.readLimitMs ?? REQUEST_TIMEOUT_MS,
+		);
+	});
+	return Promise.race([reading, givenUp]).finally(() => clearTimeout(timer));
 }
 
 /**

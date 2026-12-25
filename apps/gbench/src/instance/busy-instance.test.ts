@@ -50,7 +50,7 @@ test("one that never answers gives instance busy (pid N) after the bounded wait"
 	).catch((caught: unknown) => caught);
 	expect(error).toBeInstanceOf(InstanceBusy);
 	expect((error as Error).message).toBe(
-		`instance busy (pid ${process.pid}) on :${record.port}, not answering`,
+		`instance busy (pid ${process.pid}) on :${record.port}: no answer in time; not started: run the same line again`,
 	);
 	expect(performance.now() - started).toBeLessThan(2_000);
 });
@@ -95,3 +95,47 @@ test("a start lock already gone, or never taken, is released without an error; t
 		else process.env.GBENCH_HOME = home;
 	}
 });
+
+/** An instance that answers its ping `lagMs` late, as one busy with 14 runs' streams. */
+function laggingInstance(lagMs: number): InstanceRecord {
+	const server = Bun.serve({
+		hostname: "127.0.0.1",
+		port: 0,
+		fetch: async () => {
+			await Bun.sleep(lagMs);
+			return Response.json({ folder: "f", pid: process.pid });
+		},
+	});
+	holders.push(server);
+	return { ...recordOnBoundPort(), port: server.port as number };
+}
+
+test("T38: 14 commands at once against an instance 1.5 s late each reach it; one past the bound is told not started, exit 3", async () => {
+	const { pingOf } = await import(".");
+	const { verbFailureAnswer } = await import("./verb-failure-answer");
+	const late = laggingInstance(1_500);
+	const reached = await Promise.all(
+		Array.from({ length: 14 }, () =>
+			answerOfBusy(late, process.pid, pingOf, 5_000),
+		),
+	);
+	expect(reached.every((ping) => ping !== null)).toBe(true);
+	const tooLate = laggingInstance(3_000);
+	const told = await Promise.all(
+		Array.from({ length: 14 }, () =>
+			answerOfBusy(tooLate, process.pid, pingOf, 1_000).catch(
+				(error: unknown) =>
+					verbFailureAnswer(error, "gbench://project", ["run", "intake"]),
+			),
+		),
+	);
+	for (const answer of told)
+		expect(answer).toMatchObject({
+			kind: "not-started",
+			exit: 3,
+			next: ["gbench run intake"],
+		});
+	expect(JSON.stringify(told[0])).toContain(
+		"not started: run the same line again",
+	);
+}, 30_000);

@@ -8,7 +8,7 @@ import type {
 	VerbAnswer,
 } from "@graph-bench/contracts";
 import type { ServerConnection } from "@graph-bench/langgraph";
-import type { RunRow } from "../records";
+import type { RecordsReader, RunRow } from "../records";
 import { CallFold, type CallsContext, type CallsRun } from "./call-fold";
 import { toolBlocksOf } from "./call-parts";
 import {
@@ -25,13 +25,26 @@ import {
 	type RunFacts,
 	requestOf,
 	rowsOf,
+	withFactsOf,
 } from "./call-views";
+import {
+	captureFilesByPid,
+	checkoutOfCaptureFile,
+	unnamedGraphLines,
+} from "./capture-files";
 import { CaptureIntake } from "./capture-intake";
+
+export type { RootClosing, RootEnd, SeededRoot } from "./capture-intake";
+
 import {
 	purgeCapturedAll,
+	purgeCapturedOfEveryGraph,
 	purgeCapturedOfGraph,
 	purgeCapturedOfRuns,
+	purgeCapturedOlder,
+	purgeStoreOf,
 } from "./capture-purge";
+import { retentionDaysOf, writeRetentionDays } from "./capture-retention";
 import { joinedCallsOf } from "./captured-join";
 import { capturedReplyOf } from "./captured-reply";
 import { apiErrorOf, readCallsOf } from "./read-calls";
@@ -48,11 +61,11 @@ function follow(context: CallsContext, run: CallsRun): CallFold {
 }
 
 function rows(
-	context: CallsContext,
+	context: { records: RecordsReader },
 	run: CallsRun,
 	facts?: RunFacts,
 ): CallRow[] {
-	const held = context.records.runs.get(run);
+	const held = context.records.runs.factsOf(run);
 	if (!held) return [];
 	return rowsOf(held, readCallsOf(context.records, run), facts);
 }
@@ -121,7 +134,7 @@ function show(
 	return showCallForm(context, run, part, { ...options, facts });
 }
 
-export type { CapturedPurge, CapturedRunsPurge } from "./capture-purge";
+export type { CapturedPurge, StoreFilesPurge } from "./capture-purge";
 export type { CapturedCall, JoinedCall } from "./captured-join";
 export type { ReadCall } from "./read-calls";
 export {
@@ -134,18 +147,31 @@ export {
 export const Calls = {
 	/** The model calls the capture hook saw (capture-hook#D6, #D8, #D14); the readers of P2 use `of` and `replyOf`. */
 	captured: {
-		/** Starts reading the folder's capture files (retention applied first), every second until stopped. */
+		/** Starts reading the folder's capture files (the retention applied once they are read), every second until stopped. */
 		startIntake: CaptureIntake.start,
 		/** One read of the capture files now. */
 		readNow: CaptureIntake.readNow,
-		readEvery: CaptureIntake.readEvery,
+		readProject: CaptureIntake.readProject,
+		/** The root entries a version server's hook named seeded runs' (T71). */
+		seededEntriesIn: CaptureIntake.seededEntriesIn,
 		/** A run's model calls: the stream's each with its captured call, then the captured calls no stream call matches (`seen by the hook only`). */
 		of: joinedCallsOf,
 		/** A captured call's response as the message it carries. */
 		replyOf: capturedReplyOf,
 		purgeAll: purgeCapturedAll,
+		purgeOfEveryGraph: purgeCapturedOfEveryGraph,
 		purgeOfGraph: purgeCapturedOfGraph,
 		purgeOfRuns: purgeCapturedOfRuns,
+		purgeOlder: purgeCapturedOlder,
+		/** T95: a scope's store rows and their lines in the capture files (`purge exp:<n>` its replays'). */
+		purgeStoreOf,
+		unnamedGraphLines,
+		checkoutOf: checkoutOfCaptureFile,
+		/** The hook files of a capture folder by pid, each pid's days in order (T59b). */
+		filesByPid: captureFilesByPid,
+		/** The days a capture folder keeps its calls, and `gbench capture --retention`'s write of them. */
+		retentionDaysOf,
+		writeRetentionDays,
 	},
 	/** The run's records as every reader reads them: each model call overlaid by its capture, then the calls only the hook saw (capture-hook#D8). */
 	read: readCallsOf,
@@ -161,6 +187,8 @@ export const Calls = {
 	summary,
 	stats,
 	rows,
+	/** Rows read without their cache and cost, with them: what they are read against moves apart from them. */
+	withFacts: withFactsOf,
 	detail,
 	details,
 	/** A call's request blocks and its `cache_control` markers, in API order (cost-cache#D14). */

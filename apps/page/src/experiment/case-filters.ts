@@ -1,26 +1,54 @@
 // Which pairs the cases list shows and in what order its cases go (prototype `CaseFilters`, node-replay T13): all, those
 // behind a number of a result, those where a reading differs, a check fails, the judges disagree or the case is unstable;
 // the cases ordered by their paired difference on one reading (lowest first unless turned), by spread, or by name.
-import {
-	type CaseSummary,
-	casesByWay,
-	type PairReadingSummary,
-	type PairRow,
-	type Way,
+import type {
+	CaseSummary,
+	PairReadingSummary,
+	PairRow,
+	Way,
 } from "@graph-bench/contracts";
+import { countOf } from "../lib/amount-words";
 import { identifierOf } from "./criterion-name";
 
-/** What a filter keeps: every pair; those behind a number of a question's result; those where a reading differs, where a
- * check fails, the judges disagree across orders, or the case is unstable. */
+/** What a filter keeps: every pair; those behind a number of a question's result, the cases with a replay that went so;
+ * those where a reading differs, where a
+ * check fails, a pair's two judgments disagree, or the case is unstable. */
 export type CaseFilter =
 	| { all: true }
-	| { went: Way; on: string }
+	| { replayWent: Way; on: string }
 	| { differs: string }
 	| { checkFails: true }
 	| { ordersDisagree: true }
 	| { unstable: true };
 
 export const EVERY_PAIR: CaseFilter = { all: true };
+
+/** Which way a replay went on a question, beside its pair's other one; none before it is answered. */
+function wayOfReplay(row: PairRow, on: string): Way | undefined {
+	const answer = row.readings.find(({ reading }) => reading === on);
+	if (!answer) return undefined;
+	const { bShare, a, b } = answer;
+	const change =
+		bShare !== undefined
+			? bShare - 0.5
+			: a !== undefined && b !== undefined
+				? b - a
+				: undefined;
+	if (change === undefined) return undefined;
+	return change > 0 ? "better" : change < 0 ? "worse" : "same";
+}
+
+/** The cases a replay of which went so. */
+function casesWithReplay(
+	{ replayWent, on }: { replayWent: Way; on: string },
+	pairs: readonly PairRow[],
+): Set<string> {
+	return new Set(
+		pairs
+			.filter((row) => wayOfReplay(row, on) === replayWent)
+			.map((row) => row.case),
+	);
+}
 
 const isEven = (reading: PairReadingSummary): boolean | undefined => {
 	if (reading.bShare !== undefined) return reading.bShare === 0.5;
@@ -41,28 +69,14 @@ export function pairsKept(
 	pairs: readonly PairRow[],
 	cases: readonly CaseSummary[],
 ): PairRow[] {
-	const named = new Set(
-		"went" in filter
-			? casesByWay(cases, filter.on)[filter.went].flat()
-			: cases.filter((each) => each.unstable).map((each) => each.case),
-	);
+	const named =
+		"replayWent" in filter
+			? casesWithReplay(filter, pairs)
+			: new Set(cases.filter((each) => each.unstable).map((each) => each.case));
 	return pairs.filter((row) => keepsPair(filter, row, named));
 }
 
-/** `4 cases`, or `2 conversations, 9 cases` where a number counts conversations of several. */
-export function wentWords(
-	{ went, on }: { went: Way; on: string },
-	cases: readonly CaseSummary[],
-): string {
-	const behind = casesByWay(cases, on)[went];
-	const count = behind.flat().length;
-	const said = `${count} ${count === 1 ? "case" : "cases"}`;
-	return count === behind.length
-		? said
-		: `${behind.length} ${behind.length === 1 ? "conversation" : "conversations"}, ${said}`;
-}
-
-/** Whether the filter keeps this pair; `named`, the cases it names: those that went so, or the unstable ones. */
+/** Whether the filter keeps this pair; `named`, the cases it names: those with a replay that went so, or the unstable ones. */
 function keepsPair(
 	filter: CaseFilter,
 	row: PairRow,
@@ -76,12 +90,17 @@ function keepsPair(
 	if ("checkFails" in filter) return failsCheck(row);
 	if ("ordersDisagree" in filter)
 		return row.readings.some((reading) => reading.ordersDisagree);
-	if ("unstable" in filter || "went" in filter) return named.has(row.case);
+	if ("unstable" in filter || "replayWent" in filter)
+		return named.has(row.case);
 	return true;
 }
 
 export const sameFilter = (one: CaseFilter, other: CaseFilter) =>
 	JSON.stringify(one) === JSON.stringify(other);
+
+/** What the pairs are read on: those of the first that is read at all. */
+export const readingsOf = (pairs: readonly PairRow[]): PairReadingSummary[] =>
+	pairs.find(({ readings }) => readings.length)?.readings ?? [];
 
 /** What can be shown of these pairs, each with how many there are: all, and only what has any, or is shown now. */
 export function choicesOf(
@@ -90,22 +109,23 @@ export function choicesOf(
 	cases: readonly CaseSummary[],
 ): { filter: CaseFilter; words: string }[] {
 	const offered: { filter: CaseFilter; words: string }[] = [
-		...(pairs[0]?.readings ?? []).map(({ reading }) => ({
+		...readingsOf(pairs).map(({ reading }) => ({
 			filter: { differs: reading },
 			words: `${identifierOf(reading)} differs`,
 		})),
 		{ filter: { checkFails: true }, words: "a check fails" },
+		// T146, W-14: what the split cell's outline means, in its words
 		{ filter: { ordersDisagree: true }, words: "judges disagree" },
 		{ filter: { unstable: true }, words: "unstable" },
 	];
 	return [
 		{ filter: EVERY_PAIR, words: `all · ${pairs.length}` },
 		// a number pressed in the results stands here while it is what is shown
-		...("went" in shown
+		...("replayWent" in shown
 			? [
 					{
 						filter: shown,
-						words: `${identifierOf(shown.on)} ${shown.went} · ${wentWords(shown, cases)}`,
+						words: `${identifierOf(shown.on)} ${shown.replayWent} · ${countOf(casesWithReplay(shown, pairs).size, "case")}`,
 					},
 				]
 			: []),
@@ -120,17 +140,13 @@ export function choicesOf(
 
 /** How the cases go: as recorded, by one reading's paired difference, by spread, or by name; `lowestFirst` turns it. */
 export interface CaseOrder {
-	by:
-		| { recorded: true }
-		| { delta: string }
-		| { spread: true }
-		| { name: true };
+	by: { listed: true } | { delta: string } | { spread: true } | { name: true };
 	lowestFirst: boolean;
 }
 
-/** The order that no answer changes: the one they have while their replays and answers come in. */
-export const AS_RECORDED: CaseOrder = {
-	by: { recorded: true },
+/** The order of the experiment's list, which no answer changes: the one they have until another is chosen. */
+export const AS_LISTED: CaseOrder = {
+	by: { listed: true },
 	lowestFirst: true,
 };
 
@@ -141,26 +157,20 @@ export const isUnderWay = (pairs: readonly PairRow[]): boolean =>
 			toReplay || readings.some(({ pending }) => pending),
 	);
 
-/** Lowest paired difference first on the first reading `rates` gives one for (research rec 1). */
-export function firstOrderOf(cases: CaseSummary[]): CaseOrder {
-	const reading = cases.find((each) => each.deltas.length)?.deltas[0]?.reading;
-	return {
-		by: reading ? { delta: reading } : { name: true },
-		lowestFirst: true,
-	};
-}
-
 export const deltaOf = (summary: CaseSummary | undefined, reading: string) =>
 	summary?.deltas.find((each) => each.reading === reading)?.delta;
 
-/** The cases in this order; a case without the reading's difference goes last either way. */
+/** Names by their number: r5 before r11. */
+const NUMBERED = new Intl.Collator("en", { numeric: true });
+
+/** The cases in this order, those alike as they were recorded; a case without the reading's difference goes last either way. */
 export function casesInOrder(
 	cases: CaseSummary[],
 	order: CaseOrder,
 ): CaseSummary[] {
 	const { by } = order;
 	const turn = order.lowestFirst ? 1 : -1;
-	if ("recorded" in by) return order.lowestFirst ? cases : cases.toReversed();
+	if ("listed" in by) return order.lowestFirst ? cases : cases.toReversed();
 	const keyOf = (summary: CaseSummary): number | string | undefined => {
 		if ("delta" in by) return deltaOf(summary, by.delta);
 		if ("spread" in by) return summary.spread.value;
@@ -171,15 +181,11 @@ export function casesInOrder(
 		if (a === undefined || b === undefined)
 			return a === b ? 0 : a === undefined ? 1 : -1;
 		if (typeof a === "string" || typeof b === "string")
-			return String(a).localeCompare(String(b)) * turn;
+			return NUMBERED.compare(String(a), String(b)) * turn;
 		return (a - b) * turn;
 	});
 }
 
-/** `+1.5`, `−0.25`, `0`: a paired difference signed, short. */
-export function deltaWords(delta: number): string {
-	const shown = Number.isInteger(delta)
-		? String(Math.abs(delta))
-		: Math.abs(delta).toFixed(2).replace(/0$/, "");
-	return delta > 0 ? `+${shown}` : delta < 0 ? `−${shown}` : "0";
-}
+/** `+1.50`, `−0.25`, `0.00`: a paired difference signed, as wide for all, one under the other. */
+export const deltaWords = (delta: number): string =>
+	`${delta > 0 ? "+" : delta < 0 ? "−" : ""}${Math.abs(delta).toFixed(2)}`;

@@ -1,16 +1,17 @@
 // A result in words and figures: its one word, its mark, its figure, its interval; and the days and times beside them.
 import {
+	type ComparisonState,
+	type CriterionGrader,
 	type CriterionVerdict,
 	type OverviewVerdict,
 	type StandingWord,
+	scoreSpanWordsOf,
+	scoreWordOf,
 	standingWordOf,
 	valueReachOf,
 } from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
 import { identifierOf } from "./criterion-name";
-
-/** Decimals a difference is written with: less would read as none. */
-const DIGITS = 2;
 
 export type ResultTone = "ok" | "err" | "plain";
 
@@ -20,98 +21,119 @@ interface Result {
 	tone: ResultTone;
 }
 
+const NOT_READ: Result = { word: "not judged", mark: "·", tone: "plain" };
+
 const RESULTS: Record<StandingWord, Result> = {
 	better: { word: "better", mark: "▲", tone: "ok" },
 	worse: { word: "worse", mark: "▼", tone: "err" },
 	same: { word: "same", mark: "=", tone: "plain" },
-	"no loss seen": { word: "no loss", mark: "=", tone: "plain" },
-	"can't tell": { word: "inconclusive", mark: "~", tone: "plain" },
+	"can't tell": { word: "can't tell", mark: "~", tone: "plain" },
 };
 
-/** Read on too few conversations for any result. */
-const TOO_FEW: Result = { word: "too few", mark: "~", tone: "plain" };
-
-/** A result in one word and a mark, in colour once it is settled; one not judged yet, or on too few, says so. */
+/** A result in one word and a mark, in colour once it is settled, the CLI's word (contracts' standingWordOf); one not judged
+ * yet says so, however few its cases (runs-cases-waves#D43); one whose reader found nothing on a side
+ * is not judged (runs-cases-waves#D11). */
 export function resultOf(
-	verdict: Pick<OverviewVerdict, "standing" | "guardrail">,
+	verdict: Pick<OverviewVerdict, "standing" | "guardrail" | "noVerdict">,
 ): Result {
-	const { standing } = verdict;
+	const { standing, noVerdict } = verdict;
+	if (noVerdict) return NOT_READ;
 	if (standing === "not judged yet")
 		return { word: "judging", mark: "·", tone: "plain" };
-	const word = standingWordOf(verdict);
-	return standing === "too few cases" && word === "can't tell"
-		? TOO_FEW
-		: RESULTS[word];
+	return RESULTS[standingWordOf(verdict)];
 }
 
-/** `12 cases`, `9 cases from 2 conversations` where some share one. */
-export const casesWordsOf = (cases: number, conversations: number): string =>
-	`${countOf(cases, "case")}${conversations === cases ? "" : ` from ${countOf(conversations, "conversation")}`}`;
+/** `12 cases`, `9 cases, counted as 2` where some are of one thread or have the same input (runs-cases-waves#D41). */
+export const casesWordsOf = (cases: number, counted: number): string =>
+	`${countOf(cases, "case")}${counted === cases ? "" : `, counted as ${counted}`}`;
 
-/** A real minus sign, never a hyphen (GP1 GUI-7). */
-const withMinus = (text: string) => text.replace(/^-/, "−");
+/** Whether its figures are of a rubric changed since: they stay until the new one is judged. */
+export const isOnEarlierRubric = (
+	comparison: Pick<ComparisonState, "rubric" | "rubricNow"> | undefined,
+): boolean =>
+	comparison !== undefined && comparison.rubric < comparison.rubricNow;
 
-/** `57 %` for a win rate, `+0.25` for a difference in grade or pass rate; "" before it is judged. */
+/** `+48`, `−10`, `0`; "" before it is judged (V6-2: the contracts' score words, as show and compare say them). */
 export function figureOf(verdict: OverviewVerdict): string {
-	if (verdict.winRate) return `${Math.round(verdict.winRate.value * 100)} %`;
-	if (!verdict.difference) return "";
-	const { value } = verdict.difference;
-	return `${value > 0 ? "+" : ""}${withMinus(value.toFixed(DIGITS))}`;
+	const interval = verdict.winRate ?? verdict.difference;
+	return interval ? scoreWordOf(verdict, interval.value) : "";
 }
 
-/** `89 to 100 %`, `−0.65 to 0.05`; "" before it is judged. */
+/** `−10 to +100`; "" before it is judged; on one case, the whole scale. */
 export function intervalWordsOf(verdict: OverviewVerdict): string {
 	const interval = verdict.winRate ?? verdict.difference;
-	if (!interval) return "";
-	const [scale, digits] = verdict.winRate ? [100, 0] : [1, DIGITS];
-	const bound = (value: number) =>
-		Number.isFinite(value) ? withMinus((value * scale).toFixed(digits)) : "?";
-	return `${bound(interval.low)} to ${bound(interval.high)}${verdict.winRate ? " %" : ""}`;
+	return interval ? scoreSpanWordsOf(verdict, interval) : "";
+}
+
+/** What a score comes from, in one sentence: `v2 better in 74 % of replays, the same counted half.`, `Passed: 75 % in original, 90 % in v2.` */
+export function scoreToldOf(
+	{
+		winRate,
+		grader,
+		sides,
+	}: Pick<CriterionVerdict, "winRate" | "grader" | "sides">,
+	a: string,
+	b: string,
+): string {
+	const share = (value: number) => `${Math.round(value * 100)} %`;
+	if (winRate)
+		return `${b} better in ${share(winRate.value)} of replays, the same counted half.`;
+	if (!sides) return "";
+	const SIDES: Record<CriterionGrader, string> = {
+		pairwise: "",
+		programmatic: `Passed: ${share(sides.a)} in ${a}, ${share(sides.b)} in ${b}.`,
+		"yes or no": `Yes: ${share(sides.a)} in ${a}, ${share(sides.b)} in ${b}.`,
+		single: `Graded ${sides.a.toFixed(1)} of 5 in ${a}, ${sides.b.toFixed(1)} in ${b}.`,
+	};
+	return SIDES[grader];
 }
 
 /** The standing as it is told in words. */
 export function standingTold(
-	verdict: Pick<OverviewVerdict, "standing" | "guardrail">,
+	verdict: Parameters<typeof standingWordOf>[0],
 ): string {
 	const word = standingWordOf(verdict);
-	return word === "no loss seen" || word === "worse" ? word : verdict.standing;
+	return word === "same" && verdict.standing !== "tied"
+		? word
+		: verdict.standing;
 }
 
-/** A question read otherwise against the version it was built on: `Against v3, the version it was built on: worse.`; none
+/** A question read otherwise against another version it was judged beside: `Against v3: worse.`; none
  * when both read alike. */
 export const besideWordsOf = (
 	here: string,
 	there: string,
-	parent: string,
+	beside: string,
 ): string | undefined =>
 	here === there || here === "judging" || there === "judging"
 		? undefined
-		: `Against ${parent}, the version it was built on: ${there}.`;
+		: `Against ${beside}: ${there}.`;
 
-/** A mark's tooltip: `kind: inconclusive. Score 47 %, confidence interval 34 to 60 %.` */
-export const toldOf = (verdict: OverviewVerdict): string =>
-	`${identifierOf(verdict.reading)}: ${resultOf(verdict).word}.${
-		figureOf(verdict)
-			? ` Score ${figureOf(verdict)}, confidence interval ${intervalWordsOf(verdict)}.`
-			: ""
-	}`;
+/** A mark's tooltip: `kind: can't tell. Score 47 %, confidence interval 34 to 60 %.`;
+ * with no verdict, why. */
+export function toldOf(verdict: OverviewVerdict): string {
+	const named = `${identifierOf(verdict.reading)}: ${resultOf(verdict).word}`;
+	if (verdict.noVerdict) return `${named}. ${verdict.noVerdict}`;
+	const interval = intervalWordsOf(verdict);
+	return `${named}.${figureOf(verdict) ? ` Score ${figureOf(verdict)}${interval && `, confidence interval ${interval}`}.` : ""}`;
+}
 
 const STANDING_TOLD: Record<string, string> = {
 	better: "Better, beyond what chance would give.",
 	worse: "Worse, beyond what chance would give.",
-	"no loss seen": "No case got worse.",
-	"no clear difference": "Inconclusive: no clear difference either way.",
-	"too few cases": "Too few cases for a result.",
-	tied: "The outputs were identical on every pair.",
+	same: "Same: no replay went better or worse, or the interval stays near no change.",
+	"no clear difference": "Can't tell: no more than chance would give.",
+	"nothing to read": "Nothing to read on any case.",
+	tied: "The outputs were identical on every replay.",
 	"not judged yet": "Not judged yet.",
 };
 
 /** What a result means, in one sentence. */
 export const standingSentenceOf = (
-	verdict: Pick<OverviewVerdict, "standing" | "guardrail">,
+	verdict: Parameters<typeof standingWordOf>[0],
 ): string => STANDING_TOLD[standingTold(verdict)] ?? standingTold(verdict);
 
-type Scaled = Pick<CriterionVerdict, "winRate" | "difference" | "grader">;
+type Scaled = Pick<OverviewVerdict, "winRate" | "difference" | "grader">;
 
 const within = (share: number) => Math.max(0, Math.min(100, share * 100));
 
@@ -135,8 +157,20 @@ export function placesOf(
 	};
 }
 
+/** Where the original's own spread against itself stands on that scale; none before it is read. */
+export function spreadPlacesOf(
+	verdict: Scaled & Pick<CriterionVerdict, "spread">,
+): { low: number; high: number } | undefined {
+	const { grader, spread } = verdict;
+	if (!spread) return undefined;
+	// a win rate's, before any answer of its own is in too
+	const place = (value: number) =>
+		grader === "pairwise" ? within(value) : placeOn(verdict, value);
+	return { low: place(spread.low), high: place(spread.high) };
+}
+
 /** `17 Dec`. */
-const dayOf = (at: string): string =>
+export const dayOf = (at: string): string =>
 	new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
 /** `19 Dec, 20:18`. */

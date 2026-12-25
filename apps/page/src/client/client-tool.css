@@ -5,6 +5,15 @@
 		minmax(110px, 150px);
 	column-gap: 12px;
 }
+/* a called run's node is said after its graph */
+@container list (min-width: 900px) {
+	.client-list.with-called .dt-head,
+	.client-list.with-called .dt-row {
+		grid-template-columns:
+			30px 64px minmax(170px, 1fr) minmax(70px, 260px) 48px 56px
+			minmax(110px, 150px);
+	}
+}
 @container list (max-width: 720px) {
 	.client-list .dt-head,
 	.client-list .dt-row {

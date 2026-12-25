@@ -1,17 +1,30 @@
 // The State tool's view (graph-bench-state#D11, US10): the run's thread, each run's steps, the declared channels and
 // the run's mismatches, built from the same readings `show` answers from (`StateReading`), never a second reading.
-import type {
-	RunChannelChange,
-	RunStateView,
-	StateViewChange,
-	StateViewRun,
-	StateViewStep,
+import {
+	type MismatchItem,
+	type RangeState,
+	type RankedChange,
+	type RunChannelChange,
+	type RunStateHead,
+	type RunStateView,
+	redactedAs,
+	type StateViewChange,
+	type StateViewRun,
+	type StateViewStep,
 } from "@graph-bench/contracts";
 import { runAddress, threadAddress } from "./state-answers";
-import { StateReading, type StateStep } from "./state-reading";
+import { StateReading, type StateStep, turnOf } from "./state-reading";
 import type { RunOnThread, RunRef, StateSource } from "./state-source";
 
 type ReadStep = StateStep;
+
+/** A run's state as a range's row holds it, its values whole. */
+export type RunStateAlone = Omit<RangeState, "nestedRun" | "ranked"> & {
+	ranked: RankedChange[];
+};
+
+const isChannels = (value: unknown): value is Record<string, unknown> =>
+	typeof value === "object" && value !== null && !Array.isArray(value);
 
 function viewStepOf(run: RunRef, step: ReadStep): StateViewStep {
 	return {
@@ -50,10 +63,14 @@ function runChangesOf(steps: ReadStep[]): StateViewChange[] {
 	return [...byChannel.values()];
 }
 
-function viewRunOf(
+/** What a run did to its state, whatever its calls came to. */
+function runStateOf(
 	source: StateSource,
-	run: RunOnThread & { turn: number; changes: RunChannelChange[] },
-): StateViewRun {
+	run: Omit<RunOnThread, "calls" | "tokens" | "costUsd" | "readShare"> & {
+		turn: number;
+		changes: RunChannelChange[];
+	},
+): Omit<StateViewRun, "calls" | "costUsd" | "readShare"> {
 	const steps = StateReading.steps(source, run);
 	const ranked = StateReading.ranked(source, run);
 	return {
@@ -63,9 +80,6 @@ function viewRunOf(
 		status: run.status,
 		startedAt: run.startedAt,
 		input: run.input ?? null,
-		calls: run.calls,
-		costUsd: run.costUsd,
-		readShare: run.readShare ?? null,
 		ms: run.endedAt
 			? Math.max(0, Date.parse(run.endedAt) - Date.parse(run.startedAt))
 			: null,
@@ -83,6 +97,34 @@ function viewRunOf(
 	};
 }
 
+const viewRunOf = (
+	source: StateSource,
+	run: Parameters<typeof runStateOf>[1] & RunOnThread,
+): StateViewRun => ({
+	...runStateOf(source, run),
+	calls: run.calls,
+	costUsd: run.costUsd,
+	readShare: run.readShare ?? null,
+});
+
+/** A run's mismatches at its last step against the declared schema, each with its address. */
+const mismatchItemsOf = (source: StateSource, run: RunRef): MismatchItem[] =>
+	(StateReading.check(source, run) ?? []).map((mismatch) => ({
+		address: `${runAddress(run)}/${mismatch.stepRef}:${mismatch.path}`,
+		step: mismatch.step,
+		path: mismatch.path,
+		rule: mismatch.rule,
+		expected: mismatch.expected,
+		actual: mismatch.actual,
+	}));
+
+/** A graph's channels as declared; none where its schema was never read. */
+const channelsOf = (source: StateSource, graphId: string) =>
+	(StateReading.schema(source, graphId) ?? []).map((channel) => ({
+		...channel,
+		address: `${graphId}/state:${channel.channel}`,
+	}));
+
 /** The view of a run; undefined when the records know no such run. */
 function viewOf(source: StateSource, run: RunRef): RunStateView | undefined {
 	const thread = source.threadOf(run);
@@ -91,30 +133,119 @@ function viewOf(source: StateSource, run: RunRef): RunStateView | undefined {
 	const declared = source.schemas(run.graphId)?.state_schema as
 		| { properties?: Record<string, unknown> }
 		| undefined;
-	const mismatches = StateReading.check(source, run) ?? [];
 	return {
 		address: runs.length > 1 ? threadAddress(thread) : runAddress(run),
 		graphId: run.graphId,
 		threadId: thread.threadId,
 		run: run.name,
 		runs: runs.map((each) => viewRunOf(source, each)),
-		channels: (StateReading.schema(source, run.graphId) ?? []).map(
-			(channel) => ({
-				...channel,
-				address: `${run.graphId}/state:${channel.channel}`,
-			}),
-		),
+		channels: channelsOf(source, run.graphId),
 		declared: declared?.properties ?? null,
-		mismatches: mismatches.map((mismatch) => ({
-			address: `${runAddress(run)}/${mismatch.stepRef}:${mismatch.path}`,
-			step: mismatch.step,
-			path: mismatch.path,
-			rule: mismatch.rule,
-			expected: mismatch.expected,
-			actual: mismatch.actual,
-		})),
+		mismatches: mismatchItemsOf(source, run),
 		hasState: source.checkpoints(run).length > 0,
 	};
 }
 
-export const StateView = { of: viewOf };
+/** What the run's header says of its state; undefined when the records know no such run. */
+function headOf(source: StateSource, run: RunRef): RunStateHead | undefined {
+	const thread = source.threadOf(run);
+	if (!thread) return undefined;
+	return {
+		runs: source.runsOfThread(thread).map((each) => ({
+			run: each.name,
+			changed: StateReading.channelNamesChangedBy(source, each),
+		})),
+		mismatches: (StateReading.check(source, run) ?? []).length,
+	};
+}
+
+/** The step a run with none recorded is read by: what it ended with. */
+const ENDED = "ended";
+
+/**
+ * A run's state alone, as a range lists it; undefined for one with nothing of its state recorded. One whose steps were not
+ * recorded is read as if a turn before had left what it was given: its changes are what it ended with against that, none
+ * where that was not kept.
+ */
+function aloneOf(
+	source: StateSource,
+	run: Omit<RunOnThread, "calls" | "tokens" | "costUsd">,
+	{
+		input,
+		values,
+		stepsOut,
+	}: { input?: unknown; values?: unknown; stepsOut?: string } = {},
+): RunStateAlone | undefined {
+	const turn = turnOf(source, run);
+	const { graphId } = run;
+	const stateIn = (from: StateSource) => {
+		const { input: _, ...its } = runStateOf(from, {
+			...run,
+			turn,
+			changes: [],
+		});
+		const { prior, after } = StateReading.endsOf(from, run);
+		return {
+			...its,
+			changes: its.changes.map(({ channel, writer }) => ({
+				channel,
+				writer,
+				old: prior[channel],
+				new: after[channel],
+			})),
+		};
+	};
+	if (source.checkpoints(run).length)
+		return {
+			...stateIn(source),
+			graphId,
+			stepsRecorded: true,
+			endRecorded: true,
+			end: StateReading.snapshot(source, run)?.rows ?? [],
+			mismatches: mismatchItemsOf(source, run),
+		};
+	const given = isChannels(input) ? input : {};
+	const endRecorded = isChannels(values);
+	const ended = { ...given, ...(endRecorded ? values : {}) };
+	if (Object.keys(ended).length === 0) return undefined;
+	// the hook redacts what a run gave back, not what it was given
+	const before = redactedAs(given, ended) as typeof given;
+	const turnBefore = { ...run, name: "" };
+	const kept: StateSource = {
+		...source,
+		runsOfThread: () =>
+			[turnBefore, run].map((each) => ({
+				...each,
+				calls: 0,
+				tokens: null,
+				costUsd: null,
+			})),
+		checkpoints: ({ name }) => [
+			{
+				checkpointId: ENDED,
+				parentId: null,
+				namespace: "",
+				step: 0,
+				source: null,
+				next: [],
+				values: name === run.name ? ended : before,
+			},
+		],
+	};
+	return {
+		...stateIn(kept),
+		steps: [],
+		graphId,
+		stepsRecorded: false,
+		...(stepsOut ? { stepsOut } : {}),
+		endRecorded,
+		end: (StateReading.snapshot(kept, run)?.rows ?? []).map((channel) => ({
+			...channel,
+			address: runAddress(run),
+			step: null,
+		})),
+		mismatches: [],
+	};
+}
+
+export const StateView = { of: viewOf, headOf, aloneOf, channelsOf };

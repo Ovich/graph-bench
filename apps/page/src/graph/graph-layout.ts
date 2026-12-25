@@ -7,6 +7,9 @@ const NODE_HEIGHT = 32;
 /** A node that may run gets a second line, its calls and tokens (calls#D36): taller, and wide enough for it. */
 const CARD_HEIGHT = 46;
 const CARD_MIN_WIDTH = 108;
+/** Over a range a step is as high as the lines under its name, and as wide as `136 calls · 2:51 · $0.027`. */
+const SUM_HEIGHTS = [NODE_HEIGHT, CARD_HEIGHT, 60];
+const SUM_MIN_WIDTH = 188;
 const CHAR_WIDTH = 7.5;
 const NODE_PADDING_X = 28;
 const GROUP_PADDING = "[top=30,left=14,bottom=14,right=14]";
@@ -39,19 +42,38 @@ const SIDEWAYS_GAIN = 1.1;
 export async function layoutOf(
 	picture: GraphPicture,
 	room: { width: number; height: number } | null,
+	/** Over a range: how many lines a step has under its name. */
+	linesOf?: (id: string) => number,
 ): Promise<GraphLayout> {
-	const down = await laidOut(picture, "DOWN");
+	const card = linesOf
+		? {
+				heightOf: (id: string) => SUM_HEIGHTS[linesOf(id)] ?? CARD_HEIGHT,
+				minWidth: SUM_MIN_WIDTH,
+				between: 26,
+			}
+		: {
+				heightOf: () => CARD_HEIGHT,
+				minWidth: CARD_MIN_WIDTH,
+				between: 36,
+			};
+	const down = await laidOut(picture, "DOWN", card);
 	if (!room || room.width <= 0 || room.height <= 0) return down;
 	const scaleOf = (layout: GraphLayout) =>
 		Math.min(1, room.width / layout.width, room.height / layout.height);
 	if (scaleOf(down) >= 1) return down;
-	const across = await laidOut(picture, "RIGHT");
+	const across = await laidOut(picture, "RIGHT", card);
 	return scaleOf(across) > scaleOf(down) * SIDEWAYS_GAIN ? across : down;
 }
 
 async function laidOut(
 	picture: GraphPicture,
 	direction: "DOWN" | "RIGHT",
+	card: {
+		heightOf: (id: string) => number;
+		minWidth: number;
+		/** From one row of steps to the next. */
+		between: number;
+	},
 ): Promise<GraphLayout> {
 	const byId = new Map(picture.nodes.map((node) => [node.id, node]));
 	const elkNodeOf = (node: DrawnNode): ElkNode => {
@@ -76,9 +98,9 @@ async function laidOut(
 						? node.label.length * CHAR_WIDTH + NODE_PADDING_X
 						: Math.max(
 								node.label.length * CHAR_WIDTH + NODE_PADDING_X,
-								CARD_MIN_WIDTH,
+								card.minWidth,
 							),
-					height: node.isTerminal ? NODE_HEIGHT : CARD_HEIGHT,
+					height: node.isTerminal ? NODE_HEIGHT : card.heightOf(node.id),
 				};
 	};
 	const topNodes = picture.nodes.filter((node) => !node.parent).map(elkNodeOf);
@@ -95,8 +117,10 @@ async function laidOut(
 			"elk.algorithm": "layered",
 			"elk.direction": direction,
 			"elk.hierarchyHandling": "INCLUDE_CHILDREN",
+			// from the start down: of a loop, the edge that goes back to a step before is the one drawn upwards
+			"elk.layered.cycleBreaking.strategy": "DEPTH_FIRST",
 			"elk.layered.spacing.nodeNodeBetweenLayers":
-				direction === "DOWN" ? "36" : "24",
+				direction === "DOWN" ? `${card.between}` : "24",
 			"elk.spacing.nodeNode": "24",
 		},
 		children: topNodes,

@@ -4,7 +4,12 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { copyPathsOf, projectPlaceOf, serveCommandOf } from "./project-config";
+import {
+	benchFilesFolderOf,
+	copyPathsOf,
+	projectPlaceOf,
+	serveCommandOf,
+} from "./project-config";
 
 const root = mkdtempSync(join(tmpdir(), "gbench-project-config-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -50,11 +55,27 @@ test("a partial gbench.json: what it names, the defaults for the rest", () => {
 	const { config } = projectPlaceOf(repo);
 	expect(config.versions).toEqual({ install: "npm ci" });
 	expect(serveCommandOf(config, repo)).toBe(
-		"npx @langchain/langgraph-cli dev --no-browser --host localhost --port {port}",
+		"npx @langchain/langgraph-cli dev --no-browser --no-reload --host localhost --port {port}",
 	);
 	expect(serveCommandOf({ versions: { serve: "my-serve {port}" } }, repo)).toBe(
 		"my-serve {port}",
 	);
+	// T29: a configured LangGraph dev runs without its file watcher; one that says --no-reload is left as written
+	expect(
+		serveCommandOf(
+			{
+				versions: {
+					serve:
+						"pnpm --filter graph exec langgraphjs dev --no-browser --port {port}",
+				},
+			},
+			repo,
+		),
+	).toBe(
+		"pnpm --filter graph exec langgraphjs dev --no-reload --no-browser --port {port}",
+	);
+	const quiet = 'cd "a" && uv run langgraph dev --port {port} --no-reload';
+	expect(serveCommandOf({ versions: { serve: quiet } }, repo)).toBe(quiet);
 	expect(() =>
 		projectPlaceOf(
 			repoWith("no-port", {
@@ -67,7 +88,7 @@ test("a partial gbench.json: what it names, the defaults for the rest", () => {
 test("Python's serve command: uv with uv.lock or pyproject.toml, else the project's venv, else langgraph on the PATH", () => {
 	const uv = repoWith("py-uv", { "langgraph.json": pyGraph, "uv.lock": "" });
 	expect(serveCommandOf({ versions: {} }, uv)).toBe(
-		'uv run --with "langgraph-cli[inmem]" langgraph dev --no-browser --host 127.0.0.1 --port {port}',
+		'uv run --with "langgraph-cli[inmem]" langgraph dev --no-browser --no-reload --host 127.0.0.1 --port {port}',
 	);
 	const venvCli =
 		process.platform === "win32"
@@ -78,12 +99,12 @@ test("Python's serve command: uv with uv.lock or pyproject.toml, else the projec
 		[venvCli]: "",
 	});
 	expect(serveCommandOf({ versions: {} }, venv)).toEndWith(
-		"dev --no-browser --host 127.0.0.1 --port {port}",
+		"dev --no-browser --no-reload --host 127.0.0.1 --port {port}",
 	);
 	expect(serveCommandOf({ versions: {} }, venv)).toStartWith(".venv");
 	const pip = repoWith("py-pip", { "langgraph.json": pyGraph });
 	expect(serveCommandOf({ versions: {} }, pip)).toBe(
-		"langgraph dev --no-browser --host 127.0.0.1 --port {port}",
+		"langgraph dev --no-browser --no-reload --host 127.0.0.1 --port {port}",
 	);
 	expect(() =>
 		serveCommandOf({ versions: {} }, repoWith("no-langgraph", {})),
@@ -128,4 +149,31 @@ test("gbench.json at the root, langgraph.json in the only package that has one: 
 		"nor only one below it",
 	);
 	expect(copyPathsOf({ versions: {} }, two)).toEqual([]);
+});
+
+test("T85: the bench's own files of a project go beside its gbench.json, else beside its langgraph.json, never the root by default", () => {
+	const beside = repoWith("files-beside", {
+		"packages/graph/langgraph.json": jsGraph,
+		"packages/graph/gbench.json": "{}",
+	});
+	expect(benchFilesFolderOf(beside)).toBe(join(beside, "packages", "graph"));
+	const bare = repoWith("files-bare", {
+		"packages/graph/langgraph.json": jsGraph,
+	});
+	expect(benchFilesFolderOf(bare)).toBe(join(bare, "packages", "graph"));
+	const atRoot = repoWith("files-root", {
+		"gbench.json": "{}",
+		"packages/graph/langgraph.json": jsGraph,
+	});
+	expect(benchFilesFolderOf(atRoot)).toBe(atRoot);
+});
+
+test("T113: an empty store.seed prefix is refused: it would take the whole store", () => {
+	const repo = repoWith("empty-seed", {
+		"langgraph.json": jsGraph,
+		"gbench.json": JSON.stringify({ store: { seed: [["documents"], []] } }),
+	});
+	expect(() => projectPlaceOf(repo)).toThrow(
+		"store.seed: an empty prefix would take the whole store; name a namespace",
+	);
 });

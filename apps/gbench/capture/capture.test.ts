@@ -2,7 +2,16 @@
 // a request and its response recorded exactly, the fake key in no byte written, the tags, CI off, fail-safe, bypass.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { userInfo } from "node:os";
+import {
+	existsSync,
+	mkdtempSync,
+	readFileSync,
+	utimesSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir, userInfo } from "node:os";
+import { join } from "node:path";
+import { git } from "../src/lib/git-fixture";
 import {
 	assembleCalls,
 	capturedBytes,
@@ -75,6 +84,8 @@ describe.each(hooks)("the %s hook", (hook) => {
 			]);
 			expect(statuses.at(-1)?.calls).toBe(2);
 			expect(statuses[0]?.cwd).toBeString();
+			// T12: the Node hook names the bench version of its copy; run from the repository, `source`
+			if (hook === "node") expect(statuses[0]?.hook).toBe("source");
 		},
 		PER_RUN_TIMEOUT_MS,
 	);
@@ -159,19 +170,6 @@ describe.each(hooks)("the %s hook", (hook) => {
 	);
 
 	test(
-		"keeps no call while the bench does not record (recording#D5)",
-		async () => {
-			const run = await runClient(hook, standIn.url, "sequential", 1, {
-				GBENCH_TEST_RECORDING: "off",
-			});
-			expect(run.exitCode).toBe(0);
-			expect(run.output.lengths?.[0]).toBeGreaterThan(0);
-			expect(assembleCalls(capturedLines(run.captureDir))).toHaveLength(0);
-		},
-		PER_RUN_TIMEOUT_MS,
-	);
-
-	test(
 		"lets the call through untouched when its own writing fails",
 		async () => {
 			const run = await runClient(hook, standIn.url, "dir-removed", 1);
@@ -202,6 +200,68 @@ describe.each(hooks)("the %s hook", (hook) => {
 		PER_RUN_TIMEOUT_MS,
 	);
 
+	test(
+		"T59b: writes one file per UTC day, each starting with the process's load line and holding its calls whole",
+		async () => {
+			const run = await runClient(hook, standIn.url, "next-day", 1);
+			expect(run.exitCode).toBe(0);
+			const days = captureFiles(run.captureDir).sort();
+			expect(days).toHaveLength(2);
+			const [first, second] = days.map((name) => name.split(".")[1] ?? "");
+			expect(Date.parse(second ?? "") - Date.parse(first ?? "")).toBe(
+				86_400_000,
+			);
+			for (const name of days) {
+				const file = readFileSync(join(run.captureDir, name), "utf8")
+					.split("\n")
+					.filter(Boolean)
+					.map((line) => JSON.parse(line));
+				expect(file[0]).toMatchObject({ type: "status", phase: "load" });
+				const calls = assembleCalls(file);
+				expect(calls).toHaveLength(1);
+				expect(calls[0]?.done).toBeDefined();
+			}
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
+	test(
+		"deletes the hooks' files nobody read for 90 days as it opens a day's, never another file, never sooner than the folder's own retention",
+		async () => {
+			const folder = mkdtempSync(join(tmpdir(), "gbench-unread-"));
+			const aged = (name: string, days: number, text = "") => {
+				writeFileSync(join(folder, name), text);
+				const at = new Date(Date.now() - days * 86_400_000);
+				utimesSync(join(folder, name), at, at);
+			};
+			aged("1.2026-01-01.jsonl", 91);
+			aged("2.jsonl", 91);
+			aged("3.2026-01-03.jsonl", 89);
+			aged("notes.jsonl", 400);
+			const left = async () => {
+				const run = await runClient(hook, standIn.url, "sequential", 1, {
+					GBENCH_CAPTURE_DIR: folder,
+				});
+				expect(run.exitCode).toBe(0);
+				return [
+					"1.2026-01-01.jsonl",
+					"2.jsonl",
+					"3.2026-01-03.jsonl",
+					"notes.jsonl",
+				].filter((name) => existsSync(join(folder, name)));
+			};
+			expect(await left()).toEqual(["3.2026-01-03.jsonl", "notes.jsonl"]);
+			aged("1.2026-01-01.jsonl", 200);
+			aged("retention-days", 0, "365\n");
+			expect(await left()).toEqual([
+				"1.2026-01-01.jsonl",
+				"3.2026-01-03.jsonl",
+				"notes.jsonl",
+			]);
+		},
+		PER_RUN_TIMEOUT_MS,
+	);
+
 	test.skipIf(process.platform !== "win32")(
 		"creates its folder with the ACL it inherits, so the folder's own user can list and write it (capture-hook#D34c)",
 		async () => {
@@ -216,4 +276,17 @@ describe.each(hooks)("the %s hook", (hook) => {
 		},
 		PER_RUN_TIMEOUT_MS,
 	);
+});
+
+test("T42: the hooks, loaded from the source tree above, leave it as it is: no load mark, nothing untracked", () => {
+	expect(existsSync(join(import.meta.dir, "loaded"))).toBe(false);
+	const untracked = git(
+		import.meta.dir,
+		"ls-files",
+		"--others",
+		"--exclude-standard",
+		"--",
+		".",
+	);
+	expect(untracked).toBe("");
 });

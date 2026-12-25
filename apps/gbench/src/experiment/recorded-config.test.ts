@@ -3,27 +3,29 @@
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { useScratchBenchHome } from "../lib/bench-home.fixture";
 import { Versions } from "../versions";
 import {
 	CONFIG,
 	FILE,
+	listOf,
 	recordConversations,
 	type Shop,
 	shopWith,
 } from "./shop.fixture";
 
 setDefaultTimeout(60_000);
+// the bench's own replay sender makes a version hook: its files in a home of this file's own
+useScratchBenchHome();
 
 const opened: Shop[] = [];
+// T129: each stop waits on its own bounds (its server's PID tree, its port free); under load that is past the hook's
+// default 5 s, and a stop cut short would run on into the next file, its servers stopped as not this file's
 afterAll(async () => {
 	for (const { context } of opened)
 		await Versions.stop(Versions.at(context), "all").catch(() => {});
-});
+}, 60_000);
 
-const THREADS = FILE.replace(
-	"{ recording: 1 }",
-	`{ threads: [${[1, 2, 3, 4, 5, 6].map((n) => `thread-${n}`).join(", ")}] }`,
-);
 const REQUIRES = { shop: { requires: ["configurable.shop"] } };
 
 test("recorded by thread, replayed on a real server: each replay is sent the config its run had, and answers by it", async () => {
@@ -43,13 +45,15 @@ test("recorded by thread, replayed on a real server: each replay is sent the con
 			replay: REQUIRES,
 		}),
 	);
-	shop.write(THREADS);
+	shop.write(FILE);
 	// the bench's own way to the server, not the shop's stand-in; its answers are all the same, so nobody judges
 	delete shop.ways.sender;
 	expect((await shop.start()).exit).toBe(0);
-	expect(shop.records.cases.get("r1")?.configurable).toEqual(CONFIG);
+	const tried = await shop.tryIt(shop.worktree("a", "Monday"));
+	expect(tried.exit).toBe(0);
+	expect(shop.records.cases.get(1, "r1")?.configurable).toEqual(CONFIG);
 	const held = shop.records.experiments.held(1);
-	expect(held).toHaveLength(18);
+	expect(held).toHaveLength(36);
 	for (const { sampleId } of held)
 		expect(shop.records.samples.get(sampleId)?.nodes).toMatchObject([
 			{ node: "write", output: { reply: "it comes Monday, says The shop" } },
@@ -57,21 +61,18 @@ test("recorded by thread, replayed on a real server: each replay is sent the con
 		]);
 });
 
-test("recorded without what its graph needs: refused by its path, and nothing said of cases nobody could read", async () => {
+test("recorded without what its graph needs: it fills no case, by its line and its path", async () => {
 	const shop = shopWith({ conversations: 0 });
-	recordConversations(shop.records, 6, { config: null });
-	writeFileSync(join(shop.folder, "held.json"), '{ "r1": ["Monday"] }');
-	shop.write(THREADS.concat("  references: held.json\n  disputed: [r1]\n"));
-	const { exit, text } = await shop.start({ check: true });
-	expect(exit).toBe(2);
-	expect(text.split("\n").slice(1)).toEqual([
-		expect.stringContaining(
-			"cases: no input of write can be replayed; r1: recorded without configurable.shop, which shop needs",
-		),
-	]);
-	// a graph that asks for none: a run truly recorded without is a case like any
+	recordConversations(shop.records, 1, { config: null });
+	shop.write(FILE.replace("  cases: {}\n", listOf(["r1"])));
+	const refused = await shop.start();
+	expect(refused.exit).toBe(2);
+	expect(refused.text).toContain(
+		"line 7: cases › r1: shop/r1 can't be replayed: recorded without configurable.shop, which shop needs",
+	);
+	// a graph that asks for none: a run truly recorded without fills a case like any
 	writeFileSync(join(shop.folder, "gbench.json"), "{}");
-	expect((await shop.start({ check: true })).exit).toBe(0);
+	expect((await shop.start()).exit).toBe(0);
 });
 
 test("a run as a list reads it says its config was not read", () => {

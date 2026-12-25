@@ -1,7 +1,7 @@
 """graph-bench capture hook for Python, loaded by a .pth file (`import graph_bench_capture`) in the project's virtual environment.
 
 It records each model call this process makes inside a LangGraph run (request and response bytes, tags from the run
-context) as JSON lines in <GBENCH_CAPTURE_DIR>/<pid>.jsonl; a call outside any graph run is let through untouched, and the
+context) as JSON lines in <GBENCH_CAPTURE_DIR>/<pid>.<UTC day>.jsonl, one file per day; a call outside any graph run is let through untouched, and the
 file is made at the first graph call, so a process of the environment that never makes one writes nothing; the lines are described in FORMAT.md next to this file's folder. It makes no network
 call, keeps every header outside an allowlist as "[redacted]", does nothing when CI is set, and on any error of its own
 lets the call through untouched (capture-hook#D1-D5, D25).
@@ -16,6 +16,7 @@ capture (capture-hook#D33, D34a).
 import atexit
 import base64
 import contextvars
+import functools
 import importlib.abc
 import importlib.util
 import json
@@ -39,22 +40,63 @@ HTTP_LIBRARIES = ("httpx", "httpx2")
 _write_lock = threading.Lock()
 _counts = {"seen": 0, "captured": 0, "first_call_announced": False, "bypass_announced": False}
 # the capture's own state: unknown until GBENCH_CAPTURE_DIR is set, then on (a file to write) or off (CI, or a folder it cannot make)
-_capture = {"file": None, "started": False, "on": False, "file_started": False}
+_capture = {"folder": None, "day_file": None, "started": False, "on": False, "file_started": False}
+# T59b: one file per UTC day, so retention deletes a live server's past days whole and never rewrites the file it appends
+# to; each day's file starts with the last status of each phase so far (its load first), so it reads alone
+_status_so_far = {}
 # status lines from before the file starts wait here, then go first
 _waiting_status = []
 
 
-def _write_line(line):
+def _write_line(line, file=None):
     _start_file()
-    _append(line)
+    _append(line, file)
+
+
+# the days a file nobody reads stays: the bench reads and deletes them, and a server may run for months without one
+_UNREAD_KEPT_DAYS = 90
+
+
+def _delete_unread():
+    """The hooks' own files not written for that long, or for as long as the folder's own retention where that is longer."""
+    try:
+        folder, days = _capture["folder"], _UNREAD_KEPT_DAYS
+        try:
+            with open(os.path.join(folder, "retention-days"), encoding="utf-8") as own:
+                days = max(days, float(own.read()))
+        except (OSError, ValueError):
+            pass
+        before = time.time() - days * 86_400
+        for name in os.listdir(folder):
+            if not re.fullmatch(r"\d+(\.\d{4}-\d\d-\d\d)?\.jsonl", name):
+                continue
+            try:
+                file = os.path.join(folder, name)
+                if os.path.getmtime(file) < before:
+                    os.remove(file)
+            except OSError:
+                pass
+    except Exception:
+        pass
+
+
+def _todays_file():
+    file = os.path.join(_capture["folder"], f"{os.getpid()}.{time.strftime('%Y-%m-%d', time.gmtime(time.time()))}.jsonl")
+    if file != _capture["day_file"]:
+        _delete_unread()
+    if _capture["day_file"] is not None and file != _capture["day_file"]:
+        for stamped in _status_so_far.values():
+            _append_to(file, stamped)
+    _capture["day_file"] = file
+    return file
 
 
 def _start_file():
-    if _capture["file_started"] or not _capture["file"]:
+    if _capture["file_started"] or not _capture["folder"]:
         return
     _capture["file_started"] = True
     try:
-        _make_capture_folder(os.path.dirname(_capture["file"]))
+        _make_capture_folder(_capture["folder"])
     except Exception:
         pass
     for line in _waiting_status:
@@ -62,22 +104,39 @@ def _start_file():
     del _waiting_status[:]
 
 
-def _append(line):
+def _append(line, file=None):
+    """A line to today's file, or to the file a call began in: a call's lines stay in one file."""
     try:
-        line = {"t": int(time.time() * 1000), "pid": os.getpid(), **line}
-        data = (json.dumps(line, default=str) + "\n").encode("utf-8")
         with _write_lock:
-            fd = os.open(_capture["file"], os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
-            try:
-                os.write(fd, data)
-            finally:
-                os.close(fd)
+            file = file or _todays_file()
+            stamped = {"t": int(time.time() * 1000), "pid": os.getpid(), **line}
+            if line.get("type") == "status" and line.get("phase") != "exit":
+                _status_so_far.pop(line.get("phase"), None)
+                _status_so_far[line.get("phase")] = stamped
+            _append_to(file, stamped)
     except Exception:
         pass
 
 
+def _append_to(file, stamped):
+    data = (json.dumps(stamped, default=str) + "\n").encode("utf-8")
+    fd = os.open(file, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+    try:
+        os.write(fd, data)
+    finally:
+        os.close(fd)
+
+
+def _hook_build():
+    """The bench build this copy is of, from its folder `<home>/capture/<build>/python/`; `source` in the repository."""
+    hook_folder = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return os.path.basename(hook_folder) if os.path.basename(os.path.dirname(hook_folder)) == "capture" else "source"
+
+
 def _write_status(phase, **fields):
-    line = {"type": "status", "phase": phase, **fields}
+    # a load or a hook error says the build that wrote it: the bench tells this build's errors from an older one's
+    build = {"hook": _hook_build()} if phase in ("load", "hook_error") else {}
+    line = {"type": "status", "phase": phase, **build, **fields}
     if _capture["file_started"]:
         _append(line)
     elif len(_waiting_status) < 20:
@@ -93,9 +152,21 @@ def _capture_is_on():
         return False
     _capture["started"] = True
     try:
-        _capture["file"] = os.path.join(capture_dir, f"{os.getpid()}.jsonl")
-        if os.environ.get("CI"):
-            _write_status("load", inactive="CI", cwd=os.getcwd())
+        # this hook's folder is in use while this process lives: the bench never prunes it (T19). Only a hook folder the
+        # bench wrote (`<home>/capture/<build>/`) is marked: one loaded from the source tree leaves it as it is (T42)
+        hook_folder = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        if os.path.basename(os.path.dirname(hook_folder)) == "capture":
+            loaded = os.path.join(hook_folder, "loaded")
+            os.makedirs(loaded, exist_ok=True)
+            open(os.path.join(loaded, str(os.getpid())), "a").close()
+    except Exception:
+        pass
+    try:
+        _capture["folder"] = capture_dir
+        # a version's server: its replays are kept by the bench itself, its other runs by nobody
+        inactive = "CI" if os.environ.get("CI") else "a version's server" if os.environ.get("GBENCH_STORE_SEEDS") else None
+        if inactive:
+            _write_status("load", inactive=inactive, cwd=os.getcwd())
             return False
         atexit.register(lambda: _capture["file_started"] and _write_status("exit", calls=_counts["captured"]))
         _write_status("load", runtime="python " + sys.version.split()[0], cwd=os.getcwd(), argv=sys.argv[:2])
@@ -103,14 +174,6 @@ def _capture_is_on():
     except Exception as error:
         _write_status("load", inactive=f"hook error: {error!r}", cwd=os.getcwd())
     return _capture["on"]
-
-
-def _recording():
-    """recording#D5: the bench's Record switch, a flag file in the capture folder, read before each model call."""
-    try:
-        return os.path.exists(os.path.join(os.environ.get("GBENCH_CAPTURE_DIR", ""), "recording"))
-    except Exception:
-        return False
 
 
 def _make_capture_folder(capture_dir):
@@ -150,7 +213,7 @@ def _root_run_id(configurable):
 _DEFAULT_NAME = re.compile(
     r"^(?=[A-Z])[A-Za-z0-9]*(Chat|Runnable|Fake|Anthropic|OpenAI|Ollama|Bedrock|Gemini|VertexAI|Mistral|Groq|Cohere)[A-Za-z0-9]*$"
 )
-_INTERNAL_TAG = re.compile(r"^(seq:|langsmith:|graph:step:|langgraph:|__)")
+_INTERNAL_TAG = re.compile(r"^(seq:|langsmith:|graph:step:|langgraph:|map:key:|__)")
 
 
 def _call_labels(config):
@@ -197,7 +260,7 @@ def _install_model_start_hook():
         handler = contextvars.ContextVar("graph_bench_model_start_handler", default=ModelStartLabels())
         register_configure_hook(handler, True)
     except Exception as error:
-        _write_status("hook_error", error=repr(error))
+        _write_status("hook_error", where="model start labels", error=repr(error))
 
 
 def _labels_of(config):
@@ -250,6 +313,8 @@ class CallRecord:
     def __init__(self, layer, request, tags):
         _counts["seen"] += 1
         self.id = f"{os.getpid()}-{_counts['seen']}"
+        with _write_lock:
+            self.file = _todays_file()  # its lines all go to the file it began in
         self.finished = False
         request_headers = _allowlisted(request.headers.items(), KEPT_REQUEST_HEADER)
         if not _counts["first_call_announced"]:
@@ -270,10 +335,11 @@ class CallRecord:
                 "request_headers": request_headers,
                 "retry": retry,
                 **tags,
-            }
+            },
+            self.file,
         )
         try:
-            _write_line({"type": "request_body", "id": self.id, "b64": _b64(request.content)})
+            _write_line({"type": "request_body", "id": self.id, "b64": _b64(request.content)}, self.file)
         except Exception:
             pass  # a streamed request body that was not read: not recorded
 
@@ -285,12 +351,13 @@ class CallRecord:
                 "id": self.id,
                 "status": response.status_code,
                 "response_headers": _allowlisted(headers, KEPT_RESPONSE_HEADER),
-            }
+            },
+            self.file,
         )
 
     def chunk(self, data):
         try:
-            _write_line({"type": "chunk", "id": self.id, "b64": _b64(bytes(data))})
+            _write_line({"type": "chunk", "id": self.id, "b64": _b64(bytes(data))}, self.file)
         except Exception:
             pass
 
@@ -299,7 +366,7 @@ class CallRecord:
             return
         self.finished = True
         _counts["captured"] += 1
-        _write_line({"type": "done", "id": self.id, **({"error": repr(error)[:500]} if error is not None else {})})
+        _write_line({"type": "done", "id": self.id, **({"error": repr(error)[:500]} if error is not None else {})}, self.file)
 
 
 def _tee_stream(httpx, record, stream, is_async):
@@ -350,12 +417,12 @@ def _patch_transports(httpx):
 
     def start_record(request):
         try:
-            if _is_model_call(request.url.host, request.url.path) and _capture_is_on() and _recording():
+            if _is_model_call(request.url.host, request.url.path) and _capture_is_on():
                 tags = _langgraph_tags()
                 if _inside_graph_run(tags):
                     return CallRecord(httpx.__name__, request, tags)
         except Exception as error:
-            _write_status("hook_error", error=repr(error))
+            _write_status("hook_error", where="model call, request", error=repr(error))
         return None
 
     def attach(record, response, is_async):
@@ -363,7 +430,7 @@ def _patch_transports(httpx):
             record.response(response)
             response.stream = _tee_stream(httpx, record, response.stream, is_async)
         except Exception as error:
-            _write_status("hook_error", error=repr(error))
+            _write_status("hook_error", where="model call, response", error=repr(error))
 
     def handle_request(self, request):
         record = start_record(request)
@@ -415,7 +482,7 @@ def _patch_when_imported(library_name, patch=None):
                 try:
                     patch(module)
                 except Exception as error:
-                    _write_status("hook_error", error=repr(error))
+                    _write_status("hook_error", where=f"patch of {library_name}", error=repr(error))
 
             spec.loader.exec_module = exec_then_patch
             return spec
@@ -440,9 +507,56 @@ def _audit(event, args):
         pass
 
 
+_structures_told = set()
+
+
+def _tell_structure(graph, name):
+    """The `graph_structure` line: the definition as LangGraph draws it, its subgraphs' insides and without."""
+    try:
+        drawn = {form: graph.get_graph(xray=form == "xray").to_json() for form in ("xray", "flat")}
+        _write_line({"type": "graph_structure", "graph": name, **drawn})
+    except Exception as error:
+        _write_status("hook_error", where="graph structure", graph=name, error=repr(error))
+
+
+def _structure_due(graph, config):
+    """Once per process and graph, for a run no server started: drawn on a thread beside the run, which never waits for it."""
+    try:
+        if not _capture_is_on():
+            return
+        given = {**(getattr(graph, "config", None) or {}), **(config or {})}
+        metadata, configurable = given.get("metadata") or {}, given.get("configurable") or {}
+        if metadata.get("run_id") or configurable.get("run_id"):
+            return
+        outer = _langgraph_tags()
+        # a subgraph running as a node of its parent is drawn inside it: only a graph named apart is its own
+        if (outer.get("node") or "__pregel_task_id" in configurable) and metadata.get("graph_id") in (None, outer.get("graph_id")):
+            return
+        name = metadata.get("graph_id") or graph.name
+        if name not in _structures_told:
+            _structures_told.add(name)
+            threading.Thread(target=_tell_structure, args=(graph, name)).start()
+    except Exception as error:
+        _write_status("hook_error", where="graph structure", error=repr(error))
+
+
+def _patch_pregel(module):
+    def telling(original):
+        @functools.wraps(original)
+        def stream(self, input, config=None, *args, **kwargs):
+            _structure_due(self, config)
+            return original(self, input, config, *args, **kwargs)
+
+        return stream
+
+    for method in ("stream", "astream"):
+        setattr(module.Pregel, method, telling(getattr(module.Pregel, method)))
+
+
 def _install():
     for library_name in HTTP_LIBRARIES:
         _patch_when_imported(library_name)
+    _patch_when_imported("langgraph.pregel", _patch_pregel)
     _patch_when_imported("langchain_core.tracers.context", lambda _module: _install_model_start_hook())
     sys.addaudithook(_audit)
     _capture_is_on()  # the variable already set at load (a shell's export): the capture starts now, `load` line included

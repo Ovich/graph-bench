@@ -1,4 +1,5 @@
 // show's call forms (calls#D19): a run's calls listed, a call whole, a block, `--read` on a call; refusals exit 2.
+
 import {
 	type Block,
 	type CallDetail,
@@ -11,6 +12,7 @@ import {
 	REQUEST_NOT_CAPTURED,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
+import { CHARS_PER_TOKEN } from "../lib/answer-cap";
 import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import {
@@ -21,7 +23,12 @@ import {
 	structuredOf,
 } from "../lib/reply-paths";
 import { aboutAddress, answerOf, refused } from "../lib/verb-answers";
-import type { CallRecord, RunRow } from "../records";
+import {
+	type CallRecord,
+	isHookRun,
+	type RunRow,
+	SEEDED_STARTED_BY,
+} from "../records";
 import type { CallsContext } from "./call-fold";
 import {
 	blockHeader,
@@ -41,7 +48,6 @@ import {
 } from "./call-views";
 import { captureLine } from "./capture-counts";
 import {
-	CHARS_PER_TOKEN,
 	FRAME_MARGIN_CHARS,
 	MIN_BLOCK_CHARS,
 	PREVIEW_CHARS,
@@ -107,6 +113,7 @@ function rowLine(row: CallRow): string {
 				`in ${tokensOf(row.inputTokens)} / out ${tokensOf(row.outputTokens)}`,
 				...row.tags,
 				...(row.capture ? [`capture ${row.capture}`] : []),
+				...(row.nestedRun ? [`in ${row.nestedRun}`] : []),
 				row.stopAbnormal
 					? stopWordOf(row.stopReason)
 					: `stop ${row.stopReason ?? "—"}`,
@@ -137,11 +144,12 @@ function outsideNote(
 	run: RunRow,
 	rows: CallRow[],
 ): { lines: string[]; next: string[] } {
-	// app-project#1261: an app run's calls are captured whole, and no server can run it again
-	if (run.startedBy === "app")
+	// app-project#1261: a hook's run's calls are captured whole, and no server can run it again
+	if (isHookRun(run))
 		return {
 			lines: [
-				"started by the app · calls captured exactly: requests, answers and timing",
+				// V1-60: its calls purged, none is said captured
+				`${run.startedBy === SEEDED_STARTED_BY ? "seeded" : "started by the app"} · ${rows.length > 0 ? "calls captured exactly: requests, answers and timing" : "no captured call kept (purged, or none made)"}`,
 			],
 			next: [],
 		};
@@ -484,7 +492,7 @@ function blockAnswer(shown: ShownCall, blockAddress: string): VerbAnswer {
 		return refused(
 			context,
 			"show",
-			`${address} has no ${blockAddress === "response" ? "text answer" : "system prompt"}; its blocks: ${blocks.map((each) => each.address).join(", ") || "none"}`,
+			`${address} has no ${blockAddress === "response" ? "answer" : "system prompt"}; its blocks: ${blocks.map((each) => each.address).join(", ") || "none"}`,
 			[showLineOf(address)],
 		);
 	if (!block)
@@ -547,13 +555,17 @@ function blockAnswer(shown: ShownCall, blockAddress: string): VerbAnswer {
 	);
 }
 
-/** `:response` the answer's text blocks, `:system` the system prompt's, joined as one block (trace#1264). */
+/** The kinds of block an answer is made of: its text, and the tool calls it asked for (C3-2-8). */
+const ANSWER_BLOCK_TYPES = new Set(["text", "tool_use"]);
+
+/** `:response` the answer's text and tool calls, `:system` the system prompt's, joined as one block (trace#1264). */
 function aliasBlockOf(name: string, blocks: Block[]): Block | undefined {
 	const parts =
 		name === "response"
 			? blocks.filter(
 					(each) =>
-						each.address.startsWith("response.") && each.type === "text",
+						each.address.startsWith("response.") &&
+						ANSWER_BLOCK_TYPES.has(each.type),
 				)
 			: name === "system"
 				? blocks.filter((each) => each.address.startsWith("system"))

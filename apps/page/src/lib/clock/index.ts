@@ -1,3 +1,4 @@
+export { useNow } from "./now";
 export {
 	ClockGrid,
 	ClockHead,

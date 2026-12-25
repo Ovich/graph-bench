@@ -12,7 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { processIsAlive } from "../lib/process-alive";
-import { GBENCH_VERSION } from "../version";
+import { GBENCH_VERSION } from "../lib/version";
 import { freePortFrom } from "./folder-port";
 import {
 	canonicalFolder,
@@ -37,7 +37,8 @@ Bun.serve({ hostname: "127.0.0.1", port: Number(port), idleTimeout: 0, fetch(req
 	if (pathname === "/block") { setTimeout(() => Bun.sleepSync(Number(searchParams.get("ms"))), 20); return new Response("blocks"); }
 	if (pathname === "/_instance/stop") { setTimeout(() => { Bun.sleepSync(Number(stopBlocks)); Bun.write(folder + "/ended-itself", "yes").then(() => process.exit(0)); }, 20); return Response.json({ stopping: true }); }
 	if (pathname === "/_instance/ping") return Response.json({ folder, pid: process.pid, version, authHeader: false });
-	return Response.json({ kind: "show", address: "gbench://", data: {}, truncated: false, next: [], text: "stand-in answered", exit: 0 });
+	// a verb is answered as the instance does: its lines, the answer last (VERB_LINES)
+	return new Response(JSON.stringify({ answer: { kind: "show", address: "gbench://", data: {}, truncated: false, next: [], text: "stand-in answered", exit: 0 } }) + "\\n");
 } });`;
 
 async function busyInstance(version: string, stopBlocksMs = 0) {
@@ -49,7 +50,16 @@ async function busyInstance(version: string, stopBlocksMs = 0) {
 	writeFileSync(script, STAND_IN);
 	const port = freePortFrom(47_500);
 	const child = Bun.spawn(
-		["bun", script, String(port), folder, version, String(stopBlocksMs)],
+		// its command line, as a bench's, runs the serve verb on the folder: what a forced end checks first (IS-1)
+		[
+			"bun",
+			script,
+			String(port),
+			folder,
+			version,
+			String(stopBlocksMs),
+			"__serve-instance",
+		],
 		{ windowsHide: true },
 	);
 	ends.push(() => child.kill());
@@ -97,8 +107,12 @@ for (const seconds of [15, 30])
 			const answers = await Promise.all(
 				Array.from({ length: COMMANDS }, () => command(folder)),
 			);
+			// what the instance answered, then the line every read ends on
 			for (const { code, said } of answers)
-				expect([code, said]).toEqual([0, "stand-in answered\n"]);
+				expect([code, said]).toEqual([
+					0,
+					expect.stringMatching(/^stand-in answered\nnext: gbench\n$/),
+				]);
 			expect(readInstanceRecord(folder)?.pid).toBe(child.pid);
 			expect(locksLeft()).toEqual([]);
 		},
@@ -149,3 +163,29 @@ for (const [when, blocksMs, stopBlocksMs] of [
 		},
 		90_000,
 	);
+
+test.skipIf(!process.env.GBENCH_SLOW)(
+	"IS-1: an older instance that never ends once asked to stop is ended by its tree at the limit, and replaced",
+	async () => {
+		const { folder, port, child } = await busyInstance("0.0.9", 600_000);
+		const answer = await command(folder);
+		ends.push(() => {
+			Bun.spawnSync(["bun", entry, "--stop"], {
+				cwd: folder,
+				env: { ...process.env, GBENCH_NO_HUB: "1" },
+				windowsHide: true,
+			});
+		});
+		expect(answer.said).not.toContain("the bench is broken");
+		expect(answer.said).toContain("restarted this folder's instance");
+		expect(answer.code).toBe(0);
+		expect(processIsAlive(child.pid)).toBe(false);
+		// ended, never by itself
+		expect(existsSync(join(folder, "ended-itself"))).toBe(false);
+		const now = readInstanceRecord(folder);
+		expect(now?.port).toBe(port);
+		expect(now?.pid && processIsAlive(now.pid)).toBe(true);
+		expect(locksLeft()).toEqual([]);
+	},
+	150_000,
+);

@@ -1,6 +1,11 @@
 // What a run's answer adds of its own: a model key refused named where it is fixed, and a busy instance told by itself.
 import { expect, test } from "bun:test";
-import { instanceBusyWords, instanceLagMs, refusedKeyHint } from "./run-verbs";
+import {
+	instanceBusyWords,
+	instanceLagMs,
+	missingKeyHint,
+	refusedKeyHint,
+} from "./run-verbs";
 
 test("a model API refusing the graph server's key is named where it is fixed, never the key", () => {
 	const [hint] = refusedKeyHint(
@@ -14,6 +19,13 @@ test("a model API refusing the graph server's key is named where it is fixed, ne
 	).toHaveLength(1);
 	expect(refusedKeyHint("400 invalid_request_error: max_tokens")).toEqual([]);
 	expect(refusedKeyHint("the run failed after 401 tokens")).toEqual([]);
+});
+
+test("C3 #10: a server that found no model key is named, with where the person puts it; the agent never handles it", () => {
+	expect(missingKeyHint("Error: Anthropic API key not found")).toEqual([
+		"hint: the graph's server has no ANTHROPIC_API_KEY: the person puts it in the project's .env (or that server's environment) and restarts the server; the agent never handles a key",
+	]);
+	expect(missingKeyHint("400 invalid_request_error: max_tokens")).toEqual([]);
 });
 
 test("an instance whose timers fire late is said busy, its server not blamed", async () => {

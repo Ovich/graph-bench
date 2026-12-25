@@ -1,87 +1,72 @@
-// A row's name and what it says beside it, on one line and never cut: the last part of the name always shows, its
-// parents when every row of the list has room for them, and each remark goes whole when it does not fit. The column
-// asks for the width of its longest name and takes what its remarks need from the lane beside it.
-import { type CSSProperties, type ReactNode, useMemo } from "react";
+// A row's name and what it says beside it, on one line: where the room is short its parents give way first, then the
+// name's end, a key's middle; each remark goes whole when it does not fit. The column's width is the list's, not
+// the names': rows that come in never move it.
+import type { CSSProperties, ReactNode } from "react";
 import "./name-cell.css";
 
-/** One character of the 12 px mono, and of the 12 px sans on average. */
-const MONO = 7.25;
-const SANS = 6.3;
-/** The column's share of the list, remarks included: the lanes have the rest. */
-const SHARE_WIDE = 0.3;
-const SHARE_NARROW = 0.37;
-const NARROW = 700;
-
-export interface NameColumn {
-	parents: boolean;
-	style: CSSProperties;
-}
-
-export function useNameColumn(
-	names: string[][],
-	remarks: string[],
-	listWidth: number,
-	/** Words that stay on the row whatever its width: the column is never under them. */
-	kept: string[] = [],
-	/** Two rows may differ by their parents alone: these always show. */
-	withParents = false,
-): NameColumn {
-	const whole = useMemo(
-		() => Math.max(4, ...names.map((path) => path.join(" › ").length)),
-		[names],
-	);
-	const last = useMemo(
-		() => Math.max(4, ...names.map((path) => (path.at(-1) ?? "").length)),
-		[names],
-	);
-	const remark = useMemo(
-		() => Math.max(0, ...remarks.map((words) => words.length)),
-		[remarks],
-	);
-	const must = useMemo(
-		() => Math.max(0, ...kept.map((words) => words.length)),
-		[kept],
-	);
-	const parents =
-		withParents || whole * MONO <= Math.max(112, listWidth * 0.22);
-	const name =
-		Math.ceil((parents ? whole : last) * MONO) +
-		4 +
-		(must ? Math.ceil(must * SANS) + 14 : 0);
-	const share = listWidth < NARROW ? SHARE_NARROW : SHARE_WIDE;
-	const most = Math.max(
-		name,
-		Math.min(
-			listWidth * share,
-			name + (remark ? (remark - must) * SANS + 24 : 0),
-		),
-	);
-	return {
-		parents,
-		style: {
-			"--name": `minmax(${name}px, ${Math.ceil(most)}px)`,
-		} as CSSProperties,
-	};
-}
+/** The end of a long key that always shows: it tells two keys apart more often than their beginning. */
+const END = 16;
+/** A letter of a name, and one of what is said beside it, in px: whether both fit is told from their lengths. */
+const NAME_CHAR = 7.3;
+const REASON_CHAR = 6.3;
+/** One of a short reason, at its widest: the name leaves it no more room than it takes. */
+const SHORT_CHAR = 6.8;
 
 export function NameCell(props: {
-	path: string[];
-	parents: boolean;
+	path: readonly string[];
+	/** The parents every row shares, by their place: a narrow list drops them. */
+	shared?: ReadonlySet<number>;
 	/** Before the name, quiet: `tool`. */
 	lead?: string;
+	/** The name is a key of the store: a long one is cut in its middle. */
+	isKey?: boolean;
 	title?: string;
+	/** Beside the name before all else: whole where it fits, else `short`, which the name makes room for. */
+	reason?: { long: string; short: string };
 	children?: ReactNode;
 }) {
-	const { path } = props;
+	const { path, shared, reason } = props;
+	const name = path.at(-1) ?? "";
+	const cut =
+		props.isKey && name.length > END * 1.5 ? name.length - END : name.length;
 	return (
-		<span className="namecell" title={props.title}>
+		<span
+			className={reason ? "namecell reasoned" : "namecell"}
+			title={props.title ?? path.join(" › ")}
+			style={
+				reason &&
+				({
+					"--whole": `${path.join(" › ").length * NAME_CHAR + reason.long.length * REASON_CHAR + 24}px`,
+					"--short": `${reason.short.length * SHORT_CHAR + 12}px`,
+				} as CSSProperties)
+			}
+		>
 			<code>
 				{props.lead && <i>{props.lead} </i>}
-				{props.parents && path.length > 1 && (
-					<i>{path.slice(0, -1).join(" › ")} › </i>
+				{path.length > 1 && (
+					<i className="name-over">
+						{path.slice(0, -1).map((parent, at) => (
+							<span
+								// biome-ignore lint/suspicious/noArrayIndexKey: a parent is known by its place
+								key={at}
+								className={at > 0 && shared?.has(at) ? "shared" : undefined}
+							>
+								{parent} ›{" "}
+							</span>
+						))}
+					</i>
 				)}
-				{path.at(-1)}
+				<span className="name-start">{name.slice(0, cut)}</span>
+				{cut < name.length && <span>{name.slice(cut)}</span>}
 			</code>
+			{reason && (
+				<>
+					<span className="remark long">{reason.long}</span>
+					<span className="remark short" aria-hidden="true">
+						{reason.short}
+					</span>
+				</>
+			)}
 			{props.children}
 		</span>
 	);

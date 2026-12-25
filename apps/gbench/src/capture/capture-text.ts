@@ -12,10 +12,11 @@ export function whatCaptureDoes(
 ): string[] {
 	return [
 		"what capture does:",
-		"  captures: the full request and response bodies of every model call your server makes (prompts, tool definitions, answers), their timing, and the thread, run, node and task each belongs to",
+		"  captures: the full request and response bodies of every model call your server makes (prompts, tool definitions, answers), their timing, and the thread, run, step and task each belongs to",
 		`  where: ${captureFolder}, on this machine; the bench reads it from there`,
 		`  redacted: every header outside this list has its value replaced by [redacted], so an API key is never written: ${HEADERS_KEPT}`,
 		`  retention: ${retentionDays} days; change it with: gbench capture --retention <days>`,
+		`  while no bench runs: the hook keeps on writing, and deletes the files no bench read for ${Math.max(90, retentionDays)} days`,
 		"  never leaves this machine: the hook makes no network call and sends no telemetry",
 		"  for development servers only: it is off in CI, and never turn it on for a deployed server",
 		"  turn it off: gbench capture off",
@@ -24,7 +25,11 @@ export function whatCaptureDoes(
 
 /** Why nothing was written, where nobody said yes. */
 export const NOTHING_WRITTEN =
-	"nothing written: no yes. say yes on a terminal, or pass --yes once the human has agreed";
+	"nothing written: no yes. say yes on a terminal, or pass --ok '<their words>' once the human has agreed";
+
+/** The person's yes as `--ok '<their words>'` gave it (CLI decision 2); none when not given. */
+export const isOkGiven = (flags: Record<string, unknown>): boolean =>
+	typeof flags.ok === "string" && flags.ok.trim() !== "";
 
 /** The files a plan writes or changes, each with the lines in it. */
 export function planLines(

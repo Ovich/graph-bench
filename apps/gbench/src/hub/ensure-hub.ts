@@ -1,8 +1,8 @@
 // Starting, joining and stopping the hub (index slice #1242 §4.4): a verb pings the index's port; equal or newer joins,
 // older is stopped and started again, absent is started detached. A hub that cannot come up never fails the verb.
 import type { HubPing } from "@graph-bench/contracts";
-import { compareVersions, sameBuild } from "../instance/instance-version";
-import { GBENCH_VERSION } from "../version";
+import { compareVersions, sameBuild } from "../instance";
+import { GBENCH_VERSION } from "../lib/version";
 import { hubUrlOf, removeHubRecord } from "./hub-record";
 
 export const HUB_SERVE_VERB = "__serve-hub";
@@ -24,7 +24,9 @@ interface HubDeps {
 
 export type HubState =
 	| { running: true; url: string; version: string; pid: number }
-	| { running: false; url: string; heldBy: number | null };
+	| { running: false; url: string; heldBy: number | null }
+	/** T121: the port answers with another home's index: never linked as this one's. */
+	| { running: false; otherHome: string; port: number };
 
 async function hubPingAt(port: number): Promise<HubPing | null> {
 	try {
@@ -47,11 +49,7 @@ const HUB_EXEMPT_VERBS = new Set(["projects", "hub", "doctor"]);
 export const startsHub = (verb: string) => !HUB_EXEMPT_VERBS.has(verb);
 
 /** CI starts no hub: a test run leaves no process that lives until reboot. */
-export function hubSkipped(
-	env: Record<string, string | undefined> = process.env,
-): boolean {
-	return Boolean(env.CI) || Boolean(env.GBENCH_NO_HUB);
-}
+export { hubSkipped } from "../lib/home-hub";
 
 async function until(
 	check: () => Promise<boolean>,
@@ -67,10 +65,12 @@ async function until(
 
 /** What doctor says of the hub: never starts it. */
 export async function hubState(
-	deps: Pick<HubDeps, "port" | "listeningPid">,
+	deps: Pick<HubDeps, "benchHome" | "port" | "listeningPid">,
 ): Promise<HubState> {
 	const url = hubUrlOf(deps.port);
 	const ping = await hubPingAt(deps.port);
+	if (ping?.home !== undefined && ping.home !== deps.benchHome)
+		return { running: false, otherHome: ping.home, port: deps.port };
 	if (ping) return { running: true, url, version: ping.version, pid: ping.pid };
 	return { running: false, url, heldBy: deps.listeningPid(deps.port) };
 }
@@ -78,6 +78,7 @@ export async function hubState(
 async function stopAt(port: number): Promise<boolean> {
 	await fetch(`http://127.0.0.1:${port}/_hub/stop`, {
 		method: "POST",
+		headers: { "content-type": "application/json" },
 		signal: AbortSignal.timeout(PING_TIMEOUT_MS),
 	}).catch(() => undefined);
 	return until(async () => (await hubPingAt(port)) === null, STOP_LIMIT_MS);

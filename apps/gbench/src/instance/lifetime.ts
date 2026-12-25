@@ -18,6 +18,10 @@ export interface InstanceUse {
 	openPages: number;
 	verbsInProgress: number;
 	serversAttached: boolean;
+	/** Versions' servers are kept up for the next line (runs-cases-waves S20.2): an agent reads between two. */
+	serversKept: boolean;
+	/** The last moment one of them was in use. */
+	lastKeptUseMs: number;
 	/** The last up check of any attached server, or the attach of one that never answered. */
 	lastServerAnswerMs: number | undefined;
 	/** The instance's start, or the last verb or page, whichever is latest. */
@@ -30,13 +34,20 @@ export function isIdle(
 	durations: IdleDurations,
 ): boolean {
 	if (use.openPages > 0 || use.verbsInProgress > 0) return false;
-	if (use.serversAttached)
+	if (use.serversAttached && !use.serversKept)
 		return (
 			nowMs - Math.max(use.lastServerAnswerMs ?? nowMs, use.lastUseMs) >=
 			durations.serversSilentMs
 		);
 	return nowMs - use.lastUseMs >= durations.nothingAttachedMs;
 }
+
+/** S20.2: the kept servers go as long after their last use as the bench itself with nothing attached, a page open or not. */
+export const areServersUnused = (
+	use: InstanceUse,
+	nowMs: number,
+	{ nothingAttachedMs }: IdleDurations,
+): boolean => use.serversKept && nowMs - use.lastKeptUseMs >= nothingAttachedMs;
 
 export interface InstanceLifetime {
 	pageOpened(): void;
@@ -55,6 +66,13 @@ function start(
 		onIdle(): void;
 		/** Whether any checkout has a server attached; the context's own when not given. */
 		serversAttached?(): boolean;
+		/** The versions' servers kept up between two lines (runs-cases-waves S20.2). */
+		keptServers?: {
+			areUp(): boolean;
+			/** A line at work, its judging too, or a run on one of them. */
+			areInUse(): boolean;
+			stop(): void;
+		};
 	},
 	durations: IdleDurations = {
 		serversSilentMs: IDLE_AFTER_SERVERS_SILENT_MS,
@@ -69,6 +87,8 @@ function start(
 		openPages: 0,
 		verbsInProgress: 0,
 		serversAttached: false,
+		serversKept: false,
+		lastKeptUseMs: now(),
 		lastServerAnswerMs: undefined,
 		lastUseMs: now(),
 	};
@@ -77,6 +97,9 @@ function start(
 	};
 	const check = () => {
 		use.serversAttached = serversAttached();
+		use.serversKept = on.keptServers?.areUp() ?? false;
+		if (on.keptServers?.areInUse()) use.lastKeptUseMs = now();
+		if (areServersUnused(use, now(), durations)) on.keptServers?.stop();
 		// D20: a server attached but never answering counts from its attach
 		if (use.serversAttached && use.lastServerAnswerMs === undefined)
 			use.lastServerAnswerMs = now();

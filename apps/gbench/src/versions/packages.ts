@@ -4,7 +4,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import type { ProjectLanguage } from "../lib/langgraph-dev-command";
-import { type ProjectConfig, servedFolderOf } from "./project-config";
+import { type GbenchJson, NO_INSTALL, servedFolderOf } from "./project-config";
 import { filesInCommit, textInCommit } from "./version-git";
 
 /** The files of one version, each path from its root with `/`. */
@@ -108,10 +108,24 @@ const onDisk = (root: string): VersionFiles => ({
 			: undefined,
 });
 
-const inCommit = (repoRoot: string, commit: string): VersionFiles => ({
-	namesIn: (folder) => filesInCommit(repoRoot, commit, folder),
-	text: (path) => textInCommit(repoRoot, commit, path),
-});
+/** A commit's files, each folder listed and each file read once: a commit does not change, a git process costs. */
+function inCommit(repoRoot: string, commit: string): VersionFiles {
+	const names = new Map<string, readonly string[]>();
+	const texts = new Map<string, string | undefined>();
+	return {
+		namesIn: (folder) => {
+			const listed =
+				names.get(folder) ?? filesInCommit(repoRoot, commit, folder);
+			names.set(folder, listed);
+			return listed;
+		},
+		text: (path) => {
+			if (!texts.has(path))
+				texts.set(path, textInCommit(repoRoot, commit, path));
+			return texts.get(path);
+		},
+	};
+}
 
 /** A folder, then each one above it to the root (`""`): a workspace's lockfile is there. */
 function levelsOf(folder: string): string[] {
@@ -122,7 +136,7 @@ function levelsOf(folder: string): string[] {
 }
 
 interface Place {
-	config: ProjectConfig;
+	config: GbenchJson;
 	/** The project's folder from the repository's root, and the one its graphs are served from. */
 	inRepo: string;
 	served: string;
@@ -156,6 +170,8 @@ function packagesIn(
 				(!language || LOCKFILES[name]?.language === language) &&
 				files.namesIn(folder).includes(name),
 		);
+	// V1-54: the person says the commit needs no install
+	if (install === NO_INSTALL) return {};
 	const nearest = levels.find((folder) => locksIn(folder).length);
 	const locks = nearest === undefined ? [] : locksIn(nearest);
 	if (install)
@@ -205,11 +221,7 @@ function packagesIn(
 		: {};
 }
 
-const placeIn = (
-	config: ProjectConfig,
-	inRepo: string,
-	folder: string,
-): Place => {
+const placeIn = (config: GbenchJson, inRepo: string, folder: string): Place => {
 	const { path, language } = servedFolderOf(folder);
 	return {
 		config,
@@ -221,7 +233,7 @@ const placeIn = (
 
 /** What the version in the worktree `root` needs, its project at `inRepo` there. */
 export const packagesOnDisk = (
-	config: ProjectConfig,
+	config: GbenchJson,
 	root: string,
 	inRepo: string,
 ): PackagesNeeded =>
@@ -229,7 +241,7 @@ export const packagesOnDisk = (
 
 /** What a commit needs, the project's folder read in the checkout it is asked from. */
 export const packagesInCommit = (
-	config: ProjectConfig,
+	config: GbenchJson,
 	{
 		repoRoot,
 		commit,

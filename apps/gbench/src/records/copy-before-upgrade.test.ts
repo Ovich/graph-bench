@@ -82,8 +82,8 @@ function scratchProject() {
 	return { home, folder };
 }
 
-const countIn = (path: string, table: string) => {
-	const database = new Database(path, { readonly: true });
+const countIn = (path: string, table: string, readonly = true) => {
+	const database = new Database(path, { readonly });
 	const count = (
 		database.query(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }
 	).n;
@@ -95,13 +95,11 @@ test("the client's layout: the older project under the repository's own key, ope
 	for (const from of ["worktree", "main"]) {
 		const { scratch, main, worktree } = scratchRepository();
 		const linked = worktree("fixes");
-		const benchHome = join(scratch, ".graph-bench");
 		const graph = join(main, "packages", "graph");
 		const { path, recordsFolder, copies } = olderRecords(graph, scratch);
 		const asked = join(from === "main" ? main : linked, "packages", "graph");
-		const place = Records.placeOf(asked, benchHome);
-		expect(place).toEqual({ folder: graph, isEarlier: false, notOpened: [] });
-		Records.open(place.folder, { home: scratch, clock }).close();
+		expect(Records.keyOf(asked)).toBe(graph);
+		Records.open(graph, { home: scratch, clock }).close();
 		expect(copies()).toEqual(["records-schema8.sqlite"]);
 		const copy = join(recordsFolder, "records-schema8.sqlite");
 		expect(countIn(copy, "experiments")).toBe(2);
@@ -113,7 +111,7 @@ test("the client's layout: the older project under the repository's own key, ope
 		expect(countIn(path, "experiments")).toBe(0);
 		expect(countIn(path, "runs")).toBe(1);
 		// a second open copies nothing again
-		Records.open(place.folder, { home: scratch, clock }).close();
+		Records.open(graph, { home: scratch, clock }).close();
 		expect(copies()).toHaveLength(1);
 	}
 });
@@ -123,11 +121,15 @@ test("rows that are only in the WAL are in the copy", () => {
 	const { path, recordsFolder } = olderRecords(folder, home, { inWal: true });
 	const alone = join(home, "main-file-alone.sqlite");
 	copyFileSync(path, alone);
-	expect(countIn(alone, "experiments")).toBe(0);
+	// read-write, a scratch file: macOS's SQLite opens no WAL-mode file read-only without its -shm (T104 M1)
+	expect(countIn(alone, "experiments", false)).toBe(0);
 	Records.open(folder, { home, clock }).close();
-	expect(
-		countIn(join(recordsFolder, "records-schema8.sqlite"), "experiments"),
-	).toBe(2);
+	const copy = join(recordsFolder, "records-schema8.sqlite");
+	expect(countIn(copy, "experiments")).toBe(2);
+	// the copy is one file on its own, in rollback mode: no -wal or -shm to need, read-only on any system
+	const header = readFileSync(copy);
+	expect([header[18], header[19]]).toEqual([1, 1]);
+	expect(existsSync(`${copy}-wal`)).toBe(false);
 });
 
 test("a copy that cannot be made: refused, the records byte for byte as they were, the next open works", () => {

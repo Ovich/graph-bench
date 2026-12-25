@@ -1,6 +1,7 @@
 // A word or a figure that says what it is: pointed at or reached by Tab, one or two plain sentences stand under it. One at a
 // time; Escape puts it away and leaves open what it stands in.
 import {
+	type FocusEvent,
 	type ReactNode,
 	type RefObject,
 	useCallback,
@@ -23,8 +24,10 @@ export type TipPlace = { left: number; top?: number; bottom?: number };
 /** Opens and closes one tip; another that opens closes it. */
 export function useTip<At>() {
 	const [at, setAt] = useState<At>();
+	const explained = useRef<Element>(null);
 	const hide = useCallback(() => setAt(undefined), []);
-	const show = (next: At) => {
+	const show = (next: At, by: Element) => {
+		explained.current = by;
 		if (putAway !== hide) putAway?.();
 		putAway = hide;
 		setAt(next);
@@ -38,10 +41,14 @@ export function useTip<At>() {
 			hide();
 		};
 		window.addEventListener("keydown", onKey, true);
-		window.addEventListener("scroll", hide, true);
+		// what scrolls elsewhere leaves it where it stands
+		const onScroll = ({ target }: Event) => {
+			if (target instanceof Node && target.contains(explained.current)) hide();
+		};
+		window.addEventListener("scroll", onScroll, true);
 		return () => {
 			window.removeEventListener("keydown", onKey, true);
-			window.removeEventListener("scroll", hide, true);
+			window.removeEventListener("scroll", onScroll, true);
 		};
 	}, [shown, hide]);
 	return { at, show, hide };
@@ -69,6 +76,38 @@ export const Tip = (props: {
 		document.body,
 	);
 
+/** Under what it explains, or over it near the window's foot or low in a table: what is read next stays in sight. */
+function tipPlaceBy(explained: HTMLElement): TipPlace {
+	const box = explained.getBoundingClientRect();
+	const left = Math.max(8, Math.min(box.left, window.innerWidth - WIDE - 12));
+	return !(explained.closest("tbody, dl") && box.top > 160) &&
+		box.bottom < window.innerHeight - 140
+		? { left, top: box.bottom + 6 }
+		: { left, bottom: window.innerHeight - box.top + 6 };
+}
+
+/** A control's words, said in the tip while the keyboard is on it (the pointer has its `title`): spread `reached` on it,
+ * draw `tip` beside it. */
+export function useKeyboardTip(says: string) {
+	const id = useId();
+	const { at, show, hide } = useTip<TipPlace>();
+	return {
+		reached: {
+			"aria-describedby": at && id,
+			onFocus: (event: FocusEvent<HTMLElement>) => {
+				if (event.currentTarget.matches(":focus-visible"))
+					show(tipPlaceBy(event.currentTarget), event.currentTarget);
+			},
+			onBlur: hide,
+		},
+		tip: at && (
+			<Tip id={id} at={at} width={WIDE}>
+				<span className="tip-lines">{says}</span>
+			</Tip>
+		),
+	};
+}
+
 export function Explained(props: {
 	says: ReactNode;
 	children: ReactNode;
@@ -76,32 +115,34 @@ export function Explained(props: {
 	/** What it is, for who does not see it: a drawing has no words. */
 	label?: string;
 	onPress?: () => void;
-	/** In a control that does something else: no button of its own, told with that one's focus when it is the one word there. */
+	/** In a control that does something else: no button of its own, told with that one's focus when it is the one word there,
+	 * or the first word there that `isToldFirst`. */
 	isInControl?: boolean | undefined;
+	/** In a control with several words: the one its focus tells. */
+	isToldFirst?: boolean | undefined;
 }) {
-	const { isInControl } = props;
+	const { isInControl, isToldFirst } = props;
 	const id = useId();
 	const word = useRef<HTMLElement>(null);
 	const { at, show, hide } = useTip<TipPlace>();
 	const open = () => {
-		const box = word.current?.getBoundingClientRect();
-		if (!box) return;
-		const left = Math.max(8, Math.min(box.left, window.innerWidth - WIDE - 12));
-		show(
-			// over a line of a table: what is read next stays in sight
-			!(word.current?.closest("tbody, dl") && box.top > 160) &&
-				box.bottom < window.innerHeight - 140
-				? { left, top: box.bottom + 6 }
-				: { left, bottom: window.innerHeight - box.top + 6 },
-		);
+		if (word.current) show(tipPlaceBy(word.current), word.current);
 	};
 	const opens = useRef(open);
 	opens.current = open;
 	useEffect(() => {
 		const control = isInControl && word.current?.closest("button, a");
-		if (!control || control.querySelectorAll(".term").length > 1) return;
+		if (!control) return;
+		// asked at each focus: the words a control holds change while it stays
+		const isTold = () => {
+			const terms = control.querySelectorAll(".term");
+			const told =
+				control.querySelector(".term.told-first") ??
+				(terms.length === 1 ? terms[0] : undefined);
+			return told === word.current;
+		};
 		const onFocus = () => {
-			if (control.matches(":focus-visible")) opens.current();
+			if (control.matches(":focus-visible") && isTold()) opens.current();
 		};
 		control.addEventListener("focus", onFocus);
 		control.addEventListener("blur", hide);
@@ -111,7 +152,7 @@ export function Explained(props: {
 		};
 	}, [isInControl, hide]);
 	const own = {
-		className: `term ${props.className ?? ""}`,
+		className: `term${isToldFirst ? " told-first" : ""} ${props.className ?? ""}`,
 		"aria-label": props.label,
 		"aria-describedby": at && id,
 		onMouseEnter: open,

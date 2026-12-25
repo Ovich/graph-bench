@@ -62,17 +62,22 @@ function devToolchainOf(
 
 /**
  * Served on loopback only, said outright (FIX11): `--host`, each CLI's own default (JS's `localhost`, where its server
- * listens on ::1, node-replay#D3; Python's `127.0.0.1`).
+ * listens on ::1, node-replay#D3; Python's `127.0.0.1`). `--no-reload`: an agent never needs the file watcher, which
+ * doubles the process tree and its memory (and restarts the server on its own state writes).
  */
 const devCommandBy = (port: number | string) => {
-	const flags = `dev --no-browser --host 127.0.0.1 --port ${port}`;
+	const flags = `dev --no-browser --no-reload --host 127.0.0.1 --port ${port}`;
 	return {
-		js: `npx @langchain/langgraph-cli dev --no-browser --host localhost --port ${port}`,
+		js: `npx @langchain/langgraph-cli dev --no-browser --no-reload --host localhost --port ${port}`,
 		uv: `uv run --with "langgraph-cli[inmem]" langgraph ${flags}`,
 		venv: `${VENV_LANGGRAPH} ${flags}`,
 		pip: `langgraph ${flags}`,
 	} satisfies Record<DevToolchain, string>;
 };
+
+/** What starts a server when no project says which: either CLI, without its file watcher. */
+export const START_SERVER_HINT =
+	"start your server in its project: langgraph dev --no-reload (Python), npx @langchain/langgraph-cli dev --no-reload (JS)";
 
 /** The dev command run in `folder`, on `port` (a number, or `{port}` for a template). */
 export function langGraphDevCommand(
@@ -88,3 +93,11 @@ export const needsLangGraphCli = (
 	language: ProjectLanguage,
 	folder: string,
 ): boolean => devToolchainOf(language, folder) === "pip";
+
+/** A LangGraph CLI's `dev` (JS `langgraphjs`/`langgraph-cli`, Python `langgraph`/`langgraph_cli`) up to its command's end. */
+const DEV_WITHOUT_NO_RELOAD =
+	/\b(?:langgraphjs|langgraph-cli|langgraph_cli|langgraph)(?:\.exe)?\s+dev\b(?![^&|;]*--no-reload)/g;
+
+/** A serve command whose LangGraph `dev` runs without its file watcher: `--no-reload` added where it lacks it. */
+export const withoutReload = (command: string): string =>
+	command.replace(DEV_WITHOUT_NO_RELOAD, "$& --no-reload");

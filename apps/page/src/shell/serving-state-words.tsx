@@ -1,7 +1,6 @@
 // A server's or a graph's state in words (see-graph#D12), as the sidebar and the graph's banner say it.
 import type { GraphServingState } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
-import { localTimeOf } from "../lib/local-time";
 
 export function stateWords(state: GraphServingState, url: string): ReactNode {
 	switch (state) {
@@ -14,6 +13,9 @@ export function stateWords(state: GraphServingState, url: string): ReactNode {
 		case "unhealthy":
 			// As the CLI says it (v2-F8).
 			return "unhealthy: /ok fails (a server restarted on Windows may answer through a stale worker; restart it)";
+		case "not-agent-server":
+			// As the CLI and doctor say it (V9-2).
+			return "answers, but is not an Agent Server (no LangGraph version in /info)";
 		case "needs-credentials":
 			// The variable's name whole, in mono (v2-F17); the restart is the agent's.
 			return (
@@ -38,18 +40,6 @@ export function graphBannerOf(graph: {
 	since?: string;
 }): { words: ReactNode; isError: boolean } {
 	switch (graph.state) {
-		case "cant-reach":
-			return {
-				isError: true,
-				words: (
-					<>
-						{graph.url} can't be reached
-						{graph.since ? ` since ${localTimeOf(graph.since)}` : ""} · what you
-						see is the history the bench stored · when it is back on another
-						URL, ask your agent to attach it there
-					</>
-				),
-			};
 		case "gone":
 			return {
 				isError: false,

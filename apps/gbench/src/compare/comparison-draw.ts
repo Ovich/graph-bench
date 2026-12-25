@@ -2,9 +2,10 @@
 // side by lot; single graders once, twice in a self-check, in an order by lot), the programmatic checks run, two equal
 // outputs settled as a tie. Writes nothing:
 // the caller records the setup and writes the files.
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import type { RubricCriterion } from "@graph-bench/contracts";
+import { plural } from "../lib/plural";
 import type {
 	ComparisonSetup,
 	DrawnPair,
@@ -14,16 +15,31 @@ import type {
 	ScriptPlaces,
 } from "../records";
 import { shuffled, sideByLot } from "./by-lot";
-import { type CheckMark, marksOf } from "./checks";
-import { drawnPairs } from "./drawn-pairs";
+import { type CheckMark, isBuiltIn, marksOf } from "./checks";
 import {
+	type AskedByWave,
+	drawnPairs,
+	leftAloneOf,
+	withItself,
+} from "./drawn-pairs";
+import { handedOutAsOf, replyIdOf, shownLinesOf } from "./hand-outs";
+import {
+	answersNameOf,
 	answersPathOf,
 	type CaseShown,
+	JUDGE_FILE_MOST_BYTES,
 	pairwiseFileOf,
+	shownBytesOf,
 	singleFileOf,
 	slugOf,
 } from "./judge-files";
-import { isEmptyText, type SampleText, samplesRead } from "./sample-reading";
+import {
+	EMPTY_SHOWN,
+	heldIn,
+	isEmptyText,
+	samplesRead,
+} from "./sample-reading";
+import { storeReadText } from "./store-view";
 import type { verdictBarOf } from "./verdict-bar";
 
 /** Pairs a pairwise file holds at most, outputs a single grader's: with the sides by lot, smaller files gain 1 to 2 points. */
@@ -33,9 +49,19 @@ const OUTPUTS_PER_FILE = 30;
 /** Where an experiment's readers and checks are, and what runs them. */
 export type Scripts = ScriptPlaces & { self: readonly string[] };
 
+/**
+ * T143: what the experiment's judges already answered, by hand-out: a pairwise pick as the share of the output shown first
+ * (A), a grade or a yes (1) or no (0) as given, with its why.
+ */
+export type AnsweredHandOuts = ReadonlyMap<
+	string,
+	{ value: number; why?: string }
+>;
+
 export interface DrawAsked {
 	experiment: number;
-	set: "tuning" | "test" | "fresh";
+	/** On the cases that confirm `b`, else on those worked on. */
+	isConfirming: boolean;
 	a: string;
 	b: string;
 	criteria: RubricCriterion[];
@@ -43,15 +69,18 @@ export interface DrawAsked {
 	references?: { byCase: Record<string, unknown>; sha: string };
 	/** How sure its verdicts must be. */
 	bar: ReturnType<typeof verdictBarOf>;
-	/** What each case counts as. */
+	/** What each case counts as; those of them picked by name. */
 	threads: Record<string, string>;
+	picked?: readonly string[];
+	/** What each wave of `b` added: the order its pairs are named in. */
+	waves?: AskedByWave;
 	/** Each version's cases with no sample, or fewer than asked for. */
 	missing?: ComparisonSetup["missing"];
-	/** Each version's replays that ran past the time limit. */
-	tooLong?: ComparisonSetup["tooLong"];
 	folder: string;
 	samples: { a: SampleRecord[]; b: SampleRecord[] };
 	scripts: Scripts;
+	/** The experiment's hand-outs already answered (T143): one handed out alike again takes that answer. */
+	answered?: AnsweredHandOuts;
 }
 
 export interface Drawn {
@@ -62,47 +91,65 @@ export interface Drawn {
 	texts: Map<string, string>;
 }
 
-/** Groups kept whole, as many a file as `size` holds; one larger than that has a file of its own. */
-function packed<T>(groups: readonly T[][], size: number): T[][] {
-	const files: T[][] = [];
+/**
+ * Groups kept whole, as many a file as `most` items and `room` bytes hold (T49); a group no file holds is spread over files
+ * of its own, one item at least each (a single item over `room` is split into parts when written).
+ */
+function packedBySize<T>(
+	groups: readonly T[][],
+	bytesOf: (item: T) => number,
+	room: number,
+	most: number,
+): T[][] {
+	const files: { items: T[]; bytes: number }[] = [];
+	const fits = (
+		file: { items: T[]; bytes: number } | undefined,
+		items: T[],
+		bytes: number,
+	) =>
+		file !== undefined &&
+		file.items.length + items.length <= most &&
+		file.bytes + bytes <= room;
 	for (const group of groups) {
+		const bytes = group.reduce((sum, item) => sum + bytesOf(item), 0);
 		const last = files.at(-1);
-		if (last && last.length + group.length <= size) last.push(...group);
-		else files.push([...group]);
+		if (fits(last, group, bytes) && last) {
+			last.items.push(...group);
+			last.bytes += bytes;
+		} else if (fits({ items: [], bytes: 0 }, group, bytes))
+			files.push({ items: [...group], bytes });
+		else
+			for (const item of group) {
+				const open = files.at(-1);
+				const itemBytes = bytesOf(item);
+				if (fits(open, [item], itemBytes) && open) {
+					open.items.push(item);
+					open.bytes += itemBytes;
+				} else files.push({ items: [item], bytes: itemBytes });
+			}
 	}
-	return files;
+	return files.map((file) => file.items);
 }
 
-const chunks = <T>(items: readonly T[], size: number): T[][] =>
-	Array.from({ length: Math.ceil(items.length / size) }, (_, at) =>
-		items.slice(at * size, at * size + size),
-	);
-
-const filesFor = (grader: RubricCriterion["grader"], pairs: number): number => {
-	switch (grader) {
-		case "pairwise":
-			return 2 * Math.ceil(pairs / PAIRS_PER_FILE);
-		case "single":
-		case "yes or no":
-			return Math.ceil((2 * pairs) / OUTPUTS_PER_FILE);
-		case "programmatic":
-			return 0;
-	}
-};
-
-/** About how many judges a comparison of so many pairs asks: a file each. */
-export const judgesFor = (
-	questions: readonly Pick<RubricCriterion, "grader">[],
-	pairs: number,
-): number =>
-	questions.reduce((sum, { grader }) => sum + filesFor(grader, pairs), 0);
+/** The bytes a file of `question` takes before its outputs. */
+const headBytesOf = (question: RubricCriterion, answers: string): number =>
+	Buffer.byteLength(
+		question.grader === "pairwise"
+			? pairwiseFileOf(question, [], answers)
+			: singleFileOf(question, [], answers),
+	) + 200;
 
 /** The grade of a sample that failed: there is no output to read. */
 const LOWEST_GRADE = 1;
 
 const blindId = () => `p-${randomBytes(4).toString("hex")}`;
-const replyIdOf = (reading: string, of: string, text: string): string =>
-	`r-${createHash("sha256").update(`${reading}\n${of}\n${text.trim()}`).digest("hex").slice(0, 8)}`;
+
+/** The file record of a reading's items whose answers are taken from identical hand-outs (T143): never written. */
+function reusedFileOf(state: DrawState, stem: string) {
+	const path = join(state.asked.folder, `${stem}-reused.txt`);
+	const answers = answersPathOf(path);
+	return { path, answers, from: answersNameOf({ answers }) };
+}
 
 /** What every file of a draw shares: the folder, the samples by id, the texts read and what was left out. */
 interface DrawState {
@@ -112,9 +159,12 @@ interface DrawState {
 	texts: Map<string, string>;
 	/** Each sample's texts as read, the readings that read each (GUI-2: the page shows what the judges read). */
 	readTexts: Map<string, Map<string, string[]>>;
+	/** Each pair's store read as shown, by pair id. */
+	storeReads: Map<string, string>;
 	judgements: JudgementRecord[];
 	leftOut: ComparisonSetup["leftOut"];
 	checksFailed: string[];
+	silent: NonNullable<ComparisonSetup["silent"]>;
 	/** The samples that count as failed, on one reading or, their run failed, on all. */
 	failed: NonNullable<ComparisonSetup["failed"]>;
 }
@@ -132,14 +182,53 @@ function keepReadText(
 	bySample.set(text, readings);
 }
 
-/** What a sample gives a reading, or why it gives nothing a judge or a check can read. */
-type Given<T> = { is: T } | { nothing: string };
+/** What a sample gives a reading, and how its output is empty where it is, or why it gives nothing a judge or a check can read. */
+type Given<T> = { is: T; empty?: string } | { nothing: string };
 
 /**
- * The pairs of a reading with what each side gave. Where the other side answered, a version that gave nothing counts as
- * the worst there is, no judge asked, however it came to it: its run failed, its output is empty, the reader leaves it out,
- * the check breaks on it. Where the first gave nothing either, or nothing without failing, the pair proves nothing: it is
- * out, and said.
+ * Whether a question's reader or check, `by`, found nothing in any output of one version, though they hold something: a new
+ * shape it can't read is no worse answer, so the question gets no verdict (runs-cases-waves#D11), and it is said.
+ */
+function isSilentOn(
+	state: DrawState,
+	question: RubricCriterion,
+	pairs: readonly DrawnPair[],
+	by: string,
+	givenOf: (sample: string) => Given<unknown>,
+): boolean {
+	const { a, b } = state.asked;
+	const found = (["a", "b"] as const).flatMap((side) => {
+		const samples = [...new Set(pairs.map((pair) => pair[side]))].flatMap(
+			(id) => {
+				const sample = state.byId.get(id);
+				return sample && !sample.failed ? sample : [];
+			},
+		);
+		const holding = samples.filter(
+			(sample) => !isEmptyText(heldIn(sample, question.nodes)),
+		);
+		const nothings = holding.flatMap(({ id }) => {
+			const given = givenOf(id);
+			return "nothing" in given ? [given.nothing] : (given.empty ?? []);
+		});
+		return holding.length && nothings.length === holding.length
+			? [{ version: side === "a" ? a : b, why: nothings[0] }]
+			: [];
+	});
+	const [first] = found;
+	if (!first) return false;
+	state.silent.push({
+		reading: question.name,
+		why: `${by} finds nothing in any output of ${[...new Set(found.map(({ version }) => version))].join(" and ")}, though they hold something (${first.why})`,
+	});
+	return true;
+}
+
+/**
+ * The pairs of a reading with what each side gave. An output that is empty is judged as it is, on either side
+ * (runs-cases-waves#D11). Where the other side answered, a version that gave nothing counts as the worst there is, no
+ * judge asked: its run failed, the reader leaves it out, the check breaks on it. Where the first gave nothing either, or
+ * nothing without failing, or both are empty, the pair proves nothing: it is out, and said.
  */
 function givenPairs<T>(
 	state: DrawState,
@@ -152,7 +241,7 @@ function givenPairs<T>(
 	const gaveOf = (id: string) => {
 		const sample = state.byId.get(id);
 		const given: Given<T> = !sample
-			? { nothing: "no sample" }
+			? { nothing: "no replay" }
 			: sample.failed
 				? { nothing: sample.failed }
 				: givenOf(sample);
@@ -181,6 +270,13 @@ function givenPairs<T>(
 	};
 	return pairs.flatMap((pair) => {
 		const [a, b] = [gaveOf(pair.a), gaveOf(pair.b)];
+		if ("is" in a.given && "is" in b.given && a.given.empty && b.given.empty) {
+			state.leftOut.push(
+				{ sample: a.id, reading: question.name, why: a.given.empty },
+				{ sample: b.id, reading: question.name, why: b.given.empty },
+			);
+			return [];
+		}
 		if ("is" in a.given && "is" in b.given)
 			return [{ pair, a: a.given.is, b: b.given.is }];
 		const bad = "nothing" in a.given ? a : b;
@@ -214,23 +310,63 @@ function readablePairs(
 	state: DrawState,
 	question: RubricCriterion,
 	pairs: readonly DrawnPair[],
+	alone: readonly DrawnPair[] = [],
 ) {
 	const read = samplesRead(
-		[...new Set(pairs.flatMap((pair) => [pair.a, pair.b]))].flatMap((id) => {
+		[
+			...new Set([...pairs, ...alone].flatMap((pair) => [pair.a, pair.b])),
+		].flatMap((id) => {
 			const sample = state.byId.get(id);
 			return sample && !sample.failed ? sample : [];
 		}),
 		question.nodes,
 		{ ...state.asked.scripts, name: question.reader },
 	);
-	return givenPairs<string>(state, question, pairs, ({ id }) => {
-		const text: SampleText = read.get(id) ?? { leftOut: "no sample" };
-		if (typeof text !== "string") return { nothing: text.leftOut };
-		if (isEmptyText(text)) return { nothing: "an empty output" };
-		keepReadText(state, id, question.name, text);
-		return { is: text };
-	});
+	const givenOf = (id: string): Given<string> => {
+		const text = read.get(id) ?? { leftOut: "no replay" };
+		if (typeof text !== "string")
+			// with no reader, a step that gave no output on this case
+			return question.reader
+				? { nothing: text.leftOut }
+				: { is: EMPTY_SHOWN, empty: text.leftOut };
+		return {
+			is: text.trim() ? text : EMPTY_SHOWN,
+			...(isEmptyText(text) ? { empty: "an empty output" } : {}),
+		};
+	};
+	if (
+		question.reader &&
+		isSilentOn(state, question, pairs, `the reader ${question.reader}`, givenOf)
+	)
+		return [];
+	const given = givenPairs(state, question, [...pairs, ...alone], ({ id }) =>
+		givenOf(id),
+	);
+	for (const { pair, a, b } of given) {
+		if (a !== undefined) keepReadText(state, pair.a, question.name, a);
+		if (b !== undefined) keepReadText(state, pair.b, question.name, b);
+	}
+	return given;
 }
+
+/**
+ * What a pair's runs read of their store, shown once before its outputs (T55): with the default reading only, a reader
+ * reads `store` itself. A judge of "nothing invented" checks an output against it.
+ */
+const storeReadOfPair = (
+	state: DrawState,
+	question: RubricCriterion,
+	{ id, a, b }: DrawnPair,
+): [string, string][] => {
+	const read =
+		!question.reader &&
+		storeReadText([a, b].map((each) => state.byId.get(each)?.store));
+	if (read) state.storeReads.set(id, read);
+	return read ? [["store read", read]] : [];
+};
+
+const readBytesOf = (read: readonly [string, string][]) =>
+	read.reduce((sum, [, text]) => sum + shownBytesOf(text), 0);
 
 function drawPairwise(
 	state: DrawState,
@@ -240,7 +376,8 @@ function drawPairwise(
 	const judged = readablePairs(state, question, pairs).flatMap(
 		({ pair, a, b }) => {
 			if (a === undefined || b === undefined) return [];
-			if (a.trim() !== b.trim()) return [{ pair, a, b }];
+			if (a.trim() !== b.trim())
+				return [{ pair, a, b, read: storeReadOfPair(state, question, pair) }];
 			state.judgements.push({
 				from: "settled",
 				item: pair.id,
@@ -252,7 +389,61 @@ function drawPairwise(
 		},
 	);
 	const slug = slugOf(question.name);
-	chunks(judged, PAIRS_PER_FILE).forEach((chunk, at) => {
+	const answered = state.asked.answered ?? new Map();
+	// T143: each pair as shown either way round; one answered both ways takes those answers
+	const shownBoth = judged.map((each) => {
+		const shown = (first: string, second: string) =>
+			handedOutAsOf(
+				question,
+				each.pair.case,
+				shownLinesOf(each.read, [first, second]),
+			);
+		return {
+			...each,
+			as: { a: shown(each.a, each.b), b: shown(each.b, each.a) },
+		};
+	});
+	const isAnsweredBoth = ({ as }: (typeof shownBoth)[number]) =>
+		answered.has(as.a) && answered.has(as.b);
+	const reused = shownBoth.filter(isAnsweredBoth);
+	if (reused.length) {
+		const { path, answers, from } = reusedFileOf(state, `pairwise-${slug}`);
+		const items = reused.flatMap(({ pair, as }) =>
+			(["a", "b"] as const).map((first) => {
+				const id = blindId();
+				const { value = 0.5, why } = answered.get(as[first]) ?? {};
+				state.judgements.push({
+					from,
+					item: id,
+					reading: question.name,
+					value: first === "a" ? value : 1 - value,
+					...(why ? { why } : {}),
+				});
+				return { id, pair: pair.id, first, handedOutAs: as[first] };
+			}),
+		);
+		state.files.push({
+			grader: "pairwise",
+			path,
+			answers,
+			reading: question.name,
+			reused: true,
+			items,
+		});
+	}
+	const room =
+		JUDGE_FILE_MOST_BYTES -
+		headBytesOf(
+			question,
+			join(state.asked.folder, `pairwise-${slug}-1-1.jsonl`),
+		);
+	packedBySize(
+		shownBoth.filter((each) => !isAnsweredBoth(each)).map((each) => [each]),
+		({ a, b, read }) =>
+			shownBytesOf(a) + shownBytesOf(b) + readBytesOf(read) + 40,
+		room,
+		PAIRS_PER_FILE,
+	).forEach((chunk, at) => {
 		const lots = chunk.map(sideByLot);
 		const turned = lots.map((side) => (side === "a" ? "b" : "a"));
 		for (const [order, firsts] of [
@@ -264,11 +455,10 @@ function drawPairwise(
 				`pairwise-${slug}-${at + 1}-${order}.txt`,
 			);
 			const answers = answersPathOf(path);
-			const items = chunk.map(({ pair }, index) => ({
-				id: blindId(),
-				pair: pair.id,
-				first: firsts[index] ?? "a",
-			}));
+			const items = chunk.map(({ pair, as }, index) => {
+				const first = firsts[index] ?? "a";
+				return { id: blindId(), pair: pair.id, first, handedOutAs: as[first] };
+			});
 			const cases = [
 				...Map.groupBy(chunk.entries(), ([, each]) => each.pair.case),
 			].map(
@@ -280,10 +470,7 @@ function drawPairwise(
 							first === "a" ? [each.a, each.b] : [each.b, each.a];
 						return {
 							id,
-							lines: [
-								["output A", shownA],
-								["output B", shownB],
-							],
+							lines: shownLinesOf(each.read, [shownA, shownB]),
 						};
 					}),
 				}),
@@ -304,22 +491,34 @@ function drawSingle(
 	state: DrawState,
 	question: RubricCriterion,
 	pairs: readonly DrawnPair[],
+	alone: readonly DrawnPair[],
 ) {
 	interface Output {
 		id: string;
 		of: DrawnPair;
 		text: string;
 		samples: string[];
+		read: [string, string][];
+		/** One left alone is read once: only what stands beside another is read again, for how steady its judges are. */
+		isReadAgain: boolean;
 	}
 	const outputs = new Map<string, Output>();
-	for (const { pair, a, b } of readablePairs(state, question, pairs))
+	for (const { pair, a, b } of readablePairs(state, question, pairs, alone))
 		for (const [sample, text] of [
 			[pair.a, a],
 			[pair.b, b],
 		] as const) {
 			if (text === undefined) continue;
 			const id = replyIdOf(question.name, pair.case, text);
-			const held = outputs.get(id) ?? { id, of: pair, text, samples: [] };
+			const held = outputs.get(id) ?? {
+				id,
+				of: pair,
+				text,
+				samples: [],
+				read: storeReadOfPair(state, question, pair),
+				isReadAgain: false,
+			};
+			held.isReadAgain ||= !alone.includes(pair);
 			if (!held.samples.includes(sample)) held.samples.push(sample);
 			outputs.set(id, held);
 		}
@@ -330,54 +529,125 @@ function drawSingle(
 		shuffled([...Map.groupBy(held, (each) => each.of.case).values()]).map(
 			(each) => shuffled(each),
 		);
+	const answered = state.asked.answered ?? new Map();
+	const shownAs = (each: Output, isAgain: boolean) =>
+		handedOutAsOf(
+			question,
+			each.of.case,
+			shownLinesOf(each.read, [each.text]),
+			isAgain,
+		);
+	const isReused = (each: Output, isAgain: boolean) =>
+		answered.has(shownAs(each, isAgain));
+	const isIn = (each: Output, isAgain: boolean) => !isAgain || each.isReadAgain;
+	const kind = {
+		grader: "single" as const,
+		reading: question.name,
+		...(question.grader === "yes or no" ? { isYesOrNo: true as const } : {}),
+	};
+	// T143: an output graded alike before, in the same round, takes that grade
+	for (const isAgain of rounds) {
+		const reused = [...outputs.values()].filter(
+			(each) => isIn(each, isAgain) && isReused(each, isAgain),
+		);
+		if (!reused.length) continue;
+		const { path, answers, from } = reusedFileOf(
+			state,
+			`single-${slug}${isAgain ? "-again" : ""}`,
+		);
+		for (const each of reused) {
+			const { value = 0, why } = answered.get(shownAs(each, isAgain)) ?? {};
+			state.judgements.push({
+				from,
+				item: each.id,
+				reading: question.name,
+				value,
+				...(why ? { why } : {}),
+			});
+		}
+		state.files.push({
+			...kind,
+			path,
+			answers,
+			...(isAgain ? { again: true as const } : {}),
+			reused: true,
+			items: reused.map((each) => ({
+				id: each.id,
+				samples: each.samples,
+				handedOutAs: shownAs(each, isAgain),
+			})),
+		});
+	}
 	// a case's outputs with one judge: a harsher one is as harsh on both versions
-	packed(byLot([...outputs.values()]), OUTPUTS_PER_FILE).forEach(
-		(drawn, at) => {
-			for (const isAgain of rounds) {
-				const chunk = isAgain ? byLot(drawn).flat() : drawn;
-				const path = join(
-					state.asked.folder,
-					`single-${slug}-${at + 1}${isAgain ? "-again" : ""}.txt`,
-				);
-				const answers = answersPathOf(path);
-				const cases = [...Map.groupBy(chunk, (each) => each.of.case)].map(
-					([name, held]): CaseShown => ({
-						name,
-						replies: held.map((each) => ({
-							id: each.id,
-							lines: [["output", each.text]],
-						})),
-					}),
-				);
-				state.files.push({
-					grader: "single",
-					path,
-					answers,
-					reading: question.name,
-					...(question.grader === "yes or no"
-						? { isYesOrNo: true as const }
-						: {}),
-					...(isAgain ? { again: true as const } : {}),
-					items: chunk.map(({ id, samples }) => ({ id, samples })),
-				});
-				state.texts.set(path, singleFileOf(question, cases, answers));
-			}
-		},
-	);
+	const room =
+		JUDGE_FILE_MOST_BYTES -
+		headBytesOf(question, join(state.asked.folder, `single-${slug}-1.jsonl`));
+	packedBySize(
+		byLot(
+			[...outputs.values()].filter((each) =>
+				rounds.some(
+					(isAgain) => isIn(each, isAgain) && !isReused(each, isAgain),
+				),
+			),
+		),
+		(each) => shownBytesOf(each.text) + readBytesOf(each.read),
+		room,
+		OUTPUTS_PER_FILE,
+	).forEach((drawn, at) => {
+		for (const isAgain of rounds) {
+			const asked = drawn.filter(
+				(each) => isIn(each, isAgain) && !isReused(each, isAgain),
+			);
+			if (!asked.length) continue;
+			const chunk = isAgain ? byLot(asked).flat() : asked;
+			const path = join(
+				state.asked.folder,
+				`single-${slug}-${at + 1}${isAgain ? "-again" : ""}.txt`,
+			);
+			const answers = answersPathOf(path);
+			const cases = [...Map.groupBy(chunk, (each) => each.of.case)].map(
+				([name, held]): CaseShown => ({
+					name,
+					replies: held.map((each) => ({
+						id: each.id,
+						lines: shownLinesOf(each.read, [each.text]),
+					})),
+				}),
+			);
+			state.files.push({
+				...kind,
+				path,
+				answers,
+				...(isAgain ? { again: true as const } : {}),
+				items: chunk.map((each) => ({
+					id: each.id,
+					samples: each.samples,
+					handedOutAs: shownAs(each, isAgain),
+				})),
+			});
+			state.texts.set(path, singleFileOf(question, cases, answers));
+		}
+	});
 }
 
 function drawChecks(
 	state: DrawState,
 	question: RubricCriterion,
 	pairs: readonly DrawnPair[],
+	alone: readonly DrawnPair[],
 ) {
 	const idsOf = (side: "a" | "b") => new Set(pairs.map((pair) => pair[side]));
+	const check = question.check ?? "";
 	const { marks, failed } = marksOf(
-		[...idsOf("a").union(idsOf("b"))].flatMap((id) => {
+		[
+			...idsOf("a")
+				.union(idsOf("b"))
+				.union(new Set(alone.map((each) => each.a))),
+		].flatMap((id) => {
 			const sample = state.byId.get(id);
 			return sample && !sample.failed ? sample : [];
 		}),
-		question.check ?? "",
+		check,
 		question.nodes,
 		{ ...state.asked.scripts, references: state.asked.references?.byCase },
 	);
@@ -387,19 +657,35 @@ function drawChecks(
 		return typeof mark === "string" ? [mark] : [];
 	});
 	if (failed || broke.length)
-		state.checksFailed.push(failed ?? `${broke[0]} (${broke.length} samples)`);
-	for (const { pair, ...sides } of givenPairs<CheckMark>(
+		state.checksFailed.push(
+			failed ?? `${broke[0]} (${plural(broke.length, "replay")})`,
+		);
+	const givenOf = (id: string): Given<CheckMark> => {
+		const mark = marks.get(id);
+		return mark && typeof mark === "object"
+			? { is: mark }
+			: { nothing: mark ?? failed ?? "nothing for the check to read" };
+	};
+	if (
+		!failed &&
+		isSilentOn(state, question, pairs, `the check ${check}`, givenOf)
+	)
+		return;
+	for (const { pair, ...sides } of givenPairs(
 		state,
 		question,
-		pairs,
-		({ id }) => {
-			const mark = marks.get(id);
-			return mark && typeof mark === "object"
-				? { is: mark }
-				: { nothing: mark ?? failed ?? "nothing for the check to read" };
-		},
+		[...pairs, ...alone],
+		(sample) => ({
+			...givenOf(sample.id),
+			// a check of the project's says itself what an empty output is worth
+			...(isBuiltIn(check) && isEmptyText(heldIn(sample, question.nodes))
+				? { empty: "an empty output" }
+				: {}),
+		}),
 	))
-		for (const side of ["a", "b"] as const) {
+		for (const side of pair.a === pair.b
+			? (["a"] as const)
+			: (["a", "b"] as const)) {
 			const mark = sides[side];
 			if (mark)
 				state.judgements.push({
@@ -422,7 +708,13 @@ const DRAW_BY_GRADER = {
 /** The comparison of `asked.a` and `asked.b` on their samples, drawn whole. */
 export function drawComparison(asked: DrawAsked): Drawn {
 	const isSelfCheck = asked.a === asked.b;
-	const pairs = drawnPairs(asked.samples.a, asked.samples.b, isSelfCheck);
+	const pairs = drawnPairs(
+		asked.samples.a,
+		asked.samples.b,
+		isSelfCheck,
+		asked.waves,
+	);
+	const alone = isSelfCheck ? leftAloneOf(asked.samples.a) : [];
 	const byId = new Map(
 		[...asked.samples.a, ...asked.samples.b].map((each) => [each.id, each]),
 	);
@@ -432,9 +724,11 @@ export function drawComparison(asked: DrawAsked): Drawn {
 		files: [],
 		texts: new Map(),
 		readTexts: new Map(),
+		storeReads: new Map(),
 		judgements: [],
 		leftOut: [],
 		checksFailed: [],
+		silent: [],
 		failed: pairs.flatMap(({ a, b }) =>
 			[a, b].flatMap((sample) => {
 				const why = byId.get(sample)?.failed;
@@ -443,29 +737,45 @@ export function drawComparison(asked: DrawAsked): Drawn {
 		),
 	};
 	for (const question of asked.criteria)
-		DRAW_BY_GRADER[question.grader](state, question, pairs);
+		DRAW_BY_GRADER[question.grader](
+			state,
+			question,
+			pairs,
+			alone.map(withItself),
+		);
 	return {
 		setup: {
 			experiment: asked.experiment,
 			a: asked.a,
 			b: asked.b,
 			selfCheck: isSelfCheck,
-			...(asked.set === "tuning" ? {} : { set: asked.set }),
+			...(asked.isConfirming ? { isConfirming: true as const } : {}),
 			...asked.bar,
 			threads: asked.threads,
+			...(asked.picked?.length ? { picked: [...asked.picked] } : {}),
 			criteria: asked.criteria,
 			...(asked.references ? { references: asked.references.sha } : {}),
 			folder: asked.folder,
 			pairs,
+			...(alone.length ? { alone } : {}),
 			files: state.files,
 			...(state.failed.length ? { failed: state.failed } : {}),
 			...(asked.missing?.length ? { missing: asked.missing } : {}),
-			...(asked.tooLong?.length ? { tooLong: asked.tooLong } : {}),
 			leftOut: state.leftOut,
+			wholeReads: true,
 			checksFailed: state.checksFailed,
+			...(state.silent.length ? { silent: state.silent } : {}),
 			readTexts: [...state.readTexts].flatMap(([sample, byText]) =>
 				[...byText].map(([text, readings]) => ({ sample, readings, text })),
 			),
+			...(state.storeReads.size
+				? {
+						storeReads: [...state.storeReads].map(([pair, text]) => ({
+							pair,
+							text,
+						})),
+					}
+				: {}),
 		},
 		judgements: state.judgements,
 		texts: state.texts,

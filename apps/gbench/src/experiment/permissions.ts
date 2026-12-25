@@ -3,11 +3,21 @@
 // is told and never refused.
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 interface Settings {
 	permissions?: { allow?: unknown; defaultMode?: unknown };
 }
+
+/** The git verbs making a version needs in the work folder; none reaches a remote or rewrites history (T72b). */
+const VERSION_MAKING_GIT = [
+	"add",
+	"commit",
+	"diff",
+	"status",
+	"log",
+	"rev-parse",
+];
 
 /** The modes that never ask. */
 const ASKS_NOTHING = ["bypassPermissions", "auto"];
@@ -25,26 +35,44 @@ function settingsIn(path: string): Settings | undefined {
 const wholeRuleOf = (folder: string): string =>
 	`/${folder.replaceAll("\\", "/").replace(/^([A-Za-z]):/, (_, drive: string) => `/${drive.toLowerCase()}`)}`;
 
-/** The same, shorter under the home: `~/…`. */
-function ruleOf(folder: string): string {
-	const [rule, home] = [folder, homedir()].map(wholeRuleOf) as [string, string];
-	return rule.startsWith(`${home}/`) ? `~${rule.slice(home.length)}` : rule;
+/**
+ * V5-m10: the agent's own home, where its `~` points: the folder its configuration stands in (`<home>/.claude`); none
+ * when it is configured elsewhere. Never the bench's process home, which a test or another user's instance changes.
+ */
+const agentHomeOf = (configFolder: string): string | undefined =>
+	basename(configFolder) === ".claude" ? dirname(configFolder) : undefined;
+
+/** The same, shorter under the agent's home: `~/…`. */
+function ruleOf(folder: string, home: string | undefined): string {
+	const rule = wholeRuleOf(folder);
+	const under = home && wholeRuleOf(home);
+	return under && rule.startsWith(`${under}/`)
+		? `~${rule.slice(under.length)}`
+		: rule;
 }
 
 /** The folder a rule opens whole: `Read(~/a/**)` → `//c/Users/…/a`. */
-const folderOpened = (rule: string): string | undefined =>
+const folderOpened = (rule: string, home: string): string | undefined =>
 	/\((.+)\/\*\*\)$/
 		.exec(rule.replaceAll("\\", "/"))?.[1]
-		?.replace(/^~/, wholeRuleOf(homedir()));
+		?.replace(/^~/, wholeRuleOf(home));
 
 /**
- * The rules missing for an agent on its own: the bench's command, git, the folder its versions are written in, the judges'
- * files; in the words of the settings file, none when nothing would ask. Launching the judges asks for nothing.
+ * The rules missing for an agent on its own: the bench's command, the git lines it is given for the folder its versions are
+ * written in (making it, while it is not there, and in it only what making a version needs, each its own rule: nothing
+ * reaching a remote or rewriting history, T72b), that folder, the judges' files; in
+ * the words of the settings file, none when nothing would ask. Launching the judges asks for nothing.
  */
 export function permissionsMissing(
 	/** The project's folder, and the agent's own configuration folder. */
 	{ folder, configFolder }: { folder: string; configFolder: string },
-	folders: { judges: string; work: string },
+	/** `typed`: the work folder as the printed lines name it; `formerJudges`: where a comparison begun before T96 #11 goes on. */
+	folders: {
+		judges: string;
+		work: string;
+		typed: string;
+		formerJudges?: string;
+	},
 	/** The bench as the agent runs it: `gbench`, or `npx -y graph-bench@<version>`. */
 	command = "gbench",
 ): string[] {
@@ -58,10 +86,8 @@ export function permissionsMissing(
 	const allowed = read
 		.flatMap((each) => (Array.isArray(each.allow) ? each.allow : []))
 		.map(String);
-	const [judges, work] = [folders.judges, folders.work].map(ruleOf) as [
-		string,
-		string,
-	];
+	const home = agentHomeOf(configFolder);
+	const work = ruleOf(folders.work, home);
 	const isAllowed = (tool: string, isFor: (rule: string) => boolean) =>
 		allowed.some(
 			(rule) =>
@@ -71,7 +97,7 @@ export function permissionsMissing(
 				(rule.startsWith(`${tool}(`) && isFor(rule)),
 		);
 	const opens = (folder: string) => (rule: string) => {
-		const opened = folderOpened(rule);
+		const opened = folderOpened(rule, home ?? homedir());
 		return (
 			opened !== undefined && `${wholeRuleOf(folder)}/`.startsWith(`${opened}/`)
 		);
@@ -81,12 +107,23 @@ export function permissionsMissing(
 		`${typed} `.startsWith(
 			`${rule.slice("Bash(".length, -1).replace(/(:| )?\*$/, "")} `,
 		);
+	const gitLines = [
+		...(existsSync(folders.work) ? [] : ["git worktree add"]),
+		...VERSION_MAKING_GIT.map((verb) => `git -C ${folders.typed} ${verb}`),
+	];
 	return [
 		...(isAllowed("Bash", begins(command)) ? [] : [`Bash(${command}:*)`]),
-		...(isAllowed("Bash", begins("git")) ? [] : ["Bash(git:*)"]),
+		...gitLines
+			.filter((line) => !isAllowed("Bash", begins(line)))
+			.map((line) => `Bash(${line}:*)`),
 		...(isAllowed("Read", opens(folders.work)) ? [] : [`Read(${work}/**)`]),
 		...(isAllowed("Edit", opens(folders.work)) ? [] : [`Edit(${work}/**)`]),
-		...(isAllowed("Read", opens(folders.judges)) ? [] : [`Read(${judges}/**)`]),
-		...(isAllowed("Edit", opens(folders.judges)) ? [] : [`Edit(${judges}/**)`]),
+		...[folders.judges, folders.formerJudges].flatMap((judges) =>
+			judges === undefined
+				? []
+				: ["Read", "Edit"]
+						.filter((tool) => !isAllowed(tool, opens(judges)))
+						.map((tool) => `${tool}(${ruleOf(judges, home)}/**)`),
+		),
 	];
 }

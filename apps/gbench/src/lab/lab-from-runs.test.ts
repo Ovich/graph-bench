@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { ChatEvents } from "@graph-bench/langgraph";
 import { callMatches, LABELS_HINT } from "../calls";
 import { folderWith } from "../calls/capture-fixture-files";
+import { localTimeText } from "../lib/local-time";
 import type { Records } from "../records";
 import { labsFromRuns } from "./lab-from-runs";
 
@@ -65,7 +66,7 @@ test("--from-runs opens one lab a matching recorded call, tags it, and opens not
 	expect(labsFromRuns(context, "agent", "write", []).exit).not.toBe(0);
 });
 
-test("--call matches a node's label or prefix across graphs, and '*' or recording:<n> need no graph", () => {
+test("--call matches a node's label or prefix across graphs, and '*' needs no graph, a time after it only that time's runs", () => {
 	expect(
 		callMatches("section-review.rewrite", "section-review › rewrite"),
 	).toBe(true);
@@ -108,6 +109,12 @@ test("--call matches a node's label or prefix across graphs, and '*' or recordin
 	expect(answer.text).toContain("1 labs opened");
 	expect(records.labs.tagged("draft").length).toBe(1);
 	expect(labsFromRuns(context, "*", "2", ["x"]).exit).not.toBe(0);
+	const day = localTimeText(clock().toISOString()).slice(0, 10);
+	const rewritten = (from: string) =>
+		labsFromRuns(context, from, "section-review.rewrite", ["draft"]);
+	expect(rewritten(`*/@${day}`).text).toContain("1 already open");
+	expect(rewritten("*/@2026-01-01").exit).not.toBe(0);
+	expect(rewritten("recording:1").exit).not.toBe(0);
 });
 
 test("--call matches a call's own label; each call gets its own lab name, the same input in every run", () => {

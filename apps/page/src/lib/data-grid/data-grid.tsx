@@ -2,11 +2,12 @@
 // what they hold, or as they are told where that changes while it is read, and the room left over comes after the last one,
 // or to the one that fills; where there is too little they give
 // way in an order, names last, and a head goes over two lines, three at the last, never cut; a head stands as its cells do; a row is one line,
-// but for what is there to be read; what is cut is read by pointing at it, what is longer under it once pressed; the one band is its columns' names, a group's name a plain heading, and nothing is
+// but for what is there to be read; what is cut is read by pointing at it, what is longer under it once pressed; its columns' names stand in a band, each group's in one of its own, and nothing is
 // drawn between rows. Callers say the columns, the rows and which column gives way first; no width, no line.
 import {
 	type CSSProperties,
 	Fragment,
+	type KeyboardEvent,
 	type ReactNode,
 	useEffect,
 	useLayoutEffect,
@@ -39,7 +40,7 @@ export interface GridColumn<Row> extends ColumnFit {
 }
 
 export interface GridGroup<Row> {
-	/** Its name, a heading over its rows; none, they follow the head. */
+	/** Its name, in a band over its rows; none, they follow the head. */
 	name?: ReactNode;
 	rows: readonly Row[];
 }
@@ -47,16 +48,22 @@ export interface GridGroup<Row> {
 /** What a row does and how it stands. */
 export interface GridRow {
 	isShown?: boolean;
-	/** Read and opened as the others, in a quieter tone: one set aside. */
-	isQuiet?: boolean;
+	/** Its place is held for what isn't there yet: a dashed outline. */
+	isToCome?: boolean;
 	onOpen?: () => void;
 	href?: string;
-	/** Read under the row once it is pressed; a row with it opens nothing else. */
+	/** Read under the row once it is pressed, closed again by Esc; a row with it opens nothing else. */
 	more?: ReactNode;
+	/** Its name on the page. */
+	component?: string;
 	testId?: string;
 	title?: string;
 	/** Said over several columns, from one to another by their keys, where their cells would be. */
 	across?: { from: string; to: string; says: ReactNode };
+	/** Read on a line of its own under the row's cells, across every column: words too long for a column's room. */
+	under?: ReactNode;
+	/** The same, over them: what the row is of, read first. */
+	over?: ReactNode;
 }
 
 /** After the last column, the room left over. */
@@ -79,22 +86,47 @@ function wordIn(cell: Element): Element {
 	return first && first.textContent === cell.textContent ? wordIn(first) : cell;
 }
 
+/** What a head says, and what it says at another moment where it keeps the room of that. */
+function wordsOf(cell: HTMLElement): string[] {
+	const own = cell.textContent ?? "";
+	const kept = cell.querySelector<HTMLElement>("[data-room]");
+	if (!kept) return [own];
+	const before = own.slice(0, own.length - (kept.textContent ?? "").length);
+	return [own, before + (kept.dataset.room ?? "")];
+}
+
 /** The least each head takes, its cell's room around it with it. */
-function headsIn(box: HTMLElement, lines: number): number[] {
+function headsIn(
+	box: HTMLElement,
+	columns: readonly ColumnFit[],
+	lines: number,
+): number[] {
 	const cells = box.querySelectorAll<HTMLElement>(":scope > .dg-head > span");
 	const drawn = pen();
-	return [...cells].map((cell) => {
+	return [...cells].map((cell, at) => {
 		if (!drawn || !cell.textContent) return 0;
 		const style = getComputedStyle(cell);
 		const { fontWeight, fontSize, fontFamily } = getComputedStyle(wordIn(cell));
 		// its parts: with tabular figures the whole `font` reads empty
 		drawn.font = `${fontWeight} ${fontSize} ${fontFamily}`;
-		const words = headLeast(
-			cell.textContent,
-			(each) => Math.ceil(drawn.measureText(each).width),
-			lines,
+		const words = Math.max(
+			...wordsOf(cell).map((said) =>
+				headLeast(
+					said,
+					(each) => Math.ceil(drawn.measureText(each).width),
+					columns[at]?.hasHeadInOneLine ? 1 : lines,
+				),
+			),
 		);
-		const around = [style.paddingLeft, style.paddingRight]
+		// its own room, and what its parts keep between them
+		const around = [
+			style.paddingLeft,
+			style.paddingRight,
+			...[...cell.children].flatMap((part) => {
+				const its = getComputedStyle(part);
+				return [its.marginLeft, its.marginRight];
+			}),
+		]
 			.map(Number.parseFloat)
 			.reduce((sum, each) => sum + each, 0);
 		return words + around + 1;
@@ -104,6 +136,7 @@ function headsIn(box: HTMLElement, lines: number): number[] {
 /** Gives each column its width in the room there is: at each drawing, and as the room changes. */
 function useFitted(
 	columns: readonly Pick<GridColumn<never>, "stays" | keyof ColumnFit>[],
+	onLeast?: (width: number) => void,
 ) {
 	const grid = useRef<HTMLElement>(null);
 	const fit = useRef(() => {});
@@ -117,14 +150,14 @@ function useFitted(
 			.gridTemplateColumns.split(" ")
 			.slice(0, columns.length)
 			.map(Number.parseFloat)
-			.map((width, at) => Math.max(width, columns[at]?.room ?? 0));
+			// up to a whole pixel: the style tells less than what they take, and the last word would go to a second line
+			.map((width, at) => Math.max(Math.ceil(width), columns[at]?.room ?? 0));
 		// not drawn yet: there is nothing to measure
 		if (natural.some(Number.isNaN)) return;
-		const widths = fitted(
-			columns,
-			natural,
-			[headsIn(box, 2), headsIn(box, 3)],
-			box.clientWidth,
+		const heads = [headsIn(box, columns, 2), headsIn(box, columns, 3)];
+		const widths = fitted(columns, natural, heads, box.clientWidth);
+		onLeast?.(
+			fitted(columns, natural, heads, 0).reduce((sum, each) => sum + each, 0),
 		);
 		draw([...widths.map((width) => `${width}px`), REST].join(" "));
 		// still too many: the grid goes sideways within itself, never past its edge, those that stay each after the one before
@@ -168,9 +201,11 @@ export function DataGrid<Row>(props: {
 	groups: readonly GridGroup<Row>[];
 	keyOf: (row: Row) => string;
 	rowOf?: (row: Row) => GridRow;
+	/** The least it is read in without going sideways, as it is measured: for a caller that has another form for less. */
+	onLeast?: (width: number) => void;
 }) {
 	const { columns, groups, keyOf } = props;
-	const grid = useFitted(columns);
+	const grid = useFitted(columns, props.onLeast);
 	return (
 		<section
 			ref={grid}
@@ -223,13 +258,32 @@ function Line<Row>(props: {
 	columns: readonly GridColumn<Row>[];
 	children: GridRow;
 }) {
-	const { isShown, isQuiet, onOpen, href, more, testId, title, across } =
-		props.children;
+	const {
+		isShown,
+		isToCome,
+		onOpen,
+		href,
+		more,
+		component,
+		testId,
+		title,
+		across,
+		under,
+		over,
+	} = props.children;
 	const [isOpen, setOpen] = useState(false);
+	const opener = useRef<HTMLButtonElement>(null);
+	// Esc closes what the row opened, from the row or from within, the focus back on the row
+	const closeOnEscape = (event: KeyboardEvent) => {
+		if (event.key !== "Escape" || !isOpen) return;
+		event.preventDefault();
+		setOpen(false);
+		opener.current?.focus();
+	};
 	const placeOf = (key?: string) =>
 		props.columns.findIndex((each) => each.key === key);
 	const [from, to] = [placeOf(across?.from), placeOf(across?.to)];
-	const cells = props.columns.map((each, at) =>
+	const columnCells = props.columns.map((each, at) =>
 		across && at === from ? (
 			<span
 				key={each.key}
@@ -244,9 +298,17 @@ function Line<Row>(props: {
 			</span>
 		),
 	);
+	const cells = (
+		<>
+			{over !== undefined && <span className="dg-over">{over}</span>}
+			{columnCells}
+			{under !== undefined && <span className="dg-under">{under}</span>}
+		</>
+	);
 	const own = {
-		className: `dg-row${isShown ? " on" : ""}${isQuiet ? " quiet" : ""}`,
+		className: `dg-row${isShown ? " on" : ""}${isToCome ? " to-come" : ""}`,
 		"data-line": props.name,
+		"data-component": component,
 		"data-testid": testId,
 		title,
 	};
@@ -261,13 +323,20 @@ function Line<Row>(props: {
 			<>
 				<button
 					{...own}
+					ref={opener}
 					type="button"
 					aria-expanded={isOpen}
 					onClick={() => setOpen(!isOpen)}
+					onKeyDown={closeOnEscape}
 				>
 					{cells}
 				</button>
-				{isOpen && <div className="dg-more">{more}</div>}
+				{isOpen && (
+					// biome-ignore lint/a11y/noStaticElementInteractions: Esc pressed within what the row opened closes it
+					<div className="dg-more" onKeyDown={closeOnEscape}>
+						{more}
+					</div>
+				)}
 			</>
 		);
 	if (onOpen)

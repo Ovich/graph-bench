@@ -1,19 +1,31 @@
 // How a sample is read by its judges and checks (node-replay §3 compare): the nodes a criterion reads, as text. A reader of
 // the project's (`readers/<name>.mjs`, `export default ({ nodes, sources }) => text`) reads them itself, or leaves the
 // sample out (`{ leftOut: '<why>' }`); without one, the default reader (node-replay#D18): a node whose output holds messages
-// reads as its last AI message's text, any other as its output pretty-printed; several nodes each under `### <node>`.
+// reads as its last AI message's text, any other as its output pretty-printed; several nodes each under `### <node>`. A
+// whole graph's sample is also given its store (`store`, a StoreView), and its default reading ends on the store's changes
+// (store-capture §5).
 import { existsSync } from "node:fs";
 import { ChatMessages, type Part } from "@graph-bench/langgraph";
-import { nodesIn, probeScript, runScript } from "../lib/check-scripts";
+import {
+	nodesIn,
+	probeScript,
+	runScript,
+	runScriptAside,
+	type ScriptInputAsked,
+} from "../lib/check-scripts";
 import {
 	isScriptPath,
 	type SampleRecord,
 	type ScriptPlaces,
 	scriptFileOf,
 } from "../records";
+import { storeChangesText } from "./store-view";
 
 /** What a judge reads of a sample, or why it reads nothing. */
 export type SampleText = string | { leftOut: string };
+
+/** What a judge reads where an output holds no character at all. */
+export const EMPTY_SHOWN = "(empty)";
 
 export const readerFileOf = (places: ScriptPlaces, name: string): string =>
 	scriptFileOf(places, "readers", name);
@@ -73,13 +85,58 @@ export function nodeOutputText(output: unknown): string {
 	return last ? aiMessageText(last.message.parts) : outputText(output);
 }
 
-function plainText(nodes: SampleRecord["nodes"], wanted: string[]): SampleText {
-	const read = nodesIn(nodes, wanted);
-	if (!read.length) return { leftOut: `no output of ${wanted.join(", ")}` };
-	if (read.length === 1) return nodeOutputText(read[0]?.output);
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+	typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * A whole graph's final state as what its run changed (T49): each key whose value differs from the input's, compact; of a
+ * list the input began, only what was added. Never the whole state: a judge reads what the graph did.
+ */
+export function changedStateText(values: unknown, input: unknown): string {
+	if (!isRecord(values)) return outputText(values);
+	const given = isRecord(input) ? input : {};
+	const lines = Object.entries(values).flatMap(([key, value]) => {
+		const was = given[key];
+		if (Bun.deepEquals(value, was)) return [];
+		const isGrown =
+			Array.isArray(value) &&
+			Array.isArray(was) &&
+			was.length > 0 &&
+			was.every((each, at) => Bun.deepEquals(each, value[at]));
+		return isGrown
+			? [
+					`${key} (+${value.length - was.length}): ${JSON.stringify(value.slice(was.length))}`,
+				]
+			: [`${key}: ${JSON.stringify(value)}`];
+	});
+	return lines.length ? ["### state changed", ...lines].join("\n") : "";
+}
+
+/** A whole graph's final state: marked so, or, recorded before the mark, the last node of a sample with a store. */
+const isFinalStateOf = (
+	{ nodes, store }: SampleRecord,
+	entry: SampleRecord["nodes"][number],
+) => entry.isFinalState ?? (store !== undefined && entry === nodes.at(-1));
+
+function plainText(sample: SampleRecord, wanted: string[]): string {
+	const read = nodesIn(sample.nodes, wanted) as SampleRecord["nodes"];
+	const textOf = (entry: SampleRecord["nodes"][number]) =>
+		isFinalStateOf(sample, entry)
+			? changedStateText(entry.output, sample.sources)
+			: nodeOutputText(entry.output);
+	const [only] = read;
+	if (read.length === 1 && only) return textOf(only);
 	return read
-		.map(({ node, output }) => `### ${node}\n${nodeOutputText(output)}`)
+		.map((entry) => `### ${entry.node}\n${textOf(entry)}`)
 		.join("\n\n");
+}
+
+/** What a sample holds at the nodes, read without a reader: as text, a whole graph's final state as what it changed, then the store's changes where the run made any. */
+export function heldIn(sample: SampleRecord, wanted: string[]): string {
+	const read = plainText(sample, wanted);
+	return sample.store?.changes.length
+		? `${read}\n\n${storeChangesText(sample.store)}`
+		: read;
 }
 
 const readerAnswer = (answer: unknown, name: string): SampleText => {
@@ -95,6 +152,53 @@ const readerAnswer = (answer: unknown, name: string): SampleText => {
 	};
 };
 
+const readerInputsOf = (
+	samples: readonly SampleRecord[],
+	wanted: string[],
+): ScriptInputAsked[] =>
+	samples.map(({ nodes, sources, store }) => ({
+		nodes,
+		sources,
+		arg: "",
+		wanted,
+		...(store ? { store } : {}),
+	}));
+
+const readerTextsOf = (
+	samples: readonly SampleRecord[],
+	name: string,
+	ran: ReturnType<typeof runScript>,
+): Map<string, SampleText> =>
+	new Map(
+		samples.map((sample, at) => [
+			sample.id,
+			"failed" in ran
+				? { leftOut: `reader ${name} ${ran.failed}` }
+				: readerAnswer(ran.answers[at], name),
+		]),
+	);
+
+/** How long a page waits for a reader on one replay. */
+const PAGE_READER_LIMIT_MS = 5_000;
+
+/** A sample through the project's reader `name`, for the page: nothing the bench does waits for it. */
+export async function sampleReadAside(
+	sample: SampleRecord,
+	wanted: string[],
+	reader: ScriptPlaces & { name: string; self: readonly string[] },
+): Promise<SampleText> {
+	const { name } = reader;
+	const file = readerFileOf(reader, name);
+	if (!existsSync(file)) return { leftOut: `reader ${name}: no file ${file}` };
+	const ran = await runScriptAside(
+		file,
+		readerInputsOf([sample], wanted),
+		reader.self,
+		PAGE_READER_LIMIT_MS,
+	);
+	return readerTextsOf([sample], name, ran).get(sample.id) as SampleText;
+}
+
 /** Each sample as its judges read the nodes `wanted`, by sample id. */
 export function samplesRead(
 	samples: readonly SampleRecord[],
@@ -104,19 +208,20 @@ export function samplesRead(
 	const { name } = reader;
 	if (!name)
 		return new Map(
-			samples.map((sample) => [sample.id, plainText(sample.nodes, wanted)]),
+			samples.map((sample) => [
+				sample.id,
+				nodesIn(sample.nodes, wanted).length
+					? heldIn(sample, wanted)
+					: { leftOut: `no output of ${wanted.join(", ")}` },
+			]),
 		);
-	const ran = runScript(
-		readerFileOf(reader, name),
-		samples.map(({ nodes, sources }) => ({ nodes, sources, arg: "", wanted })),
-		reader.self,
-	);
-	return new Map(
-		samples.map((sample, at) => [
-			sample.id,
-			"failed" in ran
-				? { leftOut: `reader ${name} ${ran.failed}` }
-				: readerAnswer(ran.answers[at], name),
-		]),
+	return readerTextsOf(
+		samples,
+		name,
+		runScript(
+			readerFileOf(reader, name),
+			readerInputsOf(samples, wanted),
+			reader.self,
+		),
 	);
 }

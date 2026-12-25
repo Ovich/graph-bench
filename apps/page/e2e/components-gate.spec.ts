@@ -3,6 +3,10 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import { exampleCopy } from "../../../tools/example-copy.mjs";
+import { rangeAnswer } from "../src/runs/range.fixture";
+import { showGraph } from "./example-graph";
+import { seededExperiment } from "./seeded-experiment";
 
 // The components gate (one-design#D17, #D21): every name the redesigned page builds, and `PLACES` lists, is found by `[data-component="…"]` on the page, in the tool or
 // the variant that shows it. The page is the instance's, on the examples: the stand-in (STUB_PORT) and `examples/js-graph`
@@ -11,8 +15,6 @@ import { expect, type Page, test } from "@playwright/test";
 const root = resolve(import.meta.dirname, "../../..");
 const entry = join(root, "apps/gbench/src/main.ts");
 const recordsEntry = join(root, "apps/gbench/src/records");
-const experimentEntry = join(root, "apps/gbench/src/experiment");
-const compareEntry = join(root, "apps/gbench/src/compare");
 const examples = join(root, "examples");
 const STUB_PORT = Number(process.env.GB_E2E_STUB_PORT ?? 2175);
 const JS_PORT = Number(process.env.GB_E2E_JS_PORT ?? 2176);
@@ -26,17 +28,17 @@ const PLACES = {
 		"cell-overflow",
 		"sidebar-servers",
 		"instance-switcher",
-		"all-projects-link",
-		"record-toggle",
+		// "all-projects-link" is this home's index alone (T121): the gate runs with GBENCH_NO_HUB, so none; its link is
+		// pinned in rail-capture.test.tsx
 		"experiments-nav",
 		"SpendingCap",
-		"server-row",
-		"capture-status",
-		"graph-row",
 		"sources-status",
+		"MenuEdge",
 		"top-bar",
-		"graph-switcher",
-		"run-picker",
+		"runs-nav",
+		"time-range",
+		"graphs-filter",
+		"range-facts",
 		"tool-tabs",
 		"run-header",
 		"activity-bar",
@@ -68,7 +70,8 @@ const PLACES = {
 		"calls-facts",
 		"kind-chips",
 		"cache-node-filter",
-		"capture-off",
+		"run-divider",
+		"thread-chip",
 		"key",
 		"calls-trace",
 		"call-row",
@@ -85,6 +88,8 @@ const PLACES = {
 	graph: [
 		"graph-bar",
 		"graph-facts",
+		"graph-line",
+		"graph-runs",
 		"graph-tool",
 		"graph-canvas",
 		"zoom-controls",
@@ -112,33 +117,29 @@ const PLACES = {
 		"ComparisonsRun",
 		"CodeDiff",
 		"CriterionGrid",
-		"IntervalTip",
+		"IntervalPlot",
+		"StageSteps",
 		"NodeCases",
 		"CaseOrder",
 		"CaseFilters",
 		"CaseGrid",
 		"CriterionName",
 		"CasePick",
+		"CasesBand",
 		"CaseHead",
 		"AtlasPair",
 		"PairSide",
 		"JudgesWords",
 		"CallList",
 		"ContextDiff",
-		"ExperimentSetup",
-		"SetupCases",
-		"SetupCaseGrid",
-		"SetupQuestions",
+		"Rubric",
 		"QuestionGrid",
 		"CalibrationScreen",
 		"CalibrationLabel",
 	],
-	noGraph: ["no-graph-yet", "start-command"],
 	emptyState: ["empty-state"],
-	runFailed: ["run-failed-banner"],
 	interrupted: ["interrupt-pill"],
 	notServed: ["not-served-banner"],
-	serverDown: ["server-down-banner"],
 } as const;
 
 type Place = keyof typeof PLACES;
@@ -211,52 +212,6 @@ records.close();`,
 	expect(seeded.status, seeded.stderr).toBe(0);
 }
 
-/**
- * Experiment 1 as its file, its replays and its judges would leave it: six cases of agent_js's callModel from the recorded
- * run \`ok\`, the original and v2 four times a case, a comparison whose judges answer from files written here (the two
- * orders split on the first pairs), a decision, and the pairs offered to label. No version server is started: the screens
- * read the records alone.
- */
-const seededExperiment = `const at = new Date().toISOString();
-const { judgedOf } = await import(${JSON.stringify(`${experimentEntry}/experiment-state`)});
-const { offerLabels } = await import(${JSON.stringify(`${experimentEntry}/labels`)});
-const { Compare } = await import(${JSON.stringify(compareEntry)});
-const { readFileSync, writeFileSync } = await import("node:fs");
-const { spawnSync } = await import("node:child_process");
-const git = (...words) => spawnSync("git", ["-c", "user.email=e2e@localhost", "-c", "user.name=e2e", ...words], { encoding: "utf8", windowsHide: true }).stdout.trim();
-const committed = (said) => {
-	writeFileSync("prompt.txt", said + "\\n");
-	git("add", "prompt.txt");
-	git("commit", "-qm", said);
-	return git("rev-parse", "HEAD");
-};
-git("init", "-q");
-const [before, after] = ["count them one by one", "say the number"].map(committed);
-const cases = ["c1", "c2", "c3", "c4", "c5", "c6"];
-for (const [k, name] of cases.entries())
-	records.cases.add({ name, graph: "agent_js", node: "callModel", namespace: "", sourceRun: "ok", taskId: "t-" + name, step: k + 1, input: { messages: [{ type: "human", content: "count the words in case " + name }] }, asNode: "__start__", configurable: {}, startedAt: at, calls: 1 });
-records.versions.put({ name: "original", ref: "HEAD", commit: before, worktree: process.cwd(), original: true });
-records.versions.put({ name: "v2", ref: "shorter", commit: after, worktree: process.cwd(), why: "a shorter answer", original: false });
-const asked = [{ name: "clear", asks: "Which answers more plainly?", grader: "pairwise", nodes: ["callModel"] }, { name: "short", asks: "words 1-12", grader: "programmatic", check: "words 1-12", nodes: ["callModel"], guardrail: true }];
-const read = { see: "An answer as plain, in fewer words", workOn: { graph: "agent_js", step: "callModel" }, cases: { recordings: [1] }, better: [asked[0]], mustNotWorsen: [asked[1]], mayPayFor: [], safeToReplay: ["callModel"], disputed: [], by: { see: "person", clear: "agent" } };
-records.experiments.add(read.see, { file: { path: "experiment.yaml", read }, replays: 4, cases: { tuning: cases }, versions: ["original", "v2"], original: before, rubric: { criteria: asked, at } });
-for (const name of cases)
-	for (const [version, said] of [["original", "There are six words in it, counted one by one."], ["v2", "Six words."]])
-		for (const k of [1, 2, 3, 4]) {
-			const id = "exp:1/" + name + "/" + version + "/" + k;
-			records.samples.add({ id, caseName: name, version, commit: version === "v2" ? after : before, nodes: [{ node: "callModel", output: { messages: [{ type: "ai", content: said + " (" + name + ", " + k + ")" }] }, at: 0, ms: 300 }], sources: { messages: [{ type: "human", content: "count the words in case " + name }] }, calls: [{ node: "callModel", step: "callModel", model: "claude-haiku-5-5", usage: { input: 40, output: 8 }, cost: 0.00001, cache: { read: 0, write: 0 } }], cost: 0.00001, cache: { read: 0, write: 0 }, ms: 300 });
-			records.experiments.hold(1, { caseName: name, version, k, sampleId: id });
-		}
-const experiment = records.experiments.get(1);
-const drawn = Compare.drawn({ records }, judgedOf(records, experiment), { a: "original", b: "v2" });
-for (const { path, answers } of drawn.setup.files) {
-	const pairs = [...new Set(readFileSync(path, "utf8").match(/\\bp-[0-9a-f]{8}\\b/g))];
-	writeFileSync(answers, pairs.map((pair, n) => JSON.stringify({ pair, why: "plainer", pick: n < 2 ? "A" : "B" })).join("\\n"));
-}
-Compare.readJudgesNow(records);
-records.decisions.add(1, { version: "v2", kind: "not confirmed", reason: "plainer on most cases, judged once", comparison: drawn.n });
-offerLabels(records, experiment);`;
-
 test.describe.configure({ mode: "serial" });
 
 let scratch = "";
@@ -307,15 +262,6 @@ async function goTo(page: Page, address: string) {
 	}).toPass({ timeout: 30_000 });
 }
 
-/** Shows a graph from its rail row; a row folded under "<n> graphs with no run" (a server with many graphs) is unfolded first. */
-async function showGraph(page: Page, graphId: string) {
-	const row = page.getByTestId(`sidebar-graph-${graphId}`);
-	const folded = page.locator("details.never:not([open])", { has: row });
-	if (await folded.count()) await folded.locator("> summary").click();
-	await row.scrollIntoViewIfNeeded();
-	await row.click();
-}
-
 test.beforeAll(async () => {
 	test.setTimeout(300_000);
 	scratch = realpathSync(mkdtempSync(join(tmpdir(), "gbench-e2e-gate-")));
@@ -352,10 +298,11 @@ test.beforeAll(async () => {
 			"@langchain/langgraph-cli",
 			"dev",
 			"--no-browser",
+			"--no-reload",
 			"--port",
 			String(JS_PORT),
 		],
-		join(examples, "js-graph"),
+		exampleCopy("js-graph"),
 		{
 			ANTHROPIC_BASE_URL: stubUrl,
 			ANTHROPIC_API_KEY: "stub-not-a-key",
@@ -367,7 +314,6 @@ test.beforeAll(async () => {
 	const attached = gbench("attach", jsUrl);
 	expect(attached.exit, attached.said).toBe(0);
 	// Recording is off by default (recording#D1): the gate's runs are kept only once it is on.
-	expect(gbench("record", "on").exit).toBe(0);
 	// node-replay#D17: a run priced as its graph's last one needs the project's cap; the stand-in's calls cost nothing real
 	expect(gbench("budget", "1", "--ok", "the stand-in only").exit).toBe(0);
 	// Runs, all in the stand-in's words: a thread of two turns, a failed run, custom events, an interrupt.
@@ -421,11 +367,24 @@ test("the shell and the tools carry every named component", async ({
 	await page.goto(linkOf());
 	await showGraph(page, "agent_js");
 	await goTo(page, "agent_js/ok");
-	// the run header's figures open the run's details
-	await page.getByTestId("run-details-button").click();
+	// a run's line opens how it went, in the pane
+	await page.getByTestId("tool-tab-calls").click();
+	await page
+		.locator('[data-run="agent_js/ok"]')
+		.getByRole("button")
+		.first()
+		.click();
 	await expect(page.locator('[data-component="run-header"]')).toBeVisible();
 	await seen(page, "shell");
-	await page.getByTestId("run-details-button").click();
+	await page.keyboard.press("Escape");
+	// its thread alone, and out of it
+	await page
+		.locator('[data-run="agent_js/ok"]')
+		.getByTestId("run-thread")
+		.click();
+	await expect(page.locator('[data-component="thread-chip"]')).toBeVisible();
+	await seen(page, "calls");
+	await page.locator('[data-component="thread-chip"]').click();
 	for (const tool of ["state", "calls", "graph", "cost", "cache"] as const) {
 		await page.getByTestId(`tool-tab-${tool}`).click();
 		await expect(page.getByTestId(`tool-tab-${tool}`)).toHaveAttribute(
@@ -451,10 +410,7 @@ test("the shell and the tools carry every named component", async ({
 	await page.getByTestId("tool-tab-state").click();
 	await page.waitForTimeout(800);
 	await seen(page, "state");
-	await page
-		.locator('[data-component="state-channels"] [data-row]')
-		.first()
-		.click();
+	await page.locator('[data-open-key="agent_js/ok2/state:messages"]').click();
 	await page.waitForTimeout(500);
 	await seen(page, "state");
 	await page.setViewportSize({ width: 1400, height: 900 });
@@ -463,6 +419,17 @@ test("the shell and the tools carry every named component", async ({
 	await page.waitForTimeout(800);
 	await page.locator('[data-component="client-row"]').first().click();
 	await seen(page, "client");
+	// a run listed alone that does not fit has its clock
+	await page.setViewportSize({ width: 1400, height: 330 });
+	await page.getByTestId("graphs-filter").click();
+	await page.getByTestId("only-research_js").click();
+	await page.keyboard.press("Escape");
+	await page.waitForTimeout(800);
+	await seen(page, "client");
+	await page.setViewportSize({ width: 1400, height: 900 });
+	await page.getByTestId("graphs-filter").click();
+	await page.getByTestId("graphs-all").click();
+	await page.keyboard.press("Escape");
 	await goTo(page, `${FIXTURE_GRAPH}/mismatch`);
 	await page.getByTestId("tool-tab-client").click();
 	await page.waitForTimeout(800);
@@ -473,35 +440,35 @@ test("the shell and the tools carry every named component", async ({
 	await expect(page.locator('[data-component="from-client"]')).toBeVisible();
 	await seen(page, "fromClient");
 	await seen(page, "state");
+	await page.getByTestId("tool-tab-graph").click();
+	await expect(page.getByTestId("graph-state-banner")).toBeVisible();
 	await seen(page, "notServed");
+	await page.getByTestId("tool-tab-calls").click();
 	await goTo(page, "agent_js/refused");
 	await expect(
-		page.locator('[data-component="run-failed-banner"]'),
-	).toBeVisible();
-	await seen(page, "runFailed");
+		page.locator('[data-run="agent_js/refused"] [data-testid="run-standing"]'),
+	).toContainText("failed");
 	await goTo(page, `${FIXTURE_GRAPH}/waiting`);
-	await page.getByTestId("run-details-button").click();
+	await page.getByTestId("tool-tab-calls").click();
+	await page
+		.locator(`[data-run="${FIXTURE_GRAPH}/waiting"]`)
+		.getByRole("button")
+		.first()
+		.click();
 	await expect(page.locator('[data-component="interrupt-pill"]')).toBeVisible();
 	await seen(page, "interrupted");
-	await showGraph(page, "nested_js");
-	await expect(page.getByTestId("address-bar")).toContainText("nested_js");
-	await page.getByTestId("tool-tab-state").click();
-	await expect(page.locator('[data-component="empty-state"]')).toBeVisible();
-	await seen(page, "emptyState");
 	// The Experiments screens on experiment 1: the list, the experiment in its panels down to a pair, what it is made of,
 	// the pairs to label.
 	await goTo(page, "experiments");
 	await expect(page.locator('[data-component="ProjectList"]')).toBeVisible();
 	await seen(page, "experiments");
 	await page.getByTestId("experiment-line-1").click();
-	// the versions alone; a click opens one, the same click closes it
-	await expect(page.getByTestId("version-v2")).toBeVisible();
-	await expect(page.getByTestId("panel-version")).toHaveCount(0);
-	await page.getByTestId("version-v2").click();
+	// at its newest version; a click on it closes it, the same click opens it
+	await expect(page.getByTestId("version-v1")).toBeVisible();
 	await expect(page.getByTestId("panel-version")).toContainText("clear");
-	await page.getByTestId("version-v2").click();
+	await page.getByTestId("version-v1").click();
 	await expect(page.getByTestId("panel-version")).toHaveCount(0);
-	await page.getByTestId("version-v2").click();
+	await page.getByTestId("version-v1").click();
 	await expect(page.getByTestId("panel-version")).toContainText("clear");
 	await expect(page.getByTestId("panel-case")).toHaveCount(0);
 	// its code, against the original of its experiment
@@ -522,12 +489,12 @@ test("the shell and the tools carry every named component", async ({
 	const number = page
 		.getByRole("button", { name: /^clear: \d+ (better|same|worse)$/ })
 		.first();
-	// the six cases seeded share one input: the number counts them as one conversation, and says both
-	await expect(number).toHaveText("1");
+	// the six cases seeded share one input: under six conversations the number counts their replays (runs-cases-waves#D8)
+	await expect(number).toHaveText("24");
 	await number.click();
 	await expect(page.getByTestId("cases-shown")).toHaveAttribute(
 		"title",
-		/1 conversation, 6 cases$/,
+		/^clear same · 6 cases$/,
 	);
 	await expect(page.locator(".xp-case")).toHaveCount(6);
 	await number.click();
@@ -535,11 +502,8 @@ test("the shell and the tools carry every named component", async ({
 		"title",
 		/^all · /,
 	);
-	await page.locator(".interval-graph").first().hover();
-	await expect(page.locator('[data-component="IntervalTip"]')).toBeVisible();
-	await seen(page, "experiments");
 	await goTo(page, "exp:1/compare:1/p1");
-	await expect(page.getByTestId("panel-case")).toContainText("p1");
+	await expect(page.getByTestId("panel-case")).toContainText("replay 1");
 	await page.waitForTimeout(800);
 	await seen(page, "experiments");
 	// j steps to the next pair, Back to the one before, Escape out of the case
@@ -552,10 +516,8 @@ test("the shell and the tools carry every named component", async ({
 	await page.keyboard.press("Escape");
 	await expect(page.getByTestId("panel-case")).toBeHidden();
 	await expect(page.getByTestId("address-bar")).toContainText("compare:1");
-	await goTo(page, "exp:1/setup");
-	// the setup reads its experiment first ("Reading exp:1…")
-	await expect(page.getByTestId("experiment-setup")).toBeVisible();
-	await page.waitForTimeout(800);
+	// the rubric opens on the experiment's own screen, the only one it has (runs-cases-waves#D36)
+	await page.getByRole("button", { name: "Rubric", exact: true }).click();
 	await seen(page, "experiments");
 	await goTo(page, "exp:1/calibration");
 	await expect(
@@ -565,7 +527,7 @@ test("the shell and the tools carry every named component", async ({
 	await seen(page, "experiments");
 });
 
-test("the no-graph-yet state shows the start command the bench read", async ({
+test("with no graph and no run, the page opens on the experiment's frame, the person's turn (runs-cases-waves#D36)", async ({
 	page,
 }) => {
 	// Nothing attached and nothing done yet: the instance's own Activity says what it did, so it is stood in for as well.
@@ -580,31 +542,107 @@ test("the no-graph-yet state shows the start command the bench read", async ({
 			json: {
 				...real,
 				servers: [],
-				langgraphConfig: {
-					configFile: "langgraph.json",
-					language: "js",
-					graphs: ["agent_js"],
-					startCommand: "npx @langchain/langgraph-cli dev",
-				},
+				// nothing recorded either: a run recorded is landed on (L-a)
+				notAttached: [],
+				runs: [],
 			},
 		});
 	});
 	await page.goto(linkOf());
-	await expect(page.locator('[data-component="start-command"]')).toBeVisible();
-	await seen(page, "noGraph");
+	await expect(page.getByTestId("overview-empty")).toBeVisible();
+	await expect(page.getByTestId("now-line")).toContainText("Your turn");
+	// the runs, with none ever recorded: what is missing, never a zero
+	await page.route("**/api/range/**", (route) =>
+		route.fulfill({ json: rangeAnswer([]) }),
+	);
+	await page.getByTestId("runs-entry").click();
+	await expect(page.locator('[data-component="empty-state"]')).toBeVisible();
+	await expect(page.locator('[data-component="range-facts"]')).toHaveCount(0);
+	await seen(page, "emptyState");
 	await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
-test("a server that stops is said by its banner", async ({ page }) => {
+test("the keyboard: a tip on focus, what opened has the keys, the first j opens a call (D1-3, D1-4, D1-5)", async ({
+	page,
+}) => {
+	test.setTimeout(120_000);
+	await page.setViewportSize({ width: 1400, height: 900 });
+	await page.goto(linkOf());
+	await showGraph(page, "agent_js");
+	await goTo(page, "agent_js/ok");
+	await page.getByTestId("tool-tab-state").click();
+	// D1-3: Tab from the page's top; the budget, the servers' line, a tool tab and the address bar say their words in a tip
+	await page.locator("body").click({ position: { x: 600, y: 5 } });
+	const tipped = new Set<string>();
+	for (let stop = 0; stop < 80; stop++) {
+		await page.keyboard.press("Tab");
+		const reached = await page.evaluate(() => {
+			const on = document.activeElement as HTMLElement | null;
+			const tip = document.getElementById(
+				on?.getAttribute("aria-describedby") ?? "",
+			);
+			return {
+				name: on?.dataset.testid ?? on?.dataset.component,
+				tip:
+					tip?.getAttribute("role") === "tooltip" &&
+					(tip.textContent ?? "").trim().length > 0,
+			};
+		});
+		if (reached.name && reached.tip) tipped.add(reached.name);
+	}
+	expect([...tipped]).toEqual(
+		expect.arrayContaining([
+			"SpendingCap",
+			"sources",
+			"tool-tab-calls",
+			"address-bar",
+		]),
+	);
+	// a panel that scrolls elsewhere leaves the tip; what holds the control, scrolled, puts it away
+	const addressTip = page.getByRole("tooltip");
+	await page.getByTestId("address-bar").focus();
+	await expect(addressTip).toBeVisible();
+	const scrolled = (selector: string) =>
+		page.evaluate(async (at) => {
+			document.querySelector(at)?.dispatchEvent(new Event("scroll"));
+			await new Promise((done) => setTimeout(done, 100));
+		}, selector);
+	await scrolled(".split-side");
+	await expect(addressTip).toBeVisible();
+	await scrolled("body");
+	await expect(addressTip).toHaveCount(0);
+	// D1-5: rows shown, the first j opens the first call, as State's j does
+	await page.getByTestId("tool-tab-calls").click();
+	const firstCall = page.locator('[data-component="call-row"][data-call]');
+	await expect(firstCall.first()).toBeVisible();
+	await page.keyboard.press("j");
+	await expect(firstCall.first()).toHaveAttribute("aria-expanded", "true");
+	await expect(page.locator('[data-component="call-view"]')).toBeVisible();
+	// D1-4: Enter on an experiment's row: the keyboard is on what opened, its ring shown
+	await goTo(page, "experiments");
+	await page.getByTestId("experiment-line-1").focus();
+	await page.keyboard.press("Enter");
+	await expect(page.getByTestId("address-bar")).toContainText("exp:1");
+	const here = page.locator('[data-component="Crumbs"] [aria-current="page"]');
+	await expect(here).toBeFocused();
+	expect(await here.evaluate((on) => on.matches(":focus-visible"))).toBe(true);
+});
+
+test("a server that stops is said at the menu's foot, no banner over the screen (T50, T126)", async ({
+	page,
+}) => {
 	await page.goto(linkOf());
 	await showGraph(page, "agent_js");
 	stopStarted();
-	await expect(
-		page.locator('[data-component="server-down-banner"]'),
-	).toBeVisible({
-		timeout: 30_000,
-	});
-	await seen(page, "serverDown");
+	// IS-3: down, what it served when last seen, on hover; calmly, no banner over the screen
+	const sources = page.getByTestId("sources");
+	await expect(sources).toHaveAttribute(
+		"title",
+		/stopped.*last seen serving \d+ graphs?/s,
+		{ timeout: 30_000 },
+	);
+	await expect(sources).not.toContainText("restarting");
+	await expect(page.getByTestId("graph-state-banner")).toHaveCount(0);
 });
 
 test("every name of the page was found in its place", () => {

@@ -178,9 +178,19 @@ function answersOf(sent: Sent[], given?: ReturnType<typeof usagesOf>) {
 			outcome: call.outcome,
 			cause: call.cause,
 			at: call.changedBlock ?? null,
+			missed: call.missed ?? 0,
+			expired: call.expired ?? 0,
+			isEstimate: call.missedIsEstimate ?? false,
+			from: call.missedFrom ?? null,
 		}));
 	});
-	return { calls, groups, twice };
+	const last = records.runs.get({ graphId: "g", name: "r1" });
+	return {
+		calls,
+		groups,
+		twice,
+		expired: last && Cache.ofRun({ records }, last).expired,
+	};
 }
 
 const FIRST = "first write of this prefix";
@@ -192,12 +202,75 @@ interface Case {
 	name: string;
 	sent: Sent[];
 	given?: { read: number; written: number; plain: number }[];
-	/** Per judged call: its right cause; `at`, the block reading stopped at. */
-	right: Record<string, { cause: string | null; at?: string }>;
+	/** Per judged call: its right cause; `at`, the block reading stopped at; `missed`, the tokens an earlier call had cached. */
+	right: Record<
+		string,
+		{
+			cause: string | null;
+			at?: string;
+			missed?: number;
+			expired?: number;
+			isEstimate?: boolean;
+			from?: string;
+		}
+	>;
 	groups?: string[];
 	twice?: number[];
 }
+/** Two calls ten seconds apart, the block after the system changed; what follows it, then and now. */
+const changedThen = (
+	name: string,
+	before: string[],
+	after: string[],
+	right: { missed: number; isEstimate: boolean },
+): Case => ({
+	name: `a changed block, ${name}`,
+	sent: [before, after].map((rest, i) => ({
+		at: i * 10,
+		blocks: ["S|5m", `docs${i}`, ...rest],
+	})),
+	right: {
+		"r1/2": {
+			cause: CHANGED,
+			at: "messages[0].content[0]",
+			from: "g/r1/0001",
+			...right,
+		},
+	},
+});
 const CASES: Case[] = [
+	changedThen("new text after it: nothing missed", ["a|5m"], ["b|5m"], {
+		missed: 0,
+		isEstimate: false,
+	}),
+	changedThen("the same text after it", ["a", "b|5m"], ["a", "b|5m"], {
+		missed: 2 * TOKENS,
+		isEstimate: true,
+	}),
+	changedThen("half of the text after it", ["a", "b|5m"], ["a", "c|5m"], {
+		missed: TOKENS,
+		isEstimate: true,
+	}),
+	{
+		name: "a changed block, the same text after it, the earlier call's cache over",
+		sent: [
+			{ at: 0, blocks: ["docs0", "a|5m"] },
+			{ at: 400, blocks: ["docs1", "a|5m"] },
+		],
+		right: { "r1/2": { cause: CHANGED, at: "system[0]", missed: 0 } },
+	},
+	{
+		name: "a prefix over for more than an hour: no lifetime would have kept it",
+		sent: [
+			{ at: 0, blocks: ["S|5m"] },
+			{ at: 600, blocks: ["S|5m"] },
+			{ at: 4300, blocks: ["S|5m"] },
+		],
+		right: {
+			"r1/2": { cause: EXPIRED, missed: 0, expired: TOKENS },
+			"r1/3": { cause: EXPIRED, missed: 0, expired: 0 },
+		},
+	},
 	{
 		name: "conversation grows by a message",
 		sent: [
@@ -518,13 +591,37 @@ const CASES: Case[] = [
 	}),
 ];
 
+test("what a 1 h cache would have saved: the reads it would have given, less the dearer write of each beginning", () => {
+	// Haiku 5.5, a million tokens: written 0.125 for 5 min, 0.2 for 1 h, read 0.01
+	const million = 1_000_000;
+	const again = answersOf([
+		{ at: 0, blocks: ["S|5m"] },
+		{ at: 600, blocks: ["S|5m"] },
+		{ at: 1200, blocks: ["S|5m"] },
+	]);
+	expect(again.expired?.tokens).toBe(2 * TOKENS);
+	expect(again.expired?.saved).toBeCloseTo(
+		(2 * TOKENS * (0.125 - 0.01) - TOKENS * (0.2 - 0.125)) / million,
+		12,
+	);
+	// written by three more that never came back to it: the 1 h write is paid by all of them
+	const seldom = answersOf([
+		{ at: 0, blocks: ["S|5m", "a|5m"] },
+		{ at: 0.1, blocks: ["S|5m", "b|5m"] },
+		{ at: 0.2, blocks: ["S|5m", "c|5m"] },
+		{ at: 600, blocks: ["S|5m", "d|5m"] },
+	]);
+	expect(seldom.expired?.tokens).toBe(TOKENS);
+	expect(seldom.expired?.saved).toBeLessThan(0);
+});
+
 for (const each of CASES)
 	test(each.name, () => {
 		const got = answersOf(each.sent, each.given);
 		for (const [id, right] of Object.entries(each.right)) {
 			const call = got.calls.find((c) => c.id === id);
 			expect(`${id} ${call?.cause}`).toBe(`${id} ${right.cause}`);
-			if (right.at) expect(call?.at).toBe(right.at);
+			expect(call).toMatchObject(right);
 		}
 		if (each.groups) expect(got.groups).toEqual(each.groups);
 		if (each.twice) expect(got.twice).toEqual(each.twice);

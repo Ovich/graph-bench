@@ -1,59 +1,59 @@
 // `gbench doctor` (plan D24, D40, D32): one line per server the records know, checked live by doctor itself, the
 // instance's own state beside it when they differ, the auth line, and the instance. Starts nothing.
-import type { LabSendsWord } from "@graph-bench/contracts";
+import { isAppServer, type LabSendsWord } from "@graph-bench/contracts";
+import type { Graph, ServerInfo } from "@graph-bench/langgraph";
 import {
-	AgentServer,
-	AssistantsRefused,
-	type Graph,
-	type ServerInfo,
-	type Unreachable,
-} from "@graph-bench/langgraph";
-import {
+	appsOutlivingTheirRecord,
 	Capture,
 	type CaptureState,
 	type CaptureWriter,
-	captureStateText,
+	capturesTheStore,
+	type OutlivedApp,
+	outlivedAppLine,
 	type RedactionResult,
+	serverCaptureText,
 } from "../capture";
 import { Cost } from "../cost";
 import {
 	AUTH_ENV,
+	alsoServesLine,
 	DEFAULT_SERVERS,
 	discoveryOff,
+	notAgentServerNext,
+	recordServedServers,
+	runningServers,
+	sharedFolderLines,
 	startPort,
 	unreachableWords,
 } from "../discovery";
-import { Instance } from "../instance";
+import { Instance, type InstanceStanding } from "../instance";
 import { gbenchLine } from "../lib/command-lines";
+import { START_SERVER_HINT } from "../lib/langgraph-dev-command";
+import { serverKeyMissingWords } from "../lib/missing-setting";
+import { listenersUnreadLine } from "../lib/process-table";
 import { labSendsOf, sendsLineOf } from "../lib/send-key";
-import { Project, type ProjectConfig } from "../project";
+import { GBENCH_VERSION } from "../lib/version";
+import { type LangGraphJson, Project } from "../project";
+import { Recording } from "../recording";
 import { type GraphRow, Records, type ServerRow } from "../records";
-import { GBENCH_VERSION } from "../version";
-import {
-	CALLS_CAPTURED_LINE,
-	CALLS_NOT_SEEN_LINE,
-	DOCTOR_CONNECT_TIMEOUT_MS,
-} from "./consts";
-
+import { CALLS_CAPTURED_LINE, CALLS_NOT_SEEN_LINE } from "./consts";
 import { newerVersionLine, newerVersionOf } from "./newer-version";
+import {
+	addressOf,
+	findingFor,
+	type MovedServer,
+	movedOf,
+	type ServerFinding,
+	stateOf,
+} from "./server-findings";
+import {
+	instanceLines,
+	serverHookLines,
+	storeCaptureOf,
+} from "./standing-lines";
 
 export { MalformedServerAddress } from "@graph-bench/langgraph";
-
-export type ServerFinding =
-	| { kind: "up"; asked: string; info: ServerInfo; graphs: Graph[] }
-	| { kind: "needs-credentials"; asked: string; info: ServerInfo }
-	| {
-			kind: "graphs-unreadable";
-			asked: string;
-			info: ServerInfo;
-			status: number;
-	  }
-	| {
-			kind: "unreachable";
-			asked: string;
-			tried: string[];
-			why: Unreachable["why"];
-	  };
+export { movedOf, type ServerFinding } from "./server-findings";
 
 interface DoctorServer {
 	finding: ServerFinding;
@@ -65,13 +65,53 @@ interface DoctorServer {
 	gone: string[];
 	/** capture-hook#D12, D29: what the capture hooks report for this server, when it is up. */
 	capture?: CaptureState;
+	/** The hook its process loaded (`Capture.hooksOfServers`), said beside its capture as bare `gbench` says it (V3-4). */
+	loadedHook?: string | null;
 	/** The recorded URL is silent and another loopback host answers it (field-019#D15, US9). */
-	moved?: { recorded: string; answering: string; graphIds: string[] };
+	moved?: MovedServer;
 	/** Every graph the records attach from this server is gone: nothing to move or attach, only to detach (field-019#D20). */
 	goneOnly?: boolean;
+	/** T29: served with reload on, its process tree says; an agent's server runs with `--no-reload`. */
+	reloads?: true;
 	/** How and when the bench first attached this server, as its record says (field-019#D7); absent before 0.1.9. */
 	attachedAt?: string;
 	attachedBy?: "argument" | "probe" | "attach";
+	/** C3 #10: each graph attached from it whose newest run failed on a key its server lacks, said. */
+	keyless?: string[];
+}
+
+/** A graph's newest run that failed, with the server it is attached from. */
+interface NewestFailure {
+	graphId: string;
+	url: string;
+	error: string;
+}
+
+/** C3 #10: the server's graphs whose newest run failed for want of a key, one line each. */
+export function keylessLinesOf(
+	failures: readonly NewestFailure[],
+	url: string,
+): string[] {
+	return failures.flatMap((failure) => {
+		const words =
+			failure.url === url ? serverKeyMissingWords(failure.error) : undefined;
+		return words
+			? [`  ${failure.graphId}: its newest run failed: ${words}`]
+			: [];
+	});
+}
+
+/** Each attached graph's newest run, when it failed. */
+function newestFailuresOf(
+	runs: Pick<Records["runs"], "list">,
+	graphs: GraphRow[],
+): NewestFailure[] {
+	return graphs.flatMap(({ graphId, url }) => {
+		const [newest] = runs.list({ graphId, limit: 1 });
+		return newest?.status === "error" && newest.error
+			? [{ graphId, url, error: newest.error }]
+			: [];
+	});
 }
 
 export interface DoctorReport {
@@ -79,7 +119,7 @@ export interface DoctorReport {
 	auth: string;
 	/** cost-cache#D11, #D34: the shipped table's date and source, the project's rows or why they were ignored. */
 	prices: string;
-	instance: { port: number; running: boolean } | null;
+	instance: InstanceStanding | null;
 	/** key-per-send#1251: whether the shell running doctor has the key. */
 	labSends?: LabSendsWord;
 	/** The newer graph-bench npm holds, when it holds one (field-019#D8). */
@@ -92,101 +132,25 @@ export interface DoctorReport {
 	keyRedacted?: RedactionResult;
 	/** Each live process writing a capture file, and the attached server it belongs to (null: another program, named by its command). */
 	captureWriters: CaptureWriter[];
+	/** T43: each app still running whose `gbench record` is gone. */
+	outlivedApps?: OutlivedApp[];
+	/** store-capture §5: `store capture: on`, or off with why (Node older than 22.15 / 23.5). */
+	storeCapture?: string;
+	/** T15b: `runs of <project> kept (all its checkouts)`; absent while its bench does not run. */
+	recording?: string;
+	/** H-1: `the hook lists <prefix> once per run (declared in gbench.json)`, the one call it makes to the app's store;
+	 * absent with no store.seed declared. */
+	declaredWalk?: string;
+	/** L-d: the capture hooks' errors, the last one's place and graph, what fails and what to do; an older hook's folded
+	 * into one line after; absent with none. */
+	hookErrors?: string[];
+	/** T87: servers running on one folder, sharing its `.langgraph_api/`. */
+	sharedFolders?: string[];
+	/** T78: macOS without `lsof`, whose servers can't be found by port. */
+	listenersUnread?: string;
 	/** True when any server is not up: exit 5 (D40 (1)). */
 	anyServerDown: boolean;
 	next: string[];
-}
-
-/**
- * `connect` may answer through `localhost`; the host that answered is the literal one that does (field-019#D15, #D20):
- * `127.0.0.1` first, then `[::1]`, `localhost` kept only when neither does.
- */
-async function literalHostOf(
-	info: ServerInfo,
-	headers: Record<string, string>,
-): Promise<ServerInfo> {
-	if (new URL(info.url).hostname !== "localhost") return info;
-	for (const host of ["127.0.0.1", "[::1]"]) {
-		const literal = new URL(info.url);
-		literal.hostname = host;
-		const url = literal.toString().replace(/\/+$/, "");
-		if ((await AgentServer.probe({ url, headers })).ok) return { ...info, url };
-	}
-	return info;
-}
-
-async function findingFor(
-	asked: string,
-	headers: Record<string, string>,
-): Promise<ServerFinding> {
-	const server = await AgentServer.connect(asked, {
-		headers,
-		timeoutMs: DOCTOR_CONNECT_TIMEOUT_MS,
-	});
-	if (!server.ok)
-		return { kind: "unreachable", asked, tried: server.tried, why: server.why };
-	const info = await literalHostOf(server.info, headers);
-	try {
-		return {
-			kind: "up",
-			asked,
-			info,
-			graphs: await server.graphs(),
-		};
-	} catch (error) {
-		if (!(error instanceof AssistantsRefused)) throw error;
-		switch (error.why) {
-			case "needs-credentials":
-				return { kind: "needs-credentials", asked, info };
-			case "failed":
-				return {
-					kind: "graphs-unreadable",
-					asked,
-					info,
-					status: error.status,
-				};
-		}
-	}
-}
-
-/** The address a finding speaks of, whole: what was asked may be a bare port. */
-const addressOf = (finding: ServerFinding): string =>
-	"info" in finding ? finding.info.url : (finding.tried[0] ?? finding.asked);
-
-/** doctor's own word for a finding, in the records' vocabulary, to compare with the instance's. */
-function stateOf(finding: ServerFinding): string {
-	switch (finding.kind) {
-		case "up":
-			return "up";
-		case "graphs-unreadable":
-			return "unhealthy";
-		case "needs-credentials":
-			return "needs-credentials";
-		case "unreachable":
-			return finding.why === "unhealthy" ? "unhealthy" : "cant-reach";
-	}
-}
-
-/**
- * A recorded server that answers on another loopback host (field-019#D15): `connect` tries the recorded URL first, so
- * an answer elsewhere means the recorded one is silent. Said only for a server with graphs of its own, not gone and not
- * already attached on the answering URL (`ownGraphIds`, #D20 (2)).
- */
-export async function movedOf(
-	finding: ServerFinding,
-	headers: Record<string, string>,
-	ownGraphIds: string[],
-): Promise<DoctorServer["moved"]> {
-	if (finding.kind !== "up" || ownGraphIds.length === 0) return undefined;
-	const recorded = finding.asked.replace(/\/+$/, "");
-	const answering = finding.info.url.replace(/\/+$/, "");
-	if (
-		!URL.canParse(recorded) ||
-		new URL(recorded).host === new URL(answering).host
-	)
-		return undefined;
-	const silent = !(await AgentServer.probe({ url: recorded, headers })).ok;
-	return silent ? { recorded, answering, graphIds: ownGraphIds } : undefined;
 }
 
 function authLine(
@@ -213,13 +177,28 @@ function otherSchemeOf(url: string): string {
 		: `https:${url.slice("http:".length)}`;
 }
 
-/** graph-bench-connect V1-4: the project's own start command when a readable `langgraph.json` is found, else the generic hint. */
-function startLineOf(project: DoctorProject | null): string {
-	return project?.startCommand ?? GENERIC_START_LINE;
+/** T125: the checks, an unreachable one dropped where an earlier one tried the same addresses and met the same. */
+export function oncePerNews(checked: DoctorServer[]): DoctorServer[] {
+	return checked.filter((server, index) => {
+		const met = sameUnreachable(server);
+		return (
+			met === undefined ||
+			checked.findIndex((other) => sameUnreachable(other) === met) === index
+		);
+	});
 }
 
-const GENERIC_START_LINE =
-	"start your server in its project: langgraph dev (Python), npx @langchain/langgraph-cli dev (JS)";
+/** What an unreachable check met, by the addresses it tried and why: none for one that answered. */
+function sameUnreachable({ finding }: DoctorServer): string | undefined {
+	return finding.kind === "unreachable"
+		? `${finding.why} ${[...finding.tried].sort().join(" ")}`
+		: undefined;
+}
+
+/** graph-bench-connect V1-4: the project's own start command when a readable `langgraph.json` is found, else the generic hint. */
+function startLineOf(project: DoctorProject | null): string {
+	return project?.startCommand ?? START_SERVER_HINT;
+}
 
 function fixOf(server: DoctorServer, startLine: string): string[] | undefined {
 	const { finding } = server;
@@ -242,6 +221,12 @@ function fixOf(server: DoctorServer, startLine: string): string[] | undefined {
 				return [
 					`restart your server at ${finding.tried[0] ?? finding.asked} in its project, then: gbench`,
 				];
+			// V9-2: something else answers there: never the start hint, which fits a silent address
+			if (finding.why === "not-agent-server")
+				return [
+					notAgentServerNext(finding.tried[0] ?? finding.asked),
+					"gbench",
+				];
 			// v1-F10: the URL on the scheme that answers
 			if (finding.why === "scheme-mismatch")
 				return [
@@ -250,8 +235,9 @@ function fixOf(server: DoctorServer, startLine: string): string[] | undefined {
 						otherSchemeOf(finding.tried[0] ?? finding.asked),
 					),
 				];
-			// v1-F1, v3-F4: nothing or no Agent Server answered: the start hint alone, never a line that loops back here
-			return [startLine];
+			// v1-F1, v3-F4: nothing or no Agent Server answered: the start hint, never a line that loops back here; then
+			// the brief, which sees it come back (V8-10: an answer with an action ends on a next: line)
+			return [startLine, "gbench"];
 	}
 }
 
@@ -265,7 +251,41 @@ const nothingKnown: {
 	servers: ServerRow[];
 	graphs: GraphRow[];
 	elsewhere: string[];
-} = { servers: [], graphs: [], elsewhere: [] };
+	recording?: string | undefined;
+	declaredWalk?: string;
+	hookErrors?: string[];
+	failures: NewestFailure[];
+} = { servers: [], graphs: [], elsewhere: [], failures: [] };
+
+const portOf = (address: string): string =>
+	/:(\d+)\/?$/.exec(address)?.[1] ?? "";
+
+/** The ports of the dev servers running with reload on, as `running` tells. */
+const reloadingPortsOf = (
+	running: Awaited<ReturnType<typeof runningServers>>,
+): Set<string> =>
+	new Set(
+		running
+			.filter((server) => server.reloads)
+			.flatMap((server) => server.urls.map(portOf)),
+	);
+
+/**
+ * V3-12: the lines after an address `doctor --url` refused (`0`, `99999`): each attached server's own doctor line, or the
+ * plain doctor that finds the servers, never a default port the project may not use.
+ */
+export function refusedAddressNextOf(folder: string, home?: string): string[] {
+	const attached =
+		Records.readFor(folder, { home }, (records) =>
+			records.servers
+				.list()
+				.filter((server) => !isAppServer(server))
+				.map((server) => server.url),
+		) ?? [];
+	return attached.length
+		? attached.map((url) => gbenchLine("doctor", "--url", url))
+		: ["gbench doctor"];
+}
 
 /** `--url` checks one server not attached (G1-D18); without it, every server the records know, else `127.0.0.1:2024` and `[::1]:2024`. */
 export async function doctor(
@@ -281,27 +301,47 @@ export async function doctor(
 			servers: records.servers.list(),
 			graphs: records.graphs.list(),
 			elsewhere: records.servers.elsewhere(),
+			failures: newestFailuresOf(records.runs, records.graphs.list()),
+			// T101: the capture hooks' errors beside it, never only in a capture file
+			recording: Recording.keptWordsOf(records),
+			declaredWalk: Recording.declaredWalkWords(records),
+			hookErrors: Recording.hookErrorsLines(records),
 		})) ?? nothingKnown;
 	const {
 		servers: recordedServers,
 		graphs: recordedGraphs,
 		elsewhere,
+		recording,
+		declaredWalk,
+		hookErrors,
+		failures,
 	} = opts.url === undefined ? known() : nothingKnown;
 	// an app runs its graphs itself: no server is missing
 	const isLookedFor = !discoveryOff() && !Project.isApp(folder);
+	// T84: a server a `gbench record` of this project runs, on any port, before the default addresses
+	const recordServed = isLookedFor
+		? (await recordServedServers(folder, opts.home)).flatMap(
+				({ urls }) => urls[0] ?? [],
+			)
+		: [];
 	const asked =
 		opts.url !== undefined
 			? [opts.url]
 			: recordedServers.length > 0
 				? recordedServers.map((server) => server.url)
-				: isLookedFor
-					? [...DEFAULT_SERVERS]
-					: [];
-	const [findings, instance, newerVersion] = await Promise.all([
+				: recordServed.length > 0
+					? recordServed
+					: isLookedFor
+						? [...DEFAULT_SERVERS]
+						: [];
+	const [findings, instance, newerVersion, running] = await Promise.all([
 		Promise.all(asked.map((url) => findingFor(url, headers))),
 		Instance.read(folder),
 		newerVersionOf({ benchHome: Instance.home(), current: GBENCH_VERSION }),
+		// the dev servers running, as the process list tells; none where it is not read
+		isLookedFor ? runningServers().catch(() => []) : [],
 	]);
+	const reloadingPorts = reloadingPortsOf(running);
 	const ownGraphIdsOf = (url: string) =>
 		recordedGraphs
 			.filter((row) => row.url === url && row.state !== "gone")
@@ -321,12 +361,16 @@ export async function doctor(
 		...(opts.from ? { from: opts.from } : {}),
 		served: recordedGraphs.map((graph) => graph.graphId),
 	});
-	const servers = findings.map((finding, index): DoctorServer => {
+	// what was asked may be a bare address (`127.0.0.1:2024`): the hooks are read by the address tried, whole (T84)
+	const hooks = Capture.hooksOfServers(findings.map(addressOf));
+	const checked = findings.map((finding, index): DoctorServer => {
 		const recorded = instanceStates.find(
 			(server) => server.url === finding.asked,
 		);
 		const differs =
-			instance?.running && recorded && recorded.state !== stateOf(finding);
+			instance?.state === "running" &&
+			recorded &&
+			recorded.state !== stateOf(finding);
 		const served = finding.kind === "up" ? finding.graphs : [];
 		const alsoServes = served.flatMap((graph) => {
 			const attached = recordedGraphs.find(
@@ -337,6 +381,7 @@ export async function doctor(
 				: [];
 		});
 		const rows = recordedGraphs.filter((row) => row.url === finding.asked);
+		const keyless = keylessLinesOf(failures, finding.asked);
 		return {
 			finding,
 			alsoServes,
@@ -348,13 +393,27 @@ export async function doctor(
 				.map((row) => row.graphId),
 			...(differs ? { instanceSays: recorded.state } : {}),
 			...(movedFindings[index] ? { moved: movedFindings[index] } : {}),
+			...(reloadingPorts.has(portOf(finding.asked)) ? { reloads: true } : {}),
 			...(recorded?.attachedAt ? { attachedAt: recorded.attachedAt } : {}),
 			...(recorded?.attachedBy ? { attachedBy: recorded.attachedBy } : {}),
+			...(keyless.length ? { keyless } : {}),
 			...(finding.kind === "up" && projectConfig
-				? { capture: Capture.stateOf(folder, projectConfig, finding.graphs) }
+				? {
+						capture: Capture.stateOf(
+							folder,
+							projectConfig,
+							finding.graphs,
+							opts.home,
+							hooks.get(addressOf(finding)),
+							finding.asked,
+						),
+						loadedHook: hooks.get(addressOf(finding)),
+					}
 				: {}),
 		};
 	});
+	// T125: two addresses that tried the same ones and met the same nothing (2024 on both loopbacks) are said once
+	const servers = oncePerNews(checked);
 	// D40 (1): the exit speaks of the recorded servers, or of the one --url names (R10)
 	// graph-bench-connect#D22, V1-1: with nothing recorded, exit 5 when none of the default addresses answered
 	const judged = opts.url !== undefined || recordedServers.length > 0;
@@ -365,8 +424,17 @@ export async function doctor(
 	const anyServerDown = judged
 		? servers.some(down)
 		: servers.length > 0 && servers.every(down);
+	// the project's graphs served by a server that answers: no other one is to be started
+	const servedAt = servers.find(
+		(server) =>
+			server.finding.kind === "up" &&
+			server.finding.graphs.some((graph) =>
+				projectConfig?.graphs.some((own) => own.id === graph.graph_id),
+			),
+	)?.finding.asked;
 	const project = projectOf(
 		projectConfig,
+		servedAt,
 		folder,
 		await startPort({
 			list: () => recordedServers,
@@ -378,7 +446,7 @@ export async function doctor(
 		.map((server) => server.url);
 	const auth = authLine(
 		Boolean(authorization),
-		instance?.authHeader,
+		instance?.state === "running" ? instance.authHeader : undefined,
 		servers,
 		recordedNeeding,
 	);
@@ -401,16 +469,23 @@ export async function doctor(
 		auth === "auth: set here, not in the running bench"
 			? ["gbench --stop", "gbench"]
 			: undefined;
+	const listenersUnread = isLookedFor ? listenersUnreadLine() : undefined;
+	const sharedFolders = sharedFolderLines(running);
+	const captureWriters = Capture.writers(
+		folder,
+		[
+			...new Set([
+				...now.servers.map((server) => server.url),
+				...servers.map((server) => addressOf(server.finding)),
+			]),
+		],
+		opts.home,
+	);
 	return {
 		servers,
 		auth,
 		prices: Cost.pricesLine(folder),
-		instance: instance
-			? {
-					port: instance.port,
-					running: instance.running,
-				}
-			: null,
+		instance,
 		labSends: labSendsOf(process.env),
 		...(newerVersion ? { newerVersion } : {}),
 		langgraphConfig: project,
@@ -418,16 +493,38 @@ export async function doctor(
 		keyRedacted: projectConfig
 			? await Capture.redactionOf(projectConfig)
 			: undefined,
-		captureWriters: Capture.writers(
+		captureWriters,
+		outlivedApps: appsOutlivingTheirRecord(),
+		...(recording ? { recording } : {}),
+		...(declaredWalk ? { declaredWalk } : {}),
+		...(hookErrors?.length ? { hookErrors } : {}),
+		// the bench's own Node can hold the store hook; whether a server does is what its line above says (T39)
+		storeCapture: Capture.withPythonStoreGap(
+			storeCaptureOf(
+				Capture.storeCaptureHereOf(
+					servers.some(({ capture }) => capturesTheStore(capture)),
+					Records.captureFolder(folder, { home: opts.home }),
+				),
+				servers.flatMap(({ finding: { asked }, capture }) =>
+					capture && capturesTheStore(capture)
+						? [
+								{
+									server: asked,
+									hook:
+										hooks.get(asked) ??
+										captureWriters.find((writer) => writer.server === asked)
+											?.loaded?.hook,
+									called: capture.kind === "active",
+								},
+							]
+						: [],
+				),
+			),
 			folder,
-			[
-				...new Set([
-					...now.servers.map((server) => server.url),
-					...servers.map((server) => addressOf(server.finding)),
-				]),
-			],
-			opts.home,
+			projectConfig,
 		),
+		...(sharedFolders.length ? { sharedFolders } : {}),
+		...(listenersUnread ? { listenersUnread } : {}),
 		anyServerDown,
 		next: authFix ?? fix ?? ["gbench"],
 	};
@@ -439,11 +536,14 @@ interface DoctorProject {
 	graphs: string[];
 	/** Absent when the file does not parse: no command is offered for a config that can't serve (V1-7). */
 	startCommand?: string;
+	/** The server that answers with the project's graphs: no command to start another is offered. */
+	servedAt?: string;
 	problems: string[];
 }
 
 function projectOf(
-	config: ProjectConfig | null,
+	config: LangGraphJson | null,
+	servedAt: string | undefined,
 	folder: string,
 	port: number,
 ): DoctorProject | null {
@@ -452,9 +552,16 @@ function projectOf(
 		configFile: config.configFile,
 		language: config.language,
 		graphs: config.graphs.map((graph) => graph.id),
+		...(servedAt ? { servedAt } : {}),
 		...(config.unreadable
 			? {}
-			: { startCommand: Project.startCommand(config, folder, port) }),
+			: {
+					// T125: the brief's one line, in record form where the store capture can work
+					startCommand: Capture.servedRecordedLine(
+						config.language,
+						Project.startCommand(config, folder, port),
+					),
+				}),
 		problems: Project.problems(config),
 	};
 }
@@ -474,14 +581,16 @@ function projectLines(
 		...(project.problems.length === 0
 			? ["project: langgraph.json checks pass"]
 			: project.problems.map((problem) => `project: ${problem}`)),
-		...(project.startCommand
-			? [`project: serve it with: ${project.startCommand}`]
-			: []),
+		...(project.servedAt
+			? [`project: served at ${project.servedAt}`]
+			: project.startCommand
+				? [`project: serve it with: ${project.startCommand}`]
+				: []),
 	];
 }
 
-const startHint =
-	"\n  start your server in its project: langgraph dev (Python), npx @langchain/langgraph-cli dev (JS)";
+const RELOAD_ADVICE =
+	"  serves with reload on: for an agent, restart it with --no-reload (its file watcher costs memory and startup, and restarts it on file writes)";
 
 function graphsLine(graphs: Graph[]): string {
 	if (graphs.length === 0)
@@ -524,13 +633,8 @@ function findingLines(
 		case "graphs-unreadable":
 			return `${answeredAt(finding)}  ${finding.info.language} ${finding.info.version}  up, but /assistants/search answered ${finding.status}`;
 		case "unreachable":
-			return `${finding.tried[0] ?? finding.asked}  ${unreachableWords[finding.why]}\n  tried ${finding.tried.join(", ")}${finding.why === "refused" ? startHint : ""}`;
+			return `${finding.tried[0] ?? finding.asked}  ${unreachableWords[finding.why]}\n  tried ${finding.tried.join(", ")}${finding.why === "refused" ? `\n  ${START_SERVER_HINT}` : ""}`;
 	}
-}
-
-/** The graphs a moved server serves that are its own, the answering URL's others being another server's. */
-function ownGraphsOf(moved: { graphIds: string[] }, served: Graph[]): Graph[] {
-	return served.filter((graph) => moved.graphIds.includes(graph.graph_id));
 }
 
 function serverLines(server: DoctorServer): string {
@@ -538,7 +642,8 @@ function serverLines(server: DoctorServer): string {
 		server.goneOnly
 			? `${server.finding.asked}  nothing attached from it is served any more`
 			: server.moved && server.finding.kind === "up"
-				? `${movedWords(server.moved)}\n${graphsLine(ownGraphsOf(server.moved, server.finding.graphs))}`
+				? // its own graphs only: the answering URL's others are another server's
+					`${movedWords(server.moved)}\n${graphsLine(server.finding.graphs.filter((graph) => server.moved?.graphIds.includes(graph.graph_id)))}`
 				: findingLines(
 						server.finding,
 						new Set(server.alsoServes.map((graph) => graph.graphId)),
@@ -551,10 +656,13 @@ function serverLines(server: DoctorServer): string {
 				`  ${graphId}: not served by ${server.finding.asked} any more`,
 		),
 		...server.alsoServes.map(
-			(graph) =>
-				`  also serves ${graph.graphId} (attached from ${graph.attachedFrom})`,
+			(graph) => `  ${alsoServesLine(graph, server.finding.asked)}`,
 		),
-		...(server.capture ? [`  ${captureStateText(server.capture)}`] : []),
+		...(server.capture
+			? [`  ${serverCaptureText(server.capture, server.loadedHook)}`]
+			: []),
+		...(server.keyless ?? []),
+		...(server.reloads ? [RELOAD_ADVICE] : []),
 	].join("\n");
 }
 
@@ -584,21 +692,26 @@ function callsLineOf(servers: DoctorServer[]): string[] {
 }
 
 export function doctorText(report: DoctorReport): string {
-	const instanceLine = report.instance
-		? `instance  port ${report.instance.port}  ${report.instance.running ? "running" : "not running"}`
-		: "instance  none for this folder yet";
 	return [
 		...report.servers.map(serverLines),
 		...(report.servers.length
 			? callsLineOf(report.servers)
 			: ["no server attached, and none looked for"]),
+		...(report.sharedFolders ?? []),
+		...(report.listenersUnread ? [report.listenersUnread] : []),
 		...report.captureWriters.map(
 			(writer) => `capture writer ${Capture.writerWords(writer)}`,
 		),
+		...report.captureWriters.flatMap((writer) => serverHookLines(writer)),
+		...(report.outlivedApps ?? []).map((app) => outlivedAppLine(app)),
+		...(report.storeCapture ? [report.storeCapture] : []),
+		...(report.recording ? [report.recording] : []),
+		...(report.declaredWalk ? [report.declaredWalk] : []),
+		...(report.hookErrors ?? []),
 		report.auth,
 		keyRedactedLine(report.keyRedacted),
 		report.prices,
-		instanceLine,
+		...instanceLines(report.instance),
 		...(report.newerVersion
 			? [newerVersionLine(report.newerVersion, GBENCH_VERSION)]
 			: []),

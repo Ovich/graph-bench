@@ -1,50 +1,78 @@
 // What a comparison says, question by question: the result in a word, the cases that got worse, stayed the same or got
-// better, the score and its confidence interval; a number opens the cases behind it. Every question is there from the first
-// replay on: the numbers count up, the rest waits until all its answers are in. What you finally see comes first, then what
-// is being improved, then what must not get worse.
+// better, the score and its confidence interval, the widest; a number opens the cases behind it. Every question is there
+// from the first replay on: the numbers count up, the rest is of the cases in. What is being improved comes first, larger;
+// then, under their band, what must not get worse. With less room (a pair open) all of it stands closer; with none for all of
+// it, the counts and the score go first: a name is never cut, nothing goes sideways (T46).
 import {
 	type ComparisonDetail,
 	type ComparisonState,
 	type CriterionVerdict,
-	casesByWay,
+	hasResult,
+	NOT_JUDGED,
+	type OverviewVerdict,
+	replaysCountedWords,
 	type Way,
 } from "@graph-bench/contracts";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
+import { countOf as nounOf } from "../lib/amount-words";
+import { useWidth } from "../lib/clock";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
-import { type CaseOrder, sameFilter } from "./case-filters";
+import { sameFilter } from "./case-filters";
 import type { CaseChoice } from "./case-list";
-import { CriterionName, identifierOf } from "./criterion-name";
-import { IntervalGraph, IntervalTip } from "./interval-graph";
 import {
-	groupsOf,
-	isWhole,
+	answeredByOf,
+	answeredWordsOf,
+	CriterionName,
+	CriterionNumber,
+	identifierOf,
+} from "./criterion-name";
+import { IntervalCell } from "./interval-graph";
+import { IntervalHead, OnPart } from "./interval-tips";
+import {
+	mainQuestionOf,
 	numbersOf,
+	questionGroupsOf,
 	questionsOf,
 	verdictsOf,
 } from "./questions";
 import { resultDetailsOf } from "./result-details";
-import { besideWordsOf, figureOf, resultOf } from "./verdict-figures";
+import {
+	besideWordsOf,
+	figureOf,
+	isOnEarlierRubric,
+	resultOf,
+	scoreToldOf,
+} from "./verdict-figures";
+import { EarlierRubricPart } from "./verdict-parts";
 
 /** `3/3` as people read it: `3 of 3 replays`. */
 const ofWords = (told: string) =>
 	told.replace(/^(\d+)\/(\d+)$/, "$1 of $2 replays");
 
-/** A number of a question's result, which opens the cases behind it; pressed again, every case. */
+/** A figure to come: none is counted yet, where 0 is a count. */
+const ToCome = () => (
+	<span className="xp-faint" title="Not judged yet">
+		–
+	</span>
+);
+
+const isToCome = ({ standing }: CriterionVerdict): boolean =>
+	standing === "not judged yet";
+
+/** A number of a question's result, replays, picked cases' too, so that a row adds up to those judged (runs-cases-waves#D38):
+ * it opens the cases behind it; pressed again, every case. */
 function Count(props: {
 	way: Way;
 	verdict: CriterionVerdict;
-	detail: ComparisonDetail;
 	choice: CaseChoice;
 	onShow: () => void;
 }) {
-	const { way, verdict, detail, choice } = props;
-	const on = verdict.reading;
-	const went = casesByWay(detail.cases, on);
-	const count = went[way].length;
-	if (!went.better.length && !went.same.length && !went.worse.length)
-		return null;
+	const { way, verdict, choice } = props;
+	const { reading: on, went } = verdict;
+	if (!went) return isToCome(verdict) ? <ToCome /> : null;
+	const count = went[way];
 	if (!count) return <span className="xp-zero">0</span>;
-	const filter = { went: way, on };
+	const filter = { replayWent: way, on };
 	const isShown = sameFilter(choice.filter, filter);
 	const told =
 		way === "worse" &&
@@ -57,13 +85,13 @@ function Count(props: {
 	return (
 		<button
 			type="button"
-			className={`xp-count${way === "same" || !isWhole(verdict) ? " xp-faint" : told ? " xp-err" : ""}`}
+			className={`xp-count${way === "same" || !hasResult(verdict) ? " xp-faint" : told ? " xp-err" : ""}`}
 			aria-pressed={isShown}
 			aria-label={`${identifierOf(on)}: ${count} ${way}`}
 			title={told || undefined}
 			onClick={() => {
 				if (isShown) return choice.onFilter({ all: true });
-				choice.onFilter(filter, worstFirst(on));
+				choice.onFilter(filter);
 				props.onShow();
 			}}
 		>
@@ -72,12 +100,7 @@ function Count(props: {
 	);
 }
 
-const worstFirst = (reading: string): CaseOrder => ({
-	by: { delta: reading },
-	lowestFirst: true,
-});
-
-/** What a question reads against the version it was built on, where that is another word than against the original. */
+/** What a question reads against another version it was judged beside, where that is another word than against the original. */
 export function besideOf(
 	verdict: CriterionVerdict,
 	beside: ComparisonState["beside"],
@@ -85,7 +108,8 @@ export function besideOf(
 	const than = beside?.verdicts.find(
 		({ reading }) => reading === verdict.reading,
 	);
-	if (!beside || !than || !isWhole(verdict) || !isWhole(than)) return undefined;
+	if (!beside || !than || !hasResult(verdict) || !hasResult(than))
+		return undefined;
 	return besideWordsOf(
 		resultOf(verdict).word,
 		resultOf(than).word,
@@ -93,78 +117,133 @@ export function besideOf(
 	);
 }
 
-function columnsOf({
-	detail,
-	choice,
-	onShow,
-	onBeside,
-}: GridProps): GridColumn<CriterionVerdict>[] {
-	const { judges, cases, comparison, a, b } = detail;
+/** How the grid stands in its room: whole; how many cases it rests on told beside "Criterion", where the names leave room,
+ * so that no head takes a second line; its columns closer; who answers left to the name's tooltip too; or without its counts and
+ * score too, which the interval's tooltip says. */
+type Form = "whole" | "cases first" | "drawn in" | "close" | "uncounted";
+const FORMS: readonly Form[] = [
+	"whole",
+	"cases first",
+	"drawn in",
+	"close",
+	"uncounted",
+];
+
+/** The widest a result says: its column holds room for it throughout. */
+const WIDEST_RESULT = "~ can't tell";
+/** The least the interval's cell is read in: under its head's words. */
+const INTERVAL_LEAST: Record<Form, number> = {
+	whole: 190,
+	"cases first": 190,
+	"drawn in": 150,
+	close: 82,
+	uncounted: 82,
+};
+/** The least a result's cell is read in, its words over two lines. */
+const RESULT_LEAST = 76;
+/** The "≠" mark's cell: its 18 px button and a mark cell's 5 px padding on each side. */
+const BESIDE_MARK = 28;
+
+const replaysOf = ({ went }: Partial<CriterionVerdict> = {}): number =>
+	went ? went.better + went.same + went.worse : 0;
+
+const IN_REPLAYS = "in replays";
+
+/** What a row says of itself while its column's head can't for all of them: in the room the row has under its cell, so that
+ * nothing moves as it comes and goes. */
+const RowFoot = (props: { title?: string; children: string }) => (
+	<small className="row-foot" title={props.title}>
+		{props.children}
+	</small>
+);
+
+export function criterionColumnsOf(
+	{ detail, itself, isJudging, choice, onShow, onBeside }: GridProps,
+	form: Form,
+): GridColumn<CriterionVerdict>[] {
+	const { judges, comparison, a, b } = detail;
+	const isWide = form === "whole" || form === "cases first";
 	const questions = questionsOf(detail);
-	const numberOf = numbersOf(detail.experiment.rubric.criteria);
-	/** Nothing of it before all its answers are in: half of them read as a result is worse than none. */
-	const whole =
+	const main = mainQuestionOf(detail);
+	const numbers = numbersOf(detail);
+	const verdicts = verdictsOf(detail);
+	const every = detail.cases.length + (detail.untried?.length ?? 0);
+	const onCasesOf = ({ cases }: Pick<CriterionVerdict, "cases">) =>
+		`on ${cases} of ${nounOf(every, "case")}`;
+	// one criterion is answered before another: the heads speak for all the rows, or each row for itself
+	const isOneCount =
+		!verdicts.some((each) => replaysOf(each)) ||
+		(verdicts.every((each) => each.replaysAsked === undefined) &&
+			new Set(verdicts.map((each) => `${replaysOf(each)} on ${each.cases}`))
+				.size === 1);
+	const replays = replaysOf(verdicts[0]);
+	const inReplays =
+		isOneCount && replays ? nounOf(replays, "replay") : IN_REPLAYS;
+	const onCases = isOneCount ? onCasesOf(verdicts[0] ?? { cases: 0 }) : "";
+	/** What each head says once every replay is judged, or said before: no column moves from one to the other. */
+	const onAllCases = onCasesOf({ cases: detail.cases.length });
+	const ofReplays =
+		inReplays === IN_REPLAYS
+			? nounOf(
+					Math.max(
+						0,
+						...verdicts.map((each) => each.replaysAsked ?? replaysOf(each)),
+					),
+					"replay",
+				)
+			: IN_REPLAYS;
+	/** Nothing of it before an answer is in. */
+	const withResult =
 		(cell: (verdict: CriterionVerdict) => ReactNode) =>
 		(verdict: CriterionVerdict) =>
-			isWhole(verdict) && cell(verdict);
+			hasResult(verdict) && cell(verdict);
 	const countOf = (way: Way) => (verdict: CriterionVerdict) => (
-		<Count {...{ way, verdict, detail, choice, onShow }} />
+		<Count {...{ way, verdict, choice, onShow }} />
 	);
-	return [
-		{
-			key: "criterion",
-			head: "Criterion",
-			isKey: true,
-			stays: true,
-			givesWay: 2,
-			least: 96,
-			cell: ({ reading }) => (
-				<CriterionName
-					name={reading}
-					asked={questions.get(reading)}
-					n={numberOf(reading)}
-				/>
-			),
-		},
-		{
-			key: "result",
-			head: "Result",
-			room: 116,
-			cell: whole((verdict) => {
-				const { word, mark, tone } = resultOf(verdict);
-				return (
-					<span
-						className={tone === "plain" ? "xp-faint" : `xp-${tone}`}
-						title={resultDetailsOf(
-							verdict,
-							judges?.[verdict.reading],
-							comparison?.beside,
-							detail.couldHide?.[verdict.reading],
-						).join("\n")}
-					>
-						{verdict.standing === "not judged yet" ? word : `${mark} ${word}`}
+	const resultCell = withResult((verdict) => {
+		const { word, mark, tone } = resultOf(verdict);
+		return (
+			<span
+				className={tone === "plain" ? undefined : `xp-${tone}`}
+				title={[
+					...(verdict.noVerdict ? [verdict.noVerdict] : []),
+					...resultDetailsOf(
+						verdict,
+						judges?.[verdict.reading],
+						comparison?.beside,
+						detail.couldHide?.[verdict.reading],
+					),
+				].join("\n")}
+			>
+				{mark && (
+					<span className={tone === "plain" ? "xp-mute" : undefined}>
+						{mark}{" "}
 					</span>
-				);
-			}),
-		},
+				)}
+				{word}
+			</span>
+		);
+	});
+	const counted: GridColumn<CriterionVerdict>[] = [
 		// as the graph reads: worse on the left
 		{
 			key: "worse",
 			head: "Worse",
-			title: "Cases that got worse",
+			title: "Replays judged worse",
 			holds: "num",
 			cell: countOf("worse"),
 		},
 		{
 			key: "same",
 			head: "Same",
+			title: "Replays judged the same",
 			holds: "num",
 			cell: countOf("same"),
 		},
 		{
 			key: "better",
 			head: "Better",
-			title: "Cases that got better",
+			title: "Replays judged better",
 			holds: "num",
 			cell: countOf("better"),
 		},
@@ -172,72 +251,210 @@ function columnsOf({
 			key: "score",
 			head: "Score",
 			title:
-				"How often judges prefer this version, or its average difference in grade or pass rate",
+				"A change from −100 to +100, 0 none: how much more often judges find this version better than worse, or its difference in grade or pass rate over how far it can move",
 			holds: "num",
-			room: 58,
-			cell: whole(figureOf),
+			room: isWide ? 52 : 44,
+			cell: (verdict) =>
+				isToCome(verdict) ? (
+					<ToCome />
+				) : (
+					withResult((judged) => (
+						<span title={scoreToldOf(judged, a, b)}>{figureOf(judged)}</span>
+					))(verdict)
+				),
 		},
+	];
+	return [
+		{
+			key: "criterion",
+			head: (
+				<>
+					Criterion
+					{form === "whole" ? (
+						<OnPart room={ofReplays}>{inReplays}</OnPart>
+					) : (
+						<OnPart room={onAllCases}>{onCases || inReplays}</OnPart>
+					)}
+				</>
+			),
+			...(form === "whole" ? {} : { title: inReplays }),
+			isKey: true,
+			stays: true,
+			// never cut, never broken: a name is read whole on its line
+			cell: (verdict) => (
+				<span className="criterion-room">
+					<CriterionNumber n={numbers.get(verdict.reading)} />
+					<CriterionName
+						name={verdict.reading}
+						asked={questions.get(verdict.reading)}
+					/>
+					{!isOneCount && (
+						<RowFoot title={onCasesOf(verdict)}>
+							{replaysCountedWords(verdict)}
+						</RowFoot>
+					)}
+				</span>
+			),
+		},
+		...(isWide || form === "drawn in"
+			? [
+					{
+						key: "by",
+						head: "By",
+						width: isWide ? 57 : 50,
+						cell: ({ reading, grader }: CriterionVerdict) => {
+							const asked = questions.get(reading);
+							return (
+								<span
+									className="answered-by"
+									title={asked && answeredWordsOf(asked)}
+								>
+									{answeredByOf(asked ?? { grader })}
+								</span>
+							);
+						},
+					},
+				]
+			: []),
+		{
+			key: "result",
+			head: isOnEarlierRubric(comparison) ? (
+				<>
+					Result
+					<EarlierRubricPart />
+				</>
+			) : (
+				"Result"
+			),
+			room: 96,
+			...(form === "uncounted"
+				? { least: RESULT_LEAST, givesWay: 1, isTwoLines: true }
+				: {}),
+			// SH3-10, V6-1: one not judged yet in the CLI's word. Its cell holds room for the widest it says from the first
+			// replay on, so that nothing beside it moves as it changes
+			cell: (verdict) => (
+				<span className="xp-room" data-room={WIDEST_RESULT}>
+					{isToCome(verdict) ? (
+						<span>
+							<span className="xp-mute">· </span>
+							{isJudging ? "judging" : NOT_JUDGED}
+						</span>
+					) : (
+						resultCell(verdict)
+					)}
+				</span>
+			),
+		},
+		...(form === "uncounted" ? [] : counted),
 		{
 			key: "interval",
-			head: "Confidence interval",
-			// the graph shrinks before a name is cut
-			givesWay: 1,
-			least: 100,
-			room: 140,
-			cell: whole((verdict) => (
-				<IntervalGraph
-					verdict={verdict}
-					says={<IntervalTip verdict={verdict} cases={cases} a={a} b={b} />}
-					onCases={() => {
-						choice.onFilter({ all: true }, worstFirst(verdict.reading));
-						onShow();
-					}}
+			head: (
+				<IntervalHead
+					{...(form === "whole" ? { on: onCases, room: onAllCases } : {})}
 				/>
-			)),
+			),
+			fills: true,
+			least: INTERVAL_LEAST[form],
+			hasHeadInOneLine: form !== "uncounted",
+			cell: (verdict) => (
+				<span className="interval-room">
+					<IntervalCell
+						verdict={{
+							spread: itself?.find(({ reading }) => reading === verdict.reading)
+								?.spread,
+							...verdict,
+						}}
+						cases={detail.cases}
+						a={a}
+						b={b}
+						isMain={verdict.reading === main}
+						onCases={() => {
+							choice.onFilter({ all: true });
+							onShow();
+						}}
+					/>
+					{!isOneCount && isWide && <RowFoot>{onCasesOf(verdict)}</RowFoot>}
+				</span>
+			),
 		},
-		{
-			key: "beside",
-			width: 28,
-			cell: (verdict) => {
-				const told = besideOf(verdict, comparison?.beside);
-				return (
-					told && (
-						<button
-							type="button"
-							className="xp-beside"
-							title={told}
-							aria-label={told}
-							onClick={onBeside}
-						>
-							≠
-						</button>
-					)
-				);
-			},
-		},
+		...(comparison?.beside
+			? [
+					{
+						key: "beside",
+						// D2-9: the button's room and the mark cell's padding: never cut
+						holds: "mark" as const,
+						width: BESIDE_MARK,
+						cell: (verdict: CriterionVerdict) => {
+							const told = besideOf(verdict, comparison.beside);
+							return (
+								told && (
+									<button
+										type="button"
+										className="xp-beside"
+										title={told}
+										aria-label={told}
+										onClick={onBeside}
+									>
+										≠
+									</button>
+								)
+							);
+						},
+					},
+				]
+			: []),
 	];
 }
 
 interface GridProps {
 	detail: ComparisonDetail;
+	/** The original against itself: how far each question's scale moves before a result. */
+	itself?: readonly OverviewVerdict[] | undefined;
+	/** Its judges are at work: what isn't judged yet is said to be coming. */
+	isJudging?: boolean;
 	/** Which cases are listed under it. */
 	choice: CaseChoice;
 	/** The cases were chosen from here: they are brought into view. */
 	onShow: () => void;
-	/** The same version read against the one it was built on. */
+	/** The same version read against another it was judged beside. */
 	onBeside?: () => void;
 }
 
-export const CriterionGrid = (props: GridProps) => (
-	<DataGrid
-		component="CriterionGrid"
-		label="results by question"
-		columns={columnsOf(props)}
-		groups={groupsOf(
-			verdictsOf(props.detail),
-			props.detail.experiment,
-			({ reading }) => props.detail.firstAsked?.includes(reading) ?? false,
-		)}
-		keyOf={({ reading }) => reading}
-	/>
-);
+export function CriterionGrid(props: GridProps) {
+	const { ref, width } = useWidth<HTMLDivElement>();
+	// the least each form is read in, as the grid measured it, for these names: the first form that fits stands; one not
+	// measured yet is drawn to be (before the page is painted)
+	const names = verdictsOf(props.detail)
+		.map(({ reading }) => reading)
+		.join("\n");
+	const [least, setLeast] = useState<{
+		names: string;
+		of: Partial<Record<Form, number>>;
+	}>({ names, of: {} });
+	const measured = least.names === names ? least.of : {};
+	const form =
+		FORMS.find((each) => {
+			const need = measured[each];
+			return need === undefined || width === 0 || need <= width + 1;
+		}) ?? "uncounted";
+	return (
+		<div
+			ref={ref}
+			className={
+				form === "whole" || form === "cases first" ? undefined : "xp-close"
+			}
+		>
+			<DataGrid
+				component="CriterionGrid"
+				label="results by criterion"
+				onLeast={(need) => {
+					if (measured[form] !== need)
+						setLeast({ names, of: { ...measured, [form]: need } });
+				}}
+				columns={criterionColumnsOf(props, form)}
+				groups={questionGroupsOf(props.detail)}
+				keyOf={({ reading }) => reading}
+			/>
+		</div>
+	);
+}

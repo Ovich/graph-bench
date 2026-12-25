@@ -1,56 +1,84 @@
-/* each project with its own, apart from the one before */
-[data-component="ProjectList"] .dg-group {
-	min-height: 44px;
-	padding-top: 12px;
+/* A state in a word, its mark beside it: hollow with nothing at work, full at work or done. */
+.pl-state {
+	color: var(--state);
+	font-weight: 500;
 }
-.pl-project {
-	display: flex;
-	gap: 14px;
-	align-items: center;
+.pl-state i {
+	display: inline-block;
+	width: 9px;
+	height: 9px;
+	margin-right: 8px;
+	border-radius: 50%;
+	background: var(--state);
 }
-.pl-project b {
-	color: var(--ink);
-	font: 600 var(--t3) var(--sans);
+.pl-state.draft {
+	--state: var(--wait);
 }
-.pl-budget {
-	display: inline-flex;
-	gap: 8px;
-	align-items: center;
+:is(.pl-state.draft, .pl-state.idle) i {
+	background: none;
+	box-shadow: inset 0 0 0 1.5px var(--state);
+}
+.pl-state.running {
+	--state: var(--acc);
+}
+.pl-state.idle {
+	--state: var(--mute);
+}
+.pl-state.finished {
+	--state: var(--ok);
+}
+.pl-quiet {
 	color: var(--mute);
 }
-.pl-bar {
-	width: 72px;
-	height: 4px;
-	border-radius: 2px;
-	background: var(--line2);
-	overflow: hidden;
+/* `25 of 25 cases · 4 questions` whole, its end in the free room before the last column, every column at its place (F11) */
+[data-component="ProjectList"] .dg-row > :nth-child(5) {
+	margin-right: -8px;
+	padding-right: 0;
 }
-.pl-bar i {
-	display: block;
-	height: 100%;
-	background: var(--mute);
-}
-.pl-aside {
-	display: flex;
-	gap: 14px;
-	align-items: center;
-	margin-left: auto;
-}
-.pl-ended,
-.pl-none {
-	color: var(--faint);
-}
-.pl-result + .pl-result {
-	margin-left: 12px;
-}
-.pl-result .better {
+[data-component="ProjectList"] .better {
 	color: var(--ok);
 }
-.pl-result .worse {
+[data-component="ProjectList"] .worse {
 	color: var(--err);
 }
+/* a phone's width: each line a card over its own lines, every word in the list's width, nothing sideways; the band of
+   names goes, each cell saying what it is (D1-10) */
 @media (max-width: 640px) {
-	.pl-aside > :not(button) {
+	[data-component="ProjectList"] {
+		display: block;
+	}
+	[data-component="ProjectList"] .dg-head {
 		display: none;
+	}
+	[data-component="ProjectList"] .dg-row:not(.dg-head) {
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		grid-template-areas:
+			"state n at"
+			"goal goal goal"
+			"outcome outcome outcome"
+			"size size size";
+		row-gap: 2px;
+		padding-block: 8px;
+	}
+	[data-component="ProjectList"] .dg-row > :nth-child(1) {
+		grid-area: state;
+	}
+	[data-component="ProjectList"] .dg-row > :nth-child(2) {
+		grid-area: n;
+	}
+	[data-component="ProjectList"] .dg-row > :nth-child(3) {
+		grid-area: goal;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+	[data-component="ProjectList"] .dg-row > :nth-child(4) {
+		grid-area: outcome;
+		white-space: normal;
+	}
+	[data-component="ProjectList"] .dg-row > :nth-child(5) {
+		grid-area: size;
+	}
+	[data-component="ProjectList"] .dg-row > :nth-child(6) {
+		grid-area: at;
 	}
 }

@@ -1,4 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
+import { homeOfThisWorker } from "./tools/scratch-home.mjs";
+
+// a bench home a worker; the runner's own process has no number, and one worker alone keeps the home named
+if (process.env.GBENCH_HOME && Number(process.env.GBENCH_E2E_WORKERS) > 1)
+	homeOfThisWorker(process.env.TEST_PARALLEL_INDEX);
 
 /**
  * Read environment variables from file.
@@ -19,8 +24,8 @@ export default defineConfig({
 	forbidOnly: !!process.env.CI,
 	/* Retry on CI only */
 	retries: process.env.CI ? 2 : 0,
-	/* Opt out of parallel tests on CI. */
-	workers: process.env.CI ? 1 : undefined,
+	/* One worker on CI and by default (T29: a browser per worker); GBENCH_E2E_WORKERS asks for more. */
+	workers: Number(process.env.GBENCH_E2E_WORKERS) || 1,
 	/* Reporter to use. See https://playwright.dev/docs/test-reporters */
 	// the run line by line, then every skipped test with its reason
 	reporter: [["list"], ["./apps/page/e2e/skipped-reporter.ts"]],

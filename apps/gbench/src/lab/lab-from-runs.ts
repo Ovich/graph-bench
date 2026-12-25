@@ -1,10 +1,11 @@
-// `gbench lab --from-runs <graph_id>[/recording:<n>] --call <node|label|n> --tag <t>` (recorded-cases): one lab a
+// `gbench lab --from-runs <graph_id>[/@<time>] --call <node|label|n> --tag <t>` (recorded-cases): one lab a
 // matching recorded model call of a run batch, the labs a tag resends together. A call that already has its lab keeps
 // it: run again, nothing is opened twice, only tagged.
 
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { Calls, callMatches, LABELS_HINT, labelsOfCall } from "../calls";
 import { gbenchLine } from "../lib/command-lines";
+import { isWithin, localRangeOf } from "../lib/local-range";
 import { answerOf, refused } from "../lib/verb-answers";
 import { callNumber } from "./lab-addresses";
 import type { LabContext } from "./lab-context";
@@ -32,20 +33,17 @@ export function labsFromRuns(
 	call: string | undefined,
 	tags: string[],
 ): VerbAnswer {
-	// `<graph_id>`, `<graph_id>/recording:<n>`, `recording:<n>`, or `*`: every graph (app-captured runs included)
-	const match = /^(?:recording:(\d+)|(\*|[^/*]+?)(?:\/recording:(\d+))?)$/.exec(
-		typed,
-	);
-	if (!match || !call || !tags.length)
+	// `<graph_id>`, or `*`: every graph (app-captured runs included); `/@<time>` after it: that time's alone
+	const [, graph, time] = /^(\*|[^/*]+?)(?:\/(@\S+))?$/.exec(typed) ?? [];
+	const between = time === undefined ? undefined : localRangeOf(time);
+	if (!graph || (time && !between) || !call || !tags.length)
 		return refused(
 			context,
 			"lab",
-			"--from-runs takes <graph_id>, <graph_id>/recording:<n>, recording:<n> or '*', with --call <node|label|n> and --tag <t>",
+			"--from-runs takes <graph_id> or '*', then /@today or /@2026-12-24T14:00..15:30 for that time's alone, with --call <node|label|n> and --tag <t>",
 			["gbench lab --help"],
 		);
-	const graphId = match[2] && match[2] !== "*" ? match[2] : undefined;
-	const recordingText = match[1] ?? match[3];
-	const recording = recordingText ? Number(recordingText) : undefined;
+	const graphId = graph === "*" ? undefined : graph;
 	const byNumber = /^\d+$/.test(call) ? Number(call) : undefined;
 	if (byNumber !== undefined && !graphId)
 		return refused(
@@ -54,17 +52,15 @@ export function labsFromRuns(
 			"a call number needs its graph: --from-runs <graph_id> --call <n>; or name the call's node or label",
 			["gbench lab --help"],
 		);
-	const runs = context.records.runs.list({
-		...(graphId ? { graphId } : {}),
-		...(recording !== undefined ? { recording } : {}),
-		limit: RUNS_READ,
-	});
+	const runs = context.records.runs
+		.list({ ...(graphId ? { graphId } : {}), limit: RUNS_READ })
+		.filter(({ startedAt }) => isWithin(between, startedAt));
 	if (!runs.length)
 		return refused(
 			context,
 			"lab",
-			`no recorded run of ${typed}: record a batch first (gbench record on, then run the graph)`,
-			[gbenchLine("record", "on")],
+			`no recorded run of ${typed}: run the graph first`,
+			[gbenchLine("record")],
 		);
 	// a call's lab already open: the newest lab opened from that address
 	const openFrom = new Map<string, string>();

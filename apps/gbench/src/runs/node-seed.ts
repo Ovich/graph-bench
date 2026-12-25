@@ -39,8 +39,8 @@ export async function seededThreadOf(
 		const parent = inner?.split(":")[0];
 		throw new RunStartFailed(
 			parent && inner?.includes(":")
-				? `${node.name} is inside the subgraph ${parent}; --node takes a top-level node: ${nodes.join(", ")}\n${subgraphHint(inner)}`
-				: `no node ${node.name} in ${graphId}; its nodes: ${nodes.join(", ")}`,
+				? `${node.name} is inside the subgraph ${parent}; --node takes a top-level step: ${nodes.join(", ")}\n${subgraphHint(inner)}`
+				: `no step ${node.name} in ${graphId}; its steps: ${nodes.join(", ")}`,
 			EXIT.refused,
 		);
 	}
@@ -64,7 +64,7 @@ export async function seededThreadOf(
 		}
 	}
 	throw new RunStartFailed(
-		`--node needs the seed to end the graph: the thread is written "as" a node after which nothing runs (a node leading only to the end, or a router that ends on this state); none of ${candidates.join(", ") || "its nodes"} did. Give a --state-file that ends the graph.`,
+		`--node needs the seed to end the graph: the thread is written "as" a step after which nothing runs (a step leading only to the end, or a router that ends on this state); none of ${candidates.join(", ") || "its steps"} did. Give a --state-file that ends the graph.`,
 		EXIT.refused,
 	);
 }

@@ -2,12 +2,16 @@
 // frame's head and holds its tail until more bytes arrive, so an event followed by silence (an unstreamed call's
 // start) was read only with the next one. `node:http` gives each read as it lands. Each stream on a connection of its
 // own, never one kept from an earlier stream: a kept one the server closed while idle fails the POST before any answer
-// (ECONNRESET), and a POST that may have started a run is never sent again.
+// (ECONNRESET), and a POST that may have started a run is never sent again. A `localhost` URL reaches the server on
+// either loopback, as `fetch` does: `node:http` takes the one address the system names first (only 127.0.0.1 on a Linux
+// with no IPv6 address), so a connection refused there, which sent nothing, is tried again at the literal loopbacks.
 import { request as httpRequest, type IncomingMessage } from "node:http";
 import { request as httpsRequest } from "node:https";
 
 export interface OpenedEventStream {
 	status: number;
+	/** The run the server made, from `Content-Location` (`…/runs/<id>`), sent before the stream's first byte. */
+	contentLocation?: string;
 	body: ReadableStream<Uint8Array>;
 }
 
@@ -43,16 +47,50 @@ function bodyOf(response: IncomingMessage): ReadableStream<Uint8Array> {
 }
 
 /** Opens the stream; rejects when the server cannot be reached or the signal aborts before it answers. */
-export function openEventStream(
+export async function openEventStream(
 	url: string,
-	init: {
-		method: string;
-		headers: Record<string, string>;
-		body?: string;
-		signal?: AbortSignal;
-	},
+	init: EventStreamInit,
+): Promise<OpenedEventStream> {
+	const hosts = new URL(url).hostname === "localhost" ? LOOPBACKS : [];
+	try {
+		return await openAt(url, init);
+	} catch (error) {
+		let lastError = error;
+		for (const host of hosts) {
+			if (!isRefused(lastError)) break;
+			const literal = new URL(url);
+			literal.hostname = host;
+			try {
+				return await openAt(literal.toString(), init, new URL(url).host);
+			} catch (next) {
+				lastError = next;
+			}
+		}
+		throw lastError;
+	}
+}
+
+interface EventStreamInit {
+	method: string;
+	headers: Record<string, string>;
+	body?: string;
+	signal?: AbortSignal;
+}
+
+const LOOPBACKS = ["[::1]", "127.0.0.1"];
+
+/** Refused before any byte went: nothing was sent, so another address may be tried. */
+const isRefused = (error: unknown): boolean =>
+	(error as { code?: string } | undefined)?.code === "ECONNREFUSED";
+
+/** The stream at that URL; `host` the Host header the URL was given with, when the URL names a literal loopback instead. */
+function openAt(
+	url: string,
+	init: EventStreamInit,
+	host?: string,
 ): Promise<OpenedEventStream> {
 	const send = url.startsWith("https:") ? httpsRequest : httpRequest;
+	const headers = host ? { ...init.headers, host } : init.headers;
 	return new Promise((resolve, reject) => {
 		if (init.signal?.aborted) {
 			reject(init.signal.reason);
@@ -60,9 +98,15 @@ export function openEventStream(
 		}
 		const sent = send(
 			url,
-			{ method: init.method, headers: init.headers, agent: false },
-			(response) =>
-				resolve({ status: response.statusCode ?? 0, body: bodyOf(response) }),
+			{ method: init.method, headers, agent: false },
+			(response) => {
+				const contentLocation = response.headers["content-location"];
+				resolve({
+					status: response.statusCode ?? 0,
+					...(contentLocation ? { contentLocation } : {}),
+					body: bodyOf(response),
+				});
+			},
 		);
 		const abort = () =>
 			sent.destroy(

@@ -1,5 +1,6 @@
 // A run's calls as the read API and show read them (calls#D11, #D13, #D14, #D15, #D16): rows in run order, a call
 // whole with its blocks addressed as Anthropic's request lays them out.
+
 import {
 	type Block,
 	type CachedPrefixEnd,
@@ -21,11 +22,13 @@ import {
 	type Message,
 	type Part,
 } from "@graph-bench/langgraph";
-import { APP_STARTED_BY, type CallRecord } from "../records";
+import { CHARS_PER_TOKEN } from "../lib/answer-cap";
+import { type CallRecord, isHookRun } from "../records";
 import type { CallsContext, CallsRun } from "./call-fold";
 import { labelsOfCall } from "./call-labels";
 import { capturedFactsOf } from "./captured-facts";
-import { CHARS_PER_TOKEN, NOT_IN_STREAM, PREVIEW_CHARS } from "./consts";
+import { NOT_IN_STREAM, PREVIEW_CHARS } from "./consts";
+import type { Fields } from "./json-fields";
 import {
 	captureOf,
 	type ReadCall,
@@ -34,7 +37,6 @@ import {
 } from "./read-calls";
 import { isAbnormalStop } from "./stop-reasons";
 
-type Fields = Record<string, unknown>;
 const fieldsOf = (value: unknown): Fields =>
 	typeof value === "object" && value !== null && !Array.isArray(value)
 		? (value as Fields)
@@ -114,10 +116,18 @@ function contextBlocksOf(messages: Message[]): Block[] {
 export interface RequestMarker {
 	block: number;
 	ttl: "5m" | "1h";
+	/** Set by the request's own `cache_control`: it moves with the last block, whatever that is. */
+	moves?: true;
 }
 
-/** The request's blocks and its markers, in API order: the system parts, then the other messages' parts. */
-export function requestOf(call: CallRecord): {
+/**
+ * The request's blocks and its markers, in API order: the system parts, then the other messages' parts. A `cache_control`
+ * of the request's own is a marker on its last block, where the API puts it.
+ */
+export function requestOf(
+	call: CallRecord,
+	ownMarker?: unknown,
+): {
 	blocks: Block[];
 	markers: RequestMarker[];
 } {
@@ -127,11 +137,14 @@ export function requestOf(call: CallRecord): {
 		...messages.filter((message) => message.role === "system"),
 		...messages.filter((message) => message.role !== "system"),
 	].flatMap((message) => message.parts);
-	const markers = parts.flatMap((part, block) =>
+	const markers = parts.flatMap((part, block): RequestMarker[] =>
 		part.cacheControl === undefined
 			? []
 			: [{ block, ttl: ttlOf(part.cacheControl) }],
 	);
+	const last = parts.length - 1;
+	if (ownMarker && last >= 0 && markers.at(-1)?.block !== last)
+		markers.push({ block: last, ttl: ttlOf(ownMarker), moves: true });
 	return { blocks: contextBlocksOf(messages), markers };
 }
 
@@ -198,8 +211,25 @@ export interface CallFacts {
 /** A run's facts by call number, `0001`. */
 export type RunFacts = Map<string, CallFacts>;
 
-const factsFor = (call: CallRecord, facts: RunFacts | undefined) =>
-	call.n === undefined ? undefined : facts?.get(callNumberOf(call.n));
+const factsAt = (n: number, facts: RunFacts | undefined) =>
+	facts?.get(callNumberOf(n));
+
+/** What a row says of the call's cache and cost. */
+const factFieldsOf = (found: CallFacts) => ({
+	read: found.read,
+	written: found.written,
+	cost: found.cost.cost,
+	...(found.cost.dollars ? { dollars: found.cost.dollars } : {}),
+	...(found.cost.why ? { costWhy: found.cost.why } : {}),
+	outcome: found.outcome,
+});
+
+/** Rows read without their facts, with them. */
+export const withFactsOf = (rows: CallRow[], facts: RunFacts): CallRow[] =>
+	rows.map((row) => {
+		const found = row.n === undefined ? undefined : factsAt(row.n, facts);
+		return found ? { ...row, ...factFieldsOf(found) } : row;
+	});
 
 /** A model call's first own label, for the row (NEW-21). */
 function labelOfRow(call: CallRecord): { label?: string } {
@@ -214,7 +244,7 @@ export function rowOf(
 	facts?: RunFacts,
 	read?: ReadCall,
 ): CallRow {
-	const found = factsFor(call, facts);
+	const found = call.n === undefined ? undefined : factsAt(call.n, facts);
 	const capture = read && call.kind === "model" ? captureOf(read) : undefined;
 	const effort = read ? effortOf(read) : undefined;
 	const ownTask = fieldsOf(call.params).taskId;
@@ -239,6 +269,7 @@ export function rowOf(
 				}),
 		node: call.node,
 		...labelOfRow(call),
+		...(read?.nestedRun ? { nestedRun: read.nestedRun } : {}),
 		path: call.path.length ? call.path : [call.node],
 		step: call.step,
 		...namedOf(call),
@@ -270,16 +301,7 @@ export function rowOf(
 		...(effort ? { effort } : {}),
 		...(taskId ? { taskId } : {}),
 		...stopFieldsOf(call, response),
-		...(found
-			? {
-					read: found.read,
-					written: found.written,
-					cost: found.cost.cost,
-					...(found.cost.dollars ? { dollars: found.cost.dollars } : {}),
-					...(found.cost.why ? { costWhy: found.cost.why } : {}),
-					outcome: found.outcome,
-				}
-			: {}),
+		...(found ? factFieldsOf(found) : {}),
 	};
 }
 
@@ -325,7 +347,7 @@ export function detailOf(
 	facts?: RunFacts,
 ): CallDetail {
 	const call = read.record;
-	const found = factsFor(call, facts);
+	const found = call.n === undefined ? undefined : factsAt(call.n, facts);
 	const response = replyOf(call);
 	const messages = Array.isArray(call.context)
 		? (call.context as Message[])
@@ -533,8 +555,8 @@ export function callsFromOf(run: {
 	status: string;
 	threadStatus?: string;
 }): CallsFrom {
-	// an app run is captured as it goes, like a run the bench follows: never "from the run's state"
-	if (run.byBench || run.startedBy === APP_STARTED_BY) return "stream";
+	// a hook's run is captured as it goes, like a run the bench follows: never "from the run's state"
+	if (run.byBench || isHookRun(run)) return "stream";
 	if (run.status === "running" || run.status === "pending") return "pending";
 	return run.threadStatus === "gone" ? "no-state" : "state";
 }
