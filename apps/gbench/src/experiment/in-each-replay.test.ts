@@ -2,7 +2,7 @@
 // verdict, and the lines it goes on with, the reasons first.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import type { VerbRequest } from "@graph-bench/contracts";
-import { type Shop, shopWith } from "./shop.fixture";
+import { FILE, type Shop, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 import type { VersionVerdict } from "./verdict";
 
@@ -69,4 +69,33 @@ test("those worse beside those better, a long list cut; every case told as all; 
 	]);
 	const once = await tenCases(["r4"], SAME, { replays: "1" });
 	expect(linesOf(once.said.text, "better in")).toEqual([]);
+});
+
+test("next: the reasons behind each no first, then the case it lost most on, in no more lines; nothing to read, the next version", async () => {
+	const shop = shopWith({ conversations: 8 });
+	shop.write(
+		FILE.replace(
+			"    length:",
+			"    facts: { yes or no: Does it promise only what we keep? }\n    length:",
+		),
+	);
+	await shop.start();
+	const lost = await shop.judged(
+		shop.tryIt(shop.worktree("a", "Monday it comes, 10 % off")),
+	);
+	const REST = "gbench try v1 --cases all";
+	// the next version's line gives its place to what is read: the words say it
+	expect(lost.text).toMatch(/ {2}the next version: .* then gbench try \S*a$/m);
+	expect(lost.next).toEqual(["gbench show v1 --no", "gbench show v1/r1", REST]);
+	expect(show(shop, "v1").next).toEqual([
+		"gbench show v1 --no",
+		"gbench show v1/r1",
+		expect.stringMatching(/^gbench try \S*a$/),
+		REST,
+	]);
+	const kept = await shop.judged(
+		shop.tryIt(shop.worktree("b", SAME), { cases: "all" }),
+	);
+	expect(kept.next).toEqual([expect.stringMatching(/^gbench try \S*b$/)]);
+	expect(show(shop, "v2").next).toEqual(kept.next);
 });

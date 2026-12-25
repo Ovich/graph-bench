@@ -139,7 +139,7 @@ test("a version's verdict again, and one case: both outputs, what each judge cho
 		/^http:\/\/localhost:47100\/#exp:1\/compare:\d+\/p\d+$/,
 	);
 	shop.context.pageUrl = undefined;
-	expect(verdict.next[0]).toBe("gbench show v2 --diff");
+	expect(verdict.next[0]).toBe("gbench show v2/r1");
 	const [name = ""] = shop.cases();
 	const one = show(shop, `v2/${name}`);
 	// T54: where each sample was made

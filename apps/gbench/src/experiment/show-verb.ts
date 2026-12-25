@@ -666,13 +666,21 @@ function versionAnswer(
 		isUnderHeld: underHeld.length > 0,
 	});
 	const partial = partialText(records, experiment, version);
+	const over = isEnded
+		? tryLine
+		: found?.kind === "confirmed"
+			? gbenchLine("finish")
+			: undefined;
 	const next = isWaiting
 		? ["gbench judge"]
-		: isEnded
-			? [tryLine]
-			: found?.kind === "confirmed"
-				? [gbenchLine("finish")]
-				: nextOfPartial(context, experiment, verdict).lines;
+		: over
+			? [
+					over,
+					...(verdict.questions.some(({ hasNo }) => hasNo)
+						? [gbenchLine("show", version, "--no")]
+						: []),
+				]
+			: nextOfPartial(context, experiment, verdict, { isShown: true }).lines;
 	return {
 		...answerOf(
 			context,
@@ -695,12 +703,7 @@ function versionAnswer(
 					),
 				]),
 			].join("\n"),
-			[
-				...next,
-				...(!isWaiting && verdict.questions.some(({ hasNo }) => hasNo)
-					? [gbenchLine("show", version, "--no")]
-					: []),
-			],
+			next,
 			EXIT.done,
 			{ verdict, ...(judging.length ? { judging } : {}) },
 		),

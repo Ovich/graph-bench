@@ -51,7 +51,6 @@ import { rubricsOf } from "./rubric-history";
 import { shortList } from "./short-list";
 import { comparisonOf } from "./standing-comparison";
 import { casesAskedOf, pickedOf, wantedOf } from "./waves";
-import { nextVersionOn } from "./work-folder";
 import { hasNo, yesAnswersOf, yesWordsOf } from "./yes-answers";
 
 /** Who answers a question: a judge that reads the outputs, or a check, a script. */
@@ -781,16 +780,6 @@ export const caseOfOriginalPageOf = (
 	pageUrl
 		? { page: `${pageUrl}#exp:${experiment}/${original}/${caseName}` }
 		: {};
-
-/** What follows a verdict: where it lost, what it wrote otherwise (runs-cases-waves, section 3), else the next version, built on it. */
-export function nextOfVerdict(
-	context: VerbContext<Records>,
-	{ version, lost }: VersionVerdict,
-): { line: string; how?: string } {
-	return lost.length
-		? { line: gbenchLine("show", version, "--diff") }
-		: nextVersionOn(context, version);
-}
 
 /** `v3 · the day first · better says when · worse kind · on 6 cases · against v2`; the cases where nothing beside says them. */
 export function versionLine(

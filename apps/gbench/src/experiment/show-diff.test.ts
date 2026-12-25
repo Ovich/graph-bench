@@ -121,9 +121,9 @@ test("judged: the replay it lost most, then a case's replays, one replay; on the
 	expect(its.match(/^replay \d of 3/gm)).toHaveLength(3);
 	expect(its.match(/the one it was worst on/g)).toHaveLength(1);
 	expect(read(shop, `exp:1/v1/${name}/2`).text).toContain("replay 2 of 3");
-	// the version's own show, which lost, says to read it so
+	// the version's own show, which lost, says to read the case it lost most on
 	expect(read(shop, "v1", { diff: false }).next).toEqual([
-		"gbench show v1 --diff",
+		"gbench show v1/r1",
 		"gbench try ../a",
 		"gbench try v1 --cases all",
 	]);
