@@ -6,7 +6,7 @@
 //   code      lint, types, the unit tests
 //   served    the page's specs, then what needs servers, two at a time on one set of them (tools/e2e.mjs)
 //   timed     the tests that wait on a blocked instance or time its reads (GBENCH_SLOW), alone: nothing slows them
-//   binary    the page and the binary built, then tests/compiled-binary on it
+//   binary    the page and the binary built, then the tests of a binary on it
 //   packages  the npm packages made, installed and run
 // `--again`: goes on from the last check of this same checkout, nothing changed since: only what was red or not reached.
 // What passed then is not run again; a test red at first is named at the end, also when it passed the second time.
@@ -198,13 +198,13 @@ async function part(
 	// stopped for memory: what it was at says nothing of the code
 	if (isShort) return false;
 	const count = [
-		...text.matchAll(/^(?:Ran (\d+) tests|e2e: (.+?) · logs)/gm),
+		...text.matchAll(/^(?:Ran (\d+) tests?|e2e: (.+?) · logs)/gm),
 	].at(-1);
 	const done = { name, isGood, log, failed: failedIn(text) };
 	progress.red(name, done.failed);
 	parts.push(done);
 	console.log(
-		`${isGood ? "ok  " : "FAIL"} ${name.padEnd(9)} ${clock(secondsSince(from)).padStart(6)}  ${count ? (count[2] ?? `${count[1]} tests`) : ""}`,
+		`${isGood ? "ok  " : "FAIL"} ${name.padEnd(9)} ${clock(secondsSince(from)).padStart(6)}  ${count ? (count[2] ?? `${count[1]} test${count[1] === "1" ? "" : "s"}`) : ""}`,
 	);
 	return isGood;
 }
@@ -335,14 +335,21 @@ const timed = () =>
 		);
 	});
 
+/** Unit tests that run on the built binary as well, as CI has them (.github/workflows/ci.yml). */
+const ON_THE_BINARY = ["./apps/gbench/src/instance/env-file-isolation.test.ts"];
 const binary = () =>
 	whole("binary", async () => {
 		if (!(await part("build", "bun", ["run", "build"]))) return;
 		const built = process.platform === "win32" ? "gbench.exe" : "gbench";
-		await part("binary", "bun", ["test", "tests/compiled-binary"], {
-			...homeOf(),
-			GBENCH_BIN: join(root, "dist", built),
-		});
+		await part(
+			"binary",
+			"bun",
+			["test", "./tests/compiled-binary", ...ON_THE_BINARY],
+			{
+				...homeOf(),
+				GBENCH_BIN: join(root, "dist", built),
+			},
+		);
 	});
 
 const packages = () =>
