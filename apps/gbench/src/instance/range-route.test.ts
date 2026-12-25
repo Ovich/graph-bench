@@ -7,6 +7,7 @@ import type {
 	CallRow,
 	RangeAnswerOf,
 	RangeView,
+	RunCost,
 	RunStateView,
 	StateViewRun,
 	StoreView,
@@ -305,6 +306,48 @@ test("Client: each run's own reading, long text cut, an app's input as the hook 
 	expect(JSON.stringify(row).length).toBeLessThan(1_800);
 	expect(row?.output).toEqual({ reply: expect.any(String), items: [1, 2, 3] });
 	expect(answer.totals.rows).toBe(4);
+});
+
+test("Cost: the sums of each run's own answer, a node by the graph whose node it is", async () => {
+	const { records } = nestedProject();
+	addRun(records, "r1", 0, { calls: 2 });
+	addRun(records, "r2", 30, { graphId: "other" });
+	const answer = await ask(records, "cost");
+	const own = await Promise.all(
+		answer.runs.map(
+			async (run) =>
+				(await costResponse(records, {
+					graphId: run.graphId,
+					run: run.name,
+				}).json()) as RunCost,
+		),
+	);
+	const sum = (of: (cost: RunCost) => number) =>
+		own.reduce((total, each) => total + of(each), 0);
+	const { totals } = answer;
+	expect(totals.cost).toBeCloseTo(
+		sum((each) => each.cost ?? 0),
+		12,
+	);
+	expect([totals.calls, totals.input, totals.output, totals.rows]).toEqual([
+		4,
+		sum((each) => each.input),
+		sum((each) => each.output),
+		4,
+	]);
+	expect(totals.dollars?.written).toBeCloseTo(
+		sum((each) => each.dollars?.written ?? 0),
+		12,
+	);
+	expect(
+		totals.perNode.map((node) => [node.graphId, node.path, node.calls]),
+	).toEqual(
+		expect.arrayContaining([
+			["agent", ["think"], 2],
+			["other", ["think"], 1],
+			["profile_reading", ["profile_read"], 1],
+		]),
+	);
 });
 
 test("Store: a run's own store in one row, each operation with its time and the called run that made it", async () => {

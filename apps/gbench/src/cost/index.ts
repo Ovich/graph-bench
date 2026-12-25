@@ -7,6 +7,7 @@ import type { CallRecord, RunRow } from "../records";
 import {
 	cacheEffectOf,
 	callCostOf,
+	costOfCalls,
 	runCostOf,
 	usageCostOf,
 	writeCostOf,
@@ -152,6 +153,8 @@ function mostOfSend(
 }
 
 export const Cost = {
+	/** What priced calls came to together and by node: a run's, or a range's over several graphs. */
+	ofCalls: costOfCalls,
 	countOlder,
 	ofCall,
 	ofUsage,

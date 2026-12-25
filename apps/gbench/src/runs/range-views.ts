@@ -1,5 +1,6 @@
 // What each view of a range reads of a run: today's reading of it, its long values cut to what a line shows.
 import type {
+	CallRow,
 	ChannelSchemaItem,
 	DiffShape,
 	RangeClient,
@@ -9,6 +10,7 @@ import type {
 	RangeViews,
 } from "@graph-bench/contracts";
 import { Client } from "../client";
+import { Cost } from "../cost";
 import { lightOf } from "../lib/light-value";
 import { Project } from "../project";
 import type { RecordsReader } from "../records";
@@ -152,6 +154,50 @@ const state: ViewOf<"state"> = (records) => {
 	};
 };
 
+/** The graph whose node made the call: the called run's for one of its own. */
+const graphOf = (nestedRun: string | undefined, { run }: RangeRunRead) =>
+	nestedRun?.slice(0, nestedRun.lastIndexOf("/")) ?? run.graphId;
+
+const NO_MODEL_CALL = () => "no model call";
+
+/** A model call's row as a sum counts it. */
+const pricedOf = (row: CallRow, read: RangeRunRead) => {
+	const usage = {
+		input: row.inputTokens ?? 0,
+		output: row.outputTokens ?? 0,
+		read: row.read ?? 0,
+		written: row.written ?? 0,
+	};
+	return {
+		graphId: graphOf(row.nestedRun, read),
+		path: row.path,
+		usage: {
+			...usage,
+			plain: Math.max(0, usage.input - usage.read - usage.written),
+		},
+		cost: row.cost ?? null,
+		dollars: row.dollars,
+		why: row.costWhy,
+	};
+};
+
+const cost: ViewOf<"cost"> = () => ({
+	rowsOf: ({ rows }) => rows.filter(({ kind }) => kind === "model"),
+	nothingOf: NO_MODEL_CALL,
+	totalsOf: (of) => {
+		const { input, output, readShare, dollars, perNode } = Cost.ofCalls(
+			of.flatMap(({ read, rows }) => rows.map((row) => pricedOf(row, read))),
+		);
+		return {
+			input,
+			output,
+			readShare,
+			...(dollars ? { dollars } : {}),
+			perNode: perNode.map((node) => ({ graphId: "", ...node })),
+		};
+	},
+});
+
 const store: ViewOf<"store"> = (records) => ({
 	rowsOf: (read) => {
 		const kept = runStoreOf(records, read.facts);
@@ -213,7 +259,8 @@ export const VIEWS: { [View in RangeView]?: ViewOf<View> } = {
 	state,
 	calls: () => ({
 		rowsOf: ({ rows }) => rows,
-		nothingOf: () => "no model call",
+		nothingOf: NO_MODEL_CALL,
 	}),
+	cost,
 	store,
 };
