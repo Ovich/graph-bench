@@ -117,7 +117,7 @@ test("two checkouts with two servers, interleaved: attach, run, @last and --stop
 	expect(record()).toMatchObject({ pid, port });
 
 	expect((await gbench(two, "record")).text).toStartWith(
-		"runs of app kept (all its checkouts), since ",
+		"runs of app kept (all its checkouts)",
 	);
 
 	expect((await runGraph(gbench, one)).exit).toBe(0);
@@ -186,7 +186,7 @@ test("two checkouts with two servers, interleaved: attach, run, @last and --stop
 	// the project's runs go on being kept whichever checkout stopped
 	for (const folder of [two, one])
 		expect((await gbench(folder, "record")).text).toStartWith(
-			"runs of app kept (all its checkouts), since ",
+			"runs of app kept (all its checkouts)",
 		);
 	await gbench(one, "--stop");
 	expect((await gbench(two, "--stop")).text).toStartWith("stopped");

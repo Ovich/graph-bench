@@ -378,7 +378,7 @@ test("CLI decision 10: a seeded run on a version server is kept as a run of its 
 	expect(readdirSync(Versions.storeSeedsFolderOf(records))).toEqual([]);
 });
 
-test("15: the pool counts an identical input on an identical seed once, the newest kept; the tags program runs once per entry", () => {
+test("15: the tags program runs once per input and seed, and every run of them is counted", () => {
 	const { records, folder } = projectWith([
 		invoke("e1", "intake"),
 		item("a", 1),
@@ -405,6 +405,7 @@ export default ({ input, seed }) => { appendFileSync(${JSON.stringify(counter)},
 	Recording.tagEntries(records, new Set());
 	const pool = records.poolOf("intake");
 	expect(pool.map(({ case: name, tags }) => [name, tags])).toEqual([
+		["r1", ["user:u1", "seed:1"]],
 		["r2", ["user:u1", "seed:1"]],
 		["r3", ["user:u2", "seed:0"]],
 	]);

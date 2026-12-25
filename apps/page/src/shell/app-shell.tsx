@@ -305,6 +305,7 @@ export function AppShell() {
 		<NothingToShow
 			asked={asked}
 			answer={runs.answer as RangeAnswer<never>}
+			threadWord={runs.place.threadWord}
 			hasRuns={(lastState?.runs.length ?? 0) > 0}
 			hasGraphs={graphs.length > 0}
 			onAsked={runs.ask}

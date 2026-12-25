@@ -13,6 +13,7 @@ import {
 	statSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { localTimeOfDayText } from "../lib/local-time";
 import { processIsAlive } from "../lib/process-alive";
 import { sameFolderIn } from "../lib/repository";
 import type { Records } from "../records";
@@ -142,19 +143,16 @@ export function unnamedGraphLines(records: Records): string[] {
 		frames.set(graph, frames.get(graph) ?? at);
 		ran(graph, t);
 	}
-	// T133: a served graph run after a name's last run (the app renamed it since): that name's runs are old ones only
-	const lastServedMs = Math.max(
-		0,
-		...[...lastRanMs].flatMap(([graph, epochMs]) =>
-			served.has(graph) ? [epochMs] : [],
-		),
-	);
 	return [...frames]
 		.filter(([graph]) => !served.has(graph))
-		.map(
-			([graph, at]) =>
-				`a run of graph "${graph}" (not in langgraph.json${at ? `, invoked at ${at}` : ""}): name it, compile({ name: "<its langgraph.json id>" })${(lastRanMs.get(graph) ?? 0) < lastServedMs ? " (old runs only)" : ""}`,
-		);
+		.map(([graph, at]) => {
+			// a name dropped since, or another graph of the app: when it ran tells which, the order of the runs doesn't
+			const ranMs = lastRanMs.get(graph);
+			const lastRun = ranMs
+				? `, last run ${localTimeOfDayText(new Date(ranMs).toISOString())}`
+				: "";
+			return `a run of graph "${graph}" (not in langgraph.json${at ? `, invoked at ${at}` : ""})${lastRun}: name it, compile({ name: "<its langgraph.json id>" })`;
+		});
 }
 
 /** Each capture file's checkout, read once: its process never moves. */

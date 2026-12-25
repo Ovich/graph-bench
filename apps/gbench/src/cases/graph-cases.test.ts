@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { Calls } from "../calls";
 import { folderWith, NOW } from "../calls/capture-fixture-files";
 import { seedMissLines } from "../capture";
-import { type CaseRecord, Records } from "../records";
+import { Recording } from "../recording";
+import type { CaseRecord, Records } from "../records";
 import { setupOf } from "../records/recorded-fixture";
 import { Runs, showVerb } from "../runs";
 import { Cases, earlierRunsLeftOut } from ".";
@@ -100,15 +101,23 @@ function poolWith(
 	return made;
 }
 
-test("15: the same input on the same seed is one entry, the newest kept; the oldest first", () => {
-	const { records } = poolWith([
+test("every run can fill a case, two on the same input counted twice; the oldest first", () => {
+	const { records, folder } = poolWith([
 		invoked("e1", "u1"),
 		invoked("e2", "u1"),
 		invoked("e3", "u3"),
 	]);
 	expect(records.poolOf("intake").map((entry) => entry.case)).toEqual([
+		"r1",
 		"r2",
 		"r3",
+	]);
+	writeFileSync(
+		join(folder, "langgraph.json"),
+		JSON.stringify({ graphs: { intake: "./a.ts:graph" } }),
+	);
+	expect(Recording.poolBriefLines(records)).toEqual([
+		"pool intake: 3 recorded (3 app)",
 	]);
 });
 
@@ -214,25 +223,6 @@ test("a run after others on its thread keeps the state they left, its replay's s
 		asNode: "read",
 	});
 	expect(earlierRunsLeftOut(records, cases)).toEqual([]);
-});
-
-test("T89: the same input and seed on two threads is one case, the newest; an older home re-hashed once, said once; a started experiment keeps its cases", () => {
-	const made = poolWith([onThread("e1", "T1", NOW - 3000)]);
-	const { records } = made;
-	const { cases } = everyRunAsCase(records, "intake");
-	const [pinned] = cases;
-	const started = listedIn(records, cases);
-	readIn(made, [onThread("e2", "T2", NOW - 2000)], 6);
-	expect(records.poolOf("intake").map((entry) => entry.case)).toEqual(["r2"]);
-	records.sayCasesFoldedOnce();
-	expect(Records.takeSaidOnce(records.project.recordsFolder)).toBe(
-		"1 recorded run was the same case on another thread: counted once",
-	);
-	records.sayCasesFoldedOnce();
-	expect(Records.takeSaidOnce(records.project.recordsFolder)).toBeUndefined();
-	expect(records.cases.get(started.n, pinned?.name as string)?.sourceRun).toBe(
-		"r1",
-	);
 });
 
 test("T94 #1: partial snapshots of one namespace union their items, never listed as covered; an old whole snapshot still is; an undeclared search told by start", () => {

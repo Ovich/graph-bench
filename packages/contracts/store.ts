@@ -245,8 +245,6 @@ export interface PoolEntry {
 	graph: string;
 	origin: RunOrigin;
 	tags: string[];
-	inputHash: string;
-	snapshotHash: string;
 }
 
 // ---------- what readers, checks, judges and the page get of a run's store (store-capture §5) ----------

@@ -62,11 +62,11 @@ const APP = [
 	"8080",
 ];
 
-test("the app runs with the hook, its flags untouched, its output and exit code passed through; since when runs are kept is said after it ended (T116a)", () => {
+test("the app runs with the hook, its flags untouched, its output and exit code passed through; that its runs are kept is said after it ended (T116a)", () => {
 	const ran = gbench(["record", "--", ...APP]);
 	const lines = ran.stdout.split("\n");
 	expect(lines[0]).toMatch(
-		/^app pid \d+ · Node v\d+.* · store capture .* · cases recorded: intake 0$/,
+		/^app pid \d+ · Node v\d+.* · store capture .* · runs that can fill a case: intake 0$/,
 	);
 	const said = lines.find((line) => line.startsWith("app says")) ?? "";
 	expect(said).toContain("--port 8080");
@@ -75,10 +75,10 @@ test("the app runs with the hook, its flags untouched, its output and exit code 
 	expect(ran.stdout).toContain("app exited with code 3");
 	expect(ran.status).toBe(1);
 	// T116a: said by record (the brief's line) and doctor
-	const since =
-		/runs of app kept \(all its checkouts\), since [\d:]+ \(no hooked app running\)/;
-	expect(gbench(["record"]).stdout).toMatch(since);
-	expect(gbench(["doctor"]).stdout).toMatch(since);
+	const kept =
+		/runs of app kept \(all its checkouts\) \(no hooked app running\)/;
+	expect(gbench(["record"]).stdout).toMatch(kept);
+	expect(gbench(["doctor"]).stdout).toMatch(kept);
 }, 180_000);
 
 test("gbench run by `npx --package … gbench`: the app's own npx keeps its words' meaning, npm exec's call left out of its env (V3-8)", () => {
@@ -481,7 +481,7 @@ test("F13: a Python app is said at its start as captured by nothing, with what w
 	const ran = gbench(["record", python, "app.py"]);
 	const firstLine = ran.stdout.split("\n")[0];
 	expect(firstLine).toMatch(
-		/^app pid \d+ · Python: the capture hook isn't loaded in Python apps, nothing of it will be captured; what would load it: gbench capture on --dry-run · cases recorded: intake 0$/,
+		/^app pid \d+ · Python: the capture hook isn't loaded in Python apps, nothing of it will be captured; what would load it: gbench capture on --dry-run · runs that can fill a case: intake 0$/,
 	);
 	expect(ran.stdout).toContain(`app exited with code 7`);
 	expect(ran.stdout).toContain(`\n${NOTHING_CAPTURED}\n`);

@@ -9,7 +9,7 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { Calls } from "../calls";
-import { earlierRunsLeftOut } from "../cases";
+import { earlierRunsLeftOut, inputInShort } from "../cases";
 import { gbenchLine, pathFromCaller } from "../lib/command-lines";
 import { localTimeOfDayText } from "../lib/local-time";
 import { plural } from "../lib/plural";
@@ -29,15 +29,17 @@ import {
 } from "./case-naming";
 import { casesThere, listText } from "./cases-listed";
 import { readExperimentFile } from "./experiment-file";
-import { experimentAddress, originalIn, stepText } from "./experiment-state";
+import { experimentAddress, stepText } from "./experiment-state";
 import { isSameExperiment } from "./file-taken";
-import { nextVersionOn } from "./work-folder";
+import { beforeFirstVersion } from "./your-turn";
 
 /** The newest runs of the graph its threads are told from. */
 const RUNS_READ = 2_000;
 /** Threads told in the answer, and in `--json`. */
 const THREADS_SAID = 20;
 const THREADS_GIVEN = 200;
+/** Runs told of one thread in the answer, the newest of them; `--json` has them all. */
+const RUNS_SAID = 8;
 
 type ThreadRun = ReturnType<Records["runs"]["withThreads"]>[number];
 
@@ -212,7 +214,6 @@ function filledAnswer(
 	);
 	const cases = named.flatMap(({ name }) => records.cases.get(n, name) ?? []);
 	const there = casesThere(records, experiment);
-	const original = originalIn(records, experiment);
 	return {
 		...answerOf(
 			context,
@@ -239,7 +240,7 @@ function filledAnswer(
 					? "gbench case"
 					: setup.versions.length > 1
 						? gbenchLine("try", setup.versions.at(-1) ?? "", "--cases", "all")
-						: nextVersionOn(context, original).line,
+						: beforeFirstVersion(context, experiment).line,
 			],
 			EXIT.done,
 			{ experiment: n, cases: casesGiven(records, experiment, threads) },
@@ -272,18 +273,39 @@ const casesGiven = (
 		};
 	});
 
-/** `a1b2c3d4  support/r41 18:02, r44 18:05`: a thread with its runs; a run that had no thread, alone. */
-const threadLine = (
+/** What a run was given, in a few words: how one is known among others. */
+function saidTo(records: Records, graph: string, name: string): string {
+	const run = records.runs.get({ graphId: graph, name });
+	return run
+		? inputInShort(
+				records.entries.ofGraphRun(graph, run.runId)?.input ?? run.input,
+			)
+		: "";
+}
+
+/** `a1b2c3d4…  support/r41 18:02  where is my parcel?`, a thread's other runs under it; a run that had no thread, alone. */
+function threadLines(
+	records: Records,
 	graph: string,
 	{ thread, runs }: ThreadThere,
 	among: readonly ThreadThere[],
-): string => {
-	const said = runs.map(
-		({ run, startedAt, status }) =>
-			`${graph}/${run} ${localTimeOfDayText(startedAt)}${status === "success" ? "" : ` ${status}`}`,
-	);
-	return `  ${thread === runs[0]?.run ? "no thread" : threadSaid(thread, among)}  ${said.join(", ")}`;
-};
+): string[] {
+	const id = thread === runs[0]?.run ? "no thread" : threadSaid(thread, among);
+	const before = runs.length - RUNS_SAID;
+	return [
+		...(before > 0 ? [`${plural(before, "run")} before these`] : []),
+		...runs
+			.slice(-RUNS_SAID)
+			.map(({ run, startedAt, status }) =>
+				[
+					`${graph}/${run} ${localTimeOfDayText(startedAt)}${status === "success" ? "" : ` ${status}`}`,
+					saidTo(records, graph, run),
+				]
+					.filter(Boolean)
+					.join("  "),
+			),
+	].map((line, at) => `  ${at ? " ".repeat(id.length) : id}  ${line}`);
+}
 
 function listAnswer(
 	context: VerbContext<Records>,
@@ -328,7 +350,7 @@ function listAnswer(
 				: `no thread of ${workOn.graph} without a case`,
 			...free
 				.slice(0, THREADS_SAID)
-				.map((each) => threadLine(workOn.graph, each, threads)),
+				.flatMap((each) => threadLines(records, workOn.graph, each, threads)),
 			...(more > 0 ? [`  and ${more} more before them`] : []),
 		].join("\n"),
 		firstLeft
@@ -344,6 +366,7 @@ function listAnswer(
 					run: `${workOn.graph}/${run}`,
 					startedAt,
 					status,
+					said: saidTo(records, workOn.graph, run),
 				})),
 			})),
 		},

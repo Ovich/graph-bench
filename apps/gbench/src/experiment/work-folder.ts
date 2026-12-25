@@ -9,7 +9,7 @@ import type { Records } from "../records";
 import { Versions } from "../versions";
 import { originalIn } from "./experiment-state";
 
-interface NextVersion {
+export interface NextVersion {
 	/** What to run next: make the folder, take it back to the version built on, or try what it has committed. */
 	line: string;
 	/** What to do, in words. */

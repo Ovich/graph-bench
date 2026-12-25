@@ -1,6 +1,7 @@
 // The run summary strip (see-graph#D27): status, duration, started by; calls counted (calls#D15); its cost and cache share (cost-cache#D21).
 import {
 	type CallRow,
+	idSaidOf,
 	type NestedIn,
 	noCallWordsOf,
 	type RunDetail,
@@ -23,7 +24,6 @@ import {
 	runTimeWords,
 	standingOf,
 	startedWordOf,
-	threadWordOf,
 } from "../runs";
 
 /** `failedCalls`: the run's model calls that failed, named here; the strip's cost says "failed" when all did (V4-4). */
@@ -84,7 +84,7 @@ export function SummaryStrip(props: {
 			<span>
 				<i>thread</i>
 				<b data-testid="run-thread" title={run.threadId}>
-					{(props.threadWord ?? threadWordOf)(run.threadId) || MISSING}
+					{(props.threadWord ?? idSaidOf)(run.threadId) || MISSING}
 				</b>
 			</span>
 			<span>

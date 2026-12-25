@@ -73,8 +73,8 @@ test("its folder and its branch gone, an earlier version is replayed again and f
 
 test("building on an older version is a branch in the same folder; a folder already there is tried", async () => {
 	const shop = shopWith();
-	const started = await shop.start();
-	const [line = ""] = started.next;
+	await shop.start();
+	const { line } = nextVersionOn(shop.context, "original");
 	// the line as it is given
 	git(shop.folder, ...line.split(" ").slice(1));
 	const folder = resolve(shop.folder, "..", "shop-shop-work");
@@ -105,7 +105,9 @@ test("building on an older version is a branch in the same folder; a folder alre
 
 test("the folder start proposed, made and not tried yet, is the one to go on in: never a second one", async () => {
 	const shop = shopWith();
-	const [line = ""] = (await shop.start()).next;
+	await shop.start();
+	await shop.judged(shop.tryIt("original", { cases: "2" }));
+	const { line } = nextVersionOn(shop.context, "original");
 	const shown = () =>
 		showExperiment(shop.context, {
 			verb: "show",
@@ -117,7 +119,8 @@ test("the folder start proposed, made and not tried yet, is the one to go on in:
 	git(shop.folder, ...line.split(" ").slice(1));
 	// nothing new in it yet
 	expect(shown()).toEqual(["gbench try ../shop-shop-work"]);
-	expect((await shop.start()).next).toEqual(["gbench try ../shop-shop-work"]);
+	await shop.start();
+	expect(shown()).toEqual(["gbench try ../shop-shop-work"]);
 	shop.commit(resolve(shop.folder, "..", "shop-shop-work"), FIRST);
 	expect(shown()).toEqual(["gbench try ../shop-shop-work"]);
 });
@@ -143,13 +146,9 @@ test("the folder offered is one this checkout tried from: never another checkout
 	// another checkout's agent made this one, before any was proposed here
 	const theirs = shop.worktree("shop-shop-work", "their words");
 	await shop.start();
-	const next = async () => {
-		const answer = await shop.start();
-		return answer.next[0];
-	};
 	const makesOne =
 		/^git worktree add \.\.\/shop-shop-work-2 -b shop-shop-work-2 [0-9a-f]{7}$/;
-	expect(await next()).toMatch(makesOne);
+	expect(nextVersionOn(shop.context, "original").line).toMatch(makesOne);
 	// tried from the person's own folder: a version, and not where the next is written
 	shop.commit(shop.folder, FIRST);
 	const tried = await shop.judged(shop.tryIt(shop.folder));

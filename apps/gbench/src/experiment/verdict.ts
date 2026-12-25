@@ -8,6 +8,7 @@ import {
 	disagreedCountWords,
 	identicalOutputsWordsOf,
 	isNearNone,
+	judgedTakenOutWords,
 	judgeText,
 	missingText,
 	NOT_JUDGED,
@@ -26,6 +27,7 @@ import {
 	answeredBy,
 	answersByPair,
 	Compare,
+	judgedTakenOut,
 	judgesOf,
 	pairRowsOf,
 	shareOf,
@@ -617,6 +619,10 @@ const sharedLines = ({ cases, threads }: ComparisonState): string[] =>
 			]
 		: [];
 
+/** `cases  2 judged cases taken out of the list: r2, r5`; none where all it was judged on count. */
+export const takenOutLines = ({ judgedTakenOut }: ComparisonState): string[] =>
+	judgedTakenOut ? [line("cases", judgedTakenOutWords(judgedTakenOut))] : [];
+
 /** Each question with its word, under the part of a finished version it was read on. */
 export const askedLines = (
 	label: string,
@@ -699,6 +705,7 @@ export function verdictLines(
 		...notSharedLines(experiment, verdict),
 		...(isUnderHeld ? askedLines("worked on", verdict) : byWord()),
 		...sharedLines(state),
+		...takenOutLines(state),
 		...verdict.identical.map((each) => `  ${each}`),
 		...rightLines(records, verdict),
 		...sureLines(
@@ -748,11 +755,12 @@ export function nextOfVerdict(
 		: nextVersionOn(context, version);
 }
 
-/** `v3 · the day first · better says when · worse kind · against v2` */
+/** `v3 · the day first · better says when · worse kind · on 6 cases · against v2`; the cases where nothing beside says them. */
 export function versionLine(
 	records: Records,
 	experiment: ExperimentRecord,
 	version: string,
+	{ isOnSaid = false } = {},
 ): string {
 	const { n, setup } = experiment;
 	const what = records.versions.get(version)?.why;
@@ -762,8 +770,9 @@ export function versionLine(
 		referenceOf(records, experiment, version),
 		version,
 	);
-	const verdicts =
-		(record && Compare.stateOf(records, record.n)?.verdicts) ?? [];
+	const state = record && Compare.stateOf(records, record.n);
+	const { verdicts = [], cases = 0 } = state ?? {};
+	const takenOut = judgedTakenOut(records, n, version);
 	const byWord = Map.groupBy(verdicts, questionWordOf);
 	const says = (
 		["better", "worse", "can't tell", "same", NOT_JUDGED] as const
@@ -790,6 +799,8 @@ export function versionLine(
 		version,
 		what,
 		...says,
+		isOnSaid && says.length > 0 && `on ${plural(cases, "case")}`,
+		takenOut.length > 0 && judgedTakenOutWords(takenOut),
 		record && record.setup.rubric < asked ? EARLIER_RUBRIC : undefined,
 		against && `against ${against}`,
 		stop && stopTextOf(stop),

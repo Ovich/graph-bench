@@ -292,7 +292,7 @@ export interface ServerStatusWords {
  * page shows these strings as they are and never words a status of its own.
  */
 export interface CliStatus {
-	/** The recording line: on with its recording, since when, by whose words, `(no hooked app running)`; or off and what to do. */
+	/** The recording line: whose runs are kept, and `(no hooked app running)`. */
 	recording: string;
 	/** `store capture: on`, or off and why. */
 	storeCapture: string;

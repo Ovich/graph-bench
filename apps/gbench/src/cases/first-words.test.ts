@@ -1,6 +1,11 @@
 // What a case is called by where nothing names it: the person's own words in the state it was recorded with.
 import { expect, test } from "bun:test";
-import { firstMessageOf, inFewWords, lastMessageOf } from "./first-words";
+import {
+	firstMessageOf,
+	inFewWords,
+	inputInShort,
+	lastMessageOf,
+} from "./first-words";
 
 const talked = {
 	language: "en",
@@ -30,4 +35,23 @@ test("a state with no conversation: the first text it holds; an empty one, none;
 	expect(lastMessageOf(form)).toBe("a delivery date");
 	expect(firstMessageOf({})).toBe("");
 	expect(firstMessageOf({ topic: "a".repeat(900) })).toHaveLength(400);
+});
+
+test("what a run was given, on one line, cut: its last message where there are messages, else its input's own values", () => {
+	expect(
+		inputInShort({
+			lang: "en",
+			messages: [
+				{ role: "user", content: "hello" },
+				{ role: "assistant", content: "how can I help?" },
+				{ role: "user", content: "where is\nmy parcel?" },
+			],
+		}),
+	).toBe("where is my parcel?");
+	expect(
+		inputInShort({ order: 41, late: true, note: "", lines: ["tea", null] }),
+	).toBe("41, true, tea");
+	expect(inputInShort({ text: "word ".repeat(40) })).toMatch(/^.{50,59}…$/);
+	expect(inputInShort("plain")).toBe("plain");
+	expect(inputInShort({})).toBe("");
 });

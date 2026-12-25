@@ -1,6 +1,11 @@
 // The Runs page's own place: which runs are asked for, what the shown view read of them, and the ways it moves. A run
 // named from elsewhere is found in its time first; one that is no more is said, and the page stays.
-import type { RangeAnswer, RangeRun, RunStatus } from "@graph-bench/contracts";
+import {
+	idSaidOf,
+	type RangeAnswer,
+	type RangeRun,
+	type RunStatus,
+} from "@graph-bench/contracts";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
 	type GraphPlace,
@@ -20,7 +25,6 @@ import {
 	type RunsPlace,
 	type SeenPlace,
 	TODAY,
-	threadWordOf,
 	useNextOf,
 	useRange,
 	useRangeBounds,
@@ -244,7 +248,7 @@ export function useRunsPage(page: {
 		seenNew: seenNew.current,
 		showsDays: isOverDays(bounds),
 		...(asked.thread && { thread: asked.thread }),
-		threadWord: (threadId) => threadWordOf(threadId, [...threads.current]),
+		threadWord: (threadId) => idSaidOf(threadId, [...threads.current]),
 		filter,
 		onFilter: (text) => setTyped({ tool, text }),
 		...(order && { order }),

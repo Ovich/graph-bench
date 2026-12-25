@@ -270,12 +270,13 @@ export function comparisonReadsOf(database: Database) {
 	};
 	const listed = (comparison: ComparisonRecord): ComparisonRecord =>
 		onListed(comparison, isListedOf(database, comparison.setup.experiment));
-	const drawn = (n: number): ComparisonRecord | undefined => {
-		const row = database
-			.query<ComparisonRow, [number]>("SELECT * FROM comparisons WHERE n = ?")
-			.get(n);
-		return row ? comparisonOf(row) : undefined;
-	};
+	const drawn = (n: number): ComparisonRecord | undefined =>
+		kept(`comparison ${n} as drawn`, () => {
+			const row = database
+				.query<ComparisonRow, [number]>("SELECT * FROM comparisons WHERE n = ?")
+				.get(n);
+			return row ? comparisonOf(row) : undefined;
+		});
 	const comparisonsOf = (experiment: number): ComparisonRecord[] =>
 		kept(`comparisons of ${experiment}`, () =>
 			database

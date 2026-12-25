@@ -66,7 +66,6 @@ import {
 } from "./copy-before-upgrade";
 import { decisionReadsOf, decisionWritesOf } from "./decisions-records";
 import {
-	casesFoldedOnce,
 	ENTRIES_TABLES,
 	entryReadsOf,
 	entryWritesOf,
@@ -1364,7 +1363,7 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 		/** What the capture hooks said went wrong or fell short (T101). */
 		hookStatuses: hookStatusesOf(database),
 		/** A graph's pool (store-capture §3a). */
-		poolOf: (graph: string) => poolOf(database, entryReads, graph),
+		poolOf: (graph: string) => poolOf(database, graph),
 		...recordingReadsOf(database, at),
 		...labReadsOf(database),
 		...versionReadsOf(database),
@@ -1670,15 +1669,6 @@ function open(folder: string, options: RecordsOptions) {
 		},
 		/** True when this open cleared what was recorded before blocks (the upgrade to schema 8): its files go too (the instance's start). */
 		clearedBeforeBlocks,
-		/** T89, at the instance's start: the pool re-hashed once, one case per input and seed whatever the thread, said once. */
-		sayCasesFoldedOnce: () => {
-			const folded = casesFoldedOnce(database, reads);
-			if (folded)
-				sayOnce(
-					dirname(path),
-					`${folded} recorded run${folded === 1 ? " was" : "s were"} the same case on another thread: counted once`,
-				);
-		},
 		/** T101, at the instance's start: the cases kept with no seed seeded once from their recorded reads, said once; the
 		 * tags then run again on them, their seed's hash changed (T52's path). */
 		saySeedsFromReadsOnce: () => {
