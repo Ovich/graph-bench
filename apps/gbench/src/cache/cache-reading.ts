@@ -66,16 +66,26 @@ function overlappingWritersOf(writers: ProjectCall[]): ProjectCall[][] {
 }
 
 /** Sent before it on the same model, and held by the API: its usage read or wrote a prefix. */
-const isEarlier = (other: ProjectCall, entry: ProjectCall) =>
+const isEarlier = (
+	other: ProjectCall,
+	entry: ProjectCall,
+	around: CallsAround,
+) =>
 	other.sentAt !== null &&
 	entry.sentAt !== null &&
 	other.sentAt < entry.sentAt &&
 	other.call.model === entry.call.model &&
-	other.usage.read + other.usage.written > 0;
+	other.usage.read + other.usage.written > 0 &&
+	!around.isSame(other, entry);
 
 /** A marked prefix of an earlier call this one could read: same model, its writer already answering, its lifetime not over. */
-const canRead = (entry: ProjectCall, other: ProjectCall, hash: string) =>
-	isEarlier(other, entry) &&
+const canRead = (
+	entry: ProjectCall,
+	other: ProjectCall,
+	hash: string,
+	around: CallsAround,
+) =>
+	isEarlier(other, entry, around) &&
 	firstContentOf(other) <= (entry.sentAt ?? 0) &&
 	other.prefixes.some(
 		(carried) =>
@@ -93,7 +103,7 @@ function writtenPrefixesOf(entry: ProjectCall, around: CallsAround) {
 	const read = entry.prefixes.findLastIndex((prefix) =>
 		around
 			.carrying(entry.call.model, prefix.hash)
-			.some((other) => canRead(entry, other, prefix.hash)),
+			.some((other) => canRead(entry, other, prefix.hash, around)),
 	);
 	// it read what no recorded call explains (another client's, a tool set): only its longest part is surely written
 	const written =
@@ -111,8 +121,9 @@ function groupsOfPrefix(
 	const key = `${model}:${hash}`;
 	const kept = around.groups.get(key);
 	if (kept) return kept;
+	// a nested run's call is held by the runs above it too: one writer, never two in parallel
 	const writers = around
-		.carrying(model, hash)
+		.once(around.carrying(model, hash))
 		.filter(
 			(entry) =>
 				entry.sentAt !== null &&
@@ -126,13 +137,17 @@ function groupsOfPrefix(
 	return found;
 }
 
+/** Whether the group holds the call, by this run's record of it or another's. */
+const isIn = (group: ProjectCall[], entry: ProjectCall, around: CallsAround) =>
+	group.some((each) => around.isSame(each, entry));
+
 /** Whether the call is in a parallel write of a longer prefix than `blocks`. */
 const isInLonger = (entry: ProjectCall, blocks: number, around: CallsAround) =>
 	writtenPrefixesOf(entry, around).some(
 		(prefix) =>
 			prefix.blocks > blocks &&
 			groupsOfPrefix(entry.call.model, prefix.hash, around).groups.some(
-				(group) => group.includes(entry),
+				(group) => isIn(group, entry, around),
 			),
 	);
 
@@ -151,7 +166,7 @@ function doubleWriteGroupsOf(
 		for (const { hash, blocks } of writtenPrefixesOf(entry, around)) {
 			const { first, groups } = groupsOfPrefix(entry.call.model, hash, around);
 			for (const group of groups)
-				if (group.includes(entry)) found.set(group, { blocks, first });
+				if (isIn(group, entry, around)) found.set(group, { blocks, first });
 		}
 	}
 	const placeOf = (group: ProjectCall[]) =>
@@ -166,7 +181,7 @@ function doubleWriteGroupsOf(
 				a.first - b.first ||
 				placeOf(one) - placeOf(other),
 		)
-		.map(([group]) => group);
+		.map(([group]) => around.once(group, own));
 }
 
 /** The part of a call's write its group wrote too: the whole of it, or a share by characters (`approximate`). */
@@ -204,7 +219,7 @@ function expired({ entry, around }: CauseScene): boolean {
 	for (const hash of entry.hashes.toReversed()) {
 		const carriers = around
 			.carrying(entry.call.model, hash)
-			.filter((other) => isEarlier(other, entry));
+			.filter((other) => isEarlier(other, entry, around));
 		if (carriers.length > 0)
 			return carriers.every((other) =>
 				other.prefixes.every(
@@ -235,7 +250,7 @@ function previousOf({ entry, around }: CauseScene) {
 	let bestShared = -1;
 	for (const other of around.ofFamily(entry.family)) {
 		if (
-			!isEarlier(other, entry) ||
+			!isEarlier(other, entry, around) ||
 			(other.run.name === entry.run.name &&
 				other.call.step === entry.call.step) ||
 			otherCopy(other, entry)
@@ -307,7 +322,7 @@ function firstWrite({ entry, around }: CauseScene): boolean {
 		prefix &&
 		around
 			.carrying(entry.call.model, prefix.hash)
-			.some((other) => isEarlier(other, entry))
+			.some((other) => isEarlier(other, entry, around))
 	);
 }
 

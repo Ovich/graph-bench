@@ -66,7 +66,11 @@ function recordsOf(
 			).toISOString(),
 		});
 		for (const row of capture.calls.filter((call) => call.run_name === from))
-			records.calls.add(run, creationOf(edit(row)));
+			records.calls.add(run, {
+				...creationOf(edit(row)),
+				// a run's calls are its own: LangChain gives each send an id
+				lcRunId: `${row.lc_run_id}-${as}`,
+			});
 	}
 	return { records, context: { records } };
 }
