@@ -1,11 +1,6 @@
 // The Runs page's own place: which runs are asked for, what the shown view read of them, and the ways it moves. A run
 // named from elsewhere is found in its time first; one that is no more is said, and the page stays.
-import type {
-	RangeAnswer,
-	RangeRun,
-	RangeView,
-	RunStatus,
-} from "@graph-bench/contracts";
+import type { RangeAnswer, RangeRun, RunStatus } from "@graph-bench/contracts";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
 	type GraphPlace,
@@ -30,11 +25,7 @@ import {
 } from "../runs";
 import type { RunsAsked } from "./history-place";
 import { askedHolding, locateRun } from "./locate-run";
-import { isOverRange, type PageTool } from "./page-tools";
-
-/** The views drawn over the range; any other draws one run of it, and reads which there are. */
-const viewOf = (tool: PageTool): RangeView =>
-	isOverRange(tool) ? tool : "runs";
+import type { PageTool } from "./page-tools";
 
 const NONE: ReadonlySet<string> = new Set();
 
@@ -77,9 +68,8 @@ export function useRunsPage(page: {
 		...(asked.graphs.length > 0 && { graph: asked.graphs }),
 		...(asked.thread && { thread: asked.thread }),
 	};
-	const view = viewOf(tool);
 	const range = useRange(
-		view,
+		tool,
 		isShown ? query : undefined,
 		liveSeq,
 		page.answeredAt,
@@ -166,7 +156,9 @@ export function useRunsPage(page: {
 			!run || (isIn(run.startedAt, nextBounds) && isKeptBy(run, next));
 		const held = answer?.runs ?? [];
 		if (at && !stays(holderOf(held, at.graphId, at.run))) show({ runs: true });
-		else if (shown && isGraphPlace(shown) && !at) show({ runs: true });
+		// a graph drawn is drawn still, of other runs
+		else if (shown && isGraphPlace(shown) && !at && tool !== "graph")
+			show({ runs: true });
 		if (seen.current && !isIn(seen.current.startedAt, nextBounds))
 			seen.current = undefined;
 		setAsked(next);

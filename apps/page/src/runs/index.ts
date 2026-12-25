@@ -1,6 +1,6 @@
 import "./runs.css";
 
-export { APP_RUN_NOTE, isAppStartedRun } from "./app-run";
+export { isAppStartedRun } from "./app-run";
 export { copiesWhole } from "./copies-whole";
 export { isNoneSeen, KeptFact, saysOf } from "./kept-fact";
 export { ListOrder } from "./list-order";
@@ -11,7 +11,6 @@ export type { AskedRange, RangeReading } from "./range-reader";
 export { runCountedFromRows } from "./run-calls-count";
 export { CodeOf } from "./run-code";
 export { threadWordOf } from "./run-divider";
-export { RunFailedBanner } from "./run-failed-banner";
 export { isStarterKnown, runOriginOf, startedWordOf } from "./run-origin";
 export { type ListedRun, RunRows } from "./run-rows";
 export { costWordsOf, isGoing, runTimeWords, standingOf } from "./run-words";

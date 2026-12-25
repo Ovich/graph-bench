@@ -1,6 +1,11 @@
 // A node opened on Graph: each of its tasks, when it ran, what it wrote to the state and the model calls it made. The
 // step and the channel lead to State, the call to Calls.
-import type { RunDetail, RunStateView, RunTask } from "@graph-bench/contracts";
+import type {
+	CallRow,
+	RunDetail,
+	RunStateView,
+	RunTask,
+} from "@graph-bench/contracts";
 import { useEffect, useMemo, useRef } from "react";
 import { type CallLinks, CallNumbers, taskNodeOf } from "../calls";
 import { clockWords } from "../lib/clock";
@@ -39,6 +44,8 @@ export function NodePane(props: {
 	links: CallLinks;
 	to: GraphLinks;
 	pickedCall?: string;
+	/** The run's tasks were not recorded: the calls that tell of the step. */
+	calls?: CallRow[];
 	liveSeq: number;
 }) {
 	const { run, node } = props;
@@ -49,6 +56,25 @@ export function NodePane(props: {
 	useEffect(() => {
 		list.current?.querySelector(".on")?.scrollIntoView({ block: "nearest" });
 	}, [props.opened.task, node]);
+	if (props.calls)
+		return (
+			<div className="nodenone" data-testid="node-recorded">
+				{props.calls.length > 0 && (
+					<p>
+						Its calls:{" "}
+						<CallNumbers
+							calls={props.calls}
+							picked={props.pickedCall}
+							onOpen={props.to.onOpenCall}
+						/>
+					</p>
+				)}
+				<p>
+					{props.calls.length > 0 ? "When" : "Whether"} it ran, and what it
+					wrote to the state, is not recorded: the run's steps were not kept.
+				</p>
+			</div>
+		);
 	if (tasks.length === 0)
 		return <p className="nodenone">It did not run in this run.</p>;
 	return (

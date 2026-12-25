@@ -19,6 +19,13 @@ addRun("offer", "r1", today(0.8), { calls: 0, startedBy: "studio", input: undefi
 	try {
 		await page.setViewportSize({ width: 1536, height: 730 });
 		const url = bench.start();
+		await test.step("graph", async () => {
+			await page.goto(`${url}#runs?tool=graph&when=today&graph=intake`);
+			const facts = page.locator(".graph-tool .facts");
+			await expect(facts.getByTestId("runs-without")).toContainText("1");
+			await page.locator('[data-testid="graph-run"][data-name="r2"]').click();
+			await expect(facts).not.toContainText(/(^|\s)0 |did not run/);
+		});
 		for (const view of VIEWS)
 			await test.step(view, async () => {
 				await page.goto(`${url}#runs?tool=${view}&when=today`);

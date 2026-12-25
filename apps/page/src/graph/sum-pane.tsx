@@ -1,0 +1,77 @@
+// A step opened with no run picked: what the range's runs come to in it, and the way to each in its own view.
+import type { RangeGraphNode, RangeGraphSum } from "@graph-bench/contracts";
+import { dollarsOf } from "../lib/amount-words";
+import { clockWords } from "../lib/clock";
+import { runsOfWords } from "./node-lines";
+
+/** The views a step's part of the range is read in. */
+export type StepView = "calls" | "state" | "store" | "cost";
+
+export function SumPane(props: {
+	sum: RangeGraphSum;
+	node?: RangeGraphNode;
+	onOpenIn: (view: StepView, node: string) => void;
+}) {
+	const { sum, node } = props;
+	if (!node)
+		return (
+			<p className="nodenone">
+				{sum.withTasks === sum.runs
+					? "It did not run in any of these runs."
+					: "Not recorded in these runs. A step that calls no model and touches no store leaves no trace in a run whose steps were not kept."}
+			</p>
+		);
+	const line = (
+		words: string,
+		value: string,
+		open?: { view: StepView; label: string },
+	) => (
+		<div>
+			<dt>{words}</dt>
+			<dd>
+				{value}
+				{open && (
+					<button
+						type="button"
+						className="linked"
+						data-testid={`step-in-${open.view}`}
+						onClick={() => props.onOpenIn(open.view, node.node)}
+					>
+						{open.label}
+					</button>
+				)}
+			</dd>
+		</div>
+	);
+	const count = (n: number) => n.toLocaleString("en-US");
+	return (
+		<dl className="node-sum" data-testid="node-sum">
+			{line("recorded in", `${runsOfWords(node.runs, sum.runs)} runs`)}
+			{node.failed > 0 && line("failed in", `${count(node.failed)} runs`)}
+			{line(
+				"model calls",
+				count(node.calls),
+				node.calls > 0 ? { view: "calls", label: "in Calls" } : undefined,
+			)}
+			{node.ms !== null && line("time together", clockWords(node.ms))}
+			{node.cost !== null &&
+				line("cost together", dollarsOf(node.cost), {
+					view: "cost",
+					label: "in Cost",
+				})}
+			{line(
+				"state writes",
+				// only a task tells of one
+				sum.withTasks === 0 && node.writes === 0
+					? "not recorded"
+					: count(node.writes),
+				node.writes > 0 ? { view: "state", label: "in State" } : undefined,
+			)}
+			{line(
+				"store operations",
+				count(node.storeOps),
+				node.storeOps > 0 ? { view: "store", label: "in Store" } : undefined,
+			)}
+		</dl>
+	);
+}

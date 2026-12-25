@@ -273,7 +273,8 @@ forbiddenImports.push(
 );
 
 // cost-cache §3: the page's Cost and Cache tools read only the contracts, the page's lib/ and theme/, and, for
-// cache/, the Calls tool's entry (its call view, opened from a Cache row, D20).
+// cache/, the Calls tool's entry (its call view, opened from a Cache row, D20); and since the Runs page, runs/'s entry:
+// every view draws the runs of the time through its one list.
 const pageToolImportsAllowed: Record<string, string[]> = {
 	"apps/page/src/cost": [
 		"packages/contracts",
@@ -301,6 +302,9 @@ const pageToolImportsAllowed: Record<string, string[]> = {
 const opensCallsEntry = (tool: string) =>
 	["cache", "cost", "experiment", "lab"].some((name) => tool.endsWith(name));
 const pageCallsEntry = ["apps/page/src/calls", "apps/page/src/calls/index"];
+const opensRunsEntry = (tool: string) =>
+	["cache", "cost"].some((name) => tool.endsWith(name));
+const pageRunsEntry = ["apps/page/src/runs", "apps/page/src/runs/index"];
 const pageLabEntry = ["apps/page/src/lab", "apps/page/src/lab/index"];
 const opensLabEntry = (tool: string) => tool.endsWith("experiment");
 // store-capture §5: the pair page shows the store each side left, through the page store/'s entry.
@@ -308,13 +312,14 @@ const pageStoreEntry = ["apps/page/src/store", "apps/page/src/store/index"];
 const opensStoreEntry = (tool: string) => tool.endsWith("experiment");
 
 for (const [tool, allowed] of Object.entries(pageToolImportsAllowed)) {
-	test(`${tool}/ imports only ${allowed.join(", ")}${opensCallsEntry(tool) ? " and the page calls/' entry" : ""}${opensLabEntry(tool) ? " and the page lab/' entry" : ""}${opensStoreEntry(tool) ? " and the page store/' entry" : ""} (cost-cache §3, call-labs §3, experiments §3)`, () => {
+	test(`${tool}/ imports only ${allowed.join(", ")}${opensCallsEntry(tool) ? " and the page calls/' entry" : ""}${opensRunsEntry(tool) ? " and the page runs/' entry" : ""}${opensLabEntry(tool) ? " and the page lab/' entry" : ""}${opensStoreEntry(tool) ? " and the page store/' entry" : ""} (cost-cache §3, call-labs §3, experiments §3)`, () => {
 		const offenders = workspaceImports.filter(
 			(edge) =>
 				edge.from.startsWith(`${tool}/`) &&
 				!lands(edge, tool) &&
 				!allowed.some((prefix) => lands(edge, prefix)) &&
 				!(opensCallsEntry(tool) && pageCallsEntry.includes(edge.to)) &&
+				!(opensRunsEntry(tool) && pageRunsEntry.includes(edge.to)) &&
 				!(opensLabEntry(tool) && pageLabEntry.includes(edge.to)) &&
 				!(opensStoreEntry(tool) && pageStoreEntry.includes(edge.to)),
 		);

@@ -42,8 +42,9 @@ import { SILENCE_SAID_AFTER_MS } from "./bench-connection";
 import { ExperimentsPane, isCallLabsAddress } from "./experiments-pane";
 import { GatheredBanner } from "./gathered-banner";
 import { notServedGraphsOf } from "./graph-mark-words";
+import { GraphScreen } from "./graph-screen";
 import { GraphsFilter } from "./graphs-filter";
-import { graphsShown } from "./graphs-once";
+import { graphsShown, serverOf } from "./graphs-once";
 import {
 	type HistoryPlace,
 	historyKeyOf,
@@ -57,9 +58,8 @@ import { landingPlaceOf, newestRunOf } from "./landing-place";
 import { MenuEdge } from "./menu-edge";
 import { useMenuWidth } from "./menu-width";
 import { NothingToShow } from "./nothing-to-show";
-import { OneRunView, useOneRunPlace } from "./one-run-view";
 import { addressFrom, RUNS_ADDRESS } from "./page-address";
-import { isOverRange, type PageTool, usePageTool } from "./page-tools";
+import { type PageTool, usePageTool } from "./page-tools";
 import { Rail } from "./rail";
 import { RestartedBanner } from "./restarted-banner";
 import { RunPane } from "./run-pane";
@@ -69,7 +69,6 @@ import { useLiveSeq } from "./use-live-seq";
 import { useOpenedPlace } from "./use-opened-place";
 import { useRestartSeen } from "./use-restart-seen";
 import { useRunsPage } from "./use-runs-page";
-import { serverOf, useShownGraph } from "./use-shown-graph";
 
 import "./app-shell.css";
 import { Loading } from "../lib/loading";
@@ -138,13 +137,6 @@ export function AppShell() {
 	const isGraphAlone = graphPlace !== undefined && !graphPlace.run;
 	useEffect(() => {
 		if (isGraphAlone && tool !== "graph") show({ runs: true });
-	});
-	const onePlace = useOneRunPlace({ graphPlace, tool, runs });
-	const shown = useShownGraph({
-		place: onePlace,
-		graphs,
-		lastState,
-		liveSeq,
 	});
 	const openLab = (lab: string) => show({ lab });
 	/** A place named from elsewhere: one with a call opens on Calls, unless a page that lists calls is shown. */
@@ -249,12 +241,6 @@ export function AppShell() {
 					.filter(Boolean)
 					.join("/")
 			: RUNS_ADDRESS;
-	/** The run shown, without the Client row State was opened from. */
-	const runPlace = () => ({
-		graphId: onePlace?.graphId ?? "",
-		run: shown.runName,
-		...(shown.openedCall ? { call: shown.openedCall } : {}),
-	});
 	// from one page of the run to another: the thing is opened there first, then the page; Back undoes both at once
 	const openCall = (call: CallPlace) => {
 		runs.arrive(call, asked);
@@ -263,12 +249,16 @@ export function AppShell() {
 	/** The call opened, or none: its run stays named. */
 	const showCall = (call: CallPlace | undefined) =>
 		call ? show(call) : at && show({ graphId: at.graphId, run: at.run });
-	const goToStep = (step: number, channel?: string) => {
+	const goToStep = (
+		run: { graphId: string; run: string },
+		step: number,
+		channel?: string,
+	) => {
 		keep(
-			openedKeyOf("state", onePlace?.graphId ?? "", shown.runName ?? ""),
+			openedKeyOf("state", run.graphId, run.run),
 			stateOpenedText({ step, channel }),
 		);
-		show(runPlace());
+		show(run);
 		setTool("state");
 	};
 	/** Client's `change` row to the state write it names: State opens there (one-design#D4). */
@@ -521,21 +511,28 @@ export function AppShell() {
 							/>
 						</div>
 					)}
-					{isRunsShown && !nothingToShow && !isOverRange(tool) && (
-						<OneRunView
-							place={onePlace}
-							problem={runs.range.problem}
-							shown={shown}
+					{isRunsShown && !nothingToShow && tool === "graph" && (
+						<GraphScreen
+							place={runs.place}
+							range={runs.range as RangeReading<"graph">}
+							named={graphPlace?.graphId}
+							kept={asked.graphs}
+							graphs={graphs}
+							state={lastState}
+							marks={page.marks}
+							notServed={notServed}
 							liveSeq={liveSeq}
-							tool={tool}
-							onGoToCall={(call) =>
-								openCall({
-									graphId: onePlace?.graphId ?? "",
-									run: shown.runName ?? "",
-									call,
-								})
+							onGraph={(graphId) => show({ graphId })}
+							// arrived at, so that another view then stands at it
+							onPick={(run) =>
+								runs.arrive(run, { ...asked, filter: runs.filter })
 							}
-							onGoToStep={goToStep}
+							onOpenCall={openCall}
+							onOpenStep={goToStep}
+							onOpenIn={(view, filter) => {
+								runs.arrive({ runs: true }, { ...asked, filter }, view);
+								setTool(view);
+							}}
 						/>
 					)}
 					{!page.shown && (

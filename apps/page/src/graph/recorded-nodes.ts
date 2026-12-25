@@ -1,0 +1,41 @@
+// What was recorded of each drawn step: over the runs of a range, or in one run whose tasks were not. A step nothing was
+// recorded of may have run: it is drawn quiet, and never said not to have run.
+import type { RangeGraphNode, RangeGraphSum } from "@graph-bench/contracts";
+
+const add = (one: number | null, other: number | null) =>
+	one === null ? other : one + (other ?? 0);
+
+/** What the range's runs come to in a step as it is drawn: `isClosed`, a subgraph stands for what is inside it. */
+export function sumOfNode(
+	sum: RangeGraphSum,
+	id: string,
+	isClosed: boolean,
+): RangeGraphNode | undefined {
+	const own = sum.nodes.find(({ node }) => node === id);
+	if (!isClosed || !own) return own;
+	const inside = sum.nodes.filter(({ node }) => node.startsWith(`${id}:`));
+	return inside.reduce(
+		(held, each) => ({
+			...held,
+			calls: held.calls + each.calls,
+			// its own task's time holds theirs
+			ms: own.ms === null ? add(held.ms, each.ms) : own.ms,
+			cost: add(held.cost, each.cost),
+			storeOps: held.storeOps + each.storeOps,
+			writes: held.writes + each.writes,
+		}),
+		{ ...own },
+	);
+}
+
+/** Whether something of a drawn step is in `recorded`; a subgraph's box with what is inside it. */
+export const isRecorded = (id: string, recorded: Iterable<string>): boolean =>
+	[...recorded].some((each) => each === id || each.startsWith(`${id}:`));
+
+/** Steps as the drawing names them, for names that leave their subgraph out: `think` is `research:think` where only one is. */
+export const drawnNamesOf = (names: string[], drawn: string[]): string[] =>
+	names.map((name) => {
+		if (drawn.includes(name)) return name;
+		const inside = drawn.filter((id) => id.endsWith(`:${name}`));
+		return inside.length === 1 ? (inside[0] as string) : name;
+	});
