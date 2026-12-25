@@ -541,7 +541,8 @@ test("T70: a try runs a whole graph's reader on what its cases recorded, its sto
 		{
 			namespace: ["profiles"],
 			key: "e5",
-			change: "add",
+			change: "write",
+			beforeNotRead: true,
 			after: { skills: [] },
 		},
 	]);

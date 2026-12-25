@@ -362,10 +362,17 @@ test("Client's, Store's and State's totals count every run's own", async () => {
 	const { records } = nestedProject(
 		[{}],
 		[
+			storeLine("e1", 0, { op: "get", key: "k1", result: null }),
 			storeLine("e1", 1, { op: "put", key: "k1", value: { n: 1 } }),
 			storeLine("e1", 2, { op: "put", key: "k1", value: { n: 2 } }),
 			storeLine("e2", 3, { op: "delete", key: "k1" }),
 			storeLine("e2", 4, { op: "delete", key: "k1" }),
+			storeLine("e2", 5, {
+				op: "put",
+				key: "k2",
+				value: 1,
+				beforeNotRead: true,
+			}),
 		],
 	);
 	const run = addRun(records, "r1", 0, { calls: 0 });
@@ -400,14 +407,14 @@ test("Client's, Store's and State's totals count every run's own", async () => {
 		longestSilence: { address: "agent/r1/client/out/3", n: 3, seconds: 3 },
 	});
 	const store = (await ask(records, "store")).totals;
-	expect(store.ops).toEqual({ get: 0, search: 0, put: 2, delete: 2 });
-	// a put again is an edit, a delete of nothing no removal
+	expect(store.ops).toEqual({ get: 1, search: 0, put: 3, delete: 2 });
+	// a put again is an edit, a delete of nothing no removal, a put of an item it had not seen no new one
 	expect(store.kinds).toEqual({
 		added: 1,
 		edited: 1,
 		removed: 1,
-		written: 1,
-		read: 0,
+		written: 2,
+		read: 1,
 		missed: 0,
 	});
 	expect(store).toMatchObject({ misses: 0, searchedOutside: 0 });

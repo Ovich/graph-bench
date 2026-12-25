@@ -8,20 +8,13 @@ import {
 /** What the bench says of these stores together. */
 export function storeTotalsOf(
 	...views: StoreView[]
-): Pick<
-	RangeStoreTotals,
-	"changes" | "ops" | "misses" | "searchedOutside" | "kinds"
-> {
+): Pick<RangeStoreTotals, "ops" | "misses" | "searchedOutside" | "kinds"> {
 	const count = <Of extends string>(names: Of[], all: Of[]) =>
 		Object.fromEntries(
 			names.map((name) => [name, all.filter((each) => each === name).length]),
 		) as Record<Of, number>;
 	const ops = views.flatMap((view) => view.ops);
 	return {
-		changes: count(
-			["add", "edit", "remove", "write"],
-			views.flatMap((view) => view.changes.map(({ change }) => change)),
-		),
 		ops: count(
 			["get", "search", "put", "delete"],
 			ops.map(({ op }) => op),

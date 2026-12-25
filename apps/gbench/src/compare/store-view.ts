@@ -3,25 +3,32 @@
 // order. Keys are paired by namespace and key only: the bench never guesses two keys are one item.
 import {
 	BEFORE_NOT_READ,
-	changeKindsText,
 	LARGE_NAMESPACE_ITEMS,
+	opKindsOf,
 	opKindsText,
 	type StoreChange,
 	type StoreItem,
 	type StoreLine,
 	type StoreRead,
 	type StoreView,
+	writeKindsText,
 } from "@graph-bench/contracts";
 import { seedResolved, undeclaredSearchHint } from "../capture";
 import { plural } from "../lib/plural";
 import type { CaseSeed } from "../records";
 
+/** What LangGraph's store returns of a search that gives no `limit`. */
+const SEARCH_LIMIT = 10;
+
 /** What a run started on: the namespaces taken whole, and their items. */
 interface StartedOn {
 	namespaces: string[][];
+	/** The prefixes taken with everything under them. */
+	subtrees?: string[][];
 	items: StoreItem[];
 }
 
+const nsOf = (namespace: string[]) => JSON.stringify(namespace);
 const keyOf = ({ namespace, key }: { namespace: string[]; key: string }) =>
 	JSON.stringify([namespace, key]);
 
@@ -70,6 +77,14 @@ const seedNamespacesOf = ({ namespaces, items }: StartedOn) => {
 	return [...named.values()];
 };
 
+/** A search that lists its namespace whole, so what it left out is not there: no query, filter or offset, not full. */
+const isWholeList = (line: StoreLine) =>
+	line.op === "search" &&
+	!line.query &&
+	!line.filter &&
+	!line.offset &&
+	line.result.length < (line.limit ?? SEARCH_LIMIT);
+
 export function storeViewOf(
 	seed: StartedOn,
 	lines: readonly StoreLine[],
@@ -96,10 +111,25 @@ export function storeViewOf(
 	const written = new Map<string, { namespace: string[]; key: string }>();
 	// H-1: the keys written before the app read them: what the write replaced is not known, never guessed absent
 	const unread = new Set<string>();
+	const listed = [...(seed.subtrees ?? [])];
+	const known = new Set([...before.keys(), ...seed.namespaces.map(nsOf)]);
+	const unseen = new Set<StoreLine>();
 	for (const line of lines) {
+		if (isWholeList(line)) listed.push(line.namespace);
+		if (line.op === "get") known.add(keyOf(line));
 		if (line.op !== "put" && line.op !== "delete") continue;
 		const at = keyOf(line);
-		if (!written.has(at) && line.beforeNotRead) unread.add(at);
+		// from what the run did, not from the hook's mark alone: one before H-1 marked none
+		const isKnown =
+			known.has(at) ||
+			known.has(nsOf(line.namespace)) ||
+			listed.some((prefix) => isUnder(line.namespace, prefix)) ||
+			(isReplay && !line.beforeNotRead);
+		if (!isKnown) {
+			unseen.add(line);
+			unread.add(at);
+		}
+		known.add(at);
 		written.set(at, { namespace: line.namespace, key: line.key });
 		if (line.op === "put") after.set(at, line.value);
 		else after.delete(at);
@@ -161,6 +191,7 @@ export function storeViewOf(
 			...(isOutsideRead(line) && !isFoundOutside(line)
 				? { miss: true as const }
 				: {}),
+			...(unseen.has(line) ? { beforeNotRead: true as const } : {}),
 		})),
 		...from,
 	};
@@ -252,6 +283,9 @@ export function storeViewLines(view: StoreView): string[] {
 			? [`${name} (${rows.length}):`, ...rows.map((row) => `  ${line(row)}`)]
 			: [`${name}: none`];
 	const callsLeft = view.ops.length - CALLS_SHOWN;
+	const writes = opKindsOf(view).filter(
+		({ op }) => op.op === "put" || op.op === "delete",
+	);
 	return [
 		`seed: ${plural(view.seedNamespaces.length, "namespace")}, ${plural(view.seed.length, "item")}${view.seededFrom ? `, ${view.seededFrom}'s` : ""}${view.seedTakenAt ? `, taken ${view.seedTakenAt}` : ""}`,
 		...view.seedNamespaces.map(
@@ -275,11 +309,11 @@ export function storeViewLines(view: StoreView): string[] {
 				: line,
 		),
 		...(callsLeft > 0 ? [`  … ${callsLeft} more calls`] : []),
-		...section("changes", view.changes, changeLine).map((line, at) =>
-			at === 0 && view.changes.length
-				? `${line} ${changeKindsText(view.changes)}`
-				: line,
-		),
+		// every write counted, as the page counts them; listed, what they left of each item
+		writes.length
+			? `changes (${writes.length}): ${writeKindsText(writes.map(({ kind }) => kind))}${writes.length === view.changes.length ? "" : ` · ${plural(view.changes.length, "item")} left changed`}`
+			: "changes: none",
+		...view.changes.map((change) => `  ${changeLine(change)}`),
 		...(view.searchedOutside
 			? section(
 					"searched outside the seed",

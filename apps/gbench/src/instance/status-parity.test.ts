@@ -22,6 +22,7 @@ import {
 	type PairReadingSummary,
 	type ProjectSpending,
 	pythonStoreGapOf,
+	type RangeStoreTotals,
 	type RunDetail,
 	type RunListing,
 	type RunStatus,
@@ -180,15 +181,19 @@ test("T126 parity: an app project with no run says the brief's app project line"
 
 /** The page's Store view model (apps/page/src/store/store-rows.ts), loaded by its path: this package's typecheck stays
  * its own, the page's needing the DOM's. */
+type PageStoreTotals = Pick<
+	RangeStoreTotals,
+	"ops" | "kinds" | "searchedOutside"
+>;
 interface PageStore {
 	storeRowsOf(view: StoreView): { kind: string }[];
-	storeCountsOf(
-		view: StoreView,
-		rows: unknown[],
-	): { changed: number; changeKinds: string; searchedOutside: number };
+	storeCountsOf(totals: PageStoreTotals): {
+		changed: number;
+		changeKinds: string;
+	};
 	opRowsOf(view: StoreView, rows: unknown[]): { op: StoreOp }[];
 	opLeadOf(op: StoreOp): string;
-	kindCountsOf(kinds: string[]): { kind: string; count: number }[];
+	kindCountsOf(counts: object): { kind: string; count: number }[];
 	seedWordsOf(view: StoreView): string;
 }
 const pageStoreAt = join(
@@ -242,7 +247,11 @@ test("T128 parity: the Store view, the CLI's show --store against the page's Sto
 	} = (await import(pageStoreAt)) as PageStore;
 	const lines = storeViewLines(view);
 	const rows = storeRowsOf(view);
-	const counts = storeCountsOf(view, rows);
+	const { storeTotalsOf } = (await import(
+		pageStoreAt.replace("store-rows.ts", "store-totals.fixture.ts")
+	)) as { storeTotalsOf(view: StoreView): PageStoreTotals };
+	const totals = storeTotalsOf(view);
+	const counts = storeCountsOf(totals);
 	// the calls and their numbers
 	const cliNumbers = lines
 		.filter((line) => /^ {2}\d+ n@/.test(line))
@@ -253,15 +262,19 @@ test("T128 parity: the Store view, the CLI's show --store against the page's Sto
 	expect(opRowsOf(view, rows).map((each) => opLeadOf(each.op))).toEqual(
 		cliNumbers,
 	);
-	// the changes: a write back as it was is none, in both
-	// SH3-14: and counted by kind alike, new items apart from those edited
-	expect(lines).toContain(`changes (${counts.changed}): ${counts.changeKinds}`);
-	expect(kindCountsOf(rows.map((row) => row.kind))).not.toContainEqual(
-		expect.objectContaining({ kind: "edited" }),
+	// the changes: every write by what it did (SH3-14), the chips' numbers too; one put back as it was leaves no item changed
+	expect(lines).toContain(
+		`changes (${counts.changed}): ${counts.changeKinds} · 1 item left changed`,
 	);
+	expect(counts.changeKinds).toBe("1 added, 1 edited");
+	expect(kindCountsOf(totals.kinds)).toEqual([
+		{ kind: "added", count: 1 },
+		{ kind: "edited", count: 1 },
+		{ kind: "read", count: 2 },
+	]);
 	// the searches outside the seed
 	expect(lines).toContain(
-		`searched outside the seed (${counts.searchedOutside}):`,
+		`searched outside the seed (${totals.searchedOutside}):`,
 	);
 	// the seed
 	expect(lines[0]).toStartWith(`seed: ${seedWordsOf(view)}`);
