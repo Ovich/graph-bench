@@ -55,12 +55,13 @@ function Screen({ overview, detail }: FirstMoment) {
 		</>
 	);
 }
-const htmlAt = (moment: Moment) =>
+const htmlOf = (moment: FirstMoment) =>
 	renderToStaticMarkup(
 		<ExperimentsInstance value={instance}>
-			<Screen {...firstMoment(moment)} />
+			<Screen {...moment} />
 		</ExperimentsInstance>,
 	);
+const htmlAt = (moment: Moment) => htmlOf(firstMoment(moment));
 const wordsOf = (html = "") =>
 	html
 		.replace(/<span class="stage-tip".*?<\/dl><\/span>/g, " ")
@@ -474,6 +475,51 @@ test("the yes to exact capture is the person's turn, on the top line and in the 
 	).toEndWith("Your turn no run yet, waiting for your yes");
 });
 
+test("threads recorded while cases wait stand under them, their words, runs and end each, the latest ones and how many more; the step of cases is lit while one runs", () => {
+	const at = firstMoment("goal");
+	const [experiment = NO_EXPERIMENT] = at.overview.experiments;
+	const withThreads = (count: number, running: number) => {
+		const unnamed = {
+			count,
+			running,
+			latest: Array.from({ length: Math.min(count, 12) }, (_, nth) => ({
+				thread: `t${nth}`,
+				said: `question ${nth}`,
+				runs: nth + 1,
+				...(nth < running
+					? { is: "running" as const }
+					: { endedAt: new Date().toISOString() }),
+			})),
+		};
+		return htmlOf({
+			...at,
+			overview: { experiments: [{ ...experiment, unnamed }] },
+		});
+	};
+	const partOf = (html: string) =>
+		html.split('data-component="UnnamedThreads"')[1] ?? "";
+	const rowsIn = (html: string) =>
+		partOf(html).match(/data-component="UnnamedThread"/g) ?? [];
+	const isLit = (html: string) => /<div class="now"><b>cases</.test(html);
+	expect(partOf(htmlOf(at))).toBe("");
+	const some = withThreads(8, 1);
+	expect(rowsIn(some)).toHaveLength(8);
+	expect(wordsOf(partOf(some))).toContain(
+		"t0 “question 0” 1 run · running now",
+	);
+	expect(wordsOf(partOf(some))).toMatch(/t2 “question 2” 3 runs · ended \d/);
+	expect(wordsOf(partOf(some))).not.toContain("more, earlier");
+	expect(isLit(some)).toBe(true);
+	const many = withThreads(30, 0);
+	expect(rowsIn(many)).toHaveLength(12);
+	expect(wordsOf(partOf(many))).toEndWith("and 18 more, earlier");
+	expect(isLit(many)).toBe(false);
+	// the cases are above them, each still without its run
+	expect(some.indexOf("late-order")).toBeLessThan(
+		some.indexOf('data-component="UnnamedThreads"'),
+	);
+});
+
 test("at most two kinds of shadow at once, each gone once something stands there; none says that anybody will do something", () => {
 	const shadowsAt = (moment: Moment) =>
 		[...htmlAt(moment).matchAll(/data-component="Shadow">(.*?)<\/div>/g)].map(
@@ -505,7 +551,7 @@ test("its cases: counted as they get their run, not replayed yet, in and not jud
 		"3 with no run yet late-order when an order on its way arrives no run yet charged-twice two charges for one order no run yet new-address a change once the order left no run yet",
 	);
 	expect(casesAt("runs")).toStartWith(
-		"2 cases · 1 with no run yet when an order on its way arrives · 3 runs in its thread · recorded",
+		"2 cases · 1 with no run yet late-order not replayed yet run r4 when an order on its way arrives · “Where is my order?” charged-twice",
 	);
 	expect(casesAt("runs")).toEndWith(
 		" new-address a change once the order left no run yet",
@@ -519,16 +565,13 @@ test("its cases: counted as they get their run, not replayed yet, in and not jud
 		wordsOf(htmlAt(each)).includes("Against itself: gives the noise band"),
 	);
 	expect(isAgainstItself.indexOf(true)).toBe(MOMENTS.indexOf("replay"));
-	expect(casesAt("budget")).toContain(
-		"when an order on its way arrives · 3 runs in its thread · recorded",
-	);
 	// each replay in its place before it is asked for, so that none moves as they begin; none while a case has no run
 	expect(casesAt("budget")).toContain(
-		" late-order “Where is my order?” 1 · 2 not replayed yet 3 not replayed yet two charges",
+		"late-order run r4 when an order on its way arrives · “Where is my order?” 1 · 2 not replayed yet 3 not replayed yet charged-twice run r5 two charges",
 	);
 	expect(casesAt("budget")?.match(/not replayed yet/g)).toHaveLength(6);
-	expect(casesAt("runs")?.match(/· not replayed yet/g)).toHaveLength(2);
-	expect(casesAt("replay")).toStartWith("3 cases · 3 replays each ");
+	expect(casesAt("runs")?.match(/not replayed yet/g)).toHaveLength(2);
+	expect(casesAt("replay")).toStartWith("3 cases ");
 	expect(casesAt("ask")?.match(/in, not judged/g)).toHaveLength(6);
 	expect(casesAt("ready")).toContain("1 · 2 differs: no, yes");
 	expect(wordsOf(htmlAt("judge"))).toContain(

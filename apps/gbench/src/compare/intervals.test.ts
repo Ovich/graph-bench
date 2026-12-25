@@ -23,7 +23,12 @@ test("a win rate's interval: inside 0–1, and when every case agrees as narrow 
 		[25, 0.0413],
 	] as const) {
 		const all = (delta: number) => winRateOf(Array(n).fill(delta));
-		expect(all(1)).toEqual({ value: 1, low: all(1).low, high: 1 });
+		expect(all(1)).toEqual({
+			value: 1,
+			low: all(1).low,
+			high: 1,
+			isNarrowest: true,
+		});
 		expect(all(1).low).toBeCloseTo(1 - off, 3);
 		expect(all(0).low).toBeCloseTo(0.5 - off, 3);
 		expect(all(0).high).toBeCloseTo(0.5 + off, 3);

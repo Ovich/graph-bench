@@ -5,8 +5,13 @@ import { countOf } from "../lib/amount-words";
 import type { Stands } from "./case-cover";
 
 type Listed = Pick<OverviewExperiment, "everyCase">;
+type Unnamed = Pick<OverviewExperiment, "unnamed">;
 
 export const NO_RUN = "no run yet";
+
+/** What the cases that wait for a run are told by: `8 threads not named yet` once some came in. */
+export const noRunWordsOf = ({ unnamed }: Unnamed): string =>
+	unnamed ? `${countOf(unnamed.count, "thread")} not named yet` : NO_RUN;
 
 export const casesWithNoRun = ({ everyCase }: Listed): ListedCase[] =>
 	everyCase.filter(({ run }) => !run);
@@ -24,11 +29,13 @@ export const standsOnRuns = (
 export const shownByCase = ({ shows, opens }: ListedCase) =>
 	shows ?? (opens && `“${opens}”`);
 
-/** `12 cases`; `5 cases, 2 more with no run yet`; `3 cases, no run yet`. */
+/** `12 cases`; `5 cases, 2 more with no run yet`; `3 cases, no run yet`; `5 of 7 cases, 3 threads not named yet`. */
 export function listedWordsOf(experiment: OverviewExperiment): string {
 	const { recorded } = experiment;
 	const open = casesWithNoRun(experiment).length;
 	if (!open) return countOf(recorded, "case");
+	if (experiment.unnamed)
+		return `${recorded ? `${recorded} of ` : ""}${countOf(recorded + open, "case")}, ${noRunWordsOf(experiment)}`;
 	return recorded
 		? `${countOf(recorded, "case")}, ${open} more with ${NO_RUN}`
 		: `${countOf(open, "case")}, ${NO_RUN}`;

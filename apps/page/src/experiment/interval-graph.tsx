@@ -1,6 +1,6 @@
 // Where a question's score stands and where more cases would likely put it: a thin line over its scale, no change in
-// the middle, an arrowhead where the line runs past an end; the noise band as its two marks. In the results its words stand
-// beside it and it is pointed at, reached by Tab or pressed; in a list of versions it stands alone.
+// the middle, an arrowhead where the line runs past an end; the noise band as its two marks. In the results it is
+// pointed at, reached by Tab or pressed, and its tooltip has its numbers; in a list of versions it stands alone.
 import {
 	type CaseSummary,
 	type CriterionVerdict,
@@ -104,10 +104,7 @@ export const ListedInterval = (props: {
 	<IntervalPlot {...props} title={props.verdict && toldOf(props.verdict)} />
 );
 
-/** Its cell holds room for the widest interval before any is there: nothing beside it moves. */
-const WIDEST_INTERVAL = "−100 to +100";
-
-/** A question's interval in the results: its words, then the graph. */
+/** A question's interval in the results: the graph alone, its numbers in its tooltip. */
 export function IntervalCell(props: {
 	verdict: CriterionVerdict;
 	cases: readonly CaseSummary[];
@@ -119,8 +116,7 @@ export function IntervalCell(props: {
 }) {
 	const { verdict, a, b, isMain } = props;
 	// an answer in and more to come says nothing yet: the axis alone; the original against itself has no result, only its band
-	const isItself = a === b;
-	const isBandAlone = isItself || !hasResult(verdict);
+	const isBandAlone = a === b || !hasResult(verdict);
 	const words = isBandAlone ? "" : intervalWordsOf(verdict);
 	return (
 		<Explained
@@ -134,11 +130,6 @@ export function IntervalCell(props: {
 			says={<IntervalTip verdict={verdict} cases={props.cases} a={a} b={b} />}
 			onPress={props.onCases}
 		>
-			{!isItself && (
-				<span className="interval-words" data-room={WIDEST_INTERVAL}>
-					{words}
-				</span>
-			)}
 			<IntervalPlot
 				verdict={verdict}
 				isBandAlone={isBandAlone}

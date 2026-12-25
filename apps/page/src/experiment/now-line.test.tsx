@@ -7,11 +7,12 @@ import type {
 	NowDoing,
 	OverviewExperiment,
 	OverviewVersion,
-	RunListing,
+	ThreadsUnnamed,
 } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { experiment, versionNamed } from "./experiment.fixture";
 import { ExperimentsInstance } from "./instance-context";
+import { listedWordsOf } from "./listed-cases";
 import { goingOnIn, NowLine } from "./now-line";
 
 const agoIso = (seconds: number) =>
@@ -75,38 +76,37 @@ test("cases of the list with no run yet: that comes next, how many have one and 
 	);
 });
 
-test("runs that come in while no case has one: how many since it opened, of its graph alone, and that the agent names them", () => {
-	const opened = { ...listed(0, 3), step: "agent/write", at: agoIso(60) };
-	const run = (graphId: string, seconds: number) => ({
-		graphId,
-		name: "r1",
-		threadId: "t1",
-		status: "success" as const,
-		startedAt: agoIso(seconds),
-		byBench: false,
-		startedBy: "your app",
-		calls: 1,
+/** Threads that came in since it opened, the last of them with a run going. */
+const cameIn = (count: number, running = 0): ThreadsUnnamed => ({
+	count,
+	running,
+	latest: Array.from({ length: Math.min(count, 12) }, (_, at) => ({
+		thread: `t${count - Math.min(count, 12) + at + 1}`,
+		said: `question ${at + 1}`,
+		runs: 1,
+		...(at >= Math.min(count, 12) - running
+			? { is: "running" as const }
+			: { endedAt: agoIso(5) }),
+	})),
+});
+
+test("threads that come in while cases wait: how many, how many run, that the agent names them, on the line, in the row and in the list's words alike; never a bare `no run yet`", () => {
+	const saidOf = (experiment: OverviewExperiment) => {
+		const { what, far, row } = goingOnIn(experiment);
+		return { what, far, row, listed: listedWordsOf(experiment) };
+	};
+	expect(saidOf({ ...listed(0, 3), unnamed: cameIn(8, 1) })).toEqual({
+		what: "Recording: a run for each case",
+		far: "3 cases in the list. 8 threads recorded since it opened, one running now, none named yet: your agent names them.",
+		row: "3 cases, 8 threads not named yet",
+		listed: "3 cases, 8 threads not named yet",
 	});
-	const farAt = (runs: RunListing[]) => goingOnIn(opened, runs).far;
-	const nine = Array.from({ length: 9 }, () => run("agent", 5));
-	expect(farAt([...nine, run("other", 5), run("agent", 90)])).toBe(
-		"3 cases in the list. 9 runs recorded since it opened, none named yet: your agent names them.",
-	);
-	expect(farAt([run("agent", 90), run("other", 5)])).toBe(
-		"3 cases in the list, no run yet.",
-	);
-	// the bench gives its newest twenty alone
-	expect(farAt(Array.from({ length: 20 }, () => run("agent", 5)))).toContain(
-		"At least 20 runs recorded",
-	);
-	expect(
-		renderToStaticMarkup(
-			<ExperimentsInstance value={{ runs: nine } as unknown as InstanceState}>
-				<NowLine experiment={opened} />
-			</ExperimentsInstance>,
-		),
-	).toContain("9 runs recorded");
-	expect(goingOnIn(listed(1, 3), nine).far).not.toContain("recorded");
+	expect(saidOf({ ...listed(2, 3), unnamed: cameIn(1) })).toEqual({
+		what: "Next: a run for each case",
+		far: "2 of 3 cases have one. 1 more thread recorded since it opened, not named yet: your agent names them.",
+		row: "2 of 3 cases have a run, 1 thread not named yet",
+		listed: "2 of 3 cases, 1 thread not named yet",
+	});
 });
 
 test("a budget asked for while cases have no run: those come first, its price so far after them; one spent, or replays asked for already, is the turn still", () => {

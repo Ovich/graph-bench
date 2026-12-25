@@ -1221,28 +1221,43 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 			 */
 			withThreads: (
 				graphId: string,
+				/** Every one, below 0. */
 				limit: number,
+				/** Those begun since, ISO; or these alone. */
+				which: { since: string } | { names: readonly string[] } = { since: "" },
 			): {
 				run: string;
+				runId: string;
 				thread: string;
 				startedAt: string;
+				endedAt: string | null;
 				status: RunStatus;
+				/** 1: its thread waits for an answer. */
+				isAsking: number;
 			}[] =>
 				database
 					.query<
 						{
 							run: string;
+							runId: string;
 							thread: string;
 							startedAt: string;
+							endedAt: string | null;
 							status: RunStatus;
+							isAsking: number;
 						},
-						[string, number]
+						[string, string, number]
 					>(
-						`SELECT r.name AS run, r.started_at AS startedAt, r.status, COALESCE((SELECT NULLIF(t.thread_id, '') FROM entries e JOIN entries t ON t.entry = e.root
+						`SELECT r.name AS run, r.run_id AS runId, r.started_at AS startedAt, r.ended_at AS endedAt, r.status,
+							(r.thread_status IS 'interrupted' AND r.interrupt IS NOT NULL) AS isAsking, COALESCE((SELECT NULLIF(t.thread_id, '') FROM entries e JOIN entries t ON t.entry = e.root
 							WHERE e.run_id = r.run_id AND e.graph_id = r.graph_id LIMIT 1), NULLIF(r.thread_id, ''), r.name) AS thread
-						FROM runs r WHERE r.graph_id = ? ORDER BY r.started_at DESC, r.rowid DESC LIMIT ?`,
+						FROM runs r WHERE r.graph_id = ? AND ${"since" in which ? "r.started_at >= ?" : "r.name IN (SELECT value FROM json_each(?))"} ORDER BY r.started_at DESC, r.rowid DESC LIMIT ?`,
 					)
-					.all(graphId, limit),
+					.all(
+						graphId,
+						"since" in which ? which.since : JSON.stringify(which.names),
+						limit,
+					),
 			/** As `list`, each run's heavy fields left unread: a final state is tens of kB, and the page's poll serves none of it. */
 			heads: (options: {
 				graphId?: string;

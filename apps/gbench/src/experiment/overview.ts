@@ -26,7 +26,12 @@ import {
 	versionNumbersOf,
 } from "../records";
 import { casesShown } from "./cases-listed";
-import { caseStandsOf, partialMarkOf, perCaseOf } from "./cases-tried";
+import {
+	caseStandsOf,
+	partialMarkOf,
+	perCaseOf,
+	replaysInOf,
+} from "./cases-tried";
 import { originalIn, referenceOf, stateOf } from "./experiment-state";
 import { Halts } from "./halts";
 import { heldReplays } from "./held-replays";
@@ -49,6 +54,7 @@ import {
 	judgedAnewIn,
 	newestComparisonOf,
 } from "./standing-comparison";
+import { threadsUnnamed } from "./threads-free";
 import {
 	byWaveOf,
 	isLeft,
@@ -841,6 +847,7 @@ const withCases = (
 		if (!record) return [];
 		const nextToCome = nextToComeOf(records, record);
 		const yourTurn = yourTurnOf(records, record);
+		const unnamed = threadsUnnamed(records, record);
 		const now = nowDoing(records, record, each);
 		return [
 			{
@@ -850,6 +857,7 @@ const withCases = (
 					records.project.folder,
 				),
 				...casesShown(records, record),
+				...(unnamed ? { unnamed } : {}),
 				// by their place: shown, a version may go by the experiment's own number
 				versions: each.versions.map((version, at) => {
 					const kept = record.setup.versions[at];
@@ -859,6 +867,9 @@ const withCases = (
 					return {
 						...version,
 						...(stands ? { stands } : {}),
+						...(stands?.includes("in this wave")
+							? { replaysIn: replaysInOf(records, record, kept) }
+							: {}),
 						...(perCase ? { perCase } : {}),
 					};
 				}),

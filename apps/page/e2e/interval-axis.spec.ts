@@ -5,18 +5,14 @@ import { join, resolve } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { seededExperiment } from "./seeded-experiment";
 
-// The interval graphs are read down their column: on every row no change, both ends of the track and the right edge of
-// the range's words stand at one x, whatever the words' length or weight; in a version's criteria and in the list of
-// versions. GBENCH_AXIS_PICTURES names a folder the pictures of both are kept in.
+// The interval graphs are read down their column: on every row no change and both ends of the track stand at one x;
+// in a version's criteria and in the list of versions. GBENCH_AXIS_PICTURES names a folder the pictures of both are kept in.
 const root = resolve(import.meta.dirname, "../../..");
 const entry = join(root, "apps/gbench/src/main.ts");
 const SIZES = [
 	{ width: 1536, height: 730 },
 	{ width: 1920, height: 950 },
 ];
-const LONG = "−100 to −29";
-const SHORT = "0 to +5";
-
 /** Four questions more than the seeded two, v1 better on the first and worse on others, v2 worse; the original against itself. */
 const severalQuestions = seededExperiment
 	// a conversation a case: six are what an interval takes
@@ -78,12 +74,9 @@ const drawn = drawnFor("original", "v1", (name, side, n) => name === "clear" ? s
 
 interface RowPlaces {
 	row: string;
-	words: string;
 	zero: number;
 	start: number;
 	end: number;
-	/** None in the list, which says the range in its tooltip. */
-	wordsEnd: number | undefined;
 }
 
 /** In the page: where each row's graph stands. */
@@ -93,19 +86,12 @@ const placesIn = (grid: Locator): Promise<RowPlaces[]> =>
 			(track) => {
 				const { left, right } = track.getBoundingClientRect();
 				const row = track.closest("[data-line]") as HTMLElement | null;
-				const words = track.parentElement?.querySelector(".interval-words");
-				const range = document.createRange();
-				if (words) range.selectNodeContents(words);
 				const round = (x: number) => Math.round(x * 10) / 10;
 				return {
 					row: row?.dataset.line ?? "",
-					words: words?.textContent ?? "",
 					zero: round((left + right) / 2),
 					start: round(left),
 					end: round(right),
-					wordsEnd: words?.textContent
-						? round(range.getBoundingClientRect().right)
-						: undefined,
 				};
 			},
 		),
@@ -113,8 +99,8 @@ const placesIn = (grid: Locator): Promise<RowPlaces[]> =>
 
 /** Each edge at one x down the rows, within what a browser rounds. */
 function expectOneAxis(places: RowPlaces[], where: string) {
-	for (const edge of ["zero", "start", "end", "wordsEnd"] as const) {
-		const at = places.flatMap((each) => each[edge] ?? []);
+	for (const edge of ["zero", "start", "end"] as const) {
+		const at = places.map((each) => each[edge]);
 		if (!at.length) continue;
 		expect
 			.soft(
@@ -124,16 +110,6 @@ function expectOneAxis(places: RowPlaces[], where: string) {
 			.toBeLessThanOrEqual(0.2);
 	}
 }
-
-/** The first question's words, then the others', put in place of theirs. */
-const withWords = (grid: Locator, first: string, others: string) =>
-	grid.evaluate(
-		(element, [main, rest]) => {
-			for (const words of element.querySelectorAll(".interval-words"))
-				words.textContent = (words.closest(".deciding") ? main : rest) ?? "";
-		},
-		[first, others],
-	);
 
 async function pictured(page: Page, part: Locator, name: string) {
 	const folder = process.env.GBENCH_AXIS_PICTURES;
@@ -147,7 +123,7 @@ async function pictured(page: Page, part: Locator, name: string) {
 	}
 }
 
-test("every interval graph stands on one axis: a version's criteria and the list of versions, long words or short", async ({
+test("every interval graph stands on one axis: a version's criteria and the list of versions", async ({
 	page,
 }) => {
 	test.setTimeout(120_000);
@@ -199,17 +175,6 @@ records.close();`,
 			await pictured(page, versions, `versions-${at}`);
 			expectOneAxis(await placesIn(versions), `versions ${at}`);
 			expectOneAxis(await placesIn(criteria), `criteria ${at}, as judged`);
-			for (const [first, others] of [
-				[LONG, SHORT],
-				[SHORT, LONG],
-				[LONG, LONG],
-			] as const) {
-				await withWords(criteria, first, others);
-				expectOneAxis(
-					await placesIn(criteria),
-					`criteria ${at}, first "${first}", others "${others}"`,
-				);
-			}
 		}
 	} finally {
 		ran(entry, "--stop");

@@ -192,9 +192,6 @@ test("under six cases a press on a count shows the cases that have such a replay
 		await expect(panel.locator(".xp-case")).toHaveCount(4);
 		await expect(panel.getByText("picked", { exact: true })).toHaveCount(1);
 		await expect(panel.locator(".few-cases")).toContainText("Only 3 cases.");
-		await expect(panel.locator(".interval-words").first()).toHaveText(
-			/^\S+ to/,
-		);
 		await panel.getByRole("button", { name: "tone: 1 worse" }).click();
 		await expect(panel.locator(".xp-case")).toHaveCount(1);
 		await expect(panel.locator(".xp-case")).toContainText("run-043");
@@ -253,22 +250,21 @@ test("at 1536 and 1920, a pair open or not: every column of the results, the int
 					for (const interval of await intervals.all()) {
 						const places = await interval.evaluate((cell) => {
 							const boxOf = (box: Element | null) => {
-								const { left, right, top, bottom, width } = (
+								const { top, bottom, width } = (
 									box as Element
 								).getBoundingClientRect();
-								return { left, right, width, middle: (top + bottom) / 2 };
+								return { width, middle: (top + bottom) / 2 };
 							};
 							return {
-								words: boxOf(cell.querySelector(".interval-words")),
 								graph: boxOf(cell.querySelector(".interval-graph")),
 								row: boxOf(cell.closest(".dg-row")),
 							};
 						});
-						expect(places.words.width, at).toBeGreaterThan(0);
-						expect(places.words.right, at).toBeLessThan(places.graph.left);
-						expect(places.graph.width, at).toBeGreaterThan(36);
-						for (const { middle } of [places.words, places.graph])
-							expect(Math.abs(middle - places.row.middle), at).toBeLessThan(3);
+						expect(places.graph.width, at).toBeGreaterThan(60);
+						expect(
+							Math.abs(places.graph.middle - places.row.middle),
+							at,
+						).toBeLessThan(3);
 					}
 				}
 		},
@@ -546,8 +542,7 @@ test("a version's boxes are level, one bar or several; a version stopped is no h
 				"its minus drawn as one, not as a hyphen",
 			).toBe(
 				await page
-					.locator(".interval-words")
-					.first()
+					.locator("body")
 					.evaluate((words) => getComputedStyle(words).fontFamily),
 			);
 		},

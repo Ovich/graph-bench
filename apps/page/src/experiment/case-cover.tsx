@@ -1,7 +1,13 @@
 // The experiment's cases as squares, one each, always at the same place, so that versions are compared at a glance: which a
 // version was judged on, which the wave at work runs, which it was never tried on (runs-cases-waves#D37),
 // which have no run yet.
-import type { CaseStand, OverviewExperiment } from "@graph-bench/contracts";
+import type {
+	CaseStand,
+	OverviewExperiment,
+	OverviewVersion,
+} from "@graph-bench/contracts";
+import type { CSSProperties } from "react";
+import { countOf } from "../lib/amount-words";
 import { NO_RUN, shownByCase } from "./listed-cases";
 import "./case-cover.css";
 
@@ -14,6 +20,22 @@ export const casesUnjudged = (stands: Stands): number =>
 
 export const casesIn = (stands: Stands, stand: CaseStand): number =>
 	stands.filter((each) => each === stand).length;
+
+/** `10 replayed`, `4 judged`: how far a version is on the cases asked of it, each replayed, then judged; none while none of
+ * them is in work. Of how many, the squares show. */
+export function inWorkWords(
+	stands: Stands,
+): { replayed: string; judged: string; isReplaying: boolean } | undefined {
+	const running = casesIn(stands, "in this wave");
+	const waiting = casesIn(stands, "replayed");
+	if (!running && !waiting) return undefined;
+	const judged = casesIn(stands, "judged");
+	return {
+		replayed: `${judged + waiting} replayed`,
+		judged: `${judged} judged`,
+		isReplaying: running > 0,
+	};
+}
 
 const nameOf = (version: string) =>
 	version === "original" ? "the original" : version;
@@ -44,6 +66,8 @@ export function CaseCover(props: {
 	version: string;
 	stands: Stands;
 	cases: OverviewExperiment["everyCase"];
+	/** By the same places, the replays in of those asked, while they come. */
+	replaysIn?: OverviewVersion["replaysIn"];
 	/** Over the list of cases: larger than in a row. */
 	isLarge?: boolean;
 }) {
@@ -66,13 +90,23 @@ export function CaseCover(props: {
 			{stands.map((stand, at) => {
 				const its = cases[at];
 				const whose = its && [its.case, shownByCase(its)];
+				// one that runs fills as its replays come in
+				const replays =
+					stand === "in this wave" ? props.replaysIn?.[at] : undefined;
 				return (
 					<i
 						key={its?.case ?? at}
 						className={isOpen(at) ? "no-run" : CLASSES[stand]}
+						style={
+							replays &&
+							({
+								"--in": `${Math.round((100 * replays.in) / replays.of)}%`,
+							} as CSSProperties)
+						}
 						title={[
 							...(whose ?? []),
 							isOpen(at) ? NO_RUN : standWords(stand, version),
+							replays && `${replays.in} of ${countOf(replays.of, "replay")} in`,
 						]
 							.filter(Boolean)
 							.join(" · ")}

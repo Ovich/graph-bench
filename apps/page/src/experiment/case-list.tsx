@@ -8,6 +8,7 @@ import type {
 	PairReadingSummary,
 	PairRow,
 	RubricCriterion,
+	ThreadsUnnamed,
 	UntriedCase,
 } from "@graph-bench/contracts";
 import {
@@ -23,7 +24,14 @@ import {
 import { countOf } from "../lib/amount-words";
 import { Explained } from "../lib/explained";
 import { FactsTip } from "../lib/facts-tip";
-import { CaseCover, casesIn, type Stands, standWords } from "./case-cover";
+import { Live } from "../lib/pulse";
+import {
+	CaseCover,
+	casesIn,
+	inWorkWords,
+	type Stands,
+	standWords,
+} from "./case-cover";
 import {
 	AS_LISTED,
 	type CaseFilter,
@@ -46,7 +54,7 @@ import {
 	pairStandingsOf,
 	replayPlacesOf,
 } from "./pair-standing";
-import { casesWordsOf } from "./verdict-figures";
+import { sinceOf } from "./verdict-figures";
 import { EarlierRubricTag } from "./verdict-parts";
 import { replaysIn } from "./wave-segments";
 
@@ -414,71 +422,85 @@ const answersLeastOf = (
 	);
 /** The widest two replays of the same code say, whatever their numbers: a case has fewer than a hundred. */
 const DIFFERS_WIDEST = `differs: ${replayNameOf(88)}`;
-/** ` · 3 replays each`, where every case has as many; nothing where they have not. */
-export const replaysWordsOf = (
-	pairs: readonly Pick<PairRow, "case" | "replays">[],
-): string => {
+/** What the count of the cases leaves to its tip: how often each is replayed, where all are as often; what a result counts
+ * them as; how many were picked (runs-cases-waves#D38). */
+export function countFactsOf(props: {
+	pairs: readonly Pick<PairRow, "case" | "replays">[];
+	/** Those counted; none while a wave is at work, whose cases are still to be judged. */
+	cases?: number | undefined;
+	/** What a verdict counts them as: cases of one thread once. */
+	threads: number;
+	picked: number;
+}): { name: string; says: string }[] {
+	const { cases, threads, picked } = props;
 	const counts = new Set(
-		Map.groupBy(pairs, (pair) => pair.case)
+		Map.groupBy(props.pairs, (pair) => pair.case)
 			.values()
 			.map(replaysIn),
 	);
 	const [each] = counts;
-	return counts.size === 1 && each !== undefined
-		? ` · ${countOf(each, "replay")} each`
-		: "";
-};
+	return [
+		...(counts.size === 1 && each !== undefined
+			? [{ name: "replays", says: `${countOf(each, "replay")} of each case` }]
+			: []),
+		...(cases !== undefined && threads < cases
+			? [
+					{
+						name: "in a result",
+						says: `these ${cases} cases count as ${threads}: those of one thread, or with the same input, count once`,
+					},
+				]
+			: []),
+		...(picked ? [{ name: "picked", says: `${picked} of them by name` }] : []),
+	];
+}
 
-/** `2 of them picked`, `all picked`, of one case `picked` (runs-cases-waves#D38). */
-const ofThemPicked = (picked: number, of: number): string =>
-	picked < of ? `${picked} of them picked` : of > 1 ? "all picked" : "picked";
-
-/** `12 cases`, `8 cases, 2 of them picked`; `9 cases, counted as 2`. */
-const countedWordsOf = (
-	cases: number,
-	picked: number,
-	counted: number,
-): string =>
-	[
-		casesWordsOf(cases, counted),
-		...(picked ? [ofThemPicked(picked, cases)] : []),
-	].join(", ");
-
-/** `8 judged, 2 of them picked · 4 not tried by v1`; judged on every case that has a run, their count alone. */
+/** `6 replayed · 2 judged` in work, `8 judged · 4 not tried by v1` after: the number of each alone, the rest on its tip. */
 function CountWords(props: {
 	/** On the cases that have a run. */
 	stands: Stands;
 	version: string;
-	/** What is said once every case is judged. */
-	whole: string;
+	cases: number;
+	pairs: readonly PairRow[];
 	picked: number;
-	/** What a verdict counts those judged as: cases of one thread once. */
 	threads: number;
 	onUntried: () => void;
 }) {
-	const { stands, version, picked, threads } = props;
+	const { stands, version, picked, threads, pairs } = props;
 	const judged = casesIn(stands, "judged");
-	if (judged === stands.length) return props.whole;
-	const isStillCounted = (
-		["in this wave", "replayed", "not judged"] as const
-	).some((stand) => stands.includes(stand));
-	const counted = (
-		["judged", "in this wave", "replayed", "not judged"] as const
-	).flatMap((stand) => {
-		const count = casesIn(stands, stand);
-		return count
-			? [
-					`${count} ${standWords(stand, version)}${stand === "judged" && !isStillCounted && threads < judged ? `, counted as ${threads}` : ""}${stand === "judged" && picked && !stands.includes("in this wave") && !stands.includes("replayed") ? `, ${ofThemPicked(picked, judged)}` : ""}`,
-				]
-			: [];
-	});
+	const inWork = inWorkWords(stands);
+	const notJudged = casesIn(stands, "not judged");
 	const open = casesIn(stands, "not tried");
+	const words = inWork
+		? [inWork.replayed, inWork.judged]
+		: stands.length
+			? [
+					...(judged ? [`${judged} judged`] : []),
+					...(notJudged ? [`${notJudged} not judged`] : []),
+				]
+			: [countOf(props.cases, "case")];
+	const facts = countFactsOf({
+		pairs,
+		cases:
+			inWork || notJudged ? undefined : stands.length ? judged : props.cases,
+		threads,
+		picked,
+	});
+	const said = words.join(" · ");
 	return (
 		<>
-			{counted.join(" · ")}
+			{said && facts.length > 0 ? (
+				<Explained
+					says={<FactsTip component="CountTip" title={said} facts={facts} />}
+				>
+					{said}
+				</Explained>
+			) : (
+				said
+			)}
 			{open > 0 && (
 				<>
-					{counted.length > 0 && " · "}
+					{said && " · "}
 					<button type="button" className="xp-link" onClick={props.onUntried}>
 						{open} {standWords("not tried", version)}
 					</button>
@@ -507,7 +529,10 @@ export function CaseList(props: {
 	inRound?: readonly string[] | undefined;
 	/** Where the version stands on every case of the experiment, and which cases those are. */
 	stands?: OverviewVersion["stands"];
+	replaysIn?: OverviewVersion["replaysIn"];
 	everyCase: OverviewExperiment["everyCase"];
+	/** Of the original: what came in and no case names yet. */
+	unnamed?: OverviewExperiment["unnamed"];
 	/** Under the head, what could be run next. */
 	offer?: ReactNode;
 	/** What the judges said of them is of a rubric changed since. */
@@ -655,14 +680,21 @@ export function CaseList(props: {
 					</Explained>
 				</h3>
 				{stands && (
-					<CaseCover version={b} stands={stands} cases={everyCase} isLarge />
+					<CaseCover
+						version={b}
+						stands={stands}
+						replaysIn={props.replaysIn}
+						cases={everyCase}
+						isLarge
+					/>
 				)}
 				<span className="xp-faint">
 					{hasRuns && (
 						<CountWords
 							stands={stands ? standsOnRuns(stands, everyCase) : []}
 							version={b}
-							whole={`${countedWordsOf(caseCount, picked.length, props.threads)}${replaysWordsOf(counted)}`}
+							cases={caseCount}
+							pairs={counted}
 							picked={picked.length}
 							threads={props.threads}
 							onUntried={() =>
@@ -712,7 +744,7 @@ export function CaseList(props: {
 								shows={showsOf.get(name)}
 								run={runOf.get(name)}
 								recorded={untried?.recorded}
-								hasNoRun={hasNoRun}
+								{...(hasNoRun ? { says: NO_RUN } : {})}
 							/>
 						) : (
 							<CaseGrid
@@ -735,9 +767,40 @@ export function CaseList(props: {
 							/>
 						),
 					)}
+					{props.unnamed && <UnnamedThreads {...props.unnamed} />}
 				</div>
 				<SidewaysBar of={list} />
 			</div>
+		</section>
+	);
+}
+
+/** Recorded while cases wait for their run, under them: a thread leaves as a case names its run. */
+function UnnamedThreads({ count, latest }: ThreadsUnnamed) {
+	const now = Date.now();
+	return (
+		<section className="unnamed" data-component="UnnamedThreads">
+			<h4>Recorded, not named yet</h4>
+			{latest.map(({ thread, said, runs, is, endedAt }) => (
+				<UntriedCaseRow
+					key={thread}
+					isThread
+					name={thread}
+					shows={said && `“${said}”`}
+					says={
+						<>
+							{is === "running" && <Live />}
+							{countOf(runs, "run")} ·{" "}
+							{is === "running"
+								? "running now"
+								: (is ?? (endedAt && `ended ${sinceOf(endedAt, now)}`))}
+						</>
+					}
+				/>
+			))}
+			{count > latest.length && (
+				<p className="xp-faint">and {count - latest.length} more, earlier</p>
+			)}
 		</section>
 	);
 }

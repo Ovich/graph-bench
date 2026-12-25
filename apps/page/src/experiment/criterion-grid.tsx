@@ -47,6 +47,16 @@ import { EarlierRubricPart } from "./verdict-parts";
 const ofWords = (told: string) =>
 	told.replace(/^(\d+)\/(\d+)$/, "$1 of $2 replays");
 
+/** A figure to come: none is counted yet, where 0 is a count. */
+const ToCome = () => (
+	<span className="xp-faint" title="Not judged yet">
+		–
+	</span>
+);
+
+const isToCome = ({ standing }: CriterionVerdict): boolean =>
+	standing === "not judged yet";
+
 /** A number of a question's result, replays, picked cases' too, so that a row adds up to those judged (runs-cases-waves#D38):
  * it opens the cases behind it; pressed again, every case. */
 function Count(props: {
@@ -57,7 +67,7 @@ function Count(props: {
 }) {
 	const { way, verdict, choice } = props;
 	const { reading: on, went } = verdict;
-	if (!went) return null;
+	if (!went) return isToCome(verdict) ? <ToCome /> : null;
 	const count = went[way];
 	if (!count) return <span className="xp-zero">0</span>;
 	const filter = { replayWent: way, on };
@@ -107,7 +117,7 @@ export function besideOf(
 
 /** How the grid stands in its room: whole; how many cases it rests on told beside "Criterion", where the names leave room,
  * so that no head takes a second line; its columns closer; who answers left to the name's tooltip too; or without its counts and
- * score too, which the interval's words and tooltip say. */
+ * score too, which the interval's tooltip says. */
 type Form = "whole" | "cases first" | "drawn in" | "close" | "uncounted";
 const FORMS: readonly Form[] = [
 	"whole",
@@ -119,7 +129,7 @@ const FORMS: readonly Form[] = [
 
 /** The widest a result says: its column holds room for it throughout. */
 const WIDEST_RESULT = "~ can't tell";
-/** The least the interval's cell is read in: its words beside its graph; its graph alone, under its head's words. */
+/** The least the interval's cell is read in: under its head's words. */
 const INTERVAL_LEAST: Record<Form, number> = {
 	whole: 190,
 	"cases first": 190,
@@ -146,7 +156,7 @@ const RowFoot = (props: { title?: string; children: string }) => (
 );
 
 export function criterionColumnsOf(
-	{ detail, itself, choice, onShow, onBeside }: GridProps,
+	{ detail, itself, isJudging, choice, onShow, onBeside }: GridProps,
 	form: Form,
 ): GridColumn<CriterionVerdict>[] {
 	const { judges, comparison, a, b } = detail;
@@ -241,9 +251,14 @@ export function criterionColumnsOf(
 				"A change from −100 to +100, 0 none: how much more often judges find this version better than worse, or its difference in grade or pass rate over how far it can move",
 			holds: "num",
 			room: isWide ? 52 : 44,
-			cell: withResult((verdict) => (
-				<span title={scoreToldOf(verdict, a, b)}>{figureOf(verdict)}</span>
-			)),
+			cell: (verdict) =>
+				isToCome(verdict) ? (
+					<ToCome />
+				) : (
+					withResult((judged) => (
+						<span title={scoreToldOf(judged, a, b)}>{figureOf(judged)}</span>
+					))(verdict)
+				),
 		},
 	];
 	return [
@@ -315,10 +330,10 @@ export function criterionColumnsOf(
 			// replay on, so that nothing beside it moves as it changes
 			cell: (verdict) => (
 				<span className="xp-room" data-room={WIDEST_RESULT}>
-					{verdict.standing === "not judged yet" ? (
+					{isToCome(verdict) ? (
 						<span>
 							<span className="xp-mute">· </span>
-							{NOT_JUDGED}
+							{isJudging ? "judging" : NOT_JUDGED}
 						</span>
 					) : (
 						resultCell(verdict)
@@ -391,6 +406,8 @@ interface GridProps {
 	detail: ComparisonDetail;
 	/** The original against itself: how far each question's scale moves before a result. */
 	itself?: readonly OverviewVerdict[] | undefined;
+	/** Its judges are at work: what isn't judged yet is said to be coming. */
+	isJudging?: boolean;
 	/** Which cases are listed under it. */
 	choice: CaseChoice;
 	/** The cases were chosen from here: they are brought into view. */

@@ -8,6 +8,8 @@ export interface CaseInterval {
 	value: number;
 	low: number;
 	high: number;
+	/** The cases differed less than one of them gone the other way would make: as narrow as so few of them can be. */
+	isNarrowest?: true;
 }
 
 /** The usual confidence of a verdict's interval. */

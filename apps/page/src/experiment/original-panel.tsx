@@ -132,6 +132,7 @@ export function OriginalPanel(props: {
 						cases={detail.cases}
 						threads={detail.conversations}
 						everyCase={experiment.everyCase}
+						unnamed={experiment.unnamed}
 						replaysToCome={
 							experiment.phase === "running" &&
 							!casesWithNoRun(experiment).length

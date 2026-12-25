@@ -4,10 +4,9 @@ import type {
 	ExperimentSetup,
 	OverviewExperiment,
 	OverviewVersion,
-	RunListing,
 } from "@graph-bench/contracts";
-import { CENT, countOf, estimateOf } from "../lib/amount-words";
-import { casesWithNoRun, NO_RUN } from "./listed-cases";
+import { CENT, countOf, estimateOf, smallWordOf } from "../lib/amount-words";
+import { casesWithNoRun, NO_RUN, noRunWordsOf } from "./listed-cases";
 import type { GoingOn } from "./now-line";
 import { isDoneAt, JUDGING, ORIGINAL_REPLAYS, shortCauseOf } from "./stage";
 
@@ -82,29 +81,36 @@ export const judgedWordsOf = ({
 	`judged on ${cases || recorded} of ${countOf(recorded, "case")}`;
 
 /** Cases of the list wait for the run that fills them, before anything is replayed. */
-function runsToCome(
-	experiment: OverviewExperiment,
-	newestRuns: readonly RunListing[],
-): GoingOn | undefined {
-	const { recorded, everyCase } = experiment;
+function runsToCome(experiment: OverviewExperiment): GoingOn | undefined {
+	const { recorded, everyCase, unnamed } = experiment;
 	if (!isFillingCases(experiment)) return undefined;
-	const what = "Next: a run for each case";
+	const what = unnamed?.running
+		? "Recording: a run for each case"
+		: "Next: a run for each case";
 	const listed = countOf(everyCase.length, "case");
-	if (!recorded) {
-		const since = runsSinceOpened(experiment, newestRuns);
-		return {
-			what,
-			far: since
-				? `${listed} in the list. ${since} recorded since it opened, none named yet: your agent names them.`
-				: `${listed} in the list, ${NO_RUN}.`,
-			row: `${listed}, ${NO_RUN}`,
-		};
-	}
 	const filled = `${recorded} of ${listed} ${recorded === 1 ? "has" : "have"}`;
 	const open = casesWithNoRun(experiment).map((each) => each.case);
+	const budget = budgetToCome(experiment);
+	if (unnamed) {
+		const threads = countOf(unnamed.count, recorded ? "more thread" : "thread");
+		const running = unnamed.running
+			? `, ${smallWordOf(unnamed.running)} running now`
+			: "";
+		return {
+			what,
+			far: `${recorded ? `${filled} one` : `${listed} in the list`}. ${threads} recorded since it opened${running}, ${recorded ? "not" : "none"} named yet: your agent names them.${budget}`,
+			row: `${recorded ? `${filled} a run` : listed}, ${noRunWordsOf(experiment)}`,
+		};
+	}
+	if (!recorded)
+		return {
+			what,
+			far: `${listed} in the list, ${NO_RUN}.`,
+			row: `${listed}, ${NO_RUN}`,
+		};
 	return {
 		what,
-		far: `${filled} one. No run yet: ${namesOf(open)}.${budgetToCome(experiment)}`,
+		far: `${filled} one. No run yet: ${namesOf(open)}.${budget}`,
 		row: `${filled} a run`,
 	};
 }
@@ -112,23 +118,6 @@ function runsToCome(
 /** Cases still wait for their run and nothing was asked of the others. */
 const isFillingCases = (experiment: OverviewExperiment): boolean =>
 	!experiment.cases && casesWithNoRun(experiment).length > 0;
-
-/** The bench gives its newest runs, never more than these. */
-const RUNS_GIVEN = 20;
-
-/** `9 runs`: those of its graph that came in since it opened, before any replay of its own; none, nothing. */
-function runsSinceOpened(
-	{ step, at }: OverviewExperiment,
-	newestRuns: readonly RunListing[],
-): string | undefined {
-	const [graph] = step.split("/");
-	const since = newestRuns.filter(({ startedAt }) => startedAt >= at);
-	const count = since.filter(({ graphId }) => graphId === graph).length;
-	const isMore = since.length >= RUNS_GIVEN;
-	return count
-		? `${isMore ? "At least " : ""}${countOf(count, "run")}`
-		: undefined;
-}
 
 /** ` Then a budget: about $0.02 for these 2 cases so far.`: the price of all of them is known once each has its run. */
 function budgetToCome({ yourTurn }: OverviewExperiment): string {
@@ -254,10 +243,7 @@ export function endedWords(
 
 /** Said until a first version is judged, while nothing is at work on it and nobody's turn is awaited: there
  * is always something, so that the line never leaves. */
-export function beforeFirstResult(
-	experiment: OverviewExperiment,
-	newestRuns: readonly RunListing[] = [],
-): GoingOn {
+export function beforeFirstResult(experiment: OverviewExperiment): GoingOn {
 	if (!experiment.n && !experiment.at)
 		return {
 			isYourTurn: true,
@@ -275,7 +261,7 @@ export function beforeFirstResult(
 	const { recorded, questions, cases } = experiment;
 	// with no rubric a version may come next too, the original replayed alone
 	const nextToCome = questions.length ? experiment.nextToCome : undefined;
-	const toCome = runsToCome(experiment, newestRuns);
+	const toCome = runsToCome(experiment);
 	if (toCome) return toCome;
 	if (!recorded)
 		return {

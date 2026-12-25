@@ -461,8 +461,8 @@ function gradedVerdict(input: QuestionAnswers) {
 	});
 	const read = counted.length
 		? readAt(input.setup, 0, (confidence) => {
-				const { value, low, high } = intervalOf(counted, 1, confidence);
-				return { value, low: held(low), high: held(high) };
+				const whole = intervalOf(counted, 1, confidence);
+				return { ...whole, low: held(whole.low), high: held(whole.high) };
 			})
 		: undefined;
 	const again = sampleValues(input, true);

@@ -46,6 +46,12 @@ export function denseDollarsOf(dollars: number | null | undefined): {
 	return { shown: dollarsOf(dollars), exact: dollarsOf(dollars) };
 }
 
+const SMALL = "no one two three four five six seven eight nine ten".split(" ");
+
+/** `one`, `ten`, `11`: a small count in a sentence. */
+export const smallWordOf = (count: number): string =>
+	SMALL[count] ?? String(count);
+
 /** "1 call", "2 calls": a count and its noun, singular at one (experience-fixes#D16). */
 export function countOf(
 	count: number,
