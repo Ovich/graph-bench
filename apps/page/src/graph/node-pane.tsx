@@ -12,7 +12,7 @@ import { clockWords } from "../lib/clock";
 import type { GraphOpened } from "../lib/kept";
 import { useReadJson } from "../lib/use-read-json";
 import { statePathOf } from "../state";
-import { stepWordsOf } from "./task-timeline";
+import { isPlaceless, stepWordsOf } from "./task-timeline";
 
 /** Where Graph leads. */
 export interface GraphLinks {
@@ -129,7 +129,9 @@ function TaskLine(
 				)}
 			</span>
 			<span>
-				{clockWords(Math.max(0, started - Date.parse(run.startedAt)))}
+				{isPlaceless(task, run)
+					? "—"
+					: clockWords(Math.max(0, started - Date.parse(run.startedAt)))}
 			</span>
 			<span
 				title={

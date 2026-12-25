@@ -22,6 +22,10 @@ interface PlacedTask {
 	lane: number;
 }
 
+/** Inside a subgraph, with no end in a run that ended: its start is only not before, so it stands nowhere on the clock. */
+export const isPlaceless = (task: RunTask, run: RunDetail): boolean =>
+	!!task.namespace && !task.endedAt && run.endedAt !== undefined;
+
 function placed(
 	tasks: RunTask[],
 	startMs: number,
@@ -98,7 +102,7 @@ export function TaskTimeline(props: {
 			</div>
 			{nodes.map(([id, tasks]) => {
 				const { items, lanes } = placed(
-					tasks,
+					tasks.filter((task) => !isPlaceless(task, run)),
 					startMs,
 					spanMs,
 					run.endedAt !== undefined,
