@@ -464,7 +464,7 @@ test("the original against itself: a pair the other way round, a grade and an an
 	});
 	expect(facts?.selfCheck).toEqual({
 		measure: "test-retest",
-		agreement: { count: 6, of: 6 },
+		agreement: { count: 6, of: 6, same: 6 },
 		state: "holds",
 	});
 	expect(warm?.selfCheck).toMatchObject({

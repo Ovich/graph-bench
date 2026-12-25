@@ -93,15 +93,15 @@
 	background: var(--err);
 }
 /* the noise band: two brackets; between them a faint fill only while its cell's tooltip is open */
-.interval-graph s {
+[data-component="NoiseBand"] {
 	position: absolute;
 	top: calc(50% - 4px);
 	height: 8px;
 	text-decoration: none;
 	transition: background-color 0.15s;
 }
-.interval-graph s::before,
-.interval-graph s::after {
+[data-component="NoiseBand"]::before,
+[data-component="NoiseBand"]::after {
 	content: "";
 	position: absolute;
 	top: 0;
@@ -109,11 +109,11 @@
 	width: 3px;
 	border: 1px solid var(--faint);
 }
-.interval-graph s::before {
+[data-component="NoiseBand"]::before {
 	left: 0;
 	border-right: 0;
 }
-.interval-graph s::after {
+[data-component="NoiseBand"]::after {
 	right: 0;
 	border-left: 0;
 }
@@ -169,7 +169,7 @@
 	overflow: visible;
 }
 @media (prefers-reduced-motion: reduce) {
-	.interval-graph s {
+	[data-component="NoiseBand"] {
 		transition: none;
 	}
 }

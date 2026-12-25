@@ -649,9 +649,10 @@ const givenNamesOf = (records: Records): Map<string, Set<string>> =>
 const folderRunsByRecords = new WeakMap<Records, FolderRuns>();
 
 export function folderRunsOf(context: InstanceContext): FolderRuns {
-	const known = folderRunsByRecords.get(context.records);
+	const records = RecordsOf.wholeOf(context.records);
+	const known = folderRunsByRecords.get(records);
 	if (known) return known;
-	const opened = new FolderRuns(context.records, context);
-	folderRunsByRecords.set(context.records, opened);
+	const opened = new FolderRuns(records, { ...context, records });
+	folderRunsByRecords.set(records, opened);
 	return opened;
 }

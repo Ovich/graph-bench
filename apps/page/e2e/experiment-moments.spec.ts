@@ -5,7 +5,13 @@ import type {
 } from "@graph-bench/contracts";
 import { expect, type Page, test } from "@playwright/test";
 import { momentAnswerOf } from "./experiment-moments";
-import { linesOf, openedOn, overOf, VIEWPORTS } from "./moments-page";
+import {
+	drawnWide,
+	linesOf,
+	openedOn,
+	overOf,
+	VIEWPORTS,
+} from "./moments-page";
 
 // An experiment at each of its moments (runs-cases-waves#D1, #D8, #D13), at the two sizes that decide, light and dark:
 // nothing cut, nothing sideways; before a version its conversations and the original's answers, then a version's result and
@@ -281,7 +287,13 @@ const cutWordsOf = (page: Page) =>
 			const walk = document.createTreeWalker(place, NodeFilter.SHOW_TEXT);
 			for (let text = walk.nextNode(); text; text = walk.nextNode()) {
 				const within = text.parentElement;
-				if (!within?.checkVisibility() || within.closest('[role="tooltip"]'))
+				// a title cut by its ellipsis is read whole by pointing at it, or on its version open
+				if (
+					!within?.checkVisibility() ||
+					within.closest(
+						'[role="tooltip"], .dg-row:not(.on) .version-why, option',
+					)
+				)
 					continue;
 				const cell = within
 					.closest(".dg-row > *, .stage-steps > div")
@@ -552,13 +564,7 @@ test("the letters drawn wider, as Linux sets the page's own font to whole pixels
 	page,
 }) => {
 	test.setTimeout(90_000);
-	// a quarter of a pixel a letter: the words below come out as wide here as there, where they are so by themselves
-	if (process.platform !== "linux")
-		await page.addInitScript(() => {
-			const wider = new CSSStyleSheet();
-			wider.replaceSync("* { letter-spacing: 0.25px; }");
-			document.adoptedStyleSheets = [wider];
-		});
+	await drawnWide(page);
 	await openedOn(
 		page,
 		async (url) => {

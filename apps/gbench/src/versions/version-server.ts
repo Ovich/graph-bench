@@ -24,7 +24,11 @@ import { spawnLogged } from "../lib/logged-command";
 import { processIsAlive } from "../lib/process-alive";
 import { isSameProcess, processTable } from "../lib/process-table";
 import { endProcessTree } from "../lib/process-tree";
-import type { Records, VersionRecord } from "../records";
+import {
+	type Records,
+	Records as RecordsOf,
+	type VersionRecord,
+} from "../records";
 import {
 	FORBIDDEN_PORT,
 	FREE_PORT_TRIES,
@@ -239,9 +243,10 @@ function endingBesideLines(
 ): Promise<void> {
 	const project = records.project.recordsFolder;
 	const ending = (async () => {
-		for (const version of records.versions.list())
-			if (version.pid !== undefined && which(version))
-				await stopVersion(records, version).catch(() => {});
+		for (const its of RecordsOf.inEveryPlace(records))
+			for (const version of its.versions.list())
+				if (version.pid !== undefined && which(version))
+					await stopVersion(its, version).catch(() => {});
 	})().finally(() => serversEnding.delete(project));
 	serversEnding.set(project, ending);
 	return ending;
@@ -260,7 +265,9 @@ const stoppedUnused = new Map<string, Set<string>>();
 /** S20.2: no line used the kept servers for a while: they hold no memory until one does. */
 export function stopServersUnused(records: Records): Promise<void> {
 	const { recordsFolder } = records.project;
-	const kept = records.versions.list().filter((each) => each.pid !== undefined);
+	const kept = RecordsOf.inEveryPlace(records)
+		.flatMap((its) => its.versions.list())
+		.filter((each) => each.pid !== undefined);
 	stoppedUnused.set(recordsFolder, new Set(kept.map(({ name }) => name)));
 	return endingBesideLines(records, () => true);
 }
@@ -290,12 +297,20 @@ export const isKeepingServers = (records: Records): boolean =>
 		(each) => each.project === records.project.recordsFolder,
 	);
 
+/** A folder's name as an experiment's place has it: open beside another, it runs its versions in folders of its own. */
+export const inItsPlace = (
+	name: string,
+	{ place }: Pick<Records["project"], "place">,
+): string => (place ? `${name}-${place}` : name);
+
 /** Where a version's code runs: the original's own worktree, or the one every other version is put in, in its turn. */
 export const runFolderOf = (
 	{ project }: Pick<Records, "project">,
 	{ original, worktree }: Pick<VersionRecord, "original" | "worktree">,
 ): string =>
-	original ? worktree : join(project.recordsFolder, "versions", "replayed");
+	original
+		? worktree
+		: join(project.recordsFolder, "versions", inItsPlace("replayed", project));
 
 /** The version up with the caller's files: reused while it runs with them, else what runs in its worktree is stopped first. */
 export async function serveVersion(
@@ -635,10 +650,13 @@ export async function stopVersion(
  * old server ran), each ended by its PID tree, its port confirmed free.
  */
 export async function stopSuperseded(
-	records: Pick<Records, "versions">,
+	records: Records,
 ): Promise<StartedServer[]> {
+	// every place's: another open experiment's servers are not left over
 	const current = new Set(
-		records.versions.list().flatMap((each) => (each.pid ? [each.pid] : [])),
+		RecordsOf.inEveryPlace(records)
+			.flatMap((its) => its.versions.list())
+			.flatMap((each) => (each.pid ? [each.pid] : [])),
 	);
 	const superseded = [...startedHere.values()].filter(
 		(each) => !current.has(each.pid),

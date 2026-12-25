@@ -9,7 +9,8 @@ export interface ColumnFit {
 	givesWay?: number;
 	/** As wide whatever it holds, or as its head needs in two lines: nothing that comes in moves it. */
 	width?: number;
-	/** It takes the room the others leave, at its least where they leave none. One of a grid at most. */
+	/** It takes the room the others leave, at its width or its least where they leave none; of two, the one that says its
+	 * `most` has it first, the other what is left. */
 	fills?: boolean;
 	/** The widest it gets, however much room there is, so that what stands after it stays near. */
 	most?: number;
@@ -87,11 +88,16 @@ export function fitted(
 				),
 				over,
 			);
-	const filling = columns.findIndex(({ fills }) => fills);
-	if (filling >= 0 && over < 0)
-		widths[filling] = Math.min(
-			columns[filling]?.most ?? Number.POSITIVE_INFINITY,
-			(widths[filling] ?? 0) - over,
-		);
+	const filling = columns
+		.flatMap(({ fills, most = Number.POSITIVE_INFINITY }, at) =>
+			fills ? [{ at, most }] : [],
+		)
+		.sort((one, other) => (one.most < other.most ? -1 : 1));
+	for (const { at, most } of filling) {
+		if (over >= 0) break;
+		const width = widths[at] ?? 0;
+		widths[at] = Math.max(width, Math.min(most, width - over));
+		over += widths[at] - width;
+	}
 	return widths;
 }

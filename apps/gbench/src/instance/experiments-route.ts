@@ -27,13 +27,20 @@ export function experimentsOverviewResponse(records: Records): Response {
 	} satisfies ExperimentsOverview);
 }
 
+/** Those read before, an ended experiment's being the same one at each read. */
+const numbered = new WeakMap<ExperimentShown, ExperimentShown>();
+
 /** Each experiment with its versions in its own numbering (T16). */
 const inOwnNumbers = (
 	records: Records,
 	experiments: readonly ExperimentShown[],
 ): ExperimentShown[] =>
-	experiments.map((each) =>
-		JSON.parse(
+	experiments.map((each) => {
+		const known = numbered.get(each);
+		if (known) return known;
+		const its: ExperimentShown = JSON.parse(
 			Experiment.versionNumbers(records, each.n).shown(JSON.stringify(each)),
-		),
-	);
+		);
+		numbered.set(each, its);
+		return its;
+	});

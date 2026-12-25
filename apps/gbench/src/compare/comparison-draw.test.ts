@@ -329,6 +329,38 @@ test("an empty output is judged as it is, on either side, by a check as by a jud
 	);
 });
 
+test("each criterion's judges see what its own reader gives, and nothing of the rest", () => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-parts-"));
+	mkdirSync(join(home, "readers"));
+	for (const part of ["title", "body"])
+		writeFileSync(
+			join(home, "readers", `${part}.mjs`),
+			`export default ({ nodes }) => nodes[0].output.${part};`,
+		);
+	const [tone, facts] = criteria as [RubricCriterion, RubricCriterion];
+	const { setup, texts } = drawComparison({
+		...ASKED,
+		criteria: [
+			{ ...tone, reader: "title" },
+			{ ...facts, reader: "body" },
+		],
+		samples: {
+			a: givenBy("old", (at) => ({ title: `TITLE ${at}`, body: `BODY ${at}` })),
+			b: givenBy("new", (at) => ({
+				title: `TITLE n${at}`,
+				body: `BODY n${at}`,
+			})),
+		},
+		scripts: { recordsFolder: home, self: selfCommand() },
+	});
+	for (const { path, reading } of setup.files) {
+		const text = texts.get(path);
+		expect(text).toContain(reading === "tone" ? "TITLE" : "BODY");
+		expect(text).not.toContain(reading === "tone" ? "BODY" : "TITLE");
+	}
+	expect(new Set(setup.files.map(({ reading }) => reading)).size).toBe(2);
+});
+
 test("a reader or a check that finds nothing in any output of one side, though they hold something, gives no verdict", () => {
 	const home = mkdtempSync(join(tmpdir(), "gbench-silent-"));
 	mkdirSync(join(home, "readers"));

@@ -39,6 +39,8 @@ export interface ExperimentSetup {
 	/** The questions in force; from their first change on, every set that held, it last. */
 	rubric: Rubric;
 	rubrics?: Rubric[];
+	/** Where it is the only open one, when opened beside another (`start --beside`); the project's own place otherwise. */
+	place?: string;
 	/** ISO, by the records' clock: when each line that sent replays began; a stage done over several says so (V8-8). */
 	replayLinesBegan?: string[];
 }
@@ -188,7 +190,25 @@ const heldOf = (row: HeldRow): HeldSample => ({
 	sampleId: row.sample_id,
 });
 
+/** An experiment's place, as SQL reads it. */
+const PLACE = "COALESCE(json_extract(setup, '$.place'), '')";
+
 export function experimentReadsOf(database: Database) {
+	/** The newest that is so, in this place; in any when none is said. */
+	const newest = (
+		isSo: string,
+		place: string | undefined,
+	): ExperimentRecord | undefined => {
+		const row = database
+			.query<Row, [string | null]>(
+				`SELECT * FROM experiments WHERE ${isSo} AND ${PLACE} = COALESCE(?, ${PLACE}) ORDER BY n DESC LIMIT 1`,
+			)
+			.get(place ?? null);
+		return row ? experimentOf(row) : undefined;
+	};
+	/** The one that runs, when any: one at a time in a place. */
+	const running = (place?: string): ExperimentRecord | undefined =>
+		newest("state = 'running'", place);
 	const heldEver = (n: number): HeldSample[] =>
 		database
 			.query<HeldRow, [number]>(
@@ -217,15 +237,30 @@ export function experimentReadsOf(database: Database) {
 						"SELECT COUNT(*) AS count FROM experiments",
 					)
 					.get()?.count ?? 0,
-			/** The one that runs, when any: one at a time. */
-			running: (): ExperimentRecord | undefined => {
-				const row = database
+			running,
+			/** The one that runs, else the newest. */
+			current: (place?: string): ExperimentRecord | undefined =>
+				running(place) ?? newest("n > 0", place),
+			/** Those open, newest first: one, or several each in its own place. */
+			open: (): ExperimentRecord[] =>
+				database
 					.query<Row, []>(
-						"SELECT * FROM experiments WHERE state = 'running' ORDER BY n DESC LIMIT 1",
+						"SELECT * FROM experiments WHERE state = 'running' ORDER BY n DESC",
 					)
-					.get();
-				return row ? experimentOf(row) : undefined;
-			},
+					.all()
+					.map(experimentOf),
+			/** Every place an experiment was opened in, the project's own first. */
+			places: (): string[] => [
+				...new Set([
+					"",
+					...database
+						.query<{ place: string }, []>(
+							`SELECT DISTINCT ${PLACE} AS place FROM experiments`,
+						)
+						.all()
+						.map(({ place }) => place),
+				]),
+			],
 			/** The samples its rounds hold of the cases on its list, by case, version and k. */
 			held: (n: number): HeldSample[] => {
 				const isListed = isListedOf(database, n);

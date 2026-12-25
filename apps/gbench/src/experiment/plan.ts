@@ -259,9 +259,14 @@ function questionFaults(
 			(each) => [["at the final step", "must not worsen"], each] as const,
 		),
 	];
-	for (const [[line, ...inside], { name, check }] of checked) {
+	for (const [[line, ...inside], { name, check, reader }] of checked) {
 		const fault = check && Compare.checkFault(places, check);
 		if (fault) found.at(line as string, fault, ...inside, name);
+		// the file's own reader is said once, at its line
+		const common = line === "at the final step" ? read.readAtFinal : read.read;
+		const own =
+			reader && reader !== common && Compare.readerFault(places, reader);
+		if (own) found.at(line as string, own, ...inside, name, "read");
 	}
 	for (const [reader, line, ...inside] of [
 		[read.read, "read"],
@@ -313,6 +318,14 @@ export function referencesNow(
 		return undefined;
 	}
 }
+
+/** Where no question is graded: that one can be, and what it tells more. */
+export const noGradeLines = (file: ExperimentFile): string[] =>
+	questionsOf(file).some(({ grader }) => grader === "single")
+		? []
+		: [
+				"  none is graded: a grade 1 to 5 also says how good each version is, and by how much (grade: in gbench start --help)",
+			];
 
 /** The questions, a line for each step they are asked at where both have some: never read as the final step's alone. */
 export function askedLines({

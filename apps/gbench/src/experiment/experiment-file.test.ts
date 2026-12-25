@@ -92,6 +92,45 @@ test("every line read; a question in each of its four forms, on the step worked 
 	});
 });
 
+test("a criterion names a reader of its own, whichever way it is asked; the others keep the file's; a check takes none", () => {
+	const { file, faults } = readExperimentFile(
+		WHOLE.replace(
+			"says when: Which reply tells the customer sooner?",
+			"says when: { which: Which subject line invites more?, read: ./readers/subject.mjs }",
+		).replace(
+			"only what the shop can keep? }",
+			"only what the shop can keep?, read: ./readers/body.mjs }",
+		),
+	);
+	expect(faults).toEqual([]);
+	expect(file?.better).toEqual([
+		{
+			name: "says when",
+			asks: "Which subject line invites more?",
+			grader: "pairwise",
+			nodes: ["write_reply"],
+			reader: "./readers/subject.mjs",
+		},
+	]);
+	expect(file?.mustNotWorsen.map(({ name, reader }) => [name, reader])).toEqual(
+		[
+			["short", undefined],
+			["facts", "./readers/body.mjs"],
+			["tone", "reply-with-question"],
+		],
+	);
+	const asked = (question: string) =>
+		faultsIn(
+			WHOLE.replace("Which reply tells the customer sooner?", question),
+		).map((each) => each.replace(/^\d+: /, ""));
+	expect(asked("{ check: words 1-2, read: x }")).toEqual([
+		"better › says when › read: a check reads the step's output itself: no reader",
+	]);
+	expect(asked("{ which: Which?, read: [x] }")).toEqual([
+		"better › says when › read: the name of a reader",
+	]);
+});
+
 /** `line: why`, for each fault in the text. */
 const faultsIn = (text: string) =>
 	readExperimentFile(text).faults.map(({ line, why }) => `${line}: ${why}`);

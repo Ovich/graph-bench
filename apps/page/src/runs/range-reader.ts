@@ -10,7 +10,7 @@ import { type JsonReading, readJson } from "../lib/read-json";
 import { withEarlier, withTick } from "./range-answer";
 
 /** What a range is asked with, less what only the reading of it knows. */
-export type AskedRange = Pick<RangeQuery, "graph" | "thread"> &
+export type AskedRange = Pick<RangeQuery, "graph" | "thread" | "replay"> &
 	Required<Pick<RangeQuery, "from" | "to">>;
 
 export interface RangeReading<View extends RangeView> {
@@ -27,6 +27,8 @@ export function rangePathOf(
 	view: RangeView,
 	asked: AskedRange & Pick<RangeQuery, "before" | "changed">,
 ): string {
+	if (asked.replay)
+		return `/api/range/${view}?${new URLSearchParams({ replay: asked.replay })}`;
 	const query = new URLSearchParams({ from: asked.from, to: asked.to });
 	for (const graph of asked.graph ?? []) query.append("graph", graph);
 	if (asked.thread) query.set("thread", asked.thread);

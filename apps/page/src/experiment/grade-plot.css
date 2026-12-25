@@ -1,0 +1,57 @@
+/* GradePlot: the scale a thin line with a mark a grade; what stands on it, by its middle */
+.grade-plot,
+.grade-scale {
+	position: relative;
+	display: block;
+	flex: 1 1 auto;
+	min-width: 44px;
+	max-width: 330px;
+	height: 16px;
+	margin: 0 5px;
+}
+.grade-plot {
+	--tone: var(--ink);
+	background:
+		linear-gradient(var(--line2), var(--line2)) center / 100% 1px no-repeat;
+}
+.grade-plot.ok {
+	--tone: var(--ok);
+}
+.grade-plot.err {
+	--tone: var(--err);
+}
+.grade-scale > span {
+	position: absolute;
+	line-height: 16px;
+	transform: translateX(-50%);
+}
+.grade-plot > :not([data-component]) {
+	position: absolute;
+	top: 50%;
+	box-sizing: border-box;
+	transform: translate(-50%, -50%);
+}
+.grade-plot u {
+	width: 1px;
+	height: 5px;
+	background: var(--faint);
+}
+.grade-plot > i:not([data-component]) {
+	height: 2px;
+	border-radius: 2px;
+	background: var(--tone);
+	transform: translateY(-50%);
+}
+.grade-plot em,
+.grade-plot b {
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+}
+.grade-plot em {
+	border: 2px solid var(--mute);
+	background: var(--bg2);
+}
+.grade-plot b {
+	background: var(--tone);
+}

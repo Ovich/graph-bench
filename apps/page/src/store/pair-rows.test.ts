@@ -1,7 +1,7 @@
 // A pair's store, aligned by item across the seed, the original and the version: where the two differ first, what both
 // left alike and what neither changed apart; while the version is not replayed, only what the original changed.
 import { expect, test } from "bun:test";
-import type { StoreRead } from "@graph-bench/contracts";
+import type { StoreRead, StoreView } from "@graph-bench/contracts";
 import { outsideReadsOf, pairRowsOf } from "./pair-rows";
 import { PAIR_ORIGINAL, PAIR_VERSION } from "./store.fixture";
 
@@ -52,4 +52,32 @@ test("T128 (V2-9): each side's reads outside the seed, the searches apart from t
 		{ side: "b", kind: "searched outside the seed", read: search },
 		{ side: "b", kind: "miss", read: get },
 	]);
+});
+
+test("an item under an id of its own on each side is one row; two of a name on one side stay apart, never guessed", () => {
+	const ids = [1, 2, 3].map((n) => `${n}c305f73-a24b-52bd-bde4-962703084a08`);
+	const wrote = (...keys: string[]): StoreView => ({
+		...PAIR_ORIGINAL,
+		seed: [],
+		changes: keys.map((key) => ({
+			namespace: ["drafts"],
+			key,
+			change: "add",
+			after: { pages: 2 },
+		})),
+	});
+	const [one, other, third] = ids.map((id) => `write:${id}`) as [
+		string,
+		string,
+		string,
+	];
+	expect(
+		pairRowsOf(wrote(one), wrote(other)).map((row) => [
+			row.key,
+			row.keyOfB,
+			row.group,
+		]),
+	).toEqual([[one, other, "same"]]);
+	expect(pairRowsOf(wrote(one, third), wrote(other))).toHaveLength(3);
+	expect(pairRowsOf(wrote("one"), wrote("other"))).toHaveLength(2);
 });

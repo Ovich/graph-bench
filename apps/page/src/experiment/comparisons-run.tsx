@@ -1,5 +1,5 @@
-// What a version can be read against, one line each, on demand: the same as its head's "against" offers, with the marks of
-// each and when. One opens in its place.
+// What a version can be read against, one line each, on demand: what its head's "against" offers and, under each, what the
+// same two came to on an earlier rubric, with the marks of each and when. One opens in its place.
 import type {
 	OverviewComparison,
 	OverviewExperiment,
@@ -13,18 +13,28 @@ import { Explained } from "../lib/explained";
 import { criterionColumnsOf } from "./criterion-column";
 import { CONFIRMATION_TIP } from "./mark-tips";
 import { dayTimeOf } from "./verdict-figures";
-import { Tag } from "./verdict-parts";
+import { EarlierRubricTag, Tag } from "./verdict-parts";
 
 /** What a comparison that confirms its version is called. */
 export const CONFIRMING_WORD = "confirmation";
+
+/** Whether a newer one of the same two is there: this one was judged on an earlier rubric. */
+export const isEarlierOf = (
+	all: readonly OverviewComparison[],
+	{ n, a, isConfirming }: Pick<OverviewComparison, "n" | "a" | "isConfirming">,
+): boolean =>
+	all.some(
+		(each) => each.a === a && each.isConfirming === isConfirming && each.n > n,
+	);
 
 /** One of them, or the one to come: nothing judged, nothing to open. */
 type ComparisonLine = Pick<OverviewComparison, "a" | "verdicts"> &
 	Partial<Pick<OverviewComparison, "n" | "at" | "isConfirming">>;
 
-const columnsOf = ({
-	questions,
-}: OverviewExperiment): GridColumn<ComparisonLine>[] => [
+const columnsOf = (
+	{ questions }: OverviewExperiment,
+	isEarlier: (line: ComparisonLine) => boolean,
+): GridColumn<ComparisonLine>[] => [
 	{
 		key: "against",
 		head: "Against",
@@ -33,14 +43,18 @@ const columnsOf = ({
 	...criterionColumnsOf<ComparisonLine>(questions, ({ verdicts }) => verdicts),
 	{
 		key: "confirming",
-		cell: ({ isConfirming }) =>
-			isConfirming && (
-				<Tag>
-					<Explained isInControl isToldFirst says={CONFIRMATION_TIP}>
-						{CONFIRMING_WORD}
-					</Explained>
-				</Tag>
-			),
+		cell: (line) => (
+			<>
+				{line.isConfirming && (
+					<Tag>
+						<Explained isInControl isToldFirst says={CONFIRMATION_TIP}>
+							{CONFIRMING_WORD}
+						</Explained>
+					</Tag>
+				)}
+				{isEarlier(line) && <EarlierRubricTag />}
+			</>
+		),
 	},
 	{
 		key: "judged",
@@ -56,7 +70,7 @@ export function ComparisonsGrid(props: {
 	experiment: OverviewExperiment;
 	/** What it is compared with. */
 	against: string;
-	/** The comparisons it can be read in, as its head offers them; none before the first. */
+	/** The comparisons it can be read in, those by an earlier rubric too; none before the first. */
 	sides: readonly OverviewComparison[];
 	shown?: number | undefined;
 	onComparison: (n: number) => void;
@@ -68,7 +82,17 @@ export function ComparisonsGrid(props: {
 		<DataGrid
 			component="ComparisonsRun"
 			label="comparisons"
-			columns={columnsOf(props.experiment)}
+			columns={columnsOf(
+				props.experiment,
+				({ n, a, isConfirming }) =>
+					n !== undefined &&
+					a !== undefined &&
+					isEarlierOf(props.sides, {
+						n,
+						a,
+						...(isConfirming ? { isConfirming } : {}),
+					}),
+			)}
 			groups={[{ rows: lines }]}
 			keyOf={({ n }) => String(n ?? "to come")}
 			rowOf={({ n }) =>

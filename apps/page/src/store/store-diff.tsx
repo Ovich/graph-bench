@@ -1,66 +1,64 @@
-// A pair's store as one diff (prototype live-story, T50): the version's store against the original's, item by item, each
-// change at its path from the item's key, its values whole; what both left alike and what neither changed folded, counted.
-// While the version is not replayed, what the original changed against the seed.
-import {
-	type PathChange,
-	pathChangesOf,
-	type StoreView,
-} from "@graph-bench/contracts";
+// A pair's store as one diff (prototype live-story, T50), read on demand: the version's store against the original's, item by
+// item, each a diff of its JSON; what both left alike and what neither changed folded, counted. While the version is not
+// replayed, what the original changed against the seed.
+import { isSame, type StoreView } from "@graph-bench/contracts";
 import { useState } from "react";
 import { countOf } from "../lib/amount-words";
+import { ValueDiff } from "../lib/json-viewer";
 import {
 	type OutsideRead,
 	outsideReadsOf,
 	type PairRow,
 	type PairSide,
 	pairRowsOf,
+	withoutIds,
 } from "./pair-rows";
 import { SEARCHED_OUTSIDE_WORDS } from "./store-rows";
 import "./store-diff.css";
 
 const endOf = (side: PairSide) => (side.has ? side.value : undefined);
 
-/** A value whole, as JSON reads it: a string in its quotes. */
-const valueWords = (value: unknown) => JSON.stringify(value, null, 1) ?? "";
+/** What a row is a diff of: the original's end and the version's; before its replay, the seed and the original's end. */
+const endsOf = ({ seed, a, b }: PairRow) =>
+	b
+		? { old: endOf(a), now: endOf(b) }
+		: { old: seed.had ? seed.value : undefined, now: endOf(a) };
 
-const Line = ({ change }: { change: PathChange }) => (
-	<>
-		{change.how !== "added" && (
-			<span className="sd-old">
-				<span className="sd-path">{change.path || "the whole value"}</span>
-				<span className="sd-sign">−</span>
-				<span className="sd-value">{valueWords(change.old)}</span>
-			</span>
-		)}
-		{change.how !== "removed" && (
-			<span className="sd-new">
-				<span className="sd-path">
-					{change.how === "added" ? change.path || "the whole value" : ""}
-				</span>
-				<span className="sd-sign">+</span>
-				<span className="sd-value">{valueWords(change.now)}</span>
-			</span>
-		)}
-	</>
-);
+const changedOf = (rows: PairRow[]) =>
+	rows.filter((row) => {
+		const { old, now } = endsOf(row);
+		return !isSame(old, now);
+	});
 
-function Item({ row, changes }: { row: PairRow; changes: PathChange[] }) {
+/** What the closed fold says of it: `1 item differs`. */
+export function storeFactOf(a: StoreView, b?: StoreView): string {
+	const n = changedOf(pairRowsOf(a, b)).length;
+	if (!b) return `${countOf(n, "item")} changed, not replayed yet`;
+	return n
+		? `${countOf(n, "item")} ${n === 1 ? "differs" : "differ"}`
+		: "nothing differs";
+}
+
+function Item({ row }: { row: PairRow }) {
+	const { key, keyOfB, namespace } = row;
 	return (
 		<div className="sd-item" data-testid="pair-store-row">
 			<div className="sd-key">
-				{row.key}
-				<span className="sd-ns">{row.namespace.join(" · ")}</span>
+				<span
+					title={
+						keyOfB &&
+						`one item: each run wrote it under an id of its own, ${key} and ${keyOfB}`
+					}
+				>
+					{keyOfB ? withoutIds(key) : key}
+				</span>
+				<span className="sd-ns">{namespace.join(" · ")}</span>
 			</div>
-			<div className="sd-lines">
-				{changes.map((change) => (
-					<Line key={`${change.how}${change.path}`} change={change} />
-				))}
-			</div>
+			<ValueDiff {...endsOf(row)} path="" />
 		</div>
 	);
 }
 
-/** Items held back in a fold: their names once opened. */
 /** The items folded under what became of them: `1 item neither changed`. */
 function Folded(props: { rows: PairRow[]; became: string; testId: string }) {
 	const [isOpen, setOpen] = useState(false);
@@ -122,50 +120,31 @@ export function StoreDiff(props: {
 }) {
 	const { a, b, labels } = props;
 	const rows = pairRowsOf(a, b);
-	const changed = rows.flatMap((row) => {
-		const changes = row.b
-			? pathChangesOf(endOf(row.a), endOf(row.b))
-			: pathChangesOf(row.seed.had ? row.seed.value : undefined, endOf(row.a));
-		return changes.length ? [{ row, changes }] : [];
-	});
 	return (
-		<section className="sd" data-testid="pair-store" data-component="StoreDiff">
-			<h4>
-				Store{" "}
-				{/* what it counts, said: items that end apart in the two, never one run's changes as the CLI's `changes (n)` (T127) */}
-				<span
-					className="xp-faint"
-					title={
-						b
-							? `the items whose value at the end differs between ${labels[0]} and ${labels[1]}; each run's own changes are in its Store tool`
-							: `the items ${labels[0]} changed from its seed`
-					}
-				>
-					{b
-						? `${labels[1]} against ${labels[0]} · ${countOf(changed.length, "item")} end apart`
-						: `${labels[0]} against the seed · ${labels[1]} not replayed yet · ${countOf(changed.length, "item")} changed from the seed`}
-				</span>
-			</h4>
-			<div className="sd-body">
-				{changed.map(({ row, changes }) => (
-					<Item key={row.open} row={row} changes={changes} />
-				))}
-				<OutsideReads reads={outsideReadsOf(a, b)} labels={labels} />
-				{b && (
-					<>
-						<Folded
-							rows={rows.filter((row) => row.group === "same")}
-							became="both left alike"
-							testId="pair-store-same"
-						/>
-						<Folded
-							rows={rows.filter((row) => row.group === "unchanged")}
-							became="neither changed"
-							testId="pair-store-unchanged"
-						/>
-					</>
-				)}
-			</div>
-		</section>
+		<div className="sd" data-component="StoreDiff">
+			<p className="sd-lead">
+				{b
+					? `What each run left in the graph's store, ${labels[1]} against ${labels[0]}`
+					: `What ${labels[0]} changed in the graph's store`}
+			</p>
+			{changedOf(rows).map((row) => (
+				<Item key={row.open} row={row} />
+			))}
+			<OutsideReads reads={outsideReadsOf(a, b)} labels={labels} />
+			{b && (
+				<>
+					<Folded
+						rows={rows.filter((row) => row.group === "same")}
+						became="both left alike"
+						testId="pair-store-same"
+					/>
+					<Folded
+						rows={rows.filter((row) => row.group === "unchanged")}
+						became="neither changed"
+						testId="pair-store-unchanged"
+					/>
+				</>
+			)}
+		</div>
 	);
 }

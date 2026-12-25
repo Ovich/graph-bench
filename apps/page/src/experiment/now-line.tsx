@@ -87,7 +87,7 @@ function atWork(experiment: OverviewExperiment): GoingOn | undefined {
 		return {
 			...its,
 			// before a version there is the original alone to judge
-			what: `Judging${name && !isBeforeFirstVersion(experiment) ? ` ${name}` : ""}: ${replaysOf(now)}`,
+			what: `Judging${name && !isBeforeFirstVersion(experiment) ? ` ${name}` : ""}${version?.judgedAnew ? " on the new rubric" : ""}: ${replaysOf(now)}`,
 			far: "",
 			row: `judging: ${replaysOf(now)}`,
 			since,

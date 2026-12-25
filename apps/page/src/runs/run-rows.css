@@ -85,6 +85,17 @@
 	text-decoration: underline;
 	text-underline-offset: 3px;
 }
+/* the branch and commit in a column of their own: runs of several branches come in at once */
+.run-div-where {
+	display: flex;
+	gap: 14px;
+	min-width: 0;
+}
+.run-div-where .rrcode {
+	flex: none;
+	width: 150px;
+	color: var(--ink);
+}
 .run-div .r {
 	text-align: right;
 }
@@ -164,7 +175,7 @@
 			var(--run-when, 54px) fit-content(var(--run-name, 212px)) minmax(0, 1fr)
 			max-content var(--run-calls, 54px) 72px;
 	}
-	.run-div-thread {
+	.run-div-where {
 		display: none;
 	}
 }

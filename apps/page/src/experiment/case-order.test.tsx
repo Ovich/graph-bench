@@ -130,6 +130,34 @@ test("the cases stand in the order of the experiment's list, those not tried in 
 	).toEqual(["r3", "r1", "r2", "r4"]);
 });
 
+test("while a criterion added is judged alone, the count says how many criteria are judged, never that nothing is", () => {
+	const added = { ...answered[0], reading: "how well" } as never;
+	const withAdded = (isIn: (at: number) => boolean) =>
+		["r1", "r2", "r3", "r4"].map((name, at) =>
+			row(`p${at + 1}`, name, {
+				readings: [
+					...answered,
+					isIn(at) ? added : { ...(added as object), pending: true },
+				] as never,
+			}),
+		);
+	const said = (stands: CaseStand[], isIn: (at: number) => boolean) =>
+		textOf(
+			renderToStaticMarkup(
+				<Listed stands={stands} pairs={withAdded(isIn)} inRound={["r1"]} />,
+			),
+		);
+	const of = answered.length + 1;
+	const waiting = Array<CaseStand>(4).fill("replayed");
+	expect(said(waiting, () => false)).toContain(
+		`4 replayed · ${of - 1} of ${of} criteria judged`,
+	);
+	// from the first case with every answer on, the cases are counted
+	expect(said(["judged", ...waiting.slice(1)], (at) => !at)).toContain(
+		"4 replayed · 1 judged",
+	);
+});
+
 test("the head has a square a case, always at its place, and the count in words", () => {
 	const html = renderToStaticMarkup(
 		<Listed stands={STANDS} untried={untried} inRound={["r2"]} />,

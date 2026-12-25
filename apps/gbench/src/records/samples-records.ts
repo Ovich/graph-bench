@@ -185,18 +185,24 @@ export function sampleReadsOf(database: Database) {
 					)
 					.all(caseName, version)
 					.map(headOf),
-			/** The samples named, those found. */
-			headsNamed: (ids: string[]): SampleHead[] =>
-				ids.length
-					? kept(`sample heads ${ids.join(" ")}`, () =>
-							database
-								.query<HeadRow, string[]>(
-									`${HEADS} WHERE id IN (${ids.map(() => "?").join(", ")})`,
-								)
-								.all(...ids)
-								.map(headOf),
+			/** The samples named, those found, by their ids' order; each read once until a sample is written, whichever list names it. */
+			headsNamed: (ids: string[]): SampleHead[] => {
+				const read = kept(
+					"sample heads",
+					() => new Map<string, SampleHead | undefined>(),
+				);
+				const named = [...new Set(ids)].sort();
+				const unread = named.filter((id) => !read.has(id));
+				for (const id of unread) read.set(id, undefined);
+				if (unread.length)
+					for (const row of database
+						.query<HeadRow, string[]>(
+							`${HEADS} WHERE id IN (${unread.map(() => "?").join(", ")})`,
 						)
-					: [],
+						.all(...unread))
+						read.set(row.id, headOf(row));
+				return named.flatMap((id) => read.get(id) ?? []);
+			},
 			/** The newest samples whose nodes (a name or an output) hold the text, case ignored: their ids and nodes. */
 			holding: (
 				text: string,

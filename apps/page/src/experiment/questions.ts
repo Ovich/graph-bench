@@ -2,6 +2,7 @@
 // how each one's answers stand, none yet included.
 import type {
 	ComparisonDetail,
+	CriterionGrader,
 	CriterionVerdict,
 	ExperimentState,
 	RubricCriterion,
@@ -89,12 +90,25 @@ export function decidingFirst(detail: ComparisonDetail): ComparisonDetail {
 /** The band of the questions a version is to be better on. */
 export const TO_IMPROVE = "To improve";
 
+const MUST_NOT_WORSEN = "Must not get worse";
+
+/** The bands of graded questions: their figures are grades, never scores. */
+export const GRADED = "Graded 1 to 5";
+const GRADED_GUARDS = `${GRADED}, must not get worse`;
+export const isGradedBand = ({ name }: { name?: unknown }): boolean =>
+	name === GRADED || name === GRADED_GUARDS;
+
 /**
  * Questions in their groups, each named: what must not get worse apart, always; the others, to improve, by step where they
- * are asked at two, what one finally sees first; those first asked last. Questions all to improve need no group's name.
+ * are asked at two, what one finally sees first; the graded ones after them, on a scale of their own; those first asked last.
+ * Questions all to improve need no group's name.
  */
 export function groupsOf<
-	Row extends { nodes: string[]; guardrail?: string | boolean | undefined },
+	Row extends {
+		nodes: string[];
+		grader: CriterionGrader;
+		guardrail?: string | boolean | undefined;
+	},
 >(
 	questions: readonly Row[],
 	steps: Pick<ExperimentState, "workOn" | "final">,
@@ -104,7 +118,10 @@ export function groupsOf<
 	const inForce = questions.filter((each) => !isFirst(each));
 	const seen = inForce.filter((each) => isAskedAt(final, each));
 	const isAtTwo = seen.length > 0 && seen.length < inForce.length;
-	const toWin = inForce.filter(({ guardrail }) => !guardrail);
+	const isGraded = ({ grader }: Row) => grader === "single";
+	const graded = inForce.filter(isGraded);
+	const scored = inForce.filter((each) => !isGraded(each));
+	const toWin = scored.filter(({ guardrail }) => !guardrail);
 	const groups: GridGroup<Row>[] = [
 		...(isAtTwo
 			? [
@@ -118,9 +135,14 @@ export function groupsOf<
 					},
 				]
 			: [{ name: TO_IMPROVE, rows: toWin }]),
+		{ name: GRADED, rows: graded.filter(({ guardrail }) => !guardrail) },
 		{
-			name: "Must not get worse",
-			rows: inForce.filter(({ guardrail }) => guardrail),
+			name: MUST_NOT_WORSEN,
+			rows: scored.filter(({ guardrail }) => guardrail),
+		},
+		{
+			name: GRADED_GUARDS,
+			rows: graded.filter(({ guardrail }) => guardrail),
 		},
 		{ name: "As first asked", rows: questions.filter(isFirst) },
 	];

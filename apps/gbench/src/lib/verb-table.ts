@@ -98,12 +98,13 @@ const FILE_FORM = `  person:                        # decided by the person; any
       empty-order: { shows: "nothing in the basket", run: support/r41 }   # run: the run that fills it, where you write it here
     better:                      # the criteria, there from the start or written once you have seen outputs: which of two is better, each named in three words or more; a criterion that holds a comma or a colon goes in quotes
       tells arrival sooner: "Which reply tells the customer sooner when the order arrives?"
-    must not worsen:             # or yes or no, a grade 1 to 5, a check: a script
+    must not worsen:             # or yes or no; a grade 1 to 5: how good each version is, and by how much; a check: a script
       promises only keepable: { yes or no: "Does it promise only what the shop can keep?" }
       kind to customer: { grade: "How kind is it?", 1: "…", 2: "…", 3: "…", 4: "…", 5: "…" }
       reply length fits: { check: words 10-45 }
       delivery day first: { check: ./checks/day-first.mjs }
-    read: ./readers/reply.mjs    # optional: what a judge reads of the step, where its output as it is isn't enough
+      subject line invites: { which: "Which subject line would you open first?", read: ./readers/subject.mjs }   # its own reader: its judges see that part alone; read: goes beside yes or no and grade too
+    read: ./readers/reply.mjs    # optional: what a judge reads of the step, where its output as it is isn't enough; for every criterion that names no reader of its own
     at the final step: { better: …, must not worsen: …, read: ./readers/sent.mjs }   # its own criteria and its own reader
     references: ./references.yaml  # optional: what a good output holds; read by checks alone
     good enough: <when to stop>
@@ -140,11 +141,12 @@ const verbTable: VerbEntry[] = [
 			"gbench start <file>   open the experiment a file says, on a goal and a graph or its step: no case, no rubric needed, nothing sent; every fault of the file at its line. Its cases are those its file lists by name, each filled by the run gbench case names; no other run counts",
 			"gbench start <graph> [<the person's goal>]   draft experiments/<graph>.yaml, untracked, recorded or not, each value to write a <fill: …>",
 			"  versions are measured from today's commit, or the file's original:. The same line again goes on from the same one; another step, final or original, or any start after gbench finish, opens a new experiment; another rubric or other cases don't",
+			"  --beside   the experiment open goes on beside it, each with its own line at work, servers and judging agent; without it, that one ends. With several open, --exp <n> says which one a line of try, case, judge, finish or show is about",
 			"  it says the cases with a run and those without, what is asked, what may stop to ask the person",
 			WAIT_HELP,
 			FILE_FORM,
 		].join("\n"),
-		flags: { wait: "text" },
+		flags: { wait: "text", beside: "switch" },
 		answeredBy: "start",
 	},
 	{
@@ -159,7 +161,7 @@ const verbTable: VerbEntry[] = [
 			"  a name is its graph's: one an earlier experiment filled is filled here too, and said",
 			"  your program can tell which run is which by the thread id it gave (configurable.thread_id): --json gives each thread whole, with its runs",
 		].join("\n"),
-		flags: {},
+		flags: { exp: "text" },
 		answeredBy: "case",
 	},
 	{
@@ -191,6 +193,7 @@ const verbTable: VerbEntry[] = [
 			only: "text",
 			replays: "text",
 			wait: "text",
+			exp: "text",
 		},
 		answeredBy: "try",
 	},
@@ -211,7 +214,7 @@ const verbTable: VerbEntry[] = [
 			"  the same line again goes on, and once done says the same",
 			WAIT_HELP,
 		].join("\n"),
-		flags: { wait: "text", confirm: "switch", cases: "text" },
+		flags: { wait: "text", confirm: "switch", cases: "text", exp: "text" },
 		answeredBy: "finish",
 	},
 	{
@@ -298,6 +301,7 @@ const verbTable: VerbEntry[] = [
 			client: "switch",
 			kind: "text",
 			graph: "text",
+			exp: "text",
 		},
 		answeredBy: "show",
 	},
@@ -306,7 +310,7 @@ const verbTable: VerbEntry[] = [
 		exits: [EXIT.done, EXIT.stillRunning],
 		usage:
 			"gbench judge   the judging agent's alone: waits for judge files and hands each out once, for one fresh judge each; run again until it says nothing is left",
-		flags: {},
+		flags: { exp: "text" },
 		answeredBy: "judge",
 	},
 	{

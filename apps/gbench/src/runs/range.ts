@@ -12,13 +12,14 @@ import type {
 	RangeViews,
 } from "@graph-bench/contracts";
 import { workSlices } from "../lib/work-slices";
-import { Records } from "../records";
+import { Records, type RunFacts } from "../records";
 import { RANGE_ROWS_MOST } from "./consts";
 import {
 	type Between,
 	keptOf,
 	type RangeRunRead,
 	rangeMemoryOf,
+	readAlone,
 	readRange,
 	treesBetween,
 } from "./range-runs";
@@ -146,7 +147,30 @@ export async function rangeOf<View extends RangeView>(
 ): Promise<RangeAnswerOf<View>> {
 	const between = { from: query.from ?? "", to: query.to ?? NO_END };
 	const range = await readRange(records, between);
-	const memory = rangeMemoryOf(records);
+	return answerOf(records, view, query, between, {
+		range,
+		memory: rangeMemoryOf(records),
+	});
+}
+
+/** A run alone, as the one of its range, from records that hold it for whoever asks (`withReplay`). */
+export async function rangeOfOne<View extends RangeView>(
+	records: Records,
+	view: View,
+	run: Pick<RunFacts, "startedAt">,
+): Promise<RangeAnswerOf<View>> {
+	const { startedAt: from } = run;
+	const alone = await readAlone(records, run);
+	return answerOf(records, view, { from }, { from, to: NO_END }, alone);
+}
+
+async function answerOf<View extends RangeView>(
+	records: Records,
+	view: View,
+	query: RangeQuery,
+	between: Between,
+	{ range, memory }: Awaited<ReturnType<typeof readAlone>>,
+): Promise<RangeAnswerOf<View>> {
 	const shown = VIEWS[view](Records.readerOf(records));
 	const graphs = query.graph ?? [];
 	// by their place: two begun at one instant are never on both sides of a part's edge

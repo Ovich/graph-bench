@@ -244,8 +244,8 @@ export function shopWith({
 	const ways: Shop["ways"] = {
 		wait: { pollMs: 5, takenMs: 4_000, answerMs: 4_000 },
 	};
-	ways.sender = (_, { through }) =>
-		senderOf(records, sent, {
+	ways.sender = (its, { through }) =>
+		senderOf(its, sent, {
 			...(through ? { through } : {}),
 			onReplay: (id) => ways.onReplay?.(id),
 			crashOn: (...on) => ways.crashOn?.(...on),

@@ -146,8 +146,16 @@ a.dg-row {
 	min-height: 26px;
 	margin-top: 2px;
 }
-.dg-group > * {
+.dg-group:not(.dg-heads) > * {
 	grid-column: 1 / -1;
+}
+.dg-heads {
+	font-weight: 500;
+}
+.dg-row.dg-heads > .dg-key {
+	color: inherit;
+	font-weight: inherit;
+	overflow: visible;
 }
 .dg-more {
 	grid-column: 1 / -1;

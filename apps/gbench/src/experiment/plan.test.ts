@@ -253,8 +253,9 @@ test("what keeps a question from any result is said, and it opens: nothing to wi
 	];
 	const told = await shop.start();
 	expect(told.exit).toBe(0);
-	expect(told.text.split("\n").slice(1, 4)).toEqual([
+	expect(told.text.split("\n").slice(1, 5)).toEqual([
 		"  must not worsen: kind, length",
+		"  none is graded: a grade 1 to 5 also says how good each version is, and by how much (grade: in gbench start --help)",
 		...facts.map((each) => `  ${each}`),
 	]);
 });
@@ -285,6 +286,29 @@ test("a check and a reader named by a path are files beside the experiment's, wh
 	const right = await shop.start();
 	expect(right.exit).toBe(0);
 	expect(right.text).not.toContain("gives nothing");
+});
+
+test("a criterion's own reader is looked for at its own line, and tried on what the cases recorded", async () => {
+	const shop = shopWith();
+	const own = FILE.replace(
+		/( {4}says when: )(.*)\n/,
+		"$1{ which: 'Which says it sooner?', read: ./readers/part.mjs }\n",
+	);
+	expect(own).not.toBe(FILE);
+	shop.write(own);
+	const missing = await shop.start();
+	expect(missing.text).toContain(
+		`better › says when › read: reader ./readers/part.mjs: no file ${join(shop.folder, "readers", "part.mjs")}`,
+	);
+	mkdirSync(join(shop.folder, "readers"));
+	writeFileSync(
+		join(shop.folder, "readers", "part.mjs"),
+		'export default () => ({ leftOut: "no such part" });',
+	);
+	expect((await shop.start()).exit).toBe(0);
+	expect(everyCaseChecked(shop.context).join("\n")).toContain(
+		"reader ./readers/part.mjs gives nothing on 12 of 12 as recorded",
+	);
 });
 
 test("nothing recorded yet: every fault of the file is told all the same, and once right it opens", async () => {

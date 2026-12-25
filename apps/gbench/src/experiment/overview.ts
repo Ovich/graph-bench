@@ -21,7 +21,7 @@ import {
 	type ComparisonRecord,
 	type ExperimentRecord,
 	isListedIn,
-	type Records,
+	Records,
 	type RecordsReader,
 	versionNumbersOf,
 } from "../records";
@@ -100,6 +100,7 @@ function verdictsShown(
 					...(each.noVerdict ? { noVerdict: each.noVerdict } : {}),
 					...(each.winRate ? { winRate: each.winRate } : {}),
 					...(each.difference ? { difference: each.difference } : {}),
+					...(grader === "single" && each.sides ? { sides: each.sides } : {}),
 					...(each.guardrail ? { guardrail: each.guardrail } : {}),
 					...(each.spread ? { spread: each.spread } : {}),
 					...(each.identicalCases
@@ -387,6 +388,7 @@ function bestOf(
 											asks: asked.asks,
 											grader: asked.grader,
 											...(asked.check ? { check: asked.check } : {}),
+											...(asked.reader ? { reader: asked.reader } : {}),
 										},
 									}
 								: {}),
@@ -695,6 +697,7 @@ function experimentShown(
 				commit,
 				...(why ? { why } : {}),
 				...(result ? { result: result.n } : {}),
+				...(anew && !original ? { judgedAnew: anew.n } : {}),
 				...(takenOut.length ? { judgedTakenOut: takenOut } : {}),
 				...(confirmation === undefined ? {} : { confirmation }),
 				...(against === originalName ? {} : { against }),
@@ -801,15 +804,53 @@ function experimentShown(
 	};
 }
 
-/** What a line is doing, and a minute more of it while in flight (how long they have been out is said by the minute). */
+/** What each place's line is doing. */
 const workMarkOf = (records: Records): string =>
+	Records.inEveryPlace(records).map(lineMarkOf).join("\n");
+
+/** What a line is doing, and a minute more of it while in flight (how long they have been out is said by the minute). */
+const lineMarkOf = (records: Records): string =>
 	`${Work.markOf(records)} ${Work.doing(records)} ${Work.judgedFor(records)} ${Work.isJudgeInLoop(records, ASKED_LATELY_MS)}${Work.isUnderway(records) ? ` ${Math.floor(Date.now() / 60_000)}` : ""}`;
+
+/** What was read of the experiments that ended, by what was read and their number. */
+const ENDED_READ = "ended experiments, as last read";
+
+/**
+ * An experiment that ended is read once, and again only when its own rows, the cases or the versions move, or the line
+ * that ended it is said: the running one's every write would read them all again.
+ */
+function keptOnceEnded<T>(
+	records: RecordsReader,
+	record: ExperimentRecord,
+	what: string,
+	read: () => T,
+	/** What it is made from beside the records. */
+	from?: unknown,
+): T {
+	if (!record.ended) return read();
+	const kept = Records.memoryOf(
+		records,
+		ENDED_READ,
+		() => new Map<string, { mark: string; from: unknown; value: unknown }>(),
+	);
+	const key = `${what} ${record.n}`;
+	const mark = `${endedAs(records, record)} ${records.markOfExperiment(record.n)}`;
+	const held = kept.get(key);
+	if (held && held.mark === mark && held.from === from) return held.value as T;
+	const value = read();
+	kept.set(key, { mark, from, value });
+	return value;
+}
 
 /** Every experiment as the list shows it, newest first. */
 const experimentsShown = (records: RecordsReader): ExperimentShown[] =>
 	records.experiments
 		.list()
-		.map((each) => experimentShown(records, each))
+		.map((each) =>
+			keptOnceEnded(records, each, "shown", () =>
+				experimentShown(Records.forExperiment(records, each), each),
+			),
+		)
 		.sort((one, other) => other.n - one.n);
 
 /**
@@ -837,6 +878,45 @@ function nextToComeOf(
 	return isReady ? versionNumbersOf(records, record).next : undefined;
 }
 
+/** An experiment with its cases and what goes on on it now. */
+function withItsCases(
+	records: Records,
+	record: ExperimentRecord,
+	each: ExperimentShown,
+): OverviewExperiment {
+	const nextToCome = nextToComeOf(records, record);
+	const yourTurn = yourTurnOf(records, record);
+	const unnamed = threadsUnnamed(records, record);
+	const now = nowDoing(records, record, each);
+	return {
+		...each,
+		checkout: sameFolderIn(
+			dirname(record.setup.file.path),
+			records.project.folder,
+		),
+		...casesShown(records, record),
+		...(unnamed ? { unnamed } : {}),
+		// by their place: shown, a version may go by the experiment's own number
+		versions: each.versions.map((version, at) => {
+			const kept = record.setup.versions[at];
+			if (!kept) return version;
+			const stands = caseStandsOf(records, record, kept, version);
+			const perCase = perCaseOf(records, record, kept);
+			return {
+				...version,
+				...(stands ? { stands } : {}),
+				...(stands?.includes("in this wave")
+					? { replaysIn: replaysInOf(records, record, kept) }
+					: {}),
+				...(perCase ? { perCase } : {}),
+			};
+		}),
+		...(nextToCome ? { nextToCome } : {}),
+		...(yourTurn ? { yourTurn } : {}),
+		...(now ? { now } : {}),
+	};
+}
+
 /** Each with its cases and what goes on on it now. */
 const withCases = (
 	records: Records,
@@ -845,40 +925,42 @@ const withCases = (
 	experiments.flatMap((each) => {
 		const record = records.experiments.get(each.n);
 		if (!record) return [];
-		const nextToCome = nextToComeOf(records, record);
-		const yourTurn = yourTurnOf(records, record);
-		const unnamed = threadsUnnamed(records, record);
-		const now = nowDoing(records, record, each);
-		return [
-			{
-				...each,
-				checkout: sameFolderIn(
-					dirname(record.setup.file.path),
-					records.project.folder,
-				),
-				...casesShown(records, record),
-				...(unnamed ? { unnamed } : {}),
-				// by their place: shown, a version may go by the experiment's own number
-				versions: each.versions.map((version, at) => {
-					const kept = record.setup.versions[at];
-					if (!kept) return version;
-					const stands = caseStandsOf(records, record, kept, version);
-					const perCase = perCaseOf(records, record, kept);
-					return {
-						...version,
-						...(stands ? { stands } : {}),
-						...(stands?.includes("in this wave")
-							? { replaysIn: replaysInOf(records, record, kept) }
-							: {}),
-						...(perCase ? { perCase } : {}),
-					};
-				}),
-				...(nextToCome ? { nextToCome } : {}),
-				...(yourTurn ? { yourTurn } : {}),
-				...(now ? { now } : {}),
-			},
-		];
+		const read = () =>
+			withItsCases(Records.forExperiment(records, record), record, each);
+		return [keptOnceEnded(records, record, "with its cases", read, each)];
 	});
+
+/** The brief's lines of the experiment open in a place: its stage, its judge files waiting. */
+function runningLines(records: Records): string[] {
+	const running = records.experiments.running();
+	const stage = running && Overview.stageNow(records);
+	const busy = Work.isUnderway(records);
+	// SH3-3: the experiment's own numbering, as show says its versions (T16)
+	const { shown } = versionNumbersOf(records, running);
+	const newest = running?.setup.versions.at(-1);
+	// at rest, its newest version's result is what stands there
+	const partial =
+		running && newest && !busy && newest !== originalIn(records, running)
+			? partialMarkOf(records, running, newest)
+			: undefined;
+	const stateWord =
+		running &&
+		Overview.stateWordOf(records, { n: running.n, phase: "running" }, stage);
+	return running
+		? [
+				[
+					// V5-m12: halted, `stopped` is said once, by the state word; its words and cause follow bare
+					`experiment exp:${running.n} ${stateWord}: ${stateWord === "stopped" ? stage?.words.replace(/, stopped$/, "") : (stage?.words ?? "nothing under way")}${busy ? soFarWords(stage?.times) : ""}`,
+					...(stage?.halt ? [stage.halt.cause] : []),
+					...(stage?.waiting ? [stage.waiting] : []),
+				]
+					.map(shown)
+					.join(" · "),
+				// its own line: which version, and the stage above stays as the page has it
+				...(partial ? [shown(`  ${newest} · ${partial}`)] : []),
+			]
+		: [];
+}
 
 export const Overview = {
 	/** What goes on on an experiment now, as the page is told it (S40.2). */
@@ -936,9 +1018,7 @@ export const Overview = {
 	},
 	/** Where the running experiment stands, in the words the page shows; none when none runs. */
 	stageNow: (records: Records): ExperimentStage | undefined => {
-		const running = records.experiments
-			.list()
-			.findLast((each) => stateOf(records, each).phase === "running");
+		const running = records.experiments.running();
 		return running && experimentShown(records, running).stage;
 	},
 	/**
@@ -947,39 +1027,24 @@ export const Overview = {
 	 * judge files waiting`.
 	 */
 	briefLines: (records: Records): string[] => {
-		const running = records.experiments.running();
-		const stage = running && Overview.stageNow(records);
-		const busy = Work.isUnderway(records);
-		// SH3-3: the experiment's own numbering, as show says its versions (T16)
-		const { shown } = versionNumbersOf(records, running);
-		const newest = running?.setup.versions.at(-1);
-		// at rest, its newest version's result is what stands there
-		const partial =
-			running && newest && !busy && newest !== originalIn(records, running)
-				? partialMarkOf(records, running, newest)
-				: undefined;
-		const stateWord =
-			running &&
-			Overview.stateWordOf(records, { n: running.n, phase: "running" }, stage);
-		return [
-			// the stage itself is the experiment's line: said once
-			busy
-				? `instance: busy · ${running ? `exp:${running.n}, below` : Work.doing(records) || "an experiment's line"}`
-				: "instance: idle",
-			...(running
+		const [own, ...beside] = Records.inEveryPlace(records);
+		const open = beside.filter(
+			(its) => its.experiments.running() || Work.isUnderway(its),
+		);
+		const all = [...(own ? [own] : []), ...open];
+		// one state for the bench, then each open experiment's own lines
+		const busy = all.flatMap((its) =>
+			Work.isUnderway(its)
 				? [
-						[
-							// V5-m12: halted, `stopped` is said once, by the state word; its words and cause follow bare
-							`experiment exp:${running.n} ${stateWord}: ${stateWord === "stopped" ? stage?.words.replace(/, stopped$/, "") : (stage?.words ?? "nothing under way")}${busy ? soFarWords(stage?.times) : ""}`,
-							...(stage?.halt ? [stage.halt.cause] : []),
-							...(stage?.waiting ? [stage.waiting] : []),
-						]
-							.map(shown)
-							.join(" · "),
-						// its own line: which version, and the stage above stays as the page has it
-						...(partial ? [shown(`  ${newest} · ${partial}`)] : []),
+						its.experiments.running()
+							? `exp:${its.experiments.running()?.n}, below`
+							: Work.doing(its) || "an experiment's line",
 					]
-				: []),
+				: [],
+		);
+		return [
+			busy.length ? `instance: busy · ${busy.join("; ")}` : "instance: idle",
+			...all.flatMap(runningLines),
 		];
 	},
 	/** Changes when what it says may have: the records, what a line is doing, or a minute more of it. */

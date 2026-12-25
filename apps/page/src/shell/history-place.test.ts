@@ -37,10 +37,12 @@ test("L-5: a graph's place is written as the address bar says it, run, call and 
 			tool: "state",
 		},
 		{ tool: "cache" },
+		{ address: { graphId: "g", run: "exp:12~late~v3~1" }, tool: "calls" },
 	] as const;
 	for (const place of places)
 		expect(historyPlaceOfKey(historyKeyOf(place))).toEqual(place);
 	expect(historyKeyOf(places[2])).toBe("g/r12/0002?tool=calls");
+	expect(historyKeyOf(places[6])).toBe("g/exp:12~late~v3~1?tool=calls");
 	// a typed address without a tool is a link, read by the address field's rules, not a place the page wrote
 	expect(historyPlaceOfKey("g/r12")).toBeUndefined();
 	expect(historyPlaceOfKey("g/r12?tool=nowhere")).toBeUndefined();

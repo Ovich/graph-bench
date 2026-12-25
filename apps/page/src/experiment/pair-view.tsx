@@ -1,5 +1,5 @@
-// One pair whole, the case panel: both versions' outputs, a whole graph's store each left, the judges' words
-// a line a question; under them, on demand, what the judges read, the model calls, what each call was sent on one side and
+// One pair whole, the case panel: both versions' outputs, the judges' words a line a question; under them, on demand, what
+// the judges read, what a whole graph left in its store, the model calls, what each call was sent on one side and
 // the other, the case's input.
 import {
 	callsByStep,
@@ -16,7 +16,7 @@ import { countOf, denseDollarsOf } from "../lib/amount-words";
 import { callLabelOf } from "../lib/call-name";
 import { useWidth } from "../lib/clock";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
-import { StoreDiff } from "../store";
+import { StoreDiff, storeFactOf } from "../store";
 import { contextChangeOf, FoldedDiff } from "./code-diff";
 import { CriterionName, identifierWidthOf } from "./criterion-name";
 import { JudgesAnswer } from "./mark-tips";
@@ -112,7 +112,7 @@ const stepsOf = (calls: readonly SampleCallView[]) => {
 /** A side's calls, node by node, each with its cost, model and effort; a call opens on what it was sent. */
 function CallPath(props: {
 	sample: SampleView;
-	/** Opens the sample's run, where each call is shown (GUI-4). */
+	/** Opens the replay in the Runs page, where each call is shown (GUI-4). */
 	onRun?: () => void;
 }) {
 	const { calls, ms } = props.sample;
@@ -152,7 +152,7 @@ function CallPath(props: {
 												type="button"
 												className="xp-link"
 												data-testid="call-run-link"
-												title="Open this call in its run"
+												title="Open this replay in the Runs page"
 												onClick={props.onRun}
 											>
 												in the run
@@ -228,7 +228,7 @@ export function PairSide(props: {
 						type="button"
 						className="xp-link"
 						data-testid="sample-run-link"
-						title="Open this replay's run"
+						title="Open this replay in the Runs page"
 						onClick={() => props.onSample?.(sample.id)}
 					>
 						run
@@ -674,7 +674,7 @@ export function PairView(props: {
 	/** The step chosen: kept from one case to the next. */
 	step?: string;
 	onStep?: (step: string) => void;
-	/** Opens a sample's run screen (GUI-4). */
+	/** Opens a replay in the Runs page (GUI-4). */
 	onSample?: (id: string) => void;
 	/** What the cases list says of it, question by question; none before a judge was asked. */
 	readings?: readonly PairReadingSummary[];
@@ -791,13 +791,6 @@ export function PairView(props: {
 					/>
 				))}
 			</div>
-			{pair.a?.store && (
-				<StoreDiff
-					a={pair.a.store}
-					{...(pair.b?.store ? { b: pair.b.store } : {})}
-					labels={[a, b]}
-				/>
-			)}
 			{readings.length > 0 && (
 				<JudgesWords
 					answers={answersOf(
@@ -832,6 +825,19 @@ export function PairView(props: {
 							</Both>
 						</Fold>
 					)
+				)}
+				{pair.a?.store && (
+					<Fold
+						name="Store"
+						testId="pair-store"
+						fact={storeFactOf(pair.a.store, pair.b?.store)}
+					>
+						<StoreDiff
+							a={pair.a.store}
+							{...(pair.b?.store ? { b: pair.b.store } : {})}
+							labels={[a, b]}
+						/>
+					</Fold>
 				)}
 				{sides.some(({ sample }) => sample?.calls.length) && (
 					<Fold

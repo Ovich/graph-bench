@@ -37,6 +37,39 @@ const whenOf = (table: MarkedTable, write: string): string =>
 		? ` WHEN ${write === "DELETE" ? "OLD" : "NEW"}.key NOT LIKE 'capture\\_%' ESCAPE '\\'`
 		: "";
 
+/** The tables an experiment's own rows are in, and how a row (`NEW` or `OLD`) names its experiments. */
+const EXPERIMENT_OF: Partial<Record<MarkedTable, (row: string) => string>> = {
+	experiments: (row) => `SELECT ${row}.n AS n`,
+	experiment_samples: (row) => `SELECT ${row}.experiment AS n`,
+	comparisons: (row) => `SELECT ${row}.experiment AS n`,
+	calibration_draws: (row) => `SELECT ${row}.experiment AS n`,
+	decisions: (row) => `SELECT ${row}.experiment AS n`,
+	judgements: (row) =>
+		`SELECT experiment AS n FROM comparisons WHERE n = ${row}.comparison`,
+	samples: (row) =>
+		`SELECT DISTINCT experiment AS n FROM experiment_samples WHERE sample_id = ${row}.id`,
+	sample_calls: (row) =>
+		`SELECT DISTINCT experiment AS n FROM experiment_samples WHERE sample_id = ${row}.sample_id`,
+};
+
+/** A new sample is no experiment's until it is held (`experiment_samples`): its own insert moves none. */
+const isCounted = (table: string, write: string): boolean =>
+	write !== "INSERT" || !["samples", "sample_calls"].includes(table);
+
+/** An experiment's own count, `exp:<n>`: moved by a write of its rows, by no other experiment's. */
+const EXPERIMENT_MARKS = Object.entries(EXPERIMENT_OF)
+	.flatMap(([table, experimentOf]) =>
+		["INSERT", "UPDATE", "DELETE"]
+			.filter((write) => isCounted(table, write))
+			.map(
+				(
+					write,
+				) => `CREATE TRIGGER IF NOT EXISTS ${table}_marked_its_experiment_on_${write.toLowerCase()} AFTER ${write} ON ${table}
+BEGIN INSERT INTO table_marks (name, n) SELECT 'exp:' || its.n, 1 FROM (${experimentOf(write === "DELETE" ? "OLD" : "NEW")}) its WHERE true ON CONFLICT (name) DO UPDATE SET n = n + 1; END;`,
+			),
+	)
+	.join("\n");
+
 /** The counts and the triggers that move them, made at open (`IF NOT EXISTS`: an existing home gains them in place). */
 export const TABLE_MARKS = `
 CREATE TABLE IF NOT EXISTS table_marks (name TEXT PRIMARY KEY, n INTEGER NOT NULL) WITHOUT ROWID;
@@ -48,12 +81,14 @@ ${MARKED_TABLES.flatMap((table) =>
 BEGIN INSERT INTO table_marks (name, n) VALUES ('${table}', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;`,
 	),
 ).join("\n")}
+${EXPERIMENT_MARKS}
+INSERT OR IGNORE INTO table_marks (name, n) SELECT 'exp:' || n, 0 FROM experiments;
 `;
 
 /** What the tables' writes stand at: a read that names its own tables moves with no other's. Records opened before the counts were made (a read-only reader's) answer the change mark. */
 export function tablesMarkOf(
 	database: Database,
-	tables: readonly MarkedTable[],
+	tables: readonly (MarkedTable | `exp:${number}`)[],
 ): string {
 	try {
 		return database
@@ -84,6 +119,13 @@ export const markOfTopic = (database: Database, topic: ChangeTopic): string =>
 	topic === "records"
 		? changeMarkOf(database)
 		: tablesMarkOf(database, TOPIC_TABLES[topic]);
+
+/** What experiment `n` alone is read from: its rows, the cases and the versions. */
+export function markOfExperiment(database: Database, n: number): string {
+	const mark = tablesMarkOf(database, [`exp:${n}`, "cases", "versions"]);
+	// written by a bench from before these counts, it has none: any write may be its
+	return mark.includes(`exp:${n}:`) ? mark : changeMarkOf(database);
+}
 
 /** A read kept while what it is read from stands as it was: the records (by default), a topic, or a mark of its own. */
 type KeptUntilChanged = <T>(

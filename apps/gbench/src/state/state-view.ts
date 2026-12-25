@@ -23,8 +23,30 @@ export type RunStateAlone = Omit<RangeState, "nestedRun" | "ranked"> & {
 	ranked: RankedChange[];
 };
 
-const isChannels = (value: unknown): value is Record<string, unknown> =>
+type Channels = Record<string, unknown>;
+const isChannels = (value: unknown): value is Channels =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
+
+const MESSAGE_TYPES: Record<string, string> = {
+	AIMessage: "ai",
+	HumanMessage: "human",
+	SystemMessage: "system",
+	ToolMessage: "tool",
+};
+
+/** Each message an app gave its graph as an object (`{lc: 1, id, kwargs}`), written as the state gives it back. */
+function withPlainMessages(value: unknown): unknown {
+	if (Array.isArray(value)) return value.map(withPlainMessages);
+	if (!isChannels(value)) return value;
+	const type =
+		value.lc === 1 && Array.isArray(value.id) && isChannels(value.kwargs)
+			? MESSAGE_TYPES[String(value.id.at(-1))]
+			: undefined;
+	if (type) return { ...(value.kwargs as Channels), type };
+	return Object.fromEntries(
+		Object.entries(value).map(([key, each]) => [key, withPlainMessages(each)]),
+	);
+}
 
 function viewStepOf(run: RunRef, step: ReadStep): StateViewStep {
 	return {
@@ -204,7 +226,7 @@ function aloneOf(
 			end: StateReading.snapshot(source, run)?.rows ?? [],
 			mismatches: mismatchItemsOf(source, run),
 		};
-	const given = isChannels(input) ? input : {};
+	const given = isChannels(input) ? (withPlainMessages(input) as Channels) : {};
 	const endRecorded = isChannels(values);
 	const ended = { ...given, ...(endRecorded ? values : {}) };
 	if (Object.keys(ended).length === 0) return undefined;

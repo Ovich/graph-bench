@@ -1,6 +1,7 @@
 // A pair's store, one row per item, aligned across the seed both sides started from, the original and the version
 // (store-capture §5): what each side left there against the seed. Rows where the two differ first; those both left
-// alike, and those neither changed, apart. While the version is not replayed, only what the original changed.
+// alike, and those neither changed, apart. While the version is not replayed, only what the original changed. An item each
+// side wrote under an id of its own run is one item, said so (here only: readers and judges get the keys as they are).
 import {
 	isSame,
 	itemAddressOf,
@@ -28,6 +29,8 @@ export interface PairRow {
 	/** None while the version is not replayed. */
 	b?: PairSide;
 	group: PairGroup;
+	/** The version's own key, where the two wrote the item under a name alike but for an id. */
+	keyOfB?: string;
 }
 
 interface Item {
@@ -80,6 +83,38 @@ export const outsideReadsOf = (a: StoreView, b?: StoreView): OutsideRead[] =>
 			: [],
 	);
 
+const ID = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi;
+/** A name with each id in it as `…`: `put_together:…/draft`. */
+export const withoutIds = (name: string) => name.replace(ID, "…");
+
+/** The rows, an item only the original wrote and one only the version wrote made one where their names are alike but for an
+ * id, and no other is: never a guess between two. */
+function joinedById(rows: PairRow[]): PairRow[] {
+	const lone = Map.groupBy(
+		rows.filter(({ seed, a, b }) => !seed.had && b && a.has !== b.has),
+		({ namespace, key }) =>
+			itemAddressOf(namespace.map(withoutIds), withoutIds(key)),
+	);
+	const itsOther = new Map<PairRow, PairRow>();
+	for (const [one, other, ...more] of lone.values())
+		if (one && other && !more.length && one.a.has !== other.a.has)
+			itsOther.set(one.a.has ? one : other, one.a.has ? other : one);
+	const joined = new Set(itsOther.values());
+	return rows
+		.filter((row) => !joined.has(row))
+		.map((row) => {
+			const other = itsOther.get(row);
+			return other?.b
+				? {
+						...row,
+						b: other.b,
+						keyOfB: other.key,
+						group: sameEnd(row.a, other.b) ? "same" : "differ",
+					}
+				: row;
+		});
+}
+
 /** The pair's rows: the items either side changed and, both replayed, every other item of the seed. */
 export function pairRowsOf(a: StoreView, b?: StoreView): PairRow[] {
 	const seedItems = a.seed.length > 0 || !b ? a.seed : b.seed;
@@ -102,7 +137,7 @@ export function pairRowsOf(a: StoreView, b?: StoreView): PairRow[] {
 		for (const change of b.changes) take(change);
 		for (const item of seedItems) take(item);
 	}
-	return [...items].map(([open, { namespace, key }]): PairRow => {
+	const rows = [...items].map(([open, { namespace, key }]): PairRow => {
 		const held = seed.get(open);
 		const before = held
 			? { had: true, value: held.value }
@@ -126,4 +161,5 @@ export function pairRowsOf(a: StoreView, b?: StoreView): PairRow[] {
 			group,
 		};
 	});
+	return joinedById(rows);
 }

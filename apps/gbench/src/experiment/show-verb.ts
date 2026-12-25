@@ -178,7 +178,7 @@ export function showExperiment(
 	const n = EXPERIMENT.exec(given ?? "")?.[1] ?? inOne?.[1];
 	const experiment = n
 		? records.experiments.get(Number(n))
-		: (records.experiments.running() ?? records.experiments.list()[0]);
+		: records.experiments.current();
 	// C3 #14: none started yet is a plain read, said with how one starts; an experiment named that isn't there, refused
 	if (!experiment && !n) return noExperimentYet(context);
 	if (!experiment)

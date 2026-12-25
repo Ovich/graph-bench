@@ -33,7 +33,7 @@ import {
 } from "./file-taken";
 import { questionsOf } from "./final-step";
 import { permissionsMissing } from "./permissions";
-import { askedLines, type Plan, planOf } from "./plan";
+import { askedLines, noGradeLines, type Plan, planOf } from "./plan";
 import { setupNoted } from "./setups";
 import { keepProposedFolder, workFolderOf } from "./work-folder";
 import { working } from "./working";
@@ -191,7 +191,7 @@ async function started(
 				return names.length ? [`  ${name}: ${judgedTakenOutWords(names)}`] : [];
 			}),
 			...(questionsOf(plan.read).length
-				? askedLines(plan.read)
+				? [...askedLines(plan.read), ...noGradeLines(plan.read)]
 				: ["  no rubric yet: replays run, nothing is judged"]),
 			...(changed.length
 				? [
@@ -226,7 +226,7 @@ function measuredFromText(folder: string, commit: string): string {
 	return `measured from ${commit.slice(0, 7)}${when}`;
 }
 
-/** A new experiment: its original pinned; the one that ran ends, its results stay. */
+/** A new experiment: its original pinned; the one that ran in its place ends, its results stay. */
 async function begun(
 	context: VerbContext<Records>,
 	{ path, read, fills }: Plan,
@@ -251,6 +251,7 @@ async function begun(
 		versions: [original.name],
 		original: original.commit,
 		rubric: rubricOfFile(read, context.clock()),
+		...(records.project.place ? { place: records.project.place } : {}),
 	});
 	return {
 		experiment: made,

@@ -57,7 +57,7 @@ const callsText = (of: { calls: number; cost: number | null }) =>
 
 const runText = (run: RangeRun, said: string[]) =>
 	[
-		`  ${run.address}  ${run.status}  ${localTimeText(run.startedAt)}  ${run.calls || run.callsFrom === "stream" ? callsText(run) : noCallWordsOf(run)}${run.nested.length ? `  calls ${[...new Set(run.nested.map(({ graphId }) => graphId))].join(", ")}` : ""}${run.error ? `  ${run.error}` : ""}`,
+		`  ${run.address}  ${run.code ? `${run.code.at}  ` : ""}${run.status}  ${localTimeText(run.startedAt)}  ${run.calls || run.callsFrom === "stream" ? callsText(run) : noCallWordsOf(run)}${run.nested.length ? `  calls ${[...new Set(run.nested.map(({ graphId }) => graphId))].join(", ")}` : ""}${run.error ? `  ${run.error}` : ""}`,
 		...said.map((line) => `    ${line}`),
 	].join("\n");
 

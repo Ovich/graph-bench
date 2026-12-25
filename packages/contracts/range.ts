@@ -13,6 +13,7 @@ import type {
 	MismatchItem,
 	NodeCost,
 	RankedChange,
+	RunCode,
 	RunCost,
 	RunStatus,
 	SnapshotRow,
@@ -49,6 +50,8 @@ export interface RangeQuery {
 	graph?: string[];
 	/** That thread's runs only. */
 	thread?: string;
+	/** A replay's name (`replayNameOf`): it alone, as a run, whatever else is asked. */
+	replay?: string;
 	/** `RangeAnswer.earlier.before` of the last part: the part before it. */
 	before?: string;
 	/** `RangeAnswer.stamp` of the last answer: only the runs that moved since. */
@@ -68,6 +71,8 @@ export interface RangeNestedRun {
 export interface RangeRun {
 	/** `<graph>/<run>`: its key in `RangeAnswer.rows`. */
 	address: string;
+	/** The branch and commit it ran, when the project's runs come from several checkouts. */
+	code?: RunCode;
 	graphId: string;
 	name: string;
 	threadId: string;

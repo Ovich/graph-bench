@@ -95,7 +95,7 @@ function Cell(props: {
 		? replaysAnswerOf(reading, row.replays)
 		: pairAnswerOf(reading, a, b);
 	const { lean, isSplit, title, short } = answer;
-	// a letter, its whole word to who does not see its colour; against which side is in the tooltip (F47)
+	// a sign, its whole word to who does not see it; against which side is in the tooltip (F47)
 	const words = lean === "differs" ? `differs: ${answer.words}` : answer.words;
 	const said = (
 		<span role="img" aria-label={words}>

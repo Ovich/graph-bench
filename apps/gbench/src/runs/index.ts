@@ -15,12 +15,14 @@ import {
 } from "./app-runs";
 import { keepEntryStep } from "./entry-steps";
 import { folderRunsOf } from "./folder-runs";
-import { rangeOf } from "./range";
+import { rangeOf, rangeOfOne } from "./range";
+import { withReplay } from "./replay-run";
 import { BLANK_THREAD_WHY, isBlankThread } from "./run-names";
 import { parentCallOf } from "./run-nesting";
 import { runStoreOf } from "./run-store";
 
 export { findVerb } from "./find-verb";
+export { codeOfRun } from "./run-code";
 export { nestedInOf } from "./run-nesting";
 export { showVerb } from "./run-show";
 export { resumeVerb, runVerb, waitVerb } from "./run-verbs";
@@ -45,6 +47,10 @@ export const Runs = {
 	storeOf: runStoreOf,
 	/** A time range's runs, for one view: what the Runs page reads. */
 	range: rangeOf,
+	/** The same of one run alone. */
+	rangeOfOne,
+	/** The records with a replay among their runs, for whoever reads a run by its name. */
+	withReplay,
 	/** app-project#1261: an app project's run, made from its captured calls. */
 	keepAppRun,
 	/** store-capture §3: a served-graph invocation's run. */

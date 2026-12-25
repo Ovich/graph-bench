@@ -2,6 +2,7 @@
 // named from elsewhere is found in its time first; one that is no more is said, and the page stays.
 import {
 	idSaidOf,
+	isReplayName,
 	type RangeAnswer,
 	type RangeRun,
 	type RunStatus,
@@ -76,25 +77,29 @@ export function useRunsPage(page: {
 	const seenNew = useRef(new Set<string>());
 	const bounds = useRangeBounds(asked.range);
 	const isShown = shown !== undefined && !isLabPlace(shown);
+	const at =
+		shown && isGraphPlace(shown) && shown.run
+			? (shown as GraphPlace & { run: string })
+			: undefined;
+	/** A replay is shown alone: the runs asked for are left as they were, for when the page is back at them. */
+	const replay = at && isReplayName(at.run) ? at.run : undefined;
 	const query: AskedRange = {
 		...bounds,
 		...(asked.graphs.length > 0 && { graph: asked.graphs }),
 		...(asked.thread && { thread: asked.thread }),
+		...(replay && { replay }),
 	};
 	const range = useRange(
 		tool,
 		isShown ? query : undefined,
-		liveSeq,
+		// over and done: nothing of it moves
+		replay ? 0 : liveSeq,
 		page.answeredAt,
 	);
 	const answer = range.answer as RangeAnswer<unknown> | undefined;
 	/** Every thread shown so far: with one alone in view, it is said as it was among the others. */
 	const threads = useRef(new Set<string>());
 	for (const { threadId } of answer?.runs ?? []) threads.current.add(threadId);
-	const at =
-		shown && isGraphPlace(shown) && shown.run
-			? (shown as GraphPlace & { run: string })
-			: undefined;
 
 	/** A later move of the person's, or another place named, ends the finding of the one before. */
 	const finding = useRef(0);
@@ -119,7 +124,10 @@ export function useRunsPage(page: {
 		place: GraphPlace & { run: string },
 		by: RunsAsked = latest.current.asked,
 	): Promise<boolean> => {
-		if (answer && holderOf(answer.runs, place.graphId, place.run)) {
+		if (
+			isReplayName(place.run) ||
+			(answer && holderOf(answer.runs, place.graphId, place.run))
+		) {
 			arrive(place, by);
 			return true;
 		}
@@ -145,7 +153,8 @@ export function useRunsPage(page: {
 	// A run in the address that no run read holds: started in another time than is asked for (a link kept, a day gone by),
 	// or removed since. Asked once for each.
 	const lookedFor = useRef<string>(undefined);
-	const isHeld = !at || !answer || !!holderOf(answer.runs, at.graphId, at.run);
+	const isHeld =
+		!at || replay || !answer || !!holderOf(answer.runs, at.graphId, at.run);
 	const missing =
 		isHeld || !at
 			? undefined
@@ -276,6 +285,7 @@ export function useRunsPage(page: {
 		order,
 		orderBy,
 		at,
+		replay,
 		range,
 		answer,
 		place,

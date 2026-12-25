@@ -164,9 +164,50 @@ test("a question's result is the original's own count; none where sides are comp
 		.map(textOf);
 	expect(length).toContain("9 of 14 yes");
 	expect(tone).not.toMatch(/\d of \d/);
+	// a check that gives a share has an average of its own
 	expect(
-		textOf(panelOf({ pairs: rows, answers: { tone: { mean: 3.4, of: 5 } } })),
-	).toContain("3.4 of 5");
+		textOf(
+			panelOf({ pairs: rows, answers: { length: { mean: 0.64, of: 48 } } }),
+		),
+	).toContain("64 % on average");
+});
+
+test("a graded criterion of the original: its average of 5, never of its replays, hollow on the scale from 1 to 5 with its noise band", () => {
+	const graded: CriterionVerdict = {
+		nodes: ["write"],
+		n: 2,
+		cases: 2,
+		moved: { up: 0, down: 0 },
+		reading: "tone",
+		grader: "single",
+		standing: "no clear difference",
+		answered: { count: 48, of: 48 },
+		deltas: [{ case: "c1", delta: 0 }],
+		sides: { a: 3.4, b: 3.4 },
+		difference: { value: 0, low: -0.4, high: 0.4 },
+		spread: { low: -0.2, high: 0.2 },
+	};
+	const html = panelOf({
+		pairs: rows,
+		answers: { tone: { mean: 3.4, of: 48 } },
+		comparison: {
+			...detail.comparison,
+			a: "original",
+			b: "original",
+			selfCheck: true,
+			verdicts: [graded],
+		},
+	});
+	const text = textOf(html);
+	expect(text).toContain("Graded 1 to 5 1 2 3 4 5");
+	expect(text).toContain("3.4 of 5");
+	expect(text).not.toContain("of 48");
+	const plot = html.split('data-component="GradePlot"')[1] ?? "";
+	expect(plot).toContain('<em style="left:60%"></em>');
+	// from 3.2 to 3.6
+	expect(plot).toMatch(/NoiseBand" style="left:5(5|4\.9)[^"]*;width:(10|9\.9)/);
+	// neither a second grade nor an interval: it has no result
+	expect(plot.split("</button>")[0]).not.toMatch(/<[ib] style/);
 });
 
 test("judged against itself, each criterion with a band shows it and no result, a check's too; none before its answers are in; its column there throughout", () => {

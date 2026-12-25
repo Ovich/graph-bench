@@ -35,6 +35,7 @@ import { changeMarkOf } from "./change-mark";
 import {
 	type ChangeTopic,
 	keptUntilChangedOf,
+	markOfExperiment,
 	markOfTopic,
 	TABLE_MARKS,
 } from "./change-topics";
@@ -85,6 +86,14 @@ export {
 	replayIdOf,
 } from "./experiments-records";
 
+import {
+	forExperiment,
+	inEveryPlace,
+	inPlace,
+	placeOf,
+	placeOfFile,
+	wholeOf,
+} from "./experiment-place";
 import {
 	dropEmptyHomes,
 	earlierBenchesOf,
@@ -864,6 +873,8 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 			recordsFolder: dirname(path),
 			/** Where the capture hook of every checkout writes (capture-hook#D5, T15b): the project's, as its env file names it. */
 			captureFolder: join(dirname(path), "capture"),
+			/** The place these records are seen from (`inPlace`): "" the project's own. */
+			place: "",
 		},
 		...attachedReadsOf(database, at),
 		checkouts: {
@@ -1369,6 +1380,8 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 		keptUntilChanged,
 		/** G-2: what a topic's writes stand at (`records/change-topics.ts`). */
 		markOf: (topic: ChangeTopic): string => markOfTopic(database, topic),
+		/** Moves with what experiment `n` alone is read from. */
+		markOfExperiment: (n: number): string => markOfExperiment(database, n),
 		calls: callReadsOf(database),
 		captured: capturedCallReadsOf(database),
 		state: stateReadsOf(database),
@@ -1841,6 +1854,13 @@ export const Records = {
 	canWrite,
 	readerOf,
 	at,
+	/** Several experiments open at once: the records as the one open in a place sees them (experiment-place.ts). */
+	inPlace,
+	inEveryPlace,
+	forExperiment,
+	placeOf,
+	placeOfFile,
+	wholeOf,
 	ofProject,
 	memoryOf,
 	forgetMemory,

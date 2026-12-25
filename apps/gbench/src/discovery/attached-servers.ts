@@ -15,7 +15,12 @@ import {
 	type Unreachable,
 } from "@graph-bench/langgraph";
 import { COMMAND_SAFE_GRAPH_ID } from "../lib/command-lines";
-import { type AttachSource, graphMarkNow, type Records } from "../records";
+import {
+	type AttachSource,
+	graphMarkNow,
+	type Records,
+	Records as RecordsOf,
+} from "../records";
 import { BRIEF_CHECK_MS, DEFAULT_SERVERS, discoveryOff } from "./consts";
 import {
 	nextReachability,
@@ -992,7 +997,7 @@ export function openDiscovery(
 		folder?: string;
 	},
 ): AttachedServers {
-	const known = discoveryByRecords.get(records);
+	const known = discoveryByRecords.get(RecordsOf.wholeOf(records));
 	if (known) return known;
 	const headers: Record<string, string> = opts.authHeader
 		? { authorization: opts.authHeader }
@@ -1006,7 +1011,9 @@ export function openDiscovery(
 		opts.folder,
 		async () => {
 			// a version's server runs from a checkout too, and is never the project's
-			const ports = records.versions.list().map(({ port }) => `:${port}`);
+			const ports = RecordsOf.inEveryPlace(records)
+				.flatMap((its) => its.versions.list())
+				.map(({ port }) => `:${port}`);
 			const running = opts.runningServers
 				? await opts.runningServers()
 				: await withRecordServed(await runningServers(), opts.folder);
@@ -1015,6 +1022,6 @@ export function openDiscovery(
 			);
 		},
 	);
-	discoveryByRecords.set(records, opened);
+	discoveryByRecords.set(RecordsOf.wholeOf(records), opened);
 	return opened;
 }

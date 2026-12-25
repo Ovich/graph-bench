@@ -219,6 +219,7 @@ function draftText(
 		`  safe to replay: ${outside.length ? quoted(placeholderOf(`all, once replaying writes and sends nothing for real; reached outside: ${outside.join(", ")}`)) : "all"}`,
 		"  better:",
 		`    ${quoted(placeholderOf("a name"))}: ${quoted(placeholderOf("which of two is better, a criterion in plain words"))}`,
+		"    # or a grade 1 to 5, each grade described, for how good and by how much; a yes or no; a check: gbench start --help",
 		"",
 	].join("\n");
 }

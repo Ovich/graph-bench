@@ -7,6 +7,9 @@ import { dirname, join } from "node:path";
 import {
 	type ComparisonDetail,
 	type PairDetail,
+	type RangeAnswerOf,
+	type RunDetail,
+	replayNameOf,
 	standingWordOf,
 	type VersionDiff,
 } from "@graph-bench/contracts";
@@ -412,6 +415,34 @@ test("F19: every replay is read through the project's reader where a question na
 	]);
 }, 30_000);
 
+test("two criteria read different things of a replay: the page has each text under its criterion, judged or not, the output as it is among them", async () => {
+	const shop = shopWith();
+	const reader = scriptFileOf(shop.records.project, "readers", "part");
+	mkdirSync(dirname(reader), { recursive: true });
+	writeFileSync(reader, "export default () => 'the part alone';");
+	const own = FILE.replace(
+		/( {4}says when: )(.*)\n/,
+		"$1{ which: 'Which says it sooner?', read: part }\n",
+	);
+	expect(own).not.toBe(FILE);
+	shop.write(own);
+	await shop.start();
+	shop.ways.wait = { pollMs: 5, takenMs: 100, answerMs: 60_000 };
+	const made = shop.worktree("a", "Monday it comes, thank you");
+	const readOf = async () => {
+		const { read } = (await (
+			await replayPairResponse(shop.records, "1", "v1", "p1")
+		).json()) as PairDetail;
+		return read?.a;
+	};
+	await shop.tryIt(made);
+	const both = [
+		{ readings: ["says when"], text: "the part alone" },
+		{ readings: ["kind"], text: expect.not.stringContaining("the part") },
+	];
+	expect(await readOf()).toEqual(both);
+}, 30_000);
+
 test("F19: a reader that never ends is said over both outputs by the page's server, its answer never cut before", async () => {
 	const shop = shopWith();
 	const reader = scriptFileOf(shop.records.project, "readers", "stuck");
@@ -446,3 +477,62 @@ test("F19: a reader that never ends is said over both outputs by the page's serv
 		server.stop(true);
 	}
 }, 60_000);
+
+test("a replay opened from its pair is found in every experiment: its version read in that experiment's own numbering", async () => {
+	const shop = shopWith();
+	await shop.start();
+	await shop.tryIt(shop.worktree("a", "Monday it comes, thank you"));
+	const other = join(shop.folder, "other.yaml");
+	shop.write(FILE, other);
+	await shop.start({}, other);
+	// exp:2's v1, kept as the project's v2
+	await shop.tryIt(shop.worktree("b", "thank you, on Monday"));
+	const port = freeLoopbackPort();
+	const server = servePage({
+		folder: shop.folder,
+		port,
+		secret: "test-secret",
+		verbContext: shop.context,
+		onStopAsked: () => {},
+	});
+	const read = (path: string) => fetch(`http://127.0.0.1:${port}/api/${path}`);
+	try {
+		for (const n of [1, 2]) {
+			const pair = (await (
+				await read(`experiments/${n}/versions/v1/pairs/p1`)
+			).json()) as PairDetail;
+			for (const side of [pair.a, pair.b]) {
+				const name = replayNameOf(side?.id ?? "");
+				const response = await read(
+					`range/calls?replay=${encodeURIComponent(name)}`,
+				);
+				expect(response.status).toBe(200);
+				const { runs, totals } =
+					(await response.json()) as RangeAnswerOf<"calls">;
+				// it alone, whatever else the project ran
+				expect(runs).toMatchObject([
+					{ graphId: "shop", name, status: "success", byBench: true },
+				]);
+				expect(totals.runs).toBe(1);
+				const detail = (await (
+					await read(`runs/shop/${encodeURIComponent(name)}`)
+				).json()) as RunDetail;
+				expect(detail.commit).toBe(side?.commit as string);
+				expect(detail.tasks.map(({ node }) => node)).toEqual(
+					side?.nodes.map(({ node }) => node) as string[],
+				);
+			}
+			expect(pair.b?.id).toStartWith(`exp:${n}/`);
+			expect(pair.b?.version).toBe("v1");
+		}
+		for (const name of ["", "exp:2~r1~v9~1", "nothing"])
+			expect((await read(`range/calls?replay=${name}`)).status).toBe(404);
+		// no list of runs has one
+		const { runs } = (await (
+			await read("range/runs")
+		).json()) as RangeAnswerOf<"runs">;
+		expect(runs.some(({ name }) => name.startsWith("exp:"))).toBe(false);
+	} finally {
+		server.stop(true);
+	}
+});

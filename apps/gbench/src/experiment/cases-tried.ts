@@ -12,7 +12,7 @@ import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import { casesSoFar, casesThere } from "./cases-listed";
-import { originalIn, referenceOf, samplesOf } from "./experiment-state";
+import { originalIn, referenceOf } from "./experiment-state";
 import { itselfOf } from "./original-alone";
 import { originalReplaysOf } from "./original-replays";
 import { isJudged, judgedAnewIn, workedOnBy } from "./standing-comparison";
@@ -99,7 +99,13 @@ const replayedAndJudged = (
 				replayed: new Map(
 					[
 						...Map.groupBy(
-							samplesOf(records, experiment.n, version),
+							// their names alone: a whole replay is read with all its calls, and this one again at every write of a try
+							records.samples.headsNamed(
+								records.experiments
+									.held(experiment.n)
+									.filter((each) => each.version === version)
+									.map(({ sampleId }) => sampleId),
+							),
 							({ caseName }) => caseName,
 						),
 					].map(([name, its]) => [name, its.length]),

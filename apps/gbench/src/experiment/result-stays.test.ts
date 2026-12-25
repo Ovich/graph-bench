@@ -319,6 +319,12 @@ test("judged again on a changed rubric, no case added: its figures stay, on the 
 		if (version.result !== before) return;
 		expect(version.earlierQuestions).toBe(true);
 		expect(version.inRound).toHaveLength(6);
+		// what is being asked is there to open, beside what the version came to before
+		const listed = Overview.of(shop.records).experiments[0]?.comparisons ?? [];
+		const asking = listed.find(({ n }) => n === version.judgedAnew);
+		expect(version.judgedAnew).toBeGreaterThan(before ?? 0);
+		expect(asking?.verdicts.map(({ reading }) => reading)).toContain("facts");
+		expect(listed.some(({ n }) => n === before)).toBe(true);
 		const { judged, running } = coverOf(shop, "v1");
 		expect(judged + running).toBe(6);
 		// a case is three replays of the line's count
@@ -330,6 +336,7 @@ test("judged again on a changed rubric, no case added: its figures stay, on the 
 	expect(covers).toEqual([...covers].sort((one, other) => one - other));
 	expect(versionSeen(shop, "v1")?.result).toBeGreaterThan(before ?? 0);
 	expect(versionSeen(shop, "v1")?.earlierQuestions).toBeUndefined();
+	expect(versionSeen(shop, "v1")?.judgedAnew).toBeUndefined();
 	expect(coverOf(shop, "v1")).toEqual({ judged: 6, running: 0 });
 });
 

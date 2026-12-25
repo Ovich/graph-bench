@@ -1,0 +1,7 @@
+/* GradeHint: a quiet line under the criteria */
+.grade-hint {
+	margin: 8px 0 0;
+	padding: 0 10px;
+	color: var(--mute);
+	font: var(--t2) var(--sans);
+}

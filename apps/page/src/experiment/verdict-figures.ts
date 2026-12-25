@@ -3,6 +3,8 @@ import {
 	type ComparisonState,
 	type CriterionGrader,
 	type CriterionVerdict,
+	gradeChangeOf,
+	gradedWordOf,
 	type OverviewVerdict,
 	type StandingWord,
 	scoreSpanWordsOf,
@@ -88,6 +90,71 @@ export function scoreToldOf(
 	return SIDES[grader];
 }
 
+interface Grades {
+	a: string;
+	b: string;
+	/** `+0.6`, `−0.1`, `0.0`. */
+	change: string;
+	/** `clearly better`; the result's own word where nothing is settled. */
+	word: string;
+	/** `3.8 to 4.3`: where more cases would likely put the version's grade. */
+	interval: string;
+	/** On the scale from 1 to 5, 0 to 100. */
+	places: {
+		a: number;
+		b: number;
+		low: number;
+		high: number;
+		/** The noise band, about the first one's grade; none before it is read. */
+		chance?: { low: number; high: number };
+	};
+}
+
+const signed = (grade: number): string =>
+	`${grade > 0 ? "+" : grade < 0 ? "−" : ""}${Math.abs(grade).toFixed(1)}`;
+
+/** `−0.3 to +0.2`. */
+export const gradeSpanWordsOf = (span: { low: number; high: number }): string =>
+	[span.low, span.high]
+		// both ends alike: a half goes away from none, whichever its side
+		.map((each) =>
+			signed((Math.sign(each) * Math.round(Math.abs(each) * 10)) / 10),
+		)
+		.join(" to ");
+
+/** Both versions' grades as the results show them; none for a question that grades nothing, or before a result. */
+export function gradesOf(verdict: OverviewVerdict): Grades | undefined {
+	const { grader, sides, difference, noVerdict, spread } = verdict;
+	if (grader !== "single" || !sides || !difference || noVerdict)
+		return undefined;
+	const held = (grade: number) => Math.max(1, Math.min(5, grade));
+	const placeOf = (grade: number) => (held(grade) - 1) * 25;
+	const [low, high] = [difference.low, difference.high].map((each) =>
+		held(sides.a + each),
+	) as [number, number];
+	return {
+		a: sides.a.toFixed(1),
+		b: sides.b.toFixed(1),
+		change: signed(gradeChangeOf(sides)),
+		word: gradedWordOf(sides, resultOf(verdict).word),
+		interval: `${low.toFixed(1)} to ${high.toFixed(1)}`,
+		places: {
+			a: placeOf(sides.a),
+			b: placeOf(sides.b),
+			low: placeOf(low),
+			high: placeOf(high),
+			...(spread
+				? {
+						chance: {
+							low: placeOf(sides.a + spread.low),
+							high: placeOf(sides.a + spread.high),
+						},
+					}
+				: {}),
+		},
+	};
+}
+
 /** The standing as it is told in words. */
 export function standingTold(
 	verdict: Parameters<typeof standingWordOf>[0],
@@ -114,6 +181,9 @@ export const besideWordsOf = (
 export function toldOf(verdict: OverviewVerdict): string {
 	const named = `${identifierOf(verdict.reading)}: ${resultOf(verdict).word}`;
 	if (verdict.noVerdict) return `${named}. ${verdict.noVerdict}`;
+	const grades = gradesOf(verdict);
+	if (grades)
+		return `${identifierOf(verdict.reading)}: ${grades.a} → ${grades.b} of 5, ${grades.word}. Confidence interval ${grades.interval}.`;
 	const interval = intervalWordsOf(verdict);
 	return `${named}.${figureOf(verdict) ? ` Score ${figureOf(verdict)}${interval && `, confidence interval ${interval}`}.` : ""}`;
 }

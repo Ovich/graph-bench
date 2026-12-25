@@ -5,7 +5,7 @@ import {
 	type VerbName,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import { thrownInOwnNumbers } from "../experiment";
+import { inItsExperiment, thrownInOwnNumbers } from "../experiment";
 import { labLinkedBy } from "../lab";
 import { notRunnableLine, runnableLine } from "../lib/command-lines";
 import { instanceLogIn, logToInstance } from "../lib/instance-log";
@@ -212,17 +212,20 @@ export async function answerVerb(
 	request: VerbRequest,
 ): Promise<VerbAnswer> {
 	const command = request.command ?? commandOf(verb, request);
-	const answer = await verbRoutes[verb](
+	const answer = await inItsExperiment(
 		request.callerFolder
 			? { ...context, callerFolder: request.callerFolder }
 			: context,
 		request,
-	).catch((error) =>
-		thrownInOwnNumbers(
-			context.records,
-			request,
-			failedAnswer(context, verb, error, command),
-		),
+		command,
+		(its, asked) =>
+			verbRoutes[verb](its, asked).catch((error) =>
+				thrownInOwnNumbers(
+					its.records,
+					asked,
+					failedAnswer(its, verb, error, command),
+				),
+			),
 	);
 	try {
 		noteInActivity(

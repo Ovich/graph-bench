@@ -62,12 +62,20 @@ const ORDER: CaseStand[] = [
 	"not tried",
 ];
 
+/** `8 judged, 4 not tried by v2`. */
+export const standsWords = (stands: Stands, version: string): string =>
+	ORDER.filter((stand) => stands.includes(stand))
+		.map((stand) => `${casesIn(stands, stand)} ${standWords(stand, version)}`)
+		.join(", ");
+
 export function CaseCover(props: {
 	version: string;
 	stands: Stands;
 	cases: OverviewExperiment["everyCase"];
 	/** By the same places, the replays in of those asked, while they come. */
 	replaysIn?: OverviewVersion["replaysIn"];
+	/** No line is at work on it: what is replayed and not judged waits, it is not being judged. */
+	isAtRest?: boolean;
 	/** Over the list of cases: larger than in a row. */
 	isLarge?: boolean;
 }) {
@@ -77,13 +85,17 @@ export function CaseCover(props: {
 	const noRun = stands.length - withRun.length;
 	return (
 		<span
-			className={props.isLarge ? "case-cover large" : "case-cover"}
+			className={[
+				"case-cover",
+				props.isLarge && "large",
+				props.isAtRest && "at-rest",
+			]
+				.filter(Boolean)
+				.join(" ")}
 			data-component="CaseCover"
 			role="img"
 			aria-label={[
-				...ORDER.filter((stand) => withRun.includes(stand)).map(
-					(stand) => `${casesIn(withRun, stand)} ${standWords(stand, version)}`,
-				),
+				...(withRun.length ? [standsWords(withRun, version)] : []),
 				...(noRun ? [`${noRun} with ${NO_RUN}`] : []),
 			].join(", ")}
 		>

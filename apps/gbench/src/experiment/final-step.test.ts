@@ -7,13 +7,13 @@ const FIRST = "Monday it comes, thank you";
 const AT_FINAL = `${FILE}  at the final step: { better: { facts: Which promises only what the shop can keep? } }\n`;
 const unused = () => ({ output: "Your order: see the site", isUsing: false });
 
-test("told once each case ran once, before the other replays; its question is the verdict's first", async () => {
+test("told once each case ran once, the other replays going on; its question is the verdict's first", async () => {
 	const shop = shopWith();
 	shop.write(AT_FINAL);
-	const told: { line: string; sent: number }[] = [];
+	const told: { line: string; isBeforeTheEnd: boolean }[] = [];
 	shop.context.say = (line) => {
 		if (line.startsWith("  final step"))
-			told.push({ line, sent: shop.sent.length });
+			told.push({ line, isBeforeTheEnd: shop.sent.length < 36 });
 	};
 	await shop.start();
 	const answer = await shop.judged(
@@ -24,7 +24,7 @@ test("told once each case ran once, before the other replays; its question is th
 	expect(told).toEqual([
 		{
 			line: "  final step    6 of 6 cases where what write writes reaches send, a script: only its output tells what it uses",
-			sent: 12,
+			isBeforeTheEnd: true,
 		},
 	]);
 	expect(answer.text.split("\n")[1]).toBe(

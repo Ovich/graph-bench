@@ -255,7 +255,7 @@ export function judgesLines(records: Records, n: number): string[] {
 		({ reading, selfCheck }) =>
 			selfCheck?.agreement?.of
 				? [
-						`${reading} ${selfCheck.agreement.count} of ${selfCheck.agreement.of}${selfCheck.state === "fails" ? " (they contradict themselves: word it anew)" : ""}`,
+						`${reading} ${selfCheck.agreement.count} of ${selfCheck.agreement.of}${selfCheck.agreement.same === undefined ? "" : ` within a point, ${selfCheck.agreement.same} the same grade`}${selfCheck.state === "fails" ? " (they contradict themselves: word it anew)" : ""}`,
 					]
 				: [],
 	);

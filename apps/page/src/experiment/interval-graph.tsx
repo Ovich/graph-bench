@@ -1,6 +1,6 @@
 // Where a question's score stands and where more cases would likely put it: a thin line over its scale, no change in
 // the middle, an arrowhead where the line runs past an end; the noise band as its two marks. In the results it is
-// pointed at, reached by Tab or pressed, and its tooltip has its numbers; in a list of versions it stands alone.
+// pointed at, reached by Tab or pressed, and its tooltip has its numbers; in the list of versions (version-chart) it stands alone.
 import {
 	type CaseSummary,
 	type CriterionVerdict,
@@ -10,14 +10,15 @@ import {
 import type { CSSProperties } from "react";
 import { Explained } from "../lib/explained";
 import { identifierOf } from "./criterion-name";
+import { GradePlot } from "./grade-plot";
 import { IntervalTip } from "./interval-tips";
 import {
 	figureOf,
+	gradesOf,
 	intervalWordsOf,
 	placesOf,
 	resultOf,
 	spreadPlacesOf,
-	toldOf,
 } from "./verdict-figures";
 import "./interval-graph.css";
 
@@ -72,8 +73,6 @@ export function IntervalPlot(props: {
 	isBandAlone?: boolean;
 	/** The question a version is told by: larger. */
 	isMain?: boolean;
-	/** What it says in a tooltip, where nothing around it does. */
-	title?: string | undefined;
 }) {
 	const { verdict } = props;
 	const hasBar = verdict && !props.isBandAlone;
@@ -87,7 +86,6 @@ export function IntervalPlot(props: {
 			]
 				.filter(Boolean)
 				.join(" ")}
-			title={places && props.title}
 			data-component="IntervalPlot"
 		>
 			{verdict && <NoiseBand verdict={verdict} />}
@@ -95,14 +93,6 @@ export function IntervalPlot(props: {
 		</span>
 	);
 }
-
-/** The graph in a row that opens something else: what it says in its tooltip. */
-export const ListedInterval = (props: {
-	verdict: OverviewVerdict | undefined;
-	isBandAlone?: boolean;
-}) => (
-	<IntervalPlot {...props} title={props.verdict && toldOf(props.verdict)} />
-);
 
 /** A question's interval in the results: the graph alone, its numbers in its tooltip. */
 export function IntervalCell(props: {
@@ -116,25 +106,39 @@ export function IntervalCell(props: {
 }) {
 	const { verdict, a, b, isMain } = props;
 	// an answer in and more to come says nothing yet: the axis alone; the original against itself has no result, only its band
-	const isBandAlone = a === b || !hasResult(verdict);
-	const words = isBandAlone ? "" : intervalWordsOf(verdict);
+	const isItself = a === b;
+	const isBandAlone = isItself || !hasResult(verdict);
+	const grades = hasResult(verdict) ? gradesOf(verdict) : undefined;
+	const words = isBandAlone
+		? ""
+		: (grades?.interval ?? intervalWordsOf(verdict));
 	return (
 		<Explained
 			className={`interval-cell${isMain ? " deciding" : ""}`}
 			label={[
 				`${identifierOf(verdict.reading)}:`,
-				words
-					? `${figureOf(verdict)}, confidence interval ${words}`
-					: "confidence interval",
+				grades && isItself
+					? `${grades.a} of 5`
+					: words
+						? `${grades ? `${grades.a} to ${grades.b} of 5` : figureOf(verdict)}, confidence interval ${words}`
+						: "confidence interval",
 			].join(" ")}
 			says={<IntervalTip verdict={verdict} cases={props.cases} a={a} b={b} />}
 			onPress={props.onCases}
 		>
-			<IntervalPlot
-				verdict={verdict}
-				isBandAlone={isBandAlone}
-				isMain={isMain}
-			/>
+			{verdict.grader === "single" ? (
+				<GradePlot
+					places={grades?.places}
+					tone={resultOf(verdict).tone}
+					isAlone={isItself}
+				/>
+			) : (
+				<IntervalPlot
+					verdict={verdict}
+					isBandAlone={isBandAlone}
+					isMain={isMain}
+				/>
+			)}
 		</Explained>
 	);
 }

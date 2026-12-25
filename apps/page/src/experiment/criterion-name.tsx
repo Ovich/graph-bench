@@ -28,14 +28,19 @@ const ANSWERED: Record<CriterionGrader, string> = {
 	programmatic: "Checked by a script",
 };
 
-/** `Checked by row-length.mjs · 30`: a project's own program by its file, with the limits it is given. */
+/** `Checked by row-length.mjs · 30`: a project's own program by its file, with the limits it is given; judges, by the reader they read through. */
 export function answeredWordsOf(asked: CriterionAsked): string {
 	const program = programOf(asked);
 	return program
 		? ["Checked by", program.file, program.limits && `· ${program.limits}`]
 				.filter(Boolean)
 				.join(" ")
-		: ANSWERED[asked.grader];
+		: [
+				ANSWERED[asked.grader],
+				asked.reader && `reading what ${asked.reader.split("/").at(-1)} gives`,
+			]
+				.filter(Boolean)
+				.join(", ");
 }
 
 /** Who answers it, in a word: how, `answeredWordsOf` says (runs-cases-waves#D39). */

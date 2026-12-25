@@ -412,6 +412,20 @@ export function countFactsOf(props: {
 	];
 }
 
+/** `5 of 6 criteria judged`, where some have every answer and others don't: a criterion added is judged by itself, the
+ * others' answers kept. */
+function criteriaJudgedWords(pairs: readonly PairRow[]): string | undefined {
+	const names = readingsOf(pairs).map(({ reading }) => reading);
+	const judged = names.filter((name) =>
+		pairs.every(({ readings }) =>
+			readings.some((each) => each.reading === name && !each.pending),
+		),
+	).length;
+	return judged && judged < names.length
+		? `${judged} of ${countOf(names.length, "criterion", "criteria")} judged`
+		: undefined;
+}
+
 /** `6 replayed · 2 judged` in work, `8 judged · 4 not tried by v1` after: the number of each alone, the rest on its tip. */
 function CountWords(props: {
 	/** On the cases that have a run. */
@@ -429,7 +443,11 @@ function CountWords(props: {
 	const notJudged = casesIn(stands, "not judged");
 	const open = casesIn(stands, "not tried");
 	const words = inWork
-		? [inWork.replayed, inWork.judged]
+		? [
+				inWork.replayed,
+				// no case has every answer yet: what is in is said by criterion, never as nothing judged
+				(!judged && criteriaJudgedWords(pairs)) || inWork.judged,
+			]
 		: stands.length
 			? [
 					...(judged ? [`${judged} judged`] : []),
@@ -614,8 +632,8 @@ export function CaseList(props: {
 									{
 										name: "a cell",
 										says: isOriginal
-											? "S the same, ≠ judges found one replay better; Y yes, N no; ✓ passed, ✕ failed"
-											: "B better, S the same, W worse; Y yes, N no; ✓ passed, ✕ failed, before and after the change",
+											? "= the same, ≠ judges found one replay better; Y yes, N no; ✓ passed, ✕ failed"
+											: "↑ better, = the same, ↓ worse; Y yes, N no; ✓ passed, ✕ failed, before and after the change",
 									},
 								]}
 							/>
@@ -630,6 +648,7 @@ export function CaseList(props: {
 						stands={stands}
 						replaysIn={props.replaysIn}
 						cases={everyCase}
+						isAtRest={!props.inRound}
 						isLarge
 					/>
 				)}

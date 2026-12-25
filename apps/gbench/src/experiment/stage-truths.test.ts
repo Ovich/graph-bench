@@ -159,12 +159,10 @@ test("W-3b, D4-2: replays out with none in for a minute say how many and for how
 	setSystemTime(new Date(t0));
 	const line = shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
 	try {
-		// the original's first, then v1's in after 2 min, the others held: none in since
-		await inFlightOf(1);
-		gates.shift()?.();
-		await inFlightOf(1);
+		// the original's first and v1's, both in after 2 min, the others held: none in since
+		await inFlightOf(2);
 		setSystemTime(new Date(t0 + 2 * 60_000));
-		gates.shift()?.();
+		for (const pass of gates.splice(0)) pass();
 		await inFlightOf(4);
 		// D4-2: none in for a minute, no estimate; the in flight counted from the last one in, growing with the clock
 		setSystemTime(new Date(t0 + 3 * 60_000));

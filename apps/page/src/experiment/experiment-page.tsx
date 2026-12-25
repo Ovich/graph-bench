@@ -3,6 +3,7 @@
 import {
 	type ComparisonDetail,
 	type OverviewExperiment,
+	type OverviewVersion,
 	type PairDetail,
 	type PairRow,
 	type UntriedCase,
@@ -15,6 +16,7 @@ import {
 	useCallback,
 	useEffect,
 	useMemo,
+	useReducer,
 	useRef,
 	useState,
 } from "react";
@@ -156,6 +158,10 @@ export function openedFrom(
 			};
 }
 
+/** The comparison a version is read on: the one its judges are at on a new rubric, else its result. */
+const readOn = ({ judgedAnew, result }: OverviewVersion) =>
+	judgedAnew ?? result;
+
 /** Where a page left open reads from: opened on a version's result, it goes on with that version's result, on whichever
  * questions the next is judged, against the side it was read against (D43), a pair open or not. */
 export function placeFollowed(
@@ -175,13 +181,14 @@ export function placeFollowed(
 				resultOf:
 					comparison === undefined
 						? undefined
-						: experiment.versions.find(({ result }) => result === comparison)
+						: experiment.versions.find((each) => readOn(each) === comparison)
 								?.name,
 			};
-	const now =
+	const its =
 		comparison === undefined
 			? undefined
-			: experiment.versions.find(({ name }) => name === soFar.resultOf)?.result;
+			: experiment.versions.find(({ name }) => name === soFar.resultOf);
+	const now = its && readOn(its);
 	const newest = placeRead(
 		experiment,
 		now === undefined ? place : { ...place, comparison: now },
@@ -327,6 +334,7 @@ export function ExperimentPage(props: {
 			? undefined
 			: versionMissOf(experiment, version.version);
 	const soFar = useRef<ReadSoFar>(undefined);
+	const [, readAgain] = useReducer((times: number) => times + 1, 0);
 	const followed = placeFollowed(experiment, place, soFar.current);
 	soFar.current = followed.soFar;
 	const path =
@@ -426,6 +434,11 @@ export function ExperimentPage(props: {
 		// gone elsewhere meanwhile
 		if (latest.current !== from) return;
 		if ("value" in read) ahead.current = { path: to, detail: read.value };
+		// the one the address names, which the page had gone on from: opened on purpose now, it stays
+		if (experimentAddressOf(next) === from) {
+			soFar.current = undefined;
+			readAgain();
+		}
 		goToVersion(next);
 	};
 	const openVersion = (pressed: ExperimentPlace) =>

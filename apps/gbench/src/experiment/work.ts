@@ -101,8 +101,9 @@ interface Underway {
 	heldSince: number;
 }
 
-/** By project: each checkout has a records object of its own. */
-const UNDERWAY = "experiment work";
+/** By project, each checkout having a records object of its own; and by the experiment's place, each open one its line. */
+const underwayKey = ({ project }: Pick<RecordsReader, "project">): string =>
+	`experiment work ${project.place}`;
 
 const nothingUnderway = (
 	records: Pick<RecordsReader, "meta">,
@@ -118,10 +119,14 @@ const nothingUnderway = (
 });
 
 function underwayIn(records: Records): Underway {
-	const underway = RecordsOf.memoryOf<Underway>(records, UNDERWAY, () => ({
-		...nothingUnderway(records),
+	const underway = RecordsOf.memoryOf<Underway>(
 		records,
-	}));
+		underwayKey(records),
+		() => ({
+			...nothingUnderway(records),
+			records,
+		}),
+	);
 	underway.records = records;
 	return underway;
 }
@@ -393,7 +398,8 @@ export const Work = {
 		underwaySeen(records).began,
 	ended: (records: Records): Underway["ended"] => underwayIn(records).ended,
 	/** As a bench started anew finds the project: nothing under way, no line ended. */
-	forget: (records: Records): void => RecordsOf.forgetMemory(records, UNDERWAY),
+	forget: (records: Records): void =>
+		RecordsOf.forgetMemory(records, underwayKey(records)),
 	/** When each judge file was handed out; changed, it is kept with `keepHanded`. */
 	handed: (records: RecordsReader) => underwaySeen(records).handed,
 	/** The hand-outs written to the records open now: a bench started again never hands one out again before its judge had its time. */

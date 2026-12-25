@@ -215,7 +215,12 @@ export interface FailsNow {
 export interface SelfCheckMeasure {
 	measure: "position consistency" | "test-retest";
 	/** Pairs picked the same both ways round, or replies graded within one point twice. */
-	agreement?: { count: number; of: number };
+	agreement?: {
+		count: number;
+		of: number;
+		/** Grades, where a point apart agrees: how many are the very same. */
+		same?: number;
+	};
 	state: "holds" | "fails" | "unmeasured";
 }
 
@@ -349,4 +354,28 @@ export interface ComparisonState {
 	unreadWhole?: { reading: string; case: string }[];
 	leftOut: { sample: string; reading: string; why: string }[];
 	checksFailed: string[];
+}
+
+/** From this gap between two mean grades of 1 to 5 on, a version is clearly better or worse; under it, slightly. */
+const CLEARLY_FROM = 0.5;
+
+interface Sides {
+	a: number;
+	b: number;
+}
+
+/** The change between two mean grades as they are read: two that look the same gap apart are. */
+export const gradeChangeOf = ({ a, b }: Sides): number =>
+	Math.round(Number(b.toFixed(1)) * 10 - Number(a.toFixed(1)) * 10) / 10;
+
+/** `clearly better`, `slightly worse`: by how far apart the grades are, once `word` says the result is settled. */
+export const gradedWordOf = (sides: Sides, word: string): string =>
+	word === "better" || word === "worse"
+		? `${Math.abs(gradeChangeOf(sides)) >= CLEARLY_FROM ? "clearly" : "slightly"} ${word}`
+		: word;
+
+/** `2.3 → 3.1 of 5, clearly better`: how good each version is by its own grades, and how far apart they are, once settled. */
+export function gradesTextOf(sides: Sides, word: string): string {
+	const said = gradedWordOf(sides, word);
+	return `${sides.a.toFixed(1)} → ${sides.b.toFixed(1)} of 5${said === word ? "" : `, ${said}`}`;
 }

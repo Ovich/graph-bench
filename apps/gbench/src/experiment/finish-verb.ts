@@ -117,7 +117,7 @@ const ENDED_FREE = "  finishing sent nothing";
 /** It ends with no version confirmed by this line: what each one showed. */
 async function ended(context: VerbContext<Records>): Promise<VerbAnswer> {
 	const { records } = context;
-	const [newest] = records.experiments.list();
+	const newest = records.experiments.current();
 	if (!newest)
 		throw new Stopped("no experiment to finish", ["gbench start --help"]);
 	if (newest.state !== "ended") records.experiments.state(newest.n, "ended");

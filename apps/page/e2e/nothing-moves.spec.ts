@@ -158,6 +158,11 @@ function watch(selector: string) {
 		root.querySelectorAll(".case-cover").forEach((cover, at) => {
 			put(`squares ${at}`, cover);
 		});
+		root
+			.querySelectorAll(".version-says > *, .version-chart, .version-axis > *")
+			.forEach((part, at) => {
+				put(`list ${at}`, part);
+			});
 		root.querySelectorAll(".xp-fold").forEach((fold, at) => {
 			put(`fold ${at}`, fold);
 		});
@@ -210,7 +215,12 @@ function expectStill({ places, strays, frames }: Watched) {
 /** The slow shop on its page; `go`: its version is tried, and, told again, its replays come in. */
 async function shopServed(
 	isMixed: boolean,
-	{ withLabels = false, withMore = false, pace = PACE_MS } = {},
+	{
+		withLabels = false,
+		withMore = false,
+		withRubric = false,
+		pace = PACE_MS,
+	} = {},
 ) {
 	const port = await freePort();
 	const server: ChildProcess = spawn(
@@ -222,6 +232,7 @@ async function shopServed(
 			...(isMixed ? ["mixed"] : []),
 			...(withLabels ? ["labels"] : []),
 			...(withMore ? ["more"] : []),
+			...(withRubric ? ["rubric"] : []),
 		],
 		{
 			windowsHide: true,
@@ -302,7 +313,7 @@ for (const viewport of SIZES) {
 			);
 			await expect(
 				page.getByTestId("version-v1").locator(".cases-tried:visible"),
-			).toHaveText(width > 900 ? ["0 replayed"] : []);
+			).toHaveText(width > 900 ? ["0 of 12 replayed"] : []);
 			const order = panel.getByLabel("order the cases by");
 			if (width === 1920) {
 				// a pair opened while it is replayed, and the cases moved to
@@ -889,9 +900,9 @@ for (const [width, height] of [
 				await page.emulateMedia({ colorScheme });
 				await page.waitForTimeout(200);
 				const seen = await read();
-				// what it changed, how many cases it was tried on, then its word (runs-cases-waves#D37)
+				// its word, a mark a criterion, on how many of the cases, then what it changed (runs-cases-waves#D37)
 				expect(seen.inList).toMatch(
-					/^v1it says.*\d+ judged\W*(better|worse|can't tell)$/,
+					/^v1\W*(better|worse|can't tell)[▲▼~=·]+\d+ of \d+it says/,
 				);
 				expect(seen.resultsOver).toBeLessThanOrEqual(1);
 				expect(seen.cut).toEqual([]);
@@ -931,6 +942,62 @@ for (const [width, height] of [
 			shop.stop();
 		}
 	});
+
+test("judged again on a changed rubric: the version left open goes on to the criteria being asked, as they are answered, the earlier results one press away; the list keeps what it came to", async ({
+	page,
+}) => {
+	test.setTimeout(120_000);
+	await page.setViewportSize({ width: 1536, height: 730 });
+	const shop = await shopServed(true, { withRubric: true, pace: 40 });
+	const panel = page.getByTestId("panel-version");
+	const criteria = () =>
+		panel
+			.locator('[data-component="CriterionGrid"] [data-criterion]')
+			.evaluateAll((all) =>
+				all.map((each) => each.getAttribute("data-criterion")),
+			);
+	const EARLIER = "claims-shown-not-asserted";
+	const NOW = ["first-look-convinces", "ready-to-send"];
+	try {
+		await page.goto(`${shop.address}#exp:1`);
+		shop.go();
+		shop.go();
+		await shop.isDone();
+		await versionOpened(page, shop.address, "v1");
+		await expect.poll(criteria).toContain(EARLIER);
+		shop.go();
+		await expect(page.getByTestId("now-line")).toContainText(
+			/Judging v1 on the new rubric: \d+ of 18 replays/,
+		);
+		await expect.poll(criteria).toEqual(expect.arrayContaining(NOW));
+		expect(await criteria()).not.toContain(EARLIER);
+		await expect(panel).not.toContainText("earlier rubric");
+		const list = page.locator('[data-component="VersionList"]');
+		await expect(list).toContainText("Judged on an earlier rubricv1");
+		for (const colorScheme of ["light", "dark"] as const) {
+			await page.emulateMedia({ colorScheme });
+			await pictured(page, `rubric-${colorScheme}`);
+		}
+		// the earlier results, opened on purpose, stay
+		await expect(panel.locator(".xp-seg button")).toHaveText(["original"]);
+		await panel.getByTestId("comparisons-run").click();
+		const lines = page.getByTestId(/^comparison-\d+$/);
+		await expect(lines).toHaveCount(2);
+		await pictured(page, "rubric-comparisons");
+		await lines.filter({ hasText: "earlier rubric" }).click();
+		await expect.poll(criteria).toContain(EARLIER);
+		await expect(panel).toContainText("earlier rubric");
+		await pictured(page, "rubric-earlier");
+		await shop.until("rubric done");
+		expect(await criteria()).toContain(EARLIER);
+		await panel.getByTestId("comparisons-run").click();
+		await lines.filter({ hasNotText: "earlier rubric" }).click();
+		await expect.poll(criteria).toEqual(expect.arrayContaining(NOW));
+		await expect(list).not.toContainText("earlier rubric");
+	} finally {
+		shop.stop();
+	}
+});
 
 test("a second line on a version: its cases are marked where they stand; no case moves, before it, while it runs or after", async ({
 	page,
@@ -1041,7 +1108,7 @@ for (const [width, height] of [
 	[1536, 730],
 ] as const)
 	for (const count of [7, 10])
-		test(`F47: ${count} criteria at ${width} wide: a number over each column and a letter in each cell, sideways only at 10 beside a pair on a small screen; the case's name and its difference held`, async ({
+		test(`F47: ${count} criteria at ${width} wide: a number over each column and a sign in each cell, sideways only at 10 beside a pair on a small screen; the case's name and its difference held`, async ({
 			page,
 		}) => {
 			test.setTimeout(120_000);

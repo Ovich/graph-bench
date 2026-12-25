@@ -24,6 +24,8 @@ export interface OverviewVerdict {
 	standing: CriterionStanding;
 	winRate?: CaseInterval;
 	difference?: CaseInterval;
+	/** Both versions' average grade, of a question that grades. */
+	sides?: { a: number; b: number };
 	/** It must not get worse. */
 	guardrail?: true;
 	/** What it counts (its conversations) and how many of them went up and down: the verdict told in a line. */
@@ -206,6 +208,9 @@ export interface OverviewVersion {
 	/** The comparison its result is read from, on the cases worked on: with the original, or the version `against` names. The
 	 * last one judged, while a new wave is at work. */
 	result?: number;
+	/** The comparison its judges are at, or were left at, on the rubric changed since: opened, the version is read there; its
+	 * `result` stands in the list until this one is judged. */
+	judgedAnew?: number;
 	/** The comparison that confirmed it, against the original. */
 	confirmation?: number;
 	against?: string;

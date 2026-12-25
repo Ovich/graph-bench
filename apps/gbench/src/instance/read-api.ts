@@ -6,7 +6,6 @@ import type {
 	InstanceState,
 	LanggraphConfigState,
 	LiveMessage,
-	RunCode,
 	RunDetail,
 	RunListing,
 	RunSummary,
@@ -22,7 +21,6 @@ import type { AttachedGraphs } from "../discovery";
 import { Overview } from "../experiment";
 import { Lab } from "../lab";
 import { benchHomeOf, isOwnHome } from "../lib/bench-home";
-import { codeWords } from "../lib/code-words";
 import { homeHubUrlOf } from "../lib/home-hub";
 import { invokedText } from "../lib/invoked-text";
 import { Project } from "../project";
@@ -34,7 +32,7 @@ import {
 	type RunListingRow,
 	type RunRow,
 } from "../records";
-import { nestedInOf, Runs } from "../runs";
+import { codeOfRun, nestedInOf, Runs } from "../runs";
 import { State } from "../state";
 import {
 	ACTIVITY_PAGE_MAX,
@@ -63,19 +61,10 @@ interface ReadApiOptions {
 const isSettled = (run: RunRow): boolean =>
 	run.status !== "pending" && run.status !== "running";
 
-/** Where the run's code was, only when the project's runs come from several checkouts. */
-function codeField(
-	records: Records,
-	run: { branch?: string; commit: string; worktree: string },
-): { code?: RunCode } {
-	const at = records.checkouts.haveRunsOfSeveral() ? codeWords(run) : "";
-	return at ? { code: { at, checkout: run.worktree } } : {};
-}
-
 /** The run's summary without its price: what the poll reads, a still-running run's price being left to its own answer. */
 function runSummaryOf(records: Records, run: RunFacts): RunSummary {
 	return {
-		...codeField(records, run),
+		...codeOfRun(records, run),
 		...nestedField(records, run.runId),
 		graphId: run.graphId,
 		name: run.name,
@@ -280,7 +269,7 @@ function langgraphConfigOf(
 const listingOf =
 	(records: Records) =>
 	(row: RunListingRow): RunListing => ({
-		...codeField(records, row),
+		...codeOfRun(records, row),
 		graphId: row.graphId,
 		name: row.name,
 		threadId: row.threadId,
@@ -424,8 +413,13 @@ export async function rangeResponse(
 	records: Records,
 	view: string,
 	url: URL,
+	/** A replay, one of the records' runs (`withReplay`): it alone. */
+	replay?: string,
 ): Promise<Response> {
 	const asked = url.searchParams;
+	const [one] = replay ? records.runs.headsBetween("", "") : [];
+	if (one && isRangeView(view))
+		return Response.json(await Runs.rangeOfOne(records, view, one));
 	const from = momentOf(asked.get("from"));
 	const to = momentOf(asked.get("to"));
 	if (from === null || to === null)

@@ -982,10 +982,8 @@ function serveStarted(
 		await exitWithinBound({
 			endServers: () => Versions.endServersForInstanceStop(verbContext.records),
 			tidy: async () => {
-				await Versions.stop(
-					{ records: verbContext.records, folder: canonical },
-					"all",
-				);
+				for (const records of Records.inEveryPlace(verbContext.records))
+					await Versions.stop({ records, folder: canonical }, "all");
 				server.stop(true);
 			},
 			exit: () => process.exit(0),
