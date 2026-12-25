@@ -840,8 +840,8 @@ button.cl:hover {
 	.rf-with {
 		max-width: 120px;
 	}
-	/* `kept` says it, and how many are without on hover */
-	.rf-without {
+	/* `136 calls kept · 1 run without`: that the figure is not whole stays */
+	.rf-model {
 		display: none;
 	}
 }
