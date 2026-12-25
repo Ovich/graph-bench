@@ -190,6 +190,18 @@ test("a run called by another is no run of the range: the outer one names it and
 	const filtered = await ask(records, "runs", { graph: "profile_reading" });
 	expect(namesOf(filtered)).toEqual(namesOf(answer));
 	expect(namesOf(await ask(records, "runs", { graph: "none" }))).toEqual([]);
+	// the figure beside a graph is what the filter then shows, however often a run called it
+	addRun(records, "p9", 0, { graphId: "profile_reading" });
+	const { graphs } = await ask(records, "runs");
+	expect(graphs.find((each) => each.graphId === "profile_reading")).toEqual({
+		graphId: "profile_reading",
+		runs: 2,
+		nested: 1,
+	});
+	for (const { graphId, runs } of graphs)
+		expect((await ask(records, "runs", { graph: graphId })).totals.runs).toBe(
+			runs,
+		);
 });
 
 test("asked again, a range sends only the runs that moved", async () => {

@@ -101,9 +101,9 @@ export interface RangeRun {
 /** A graph that ran in the range, whatever `graph` asks: a line of the graphs filter. Most runs first. */
 export interface RangeGraph {
 	graphId: string;
-	/** Its runs in the range, those called by another graph's included. */
+	/** Outermost runs that are of it or called one: what `graph=` it answers. */
 	runs: number;
-	/** Of those, the ones another graph's run called. */
+	/** Of those, the ones of another graph. */
 	nested: number;
 }
 
