@@ -8,6 +8,7 @@ import type {
 	PairReadingSummary,
 	PairRow,
 	RubricCriterion,
+	ThreadsUnnamed,
 	UntriedCase,
 } from "@graph-bench/contracts";
 import {
@@ -23,6 +24,7 @@ import {
 import { countOf } from "../lib/amount-words";
 import { Explained } from "../lib/explained";
 import { FactsTip } from "../lib/facts-tip";
+import { Live } from "../lib/pulse";
 import { CaseCover, casesIn, type Stands, standWords } from "./case-cover";
 import {
 	AS_LISTED,
@@ -46,7 +48,7 @@ import {
 	pairStandingsOf,
 	replayPlacesOf,
 } from "./pair-standing";
-import { casesWordsOf } from "./verdict-figures";
+import { casesWordsOf, sinceOf } from "./verdict-figures";
 import { EarlierRubricTag } from "./verdict-parts";
 import { replaysIn } from "./wave-segments";
 
@@ -508,6 +510,8 @@ export function CaseList(props: {
 	/** Where the version stands on every case of the experiment, and which cases those are. */
 	stands?: OverviewVersion["stands"];
 	everyCase: OverviewExperiment["everyCase"];
+	/** Of the original: what came in and no case names yet. */
+	unnamed?: OverviewExperiment["unnamed"];
 	/** Under the head, what could be run next. */
 	offer?: ReactNode;
 	/** What the judges said of them is of a rubric changed since. */
@@ -712,7 +716,7 @@ export function CaseList(props: {
 								shows={showsOf.get(name)}
 								run={runOf.get(name)}
 								recorded={untried?.recorded}
-								hasNoRun={hasNoRun}
+								{...(hasNoRun ? { says: NO_RUN } : {})}
 							/>
 						) : (
 							<CaseGrid
@@ -735,9 +739,40 @@ export function CaseList(props: {
 							/>
 						),
 					)}
+					{props.unnamed && <UnnamedThreads {...props.unnamed} />}
 				</div>
 				<SidewaysBar of={list} />
 			</div>
+		</section>
+	);
+}
+
+/** Recorded while cases wait for their run, under them: a thread leaves as a case names its run. */
+function UnnamedThreads({ count, latest }: ThreadsUnnamed) {
+	const now = Date.now();
+	return (
+		<section className="unnamed" data-component="UnnamedThreads">
+			<h4>Recorded, not named yet</h4>
+			{latest.map(({ thread, said, runs, is, endedAt }) => (
+				<UntriedCaseRow
+					key={thread}
+					isThread
+					name={thread}
+					shows={said && `“${said}”`}
+					says={
+						<>
+							{is === "running" && <Live />}
+							{countOf(runs, "run")} ·{" "}
+							{is === "running"
+								? "running now"
+								: (is ?? (endedAt && `ended ${sinceOf(endedAt, now)}`))}
+						</>
+					}
+				/>
+			))}
+			{count > latest.length && (
+				<p className="xp-faint">and {count - latest.length} more, earlier</p>
+			)}
 		</section>
 	);
 }

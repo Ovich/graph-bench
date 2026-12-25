@@ -5,9 +5,8 @@ import type {
 	NowDoing,
 	OverviewExperiment,
 	OverviewVersion,
-	RunListing,
 } from "@graph-bench/contracts";
-import { countOf } from "../lib/amount-words";
+import { countOf, smallWordOf } from "../lib/amount-words";
 import { useNow } from "../lib/clock";
 import { Live } from "../lib/pulse";
 import { CopyForAgent } from "./agent-ask";
@@ -20,7 +19,6 @@ import {
 	personsTurnIn,
 	stoppedByAgents,
 } from "./before-first-version";
-import { useExperimentsInstance } from "./instance-context";
 import { standsOnRuns } from "./listed-cases";
 import { useAskFor } from "./more-cases";
 import { leftForJudgeIn, workIn } from "./now-doing";
@@ -47,8 +45,6 @@ export interface GoingOn {
 	turnOf?: string;
 }
 
-const SMALL = "no one two three four five six seven eight nine ten".split(" ");
-
 /** ` on 2 of 12 cases`, then ` on six more cases`: those the line at work runs of the version. */
 function casesRunOf(
 	version: OverviewVersion,
@@ -61,7 +57,7 @@ function casesRunOf(
 	const areNew =
 		waves.length > 1 && waves.at(-1)?.every(({ from }) => from === 0);
 	return areNew
-		? ` on ${SMALL[count] ?? count} more ${count === 1 ? "case" : "cases"}`
+		? ` on ${smallWordOf(count)} more ${count === 1 ? "case" : "cases"}`
 		: ` on ${count} of ${countOf(standsOnRuns(stands, everyCase).length, "case")}`;
 }
 
@@ -146,11 +142,7 @@ function doneIn(experiment: OverviewExperiment): GoingOn | undefined {
 }
 
 /** There is always something to say, so that the line never leaves (runs-cases-waves#D36). */
-export function goingOnIn(
-	experiment: OverviewExperiment,
-	/** The newest recorded, for those that came in while its cases have no run. */
-	newestRuns?: readonly RunListing[],
-): GoingOn {
+export function goingOnIn(experiment: OverviewExperiment): GoingOn {
 	if (experiment.phase !== "running")
 		return endedWords(experiment, waveDone(experiment));
 	const work = atWork(experiment);
@@ -159,8 +151,7 @@ export function goingOnIn(
 	if (turn) return turn;
 	const left = leftForJudge(experiment);
 	if (left) return left;
-	if (isBeforeFirstResult(experiment))
-		return beforeFirstResult(experiment, newestRuns);
+	if (isBeforeFirstResult(experiment)) return beforeFirstResult(experiment);
 	return (
 		stoppedByAgents(experiment) ??
 		doneIn(experiment) ??
@@ -194,7 +185,7 @@ const Ticking = (props: NowLineProps) => (
 
 function GoingOnWords(props: NowLineProps & { now: number }) {
 	const { offered, shown, next } = props;
-	const goingOn = goingOnIn(props.experiment, useExperimentsInstance()?.runs);
+	const goingOn = goingOnIn(props.experiment);
 	const { far, since, isYourTurn, ask, version: spokenOf } = goingOn;
 	const other = offered ?? (shown && spokenOf !== shown ? spokenOf : undefined);
 	// said once, the way to it beside its count and its clock

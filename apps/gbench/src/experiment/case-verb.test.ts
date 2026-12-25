@@ -143,6 +143,56 @@ test("the command alone: the list, then the threads no case names, the latest fi
 	});
 });
 
+test("the page has the threads no case names, as the command says them: every one counted, whatever other graphs run; one named leaves, none are told once every case has its run", async () => {
+	const { shop } = await withFourRuns();
+	// another graph runs more than any page lists
+	recordConversations(shop.records, 60, { graph: "other", first: 100 });
+	const { data } = await named(shop);
+	const { threads } = data as { threads: { runs: { said: string }[] }[] };
+	const unnamed = pageOf(shop)?.unnamed;
+	expect(unnamed).toMatchObject({ count: 2, running: 0 });
+	expect(unnamed?.latest.map(({ thread, runs }) => [thread, runs])).toEqual([
+		["karim012…", 1],
+		["anna0123…", 3],
+	]);
+	expect(unnamed?.latest.map(({ said }) => said)).toEqual(
+		threads.map(({ runs }) => runs[0]?.said ?? "").toReversed(),
+	);
+	recordConversations(shop.records, 30, { first: 200 });
+	expect(pageOf(shop)?.unnamed?.count).toBe(32);
+	expect(pageOf(shop)?.unnamed?.latest).toHaveLength(12);
+	// the last goes on, the one before waits for an answer
+	const nth = (n: number) => ({ graphId: "shop", name: `r${n}` });
+	shop.records.runs.update(nth(201), { status: "running" });
+	shop.records.runs.update(nth(202), {
+		status: "running",
+		threadStatus: "interrupted",
+		interrupt: { kind: "dynamic", node: "send", payload: "Send it?" },
+	} as never);
+	expect(pageOf(shop)?.unnamed?.running).toBe(1);
+	expect(pageOf(shop)?.unnamed?.latest.slice(-2)).toMatchObject([
+		{ is: "interrupted" },
+		{ is: "running" },
+	]);
+	await named(shop, "refund-refused", "shop/r2");
+	expect(pageOf(shop)?.unnamed?.count).toBe(31);
+	await named(shop, "long-document", "shop/r4");
+	expect(pageOf(shop)?.unnamed).toBeUndefined();
+});
+
+test("a thread whose earlier run fills a case is told, though that run is from before the experiment opened", async () => {
+	const threadOf = () => "anna0123456";
+	const shop = shopOf({ conversations: 1, threadOf });
+	written(shop);
+	await shop.start();
+	expect(pageOf(shop)?.unnamed).toBeUndefined();
+	recordConversations(shop.records, 1, { first: 1, threadOf });
+	expect(pageOf(shop)?.unnamed).toMatchObject({ count: 1 });
+	await named(shop, "refund-refused", "shop/r1");
+	expect(pageOf(shop)?.recorded).toBe(1);
+	expect(pageOf(shop)?.unnamed).toBeUndefined();
+});
+
 test("every case filled, the next line is the page's step: a budget where none is set, else the original's replays", async () => {
 	for (const [dollars, line] of [
 		[0, "gbench budget <dollars> --ok '<their words>'"],

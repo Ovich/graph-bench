@@ -1,7 +1,7 @@
 import type {
 	InstanceState,
 	OverviewExperiment,
-	RunListing,
+	ThreadsUnnamed,
 } from "@graph-bench/contracts";
 import { expect, test } from "@playwright/test";
 import {
@@ -117,8 +117,6 @@ const statesOnTheWay = (): {
 	at: string;
 	is: FirstMoment;
 	says: string;
-	/** Runs that came in since it opened. */
-	runs?: number;
 }[] => {
 	const goal = firstMoment("goal");
 	const ask = firstMoment("ask");
@@ -175,10 +173,9 @@ const statesOnTheWay = (): {
 		},
 		moment("goal", "Next: a run for each case"),
 		{
-			at: "runs come in",
-			is: goal,
-			runs: 9,
-			says: "9 runs recorded since it opened, none named yet",
+			at: "threads come in",
+			is: withExperiment(goal, { unnamed: threadsNow(9) }),
+			says: "9 threads recorded since it opened, one running now, none named yet",
 		},
 		moment("runs", "Next: a run for each case"),
 		{
@@ -240,17 +237,13 @@ test("the screen left open from install to v1: at every state the line, a word i
 	test.setTimeout(120_000);
 	const states = statesOnTheWay();
 	let shown = states[0]?.is ?? firstMoment("installed");
-	let runsIn = 0;
 	let seq = 1;
 	await openedOn(
 		page,
 		async (url) => {
 			await page.route("**/api/state", async (route) => {
 				const answer = await route.fetch();
-				const state = stateAt(await answer.json(), shown);
-				await route.fulfill({
-					json: { ...state, runs: runsNow(runsIn) },
-				});
+				await route.fulfill({ json: stateAt(await answer.json(), shown) });
 			});
 			await page.route("**/api/live", (route) =>
 				route.fulfill({
@@ -266,9 +259,8 @@ test("the screen left open from install to v1: at every state the line, a word i
 				const line = page.getByTestId("now-line");
 				const panels = page.locator(".xp-panels");
 				let top: number | undefined;
-				for (const { at, is, says, runs = 0 } of states) {
+				for (const { at, is, says } of states) {
 					shown = is;
-					runsIn = runs;
 					seq++;
 					const where = `${at} ${viewport.width}`;
 					await expect(line, where).toContainText(says);
@@ -293,18 +285,19 @@ test("the screen left open from install to v1: at every state the line, a word i
 	);
 });
 
-/** So many of the app's runs, just begun. */
-const runsNow = (count: number): RunListing[] =>
-	Array.from({ length: count }, (_, at) => ({
-		graphId: "support",
-		name: `r${count - at}`,
-		threadId: `t${at}`,
-		status: "success",
-		startedAt: new Date().toISOString(),
-		byBench: false,
-		startedBy: "your app",
-		calls: 1,
-	}));
+/** So many threads just recorded, the last one with a run going. */
+const threadsNow = (count: number): ThreadsUnnamed => ({
+	count,
+	running: 1,
+	latest: Array.from({ length: count }, (_, at) => ({
+		thread: `t${at}`,
+		said: `Where is my order ${at}?`,
+		runs: 1,
+		...(at === count - 1
+			? { is: "running" as const }
+			: { endedAt: new Date().toISOString() }),
+	})),
+});
 
 test("left open on an experiment that ends with nothing tried as the next opens, the page goes over to it; Back returns, and its line has the way", async ({
 	page,

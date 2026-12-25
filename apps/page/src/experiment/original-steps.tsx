@@ -15,7 +15,7 @@ import {
 	isBeforeFirstVersion,
 } from "./before-first-version";
 import { useExperimentsInstance } from "./instance-context";
-import { casesWithNoRun, NO_RUN } from "./listed-cases";
+import { casesWithNoRun, NO_RUN, noRunWordsOf } from "./listed-cases";
 import { judgingOf } from "./now-doing";
 import { OriginalStages, StepToCome } from "./stage";
 import { lastWordsOf } from "./verdict-figures";
@@ -94,8 +94,21 @@ function AppStep({ experiment }: { experiment: OverviewExperiment }) {
 }
 
 function CasesStep({ experiment }: { experiment: OverviewExperiment }) {
-	const { recorded, everyCase } = experiment;
+	const { recorded, everyCase, unnamed } = experiment;
 	const open = casesWithNoRun(experiment).length;
+	if (unnamed)
+		return (
+			<StepThere
+				name="cases"
+				is={unnamed.running ? "now" : "away"}
+				count={
+					recorded
+						? `${recorded} of ${everyCase.length} ${recorded === 1 ? "has" : "have"} a run`
+						: countOf(open, "case")
+				}
+				says={noRunWordsOf(experiment)}
+			/>
+		);
 	if (!recorded)
 		return (
 			<StepToCome

@@ -9,12 +9,11 @@ import type {
 	PairReadingSummary,
 	PairRow,
 } from "@graph-bench/contracts";
-import { memo } from "react";
+import { memo, type ReactNode } from "react";
 import { Explained } from "../lib/explained";
 import { UnderscoreBreaks } from "../lib/underscore-breaks";
 import { deltaOf, deltaWords } from "./case-filters";
 import { CaseRun, CaseSaid, CaseTitle, isSaidUnder } from "./case-recorded";
-import { NO_RUN } from "./listed-cases";
 import {
 	DISAGREED_TIP,
 	deltaTipOf,
@@ -112,15 +111,17 @@ function Cell(props: {
 	);
 }
 
-/** A case a version was not tried on, or one no run fills yet: one line, nothing to press. */
+/** A case a version was not tried on, one no run fills yet, or a thread no case names: one line, nothing to press. */
 export function UntriedCaseRow(props: {
 	name: string;
 	shows?: string | undefined;
 	recorded?: CaseRecorded | undefined;
 	run?: string | undefined;
-	hasNoRun?: boolean;
+	/** How it stands; not replayed unless told. */
+	says?: ReactNode;
+	isThread?: boolean;
 }) {
-	const { name, recorded } = props;
+	const { name, recorded, says = "not replayed, not judged" } = props;
 	const told =
 		props.shows ??
 		recorded?.title ??
@@ -128,8 +129,8 @@ export function UntriedCaseRow(props: {
 	return (
 		<div
 			className="xp-case untried"
-			data-component="UntriedCase"
-			data-case={name}
+			data-component={props.isThread ? "UnnamedThread" : "UntriedCase"}
+			data-case={props.isThread ? undefined : name}
 		>
 			<div className="prow">
 				<span className="pid">
@@ -139,7 +140,7 @@ export function UntriedCaseRow(props: {
 				</span>
 				<span className="untried-words">
 					<span title={told}>{told}</span>
-					<span>{props.hasNoRun ? NO_RUN : "not replayed, not judged"}</span>
+					<span>{says}</span>
 					{props.run && <CaseRun run={props.run} />}
 				</span>
 			</div>

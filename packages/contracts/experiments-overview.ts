@@ -284,7 +284,9 @@ export interface ThreadsUnnamed {
 		/** What its first run was given, in a few words. */
 		said: string;
 		runs: number;
-		/** ISO: when its last run ended; none while one goes. */
+		/** One of its runs goes, or its last one waits for an answer. */
+		is?: "running" | "interrupted";
+		/** ISO: when its last run ended; none while it is either. */
 		endedAt?: string;
 	}[];
 }

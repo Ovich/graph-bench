@@ -997,6 +997,18 @@
 .xp .untried .pid {
 	background: none;
 }
+/* what came in and no case names yet, under the cases that wait */
+.unnamed > h4 {
+	margin: 14px 0 6px;
+	font: 500 var(--t2) var(--sans);
+}
+.xp .unnamed > p {
+	margin: 6px 10px 0;
+	font-size: var(--t2);
+}
+.unnamed .pulse {
+	margin-right: 6px;
+}
 .untried-words {
 	display: flex;
 	grid-column: 2 / -1;
