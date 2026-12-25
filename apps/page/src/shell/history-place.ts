@@ -18,6 +18,8 @@ export interface RunsAsked {
 	thread?: string;
 	/** What is typed in the shown view's filter. */
 	filter?: string;
+	/** The order the shown view lists in, where it is not its first. */
+	order?: string;
 }
 
 export interface HistoryPlace {
@@ -58,6 +60,7 @@ export function historyKeyOf(place: HistoryPlace): string {
 				runs.graphs.map((id) => id.replaceAll(",", "%2C")).join(","),
 			);
 		if (runs.thread) asked.set("thread", runs.thread);
+		if (runs.order) asked.set("order", runs.order);
 		if (runs.filter) asked.set(FILTER, runs.filter);
 	}
 	if (!address) return `?${readable(asked)}`;
@@ -141,6 +144,7 @@ function askedOf(asked: URLSearchParams): RunsAsked | undefined {
 	const range = rangeOfAddress(asked);
 	const thread = asked.get("thread");
 	const filter = asked.get(FILTER);
+	const order = asked.get("order");
 	return (
 		range && {
 			range,
@@ -150,6 +154,7 @@ function askedOf(asked: URLSearchParams): RunsAsked | undefined {
 				.map((id) => id.replaceAll("%2C", ",")),
 			...(thread && { thread }),
 			...(filter && { filter }),
+			...(order && { order }),
 		}
 	);
 }

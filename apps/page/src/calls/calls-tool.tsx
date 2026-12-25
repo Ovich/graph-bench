@@ -51,9 +51,10 @@ const pathWordsOf = (row: Pick<CallRow, "path" | "node" | "nestedRun">) =>
 /** The calls of the trace: a custom row is no call, the run's custom events are Client's. */
 const isTraceCall = (row: CallRow): boolean => row.kind !== "custom";
 
-const textsOf = (row: CallRow): string[] => [
+const textsOf = ({ row, graphId }: Placed): string[] => [
 	row.number ?? "",
-	pathWordsOf(row),
+	// as the Graph view's link names a step; a called run's own path begins with its graph
+	row.nestedRun ? pathWordsOf(row) : `${graphId} › ${pathWordsOf(row)}`,
 	row.nestedRun ?? "",
 	row.model ?? "",
 	row.name ?? "",
@@ -234,7 +235,7 @@ export function CallsTool(props: {
 			isShown={(each, filter) =>
 				(kinds.size === 0 || kinds.has(each.row.kind)) &&
 				(node === undefined || nodeOf(each) === node) &&
-				matchesFilter(filter, ...textsOf(each.row))
+				matchesFilter(filter, ...textsOf(each))
 			}
 			keyOf={keyOf}
 			isOpenable={isOpenable}

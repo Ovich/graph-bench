@@ -184,6 +184,7 @@ export function AppShell() {
 				{ range: place.asked?.range ?? TODAY, graphs: [address.graphId] },
 			);
 		keepOpened(place);
+		runs.orderBy(place.asked?.order, named);
 		if (place.asked) runs.arrive(address ?? { runs: true }, place.asked, named);
 		else if (address) void goTo(address);
 	};
@@ -210,7 +211,7 @@ export function AppShell() {
 		historyPlaceOf(
 			page.shown,
 			tool,
-			{ ...asked, filter: runs.filter },
+			{ ...asked, filter: runs.filter, order: runs.order },
 			openedIn(page.shown, tool),
 		),
 		historyKeyOf,
@@ -535,6 +536,8 @@ export function AppShell() {
 								onOpenStep={goToStep}
 								onOpenIn={(view, filter) => {
 									runs.arrive({ runs: true }, { ...asked, filter }, view);
+									// where each of the step's rows is one of what its pane counts
+									runs.orderBy(undefined, view);
 									setTool(view);
 								}}
 							/>

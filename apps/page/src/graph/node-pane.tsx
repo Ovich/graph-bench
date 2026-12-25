@@ -71,7 +71,9 @@ export function NodePane(props: {
 				)}
 				<p>
 					{props.calls.length > 0 ? "When" : "Whether"} it ran, and what it
-					wrote to the state, is not recorded: the run's steps were not kept.
+					wrote to the state, is not recorded:{" "}
+					{run.tasks.length > 0 ? "its subgraph's" : "the run's"} steps were not
+					kept.
 				</p>
 			</div>
 		);
@@ -126,7 +128,9 @@ function TaskLine(
 					</button>
 				)}
 			</span>
-			<span>{clockWords(started - Date.parse(run.startedAt))}</span>
+			<span>
+				{clockWords(Math.max(0, started - Date.parse(run.startedAt)))}
+			</span>
 			<span>
 				{task.endedAt
 					? clockWords(Date.parse(task.endedAt) - started)

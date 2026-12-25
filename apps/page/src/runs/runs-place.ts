@@ -33,6 +33,9 @@ export interface RunsPlace {
 	/** What is typed in the filter of the view shown. */
 	filter: string;
 	onFilter: (filter: string) => void;
+	/** The order asked for of the view shown; none, its first. */
+	order?: string;
+	onOrder: (order: string | undefined) => void;
 	/** Runs of the range not read yet, all before those that are. */
 	earlier?: { runs: number; before: string };
 	/** That part is being read. */

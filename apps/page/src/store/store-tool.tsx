@@ -21,6 +21,7 @@ import {
 	KeptFact,
 	type ListedRun,
 	ListOrder,
+	orderIn,
 	type RangeReading,
 	type RunsPlace,
 	RunsTool,
@@ -40,6 +41,7 @@ import {
 	itemsOf,
 	kindCountsOf,
 	namespaceWords,
+	nodeWordsOf,
 	opRowsOf,
 	opWordsOf,
 	type RowWords,
@@ -81,6 +83,9 @@ const rowOf = (each: StoreLineRow) => ("item" in each ? each.item : each.row);
 const kindOf = (each: StoreLineRow) =>
 	"item" in each ? each.item.kind : each.kind;
 const keyOf = (each: StoreLineRow) => each.id;
+/** The step that made it, after its graph, as the Graph view's link names a step. */
+const stepTextOf = ({ op, run }: Extract<StoreLineRow, { op: unknown }>) =>
+	op.nestedRun ? nodeWordsOf(op) : `${run.graphId} › ${op.node}`;
 
 /** A run's list as made from its store, kept while both are the same. */
 const listedFrom = new WeakMap<RangeStore, ListedOps>();
@@ -141,7 +146,7 @@ export function StoreTool(props: {
 }) {
 	const { place, liveSeq } = props;
 	const { answer } = props.range;
-	const [order, setOrder] = useKept<Order>("store:order", () => "order");
+	const [order, setOrder] = orderIn(place, ORDERS);
 	const [openedItem, setOpenedItem] = useKept<string | undefined>(
 		"store:item",
 		() => undefined,
@@ -253,10 +258,14 @@ export function StoreTool(props: {
 				(kinds.size === 0 || kinds.has(kindOf(each))) &&
 				matchesFilter(
 					filter,
-					...storeTextsOf(rowOf(each)),
 					...("op" in each
-						? [each.op.op, each.op.nestedRun ?? "", wordsText(opWordsOf(each))]
-						: []),
+						? [
+								...storeTextsOf(each.row, [stepTextOf(each)]),
+								each.op.op,
+								each.op.nestedRun ?? "",
+								wordsText(opWordsOf(each)),
+							]
+						: storeTextsOf(each.item)),
 				)
 			}
 			keyOf={keyOf}

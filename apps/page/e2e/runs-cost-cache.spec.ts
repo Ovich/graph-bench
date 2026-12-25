@@ -33,6 +33,9 @@ for (const n of [1, 2]) {
 		// by step: one line a step, over both runs, its calls under it
 		await page.getByRole("button", { name: "by node" }).click();
 		await expect(page.getByTestId("cost-node-cost")).toHaveCount(2);
+		// the address holds the order
+		await page.reload();
+		await expect(page.getByTestId("cost-node-cost")).toHaveCount(2);
 		await page.getByRole("button", { name: "in time" }).click();
 
 		await costs.nth(1).click();

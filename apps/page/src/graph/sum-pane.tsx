@@ -44,13 +44,15 @@ export function SumPane(props: {
 		</div>
 	);
 	const count = (n: number) => n.toLocaleString("en-US");
+	// some of its runs may not have been kept whole: with none seen, none is known, not that there was none
+	const seen = (n: number) => (n === 0 ? "none recorded" : count(n));
 	return (
 		<dl className="node-sum" data-testid="node-sum">
 			{line("recorded in", `${runsOfWords(node.runs, sum.runs)} runs`)}
 			{node.failed > 0 && line("failed in", `${count(node.failed)} runs`)}
 			{line(
 				"model calls",
-				count(node.calls),
+				seen(node.calls),
 				node.calls > 0 ? { view: "calls", label: "in Calls" } : undefined,
 			)}
 			{node.ms !== null && line("time together", clockWords(node.ms))}
@@ -61,15 +63,12 @@ export function SumPane(props: {
 				})}
 			{line(
 				"state writes",
-				// only a task tells of one
-				sum.withTasks === 0 && node.writes === 0
-					? "not recorded"
-					: count(node.writes),
+				seen(node.writes),
 				node.writes > 0 ? { view: "state", label: "in State" } : undefined,
 			)}
 			{line(
 				"store operations",
-				count(node.storeOps),
+				seen(node.storeOps),
 				node.storeOps > 0 ? { view: "store", label: "in Store" } : undefined,
 			)}
 		</dl>

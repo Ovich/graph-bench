@@ -117,6 +117,8 @@ async function laidOut(
 			"elk.algorithm": "layered",
 			"elk.direction": direction,
 			"elk.hierarchyHandling": "INCLUDE_CHILDREN",
+			// from the start down: of a loop, the edge that goes back to a step before is the one drawn upwards
+			"elk.layered.cycleBreaking.strategy": "DEPTH_FIRST",
 			"elk.layered.spacing.nodeNodeBetweenLayers":
 				direction === "DOWN" ? `${card.between}` : "24",
 			"elk.spacing.nodeNode": "24",

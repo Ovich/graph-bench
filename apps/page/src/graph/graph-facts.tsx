@@ -25,6 +25,7 @@ export function RunFacts(props: {
 	nodeCalls: ReadonlyMap<string, unknown>;
 	/** Its tasks were not recorded: what else tells of a step. */
 	recorded?: string[];
+	isUnseen: (id: string) => boolean;
 	laid?: GraphLayout;
 	failedCalls: CallRow[];
 	onOpen: (opened: GraphOpened) => void;
@@ -36,6 +37,7 @@ export function RunFacts(props: {
 	const nodes = props.laid && countedNodesOf(props.laid.nodes, ranIds);
 	const drawn = nodes?.length;
 	const ran = nodes?.filter((node) => ranIds.has(node.id)).length;
+	const isPart = nodes?.some((node) => props.isUnseen(node.id));
 	const failed = run.tasks.filter((task) => task.error);
 	const running = run.endedAt
 		? []
@@ -54,10 +56,9 @@ export function RunFacts(props: {
 				<Fact
 					lead
 					value={recorded && !ran ? "—" : (ran ?? 0)}
-					label={`of ${countOf(drawn ?? 0, "step")} ${recorded ? "recorded" : running.length > 0 ? "started" : "ran"}`}
-					{...(recorded && {
-						title:
-							"the run's steps were not kept: only its calls and store operations tell of one; the others may have run",
+					label={`of ${countOf(drawn ?? 0, "step")} ${isPart ? "recorded" : running.length > 0 ? "started" : "ran"}`}
+					{...(isPart && {
+						title: `${recorded ? "the run's steps" : "the steps inside its subgraphs"} were not kept: only its calls and store operations tell of one; the others may have run`,
 					})}
 				/>
 			)}

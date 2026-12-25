@@ -416,12 +416,14 @@ export function sharedSegmentsOf(namespaces: readonly string[][]): Set<number> {
 }
 
 /** The texts the filter reads in a row: its namespace, key, query, nodes and words. */
-export const storeTextsOf = (row: StoreRow): string[] => [
+export const storeTextsOf = (
+	row: StoreRow,
+	steps = [...row.writers, ...row.readers],
+): string[] => [
 	namespaceWords(row.namespace),
 	row.key ?? "",
 	row.search?.query ?? "",
-	...row.writers,
-	...row.readers,
+	...steps,
 	(() => {
 		const words = rowWordsOf(row);
 		return [words.mark, words.text, words.rest].filter(Boolean).join(" ");

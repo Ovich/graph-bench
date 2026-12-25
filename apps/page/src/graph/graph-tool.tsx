@@ -5,6 +5,7 @@ import {
 	type CallRow,
 	type GraphStructure,
 	isFailedModelCall,
+	isLiveRow,
 	type RangeGraphNode,
 	type RangeGraphSum,
 	type RunDetail,
@@ -21,6 +22,7 @@ import {
 import { countOf } from "../lib/amount-words";
 import { type GraphOpened, graphKeyOf, keep, keptAt } from "../lib/kept";
 import { ToolPage } from "../lib/tool-page";
+import { type RunsPlace, ThreadChip } from "../runs";
 import {
 	type GraphPicture,
 	pictureOf,
@@ -40,7 +42,12 @@ import {
 } from "./node-lines";
 import { type GraphLinks, NodePane } from "./node-pane";
 import { PlaybackScrubber } from "./playback-scrubber";
-import { drawnNamesOf, isRecorded, sumOfNode } from "./recorded-nodes";
+import {
+	drawnNamesOf,
+	insideUnseenOf,
+	isRecorded,
+	sumOfNode,
+} from "./recorded-nodes";
 import { StepList } from "./step-list";
 import { type StepView, SumPane } from "./sum-pane";
 import { TaskTimeline } from "./task-timeline";
@@ -61,6 +68,7 @@ export function GraphTool(props: {
 	picked?: string;
 	/** What the range's runs of the graph come to; none when it did not run in it. */
 	sum?: RangeGraphSum;
+	place: RunsPlace;
 	/** Of those, the ones nothing was kept of that tells of a step. */
 	unseen: number;
 	/** The steps that made the run's store operations, where its tasks were not recorded. */
@@ -92,10 +100,6 @@ export function GraphTool(props: {
 		props.run && !atEnd
 			? runAtMoment(props.run, moments[position] ?? 0, props.resumedFrom)
 			: props.run;
-	const states = useMemo(
-		() => statesAt(props.served, shownRun, props.xray),
-		[props.served, shownRun, props.xray],
-	);
 	const pane = useRef<HTMLDivElement>(null);
 	/** Changes when the room does, by enough to lay the drawing out again. */
 	const [roomKey, setRoomKey] = useState("");
@@ -216,6 +220,10 @@ export function GraphTool(props: {
 			shownRun ? busyOfNodes(shownRun, moment) : new Map<string, NodeBusy>(),
 		[shownRun, moment],
 	);
+	const states = useMemo(
+		() => statesAt(props.served, shownRun, props.xray, sentBy),
+		[props.served, shownRun, props.xray, sentBy],
+	);
 	const drawnIds = new Set(laid?.layout.nodes.map((node) => node.id));
 	const { run, storeNodes } = props;
 	const recorded = useMemo(() => {
@@ -224,6 +232,16 @@ export function GraphTool(props: {
 		const drawn = laid?.layout.nodes.map(({ id }) => id) ?? [];
 		return [...nodeCalls.keys(), ...drawnNamesOf(storeNodes, drawn)];
 	}, [run, storeNodes, sum, nodeCalls, laid]);
+	const isInsideUnseen = useMemo(() => run && insideUnseenOf(run), [run]);
+	/** Drawn faint: a step that may have run, for all that was recorded. */
+	const isUnseen = (id: string): boolean => {
+		const seen =
+			recorded ??
+			(isInsideUnseen?.(id)
+				? [...nodeCalls.keys(), ...drawnNamesOf(storeNodes, [...drawnIds])]
+				: undefined);
+		return seen !== undefined && !isRecorded(id, seen);
+	};
 	/** The node as the drawing has it: a closed subgraph stands for what is inside. */
 	const drawnOf = (id: string) => {
 		const parts = id.split(":");
@@ -251,6 +269,7 @@ export function GraphTool(props: {
 						busy={busy}
 						nodeCalls={nodeCalls}
 						recorded={recorded}
+						isUnseen={isUnseen}
 						laid={laid?.layout}
 						failedCalls={failedCalls}
 						onOpen={open}
@@ -267,6 +286,7 @@ export function GraphTool(props: {
 					)
 				)
 			}
+			extra={<ThreadChip place={props.place} />}
 			items={() => lanes}
 			keyOf={(node) => node}
 			opened={(props.run && links) || sum ? opened.node : undefined}
@@ -299,8 +319,9 @@ export function GraphTool(props: {
 							pickedCall={props.openedCall}
 							liveSeq={props.liveSeq}
 							calls={
-								recorded &&
-								calls.filter((row) => drawnOf(callNodeOf(row)) === node)
+								recorded || isInsideUnseen?.(node)
+									? calls.filter((row) => drawnOf(callNodeOf(row)) === node)
+									: undefined
 							}
 						/>
 					) : sum ? (
@@ -309,7 +330,10 @@ export function GraphTool(props: {
 			}}
 		>
 			{(_shown, filter) => (
-				<div className="graph-body" data-component="graph-tool">
+				<div
+					className={props.notDrawn ? "graph-body undrawn" : "graph-body"}
+					data-component="graph-tool"
+				>
 					<div className="graph-pane" ref={pane}>
 						{/* Where the run is read, above the fold (v4-F13). */}
 						{props.run && !props.run.byBench && !recorded && (
@@ -343,13 +367,16 @@ export function GraphTool(props: {
 								<div className="banner" data-testid="graph-unavailable">
 									{props.notDrawn}
 								</div>
-								<StepList
-									nodes={lanes}
-									sum={sum}
-									calls={nodeCalls}
-									opened={opened.node}
-									onOpen={(node) => open(node ? { node } : {})}
-								/>
+								{/* a run's tasks, under it, are its steps in lines */}
+								{!props.run?.tasks.length && (
+									<StepList
+										nodes={lanes}
+										sum={sum}
+										calls={nodeCalls}
+										opened={opened.node}
+										onOpen={(node) => open(node ? { node } : {})}
+									/>
+								)}
 							</div>
 						) : (
 							<>
@@ -371,7 +398,7 @@ export function GraphTool(props: {
 												nodeCalls={nodeCalls}
 												busy={busy}
 												sum={sum && { of: sum.runs, at: sumOf }}
-												recorded={recorded}
+												isUnseen={isUnseen}
 												failedCalls={failedCalls}
 												zoom={zoom}
 												highlighted={highlighted}
@@ -517,8 +544,8 @@ export function GraphPictureSvg(props: {
 	busy: Map<string, NodeBusy>;
 	/** With no run picked: what the range's runs come to in a step. */
 	sum?: { of: number; at: (id: string) => RangeGraphNode | undefined };
-	/** The steps something was recorded of, where not every one that ran was: the others are drawn faint. */
-	recorded?: string[];
+	/** A step that may have run though nothing of it was recorded: drawn faint. */
+	isUnseen?: (id: string) => boolean;
 	layout: GraphLayout;
 	states?: Map<string, string | undefined>;
 	zoom: number;
@@ -534,11 +561,11 @@ export function GraphPictureSvg(props: {
 	const dimmed = (id: string) =>
 		props.filter.trim() !== "" &&
 		!id.toLowerCase().includes(props.filter.trim().toLowerCase());
-	const { sum, recorded } = props;
+	const { sum, isUnseen } = props;
 	const opacityOf = (node: GraphLayout["nodes"][number]) =>
 		dimmed(node.id)
 			? 0.25
-			: recorded && !node.isTerminal && !isRecorded(node.id, recorded)
+			: !node.isTerminal && isUnseen?.(node.id)
 				? 0.45
 				: undefined;
 	const margin = DRAWING_MARGIN;
@@ -678,11 +705,26 @@ function statesAt(
 	served: GraphStructure | null,
 	run: RunDetail | undefined,
 	xray: GraphXray,
+	calls: CallRow[],
 ): Map<string, string | undefined> | undefined {
 	if (!served || !run) return undefined;
 	try {
+		const callsIn = (id: string) =>
+			calls.filter((row) => `${callNodeOf(row)}:`.startsWith(`${id}:`));
+		// a call tells that a step ran where no task of it was recorded
 		return new Map(
-			pictureOf(served, run, xray).nodes.map((node) => [node.id, node.state]),
+			pictureOf(served, run, xray).nodes.map(({ id, state }) => {
+				const made = state ? [] : callsIn(id);
+				return [
+					id,
+					state ??
+						(made.length === 0
+							? undefined
+							: !run.endedAt && made.some(isLiveRow)
+								? "running"
+								: "ran"),
+				];
+			}),
 		);
 	} catch {
 		return undefined;

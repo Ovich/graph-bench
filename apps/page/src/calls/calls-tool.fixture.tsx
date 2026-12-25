@@ -16,6 +16,7 @@ export const STANDS: RunsPlace = {
 	showsDays: false,
 	filter: "",
 	onFilter: () => undefined,
+	onOrder: () => {},
 	onRun: () => {},
 	onGoTo: () => {},
 	onOpenRun: () => {},

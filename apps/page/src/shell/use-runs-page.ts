@@ -58,6 +58,13 @@ export function useRunsPage(page: {
 		text: page.askedAtLoad?.filter ?? "",
 	});
 	const filter = typed.tool === tool ? typed.text : "";
+	/** Each view's own, kept while another is shown. */
+	const [orders, setOrders] = useState<Partial<Record<PageTool, string>>>({
+		[tool]: page.askedAtLoad?.order,
+	});
+	const order = orders[tool];
+	const orderBy = (order: string | undefined, inTool: PageTool = tool) =>
+		setOrders((held) => ({ ...held, [inTool]: order }));
 	const [arrival, setArrival] = useState(0);
 	const [toNewest, setToNewest] = useState(0);
 	const seen = useRef<SeenPlace>(undefined);
@@ -227,6 +234,8 @@ export function useRunsPage(page: {
 		...(asked.thread && { thread: asked.thread }),
 		filter,
 		onFilter: (text) => setTyped({ tool, text }),
+		...(order && { order }),
+		onOrder: orderBy,
 		...parts,
 		onRun: ({ graphId, name }) => {
 			finding.current++;
@@ -247,6 +256,8 @@ export function useRunsPage(page: {
 	return {
 		asked,
 		filter,
+		order,
+		orderBy,
 		at,
 		range,
 		answer,

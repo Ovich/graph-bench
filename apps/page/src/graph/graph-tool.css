@@ -723,3 +723,14 @@
 .graph-runs:has(.with-day) {
 	width: 264px;
 }
+/* nothing drawn: the run's tasks have the whole room under what is said, and their names */
+.graph-body.undrawn:has(> .graph-side) {
+	display: flex;
+}
+.graph-body.undrawn:has(> .graph-side) > .graph-pane {
+	flex: none;
+	border-right: 0;
+}
+.graph-body.undrawn .task-line {
+	grid-template-columns: minmax(200px, 340px) minmax(0, 1fr);
+}

@@ -317,7 +317,8 @@ export function StateTool(props: {
 					valueThenWords(
 						valueThenOf(each, of === picked?.of ? picked.at : undefined),
 					),
-					...each.writers,
+					// as the Graph view's link names a step
+					...each.writers.map((writer) => `${of.graphId} › ${writer}`),
 				)
 			}
 			// the pane starts at its top again when the step changes, as when another channel opens

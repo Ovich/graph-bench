@@ -1,19 +1,20 @@
 // What the State page draws: the run's root steps in order, and one row per channel: what the run did to it, at which
 // steps, and its value at the step shown. A subgraph's channel is a row of its own, its writes at the root step the
 // subgraph ran in. All of it from the run's state view and one snapshot.
-import type {
-	ChannelSchemaItem,
-	ChannelWrite,
-	MismatchItem,
-	RangeState,
-	RangeStateChange,
-	RankedChange,
-	RankedSubgraphChange,
-	RunStateView,
-	SnapshotRow,
-	StateViewChange,
-	StateViewRun,
-	StateViewStep,
+import {
+	type ChannelSchemaItem,
+	type ChannelWrite,
+	type MismatchItem,
+	pathChangesOf,
+	type RangeState,
+	type RangeStateChange,
+	type RankedChange,
+	type RankedSubgraphChange,
+	type RunStateView,
+	type SnapshotRow,
+	type StateViewChange,
+	type StateViewRun,
+	type StateViewStep,
 } from "@graph-bench/contracts";
 import { taskNodeOf } from "../calls";
 import { badgeOf } from "./changes/changes-ranking";
@@ -239,7 +240,9 @@ export function valueBrief(value: unknown): string {
 
 /** The first place that changed, and what became of it; none where items only came or went, which are counted. */
 export function placeOf(
-	change: ChannelRow["change"],
+	change:
+		| Pick<NonNullable<ChannelRow["change"]>, "shape" | "first" | "paths">
+		| undefined,
 ): { path: string; did: string } | undefined {
 	if (!change) return undefined;
 	const { shape, first, paths = 0 } = change;
@@ -272,10 +275,23 @@ export function changeBrief(row: ChannelRow): string | undefined {
 	if (place) return `${place.path} ${place.did}`.trim();
 	if (row.change) return badgeOf(row.change.shape);
 	if (!row.subgraphChange) return undefined;
-	const first = row.innerWrites[0];
-	const last = row.innerWrites.at(-1);
-	return last && first?.write.old == null
-		? valueBrief(last.write.new)
+	const first = row.innerWrites[0]?.write;
+	const last = row.innerWrites.at(-1)?.write;
+	if (last && first?.old == null) return valueBrief(last.new);
+	const [changed, ...others] = pathChangesOf(first?.old, last?.new);
+	const inside =
+		changed &&
+		placeOf({
+			shape: row.subgraphChange.shape,
+			first: {
+				path: changed.path,
+				...(changed.how !== "added" && { old: changed.old }),
+				...(changed.how !== "removed" && { new: changed.now }),
+			},
+			paths: others.length + 1,
+		});
+	return inside
+		? `${inside.path} ${inside.did}`.trim()
 		: badgeOf(row.subgraphChange.shape);
 }
 

@@ -56,15 +56,22 @@ addRun("offer", "r1", today(0.81), { calls: 1 }); addEntry("offer/r1", today(0.8
 		await page.keyboard.press("Escape");
 		await page.keyboard.press("Escape");
 
-		// from a step to its calls, of every run
-		await node("retrieve").click();
+		// from a step to its calls, of every run of this graph: another's step of the same name has its own
+		await node("classify").click();
 		await page.getByTestId("step-in-calls").click();
 		await expect(page.getByTestId("tool-tab-calls")).toHaveAttribute(
 			"aria-selected",
 			"true",
 		);
-		await expect(page.locator('[data-component="call-row"]')).toHaveCount(2);
+		await expect(page.locator('[data-component="call-row"]')).toHaveCount(3);
 		await page.goBack();
+
+		// one thread's runs only, said here as in the other views, and every thread's again
+		const all = page.url();
+		await page.goto(`${all}&thread=thread-r2`);
+		await expect(runs).toHaveCount(1);
+		await page.getByTestId("thread-chip").click();
+		await expect(runs).toHaveCount(3);
 
 		// no definition of it kept: its runs and its steps are there all the same
 		await page.getByTestId("graph-line-offer").click();

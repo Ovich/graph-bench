@@ -5,9 +5,10 @@ import type { RangeRun, RangeTotals } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
 import { Loading } from "../lib/loading";
 import { matchesFilter, ToolPage } from "../lib/tool-page";
-import { runKeyOf, threadWordOf } from "./run-divider";
+import { runKeyOf } from "./run-divider";
 import type { ListedRun } from "./run-rows";
 import type { RunsPlace } from "./runs-place";
+import { ThreadChip } from "./thread-chip";
 import { useReadsOn } from "./use-reads-on";
 
 /** What the pane holds: a row, or a run itself. */
@@ -100,19 +101,7 @@ export function RunsTool<
 			onFilter={place.onFilter}
 			extra={
 				<>
-					{place.thread !== undefined && (
-						<button
-							type="button"
-							className="dt-chip thread-chip"
-							aria-pressed="true"
-							title={`only the runs of thread ${place.thread}; press for every thread`}
-							data-component="thread-chip"
-							data-testid="thread-chip"
-							onClick={() => place.onThread(undefined)}
-						>
-							thread {threadWordOf(place.thread)} ×
-						</button>
-					)}
+					<ThreadChip place={place} />
 					{props.extra}
 					{runs && isNarrowed && (
 						<LeftOf

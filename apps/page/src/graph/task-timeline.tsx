@@ -32,10 +32,11 @@ function placed(
 	const items = [...tasks]
 		.sort((a, b) => msOf(a.startedAt) - msOf(b.startedAt))
 		.map((task): PlacedTask => {
-			const fromMs = msOf(task.startedAt) - startMs;
+			// a checkpoint may be written just before the run says it began
+			const fromMs = Math.max(0, msOf(task.startedAt) - startMs);
 			// with no end recorded in a run that ended, where it began is all that is known
 			const toMs = task.endedAt
-				? msOf(task.endedAt) - startMs
+				? Math.max(fromMs, msOf(task.endedAt) - startMs)
 				: isOver
 					? fromMs
 					: spanMs;
@@ -177,7 +178,9 @@ export function TaskTimeline(props: {
 										/>
 									))}
 									{failed.map((call) => {
-										const sent = call.sentAt ? msOf(call.sentAt) - startMs : 0;
+										const sent = call.sentAt
+											? Math.max(0, msOf(call.sentAt) - startMs)
+											: 0;
 										return (
 											<em
 												key={call.seq}

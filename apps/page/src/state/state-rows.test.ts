@@ -9,6 +9,7 @@ import type {
 import {
 	CAME_IN,
 	type ChannelRow,
+	changeBrief,
 	groupsOf,
 	NOT_CHANGED,
 	placeOf,
@@ -169,4 +170,26 @@ test("a changed value names the place that changed, before beside after; a list 
 		paths: 1,
 	} as unknown as ChannelRow["change"];
 	expect(placeOf(grown)).toBeUndefined();
+});
+
+test("a subgraph's channel says which key changed, as the run's own does", () => {
+	const brief = changeBrief({
+		subgraph: "offer",
+		subgraphChange: { shape: { shape: "object" } },
+		innerWrites: [
+			{
+				at: 1,
+				write: { old: { tone: "dry", size: 2 }, new: { tone: "dry", size: 3 } },
+			},
+			{
+				at: 1,
+				write: {
+					old: { tone: "dry", size: 3 },
+					new: { tone: "warm", size: 3 },
+				},
+			},
+		],
+	} as unknown as ChannelRow);
+	expect(brief).toContain("tone");
+	expect(brief).toContain("warm");
 });

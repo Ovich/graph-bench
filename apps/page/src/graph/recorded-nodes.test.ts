@@ -1,6 +1,11 @@
 import { expect, test } from "bun:test";
-import type { RangeGraphSum } from "@graph-bench/contracts";
-import { drawnNamesOf, isRecorded, sumOfNode } from "./recorded-nodes";
+import type { RangeGraphSum, RunDetail } from "@graph-bench/contracts";
+import {
+	drawnNamesOf,
+	insideUnseenOf,
+	isRecorded,
+	sumOfNode,
+} from "./recorded-nodes";
 
 const node = (
 	name: string,
@@ -47,4 +52,18 @@ test("a box is recorded by what is inside it; a name without its subgraph is the
 		"research:think",
 		"save",
 	]);
+});
+
+test("inside a subgraph that ran, a step no task was recorded of may have run; where some were, or the subgraph did not run, it did not", () => {
+	const isUnseen = insideUnseenOf({
+		tasks: [
+			{ node: "research", namespace: "" },
+			{ node: "offer", namespace: "" },
+			{ node: "draft", namespace: "offer:1f" },
+		],
+	} as unknown as RunDetail);
+	expect(isUnseen("research:think")).toBe(true);
+	expect(isUnseen("offer:screen")).toBe(false);
+	expect(isUnseen("publish:send")).toBe(false);
+	expect(isUnseen("research")).toBe(false);
 });

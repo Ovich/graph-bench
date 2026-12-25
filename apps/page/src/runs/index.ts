@@ -3,7 +3,7 @@ import "./runs.css";
 export { isAppStartedRun } from "./app-run";
 export { copiesWhole } from "./copies-whole";
 export { isNoneSeen, KeptFact, saysOf } from "./kept-fact";
-export { ListOrder } from "./list-order";
+export { ListOrder, orderIn } from "./list-order";
 export { NextFact } from "./next-fact";
 export { NodeList, useNodeList } from "./node-list";
 export { holderOf } from "./range-answer";
@@ -17,6 +17,7 @@ export { costWordsOf, isGoing, runTimeWords, standingOf } from "./run-words";
 export type { RunsPlace, SeenPlace } from "./runs-place";
 export { RunsTool } from "./runs-tool";
 export { SampleRunScreen } from "./sample-run";
+export { ThreadChip } from "./thread-chip";
 export {
 	boundsOf,
 	dayRangeOf,

@@ -30,6 +30,7 @@ import {
 	ListOrder,
 	NextFact,
 	NodeList,
+	orderIn,
 	type RangeReading,
 	RunRows,
 	type RunsPlace,
@@ -110,7 +111,7 @@ export function CostTool(props: {
 }) {
 	const { place } = props;
 	const { answer } = props.range;
-	const [order, setOrder] = useKept<Order>("cost:order", () => "time");
+	const [order, setOrder] = orderIn(place, ORDERS);
 	const isByNode = order === "node";
 	const totals = answer?.totals;
 	const runs = useMemo(

@@ -166,10 +166,11 @@ export function GraphScreen(props: {
 							run={at && picked.run}
 							picked={at?.run}
 							sum={sum}
+							place={place}
 							unseen={runs.filter(({ nothing }) => nothing).length}
 							storeNodes={picked.storeNodes}
 							onOpenIn={(view, node) =>
-								props.onOpenIn(view, filterOf(view, node))
+								props.onOpenIn(view, `${graphId} › ${stepWordsIn(view, node)}`)
 							}
 							resumedFrom={picked.resumedFrom}
 							xray={structure.xray}
@@ -193,7 +194,7 @@ export function GraphScreen(props: {
 }
 
 /** A step as each view's rows name it: its path in Calls and Cost, its own name where a write or a store operation says no more. */
-const filterOf = (view: StepView, node: string): string =>
+const stepWordsIn = (view: StepView, node: string): string =>
 	view === "calls" || view === "cost"
 		? node.split(":").join(" › ")
 		: (node.split(":").at(-1) ?? node);

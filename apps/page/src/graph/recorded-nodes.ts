@@ -1,6 +1,11 @@
 // What was recorded of each drawn step: over the runs of a range, or in one run whose tasks were not. A step nothing was
 // recorded of may have run: it is drawn quiet, and never said not to have run.
-import type { RangeGraphNode, RangeGraphSum } from "@graph-bench/contracts";
+import type {
+	RangeGraphNode,
+	RangeGraphSum,
+	RunDetail,
+} from "@graph-bench/contracts";
+import { taskNodeOf } from "../calls";
 
 const add = (one: number | null, other: number | null) =>
 	one === null ? other : one + (other ?? 0);
@@ -31,6 +36,16 @@ export function sumOfNode(
 /** Whether something of a drawn step is in `recorded`; a subgraph's box with what is inside it. */
 export const isRecorded = (id: string, recorded: Iterable<string>): boolean =>
 	[...recorded].some((each) => each === id || each.startsWith(`${id}:`));
+
+/** The steps inside a subgraph that ran with no task of its inside recorded, as of a run whose history keeps its root only: each of them may have run. */
+export function insideUnseenOf(run: RunDetail): (id: string) => boolean {
+	const tasked = new Set(run.tasks.map(taskNodeOf));
+	const unseen = [...tasked].filter(
+		(box) => ![...tasked].some((each) => each.startsWith(`${box}:`)),
+	);
+	return (id) =>
+		!tasked.has(id) && unseen.some((box) => id.startsWith(`${box}:`));
+}
 
 /** Steps as the drawing names them, for names that leave their subgraph out: `think` is `research:think` where only one is. */
 export const drawnNamesOf = (names: string[], drawn: string[]): string[] =>

@@ -16,7 +16,7 @@ import {
 } from "@graph-bench/contracts";
 import { useMemo, useState } from "react";
 import { type CallPlace, OpenedCallView, useListedCall } from "../calls";
-import { dollarsOf, percentOf, tokensOf } from "../lib/amount-words";
+import { countOf, dollarsOf, percentOf, tokensOf } from "../lib/amount-words";
 import {
 	ClockGrid,
 	type ClockWindow,
@@ -24,7 +24,6 @@ import {
 	useWidth,
 } from "../lib/clock";
 import { ColumnDollars, decimalsOf } from "../lib/column-dollars";
-import { useKept } from "../lib/kept";
 import { NameCell } from "../lib/name-cell";
 import { NodeFilter, stepKeyOf } from "../lib/node-filter";
 import { Fact, Key, matchesFilter, ToolRow } from "../lib/tool-page";
@@ -32,7 +31,9 @@ import {
 	KeptFact,
 	type ListedRun,
 	ListOrder,
+	NextFact,
 	NodeList,
+	orderIn,
 	type RangeReading,
 	RunRows,
 	type RunsPlace,
@@ -134,7 +135,7 @@ export function CacheTool(props: {
 }) {
 	const { place } = props;
 	const { answer } = props.range;
-	const [order, setOrder] = useKept<Order>("cache:order", () => "time");
+	const [order, setOrder] = orderIn(place, ORDERS);
 	const [node, setNode] = useState<string>();
 	const isByNode = order === "node";
 	const totals = answer?.totals;
@@ -182,7 +183,10 @@ export function CacheTool(props: {
 					<CacheFacts
 						totals={totals}
 						node={totals.perNode.find((each) => stepKeyOf(each) === node)}
-						calls={place.earlier ? [] : rows.map(({ call }) => call)}
+						rows={rows}
+						place={place}
+						opened={opened?.key}
+						onOpen={listed.open}
 					/>
 				)
 			}
@@ -348,11 +352,21 @@ const Figures = (props: {
 function CacheFacts(props: {
 	totals: RangeCacheTotals;
 	node?: RangeCacheNode;
-	/** Every call of the range; none while some are not read. */
-	calls: CacheCall[];
+	/** The calls read. */
+	rows: CacheRow[];
+	place: RunsPlace;
+	opened?: string;
+	onOpen: (key: string) => void;
 }) {
 	const { totals, node } = props;
-	const isPlain = props.calls.filter(({ outcome }) => outcome === "plain");
+	const { place, rows } = props;
+	const keysOf = (is: (call: CacheCall) => boolean) =>
+		rows
+			.filter((each) => is(each.call))
+			.filter((each) => !node || stepKeyOf(stepOf(each)) === stepKeyOf(node))
+			.map(keyOf);
+	const plain = keysOf(({ outcome }) => outcome === "plain");
+	const next = { place, opened: props.opened, onOpen: props.onOpen };
 	const saved = totals.saved ?? 0;
 	const extra = totals.onWrites ?? 0;
 	const missed = (node ? [node] : totals.perNode).reduce(
@@ -392,17 +406,21 @@ function CacheFacts(props: {
 				/>
 			)}
 			{missed.tokens > 0 && (
-				<Fact
-					value={tokensOf(missed.tokens)}
-					label={`tokens missed${missed.cost > 0 ? `, ${dollarsOf(missed.cost)}` : ""}`}
+				<NextFact
+					{...next}
+					all={allOf(place)}
+					keys={keysOf((call) => !!call.missed)}
+					words={`${tokensOf(missed.tokens)} tokens missed${missed.cost > 0 ? `, ${dollarsOf(missed.cost)}` : ""}`}
 					title={MISSED_TITLE}
 					testId="cache-tokens-missed"
 				/>
 			)}
-			{!node && isPlain.length > 0 && (
-				<Fact
-					value={isPlain.length}
-					label={isPlain.length === 1 ? "call not cached" : "calls not cached"}
+			{!node && !place.earlier && plain.length > 0 && (
+				<NextFact
+					{...next}
+					all={plain.length}
+					keys={plain}
+					words={`${countOf(plain.length, "call")} not cached`}
 					title="neither read from the cache nor written to it"
 					testId="cache-missed"
 				/>
@@ -410,6 +428,10 @@ function CacheFacts(props: {
 		</>
 	);
 }
+
+/** How many there are is not said while some runs are not read: each is read before it goes around. */
+const allOf = (place: RunsPlace) =>
+	place.earlier ? Number.POSITIVE_INFINITY : 1;
 
 /** The double write a call is in, of its run or across runs. */
 const doubleOf = ({ cache, key }: CacheRow) =>

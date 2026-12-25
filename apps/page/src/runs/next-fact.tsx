@@ -11,6 +11,8 @@ export function NextFact(props: {
 	words: string;
 	opened?: string;
 	onOpen: (key: string) => void;
+	/** What it is, over the way it is pressed. */
+	title?: string;
 	testId?: string;
 }) {
 	const { place, tone, keys, all } = props;
@@ -27,7 +29,7 @@ export function NextFact(props: {
 			<button
 				type="button"
 				disabled={!place.earlier && keys.length === 0}
-				title="open the next one"
+				title={[props.title, "open the next one"].filter(Boolean).join("\n")}
 				data-testid={props.testId}
 				onClick={toNext}
 			>
