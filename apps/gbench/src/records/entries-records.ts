@@ -422,6 +422,13 @@ export function entryReadsOf(database: Database) {
 					.get()?.count ?? 0,
 			/** The entries of a root call: what a new line of it may change. */
 			ofRoot: (root: string): EntryRecord[] => entriesWhere("root = ?", root),
+			/** The run an entry was made in, nothing else of it read. */
+			runIdOf: (entry: string): string | undefined =>
+				database
+					.query<{ run_id: string }, [string]>(
+						"SELECT run_id FROM entries WHERE entry = ?",
+					)
+					.get(entry)?.run_id,
 			/** The size of an output the hook kept none of, past its cap (T134); none otherwise. */
 			outputCutOf: (entry: string): number | undefined =>
 				database

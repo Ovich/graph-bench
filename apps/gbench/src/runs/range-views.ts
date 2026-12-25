@@ -158,11 +158,12 @@ const state: ViewOf<"state"> = (records) => {
 		held.set(graphId, channels);
 		return channels;
 	};
+	const stateOf = State.ofRuns({ records });
 	return {
 		rowsOf: async (read, pause) => {
 			const rows: RangeState[] = [];
 			for (const { run, of } of treeOf(read)) {
-				const its = await State.ofRun({ records }, run, pause);
+				const its = await stateOf(run, pause);
 				if (!its) continue;
 				await pause();
 				rows.push({ ...lightStateOf(its), ...of });

@@ -96,6 +96,9 @@ function storeBlobs(
 	return hashes;
 }
 
+/** Values by their hash, read once by whoever holds them. */
+type HeldValues = Map<string, unknown>;
+
 /** The hashes of the values read when asked for. */
 const hashesOf = new WeakMap<object, Record<string, string>>();
 
@@ -113,7 +116,7 @@ function blobsOf(
 	database: Database,
 	hashesText: string | null,
 	/** The values read for one answer: most channels hold one value over many steps, read and held once. */
-	held = new Map<string, unknown>(),
+	held: HeldValues = new Map(),
 	/** Each value read only when asked for: a day of runs has thousands of states, and shows few of them. */
 	lazily = false,
 ): unknown {
@@ -176,8 +179,11 @@ interface TaskIoRow {
 export function stateReadsOf(database: Database) {
 	return {
 		/** The run's checkpoints with their state, in the order received, every namespace. */
-		checkpointsOf: (run: RunRef, lazily = false): CheckpointStateRecord[] => {
-			const held = new Map<string, unknown>();
+		checkpointsOf: (
+			run: RunRef,
+			lazily = false,
+			held: HeldValues = new Map(),
+		): CheckpointStateRecord[] => {
 			return database
 				.query<CheckpointStateRow, [string, string]>(
 					"SELECT * FROM checkpoint_states WHERE graph_id = ? AND run_name = ? ORDER BY rowid",
@@ -195,8 +201,11 @@ export function stateReadsOf(database: Database) {
 				}));
 		},
 		/** The run's tasks with what they read and wrote, in the order started. */
-		tasksOf: (run: RunRef, lazily = false): TaskIoRecord[] => {
-			const held = new Map<string, unknown>();
+		tasksOf: (
+			run: RunRef,
+			lazily = false,
+			held: HeldValues = new Map(),
+		): TaskIoRecord[] => {
 			return database
 				.query<TaskIoRow, [string, string]>(
 					"SELECT * FROM task_io WHERE graph_id = ? AND run_name = ? ORDER BY rowid",

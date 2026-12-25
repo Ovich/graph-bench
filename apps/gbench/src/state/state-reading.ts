@@ -171,10 +171,19 @@ function subgraphInstances(
  * order, each with the subgraph checkpoints that followed it.
  */
 function checkpointsOnce(source: StateSource, run: RunRef): CheckpointState[] {
+	const read = source.checkpoints(run);
+	const once = readInOrder.get(read) ?? inOrder(read);
+	readInOrder.set(read, once);
+	return once;
+}
+
+const readInOrder = new WeakMap<CheckpointState[], CheckpointState[]>();
+
+function inOrder(checkpoints: CheckpointState[]): CheckpointState[] {
 	const seen = new Set<string>();
 	const rootSteps = new Set<number>();
 	const groups: CheckpointState[][] = [];
-	for (const checkpoint of source.checkpoints(run)) {
+	for (const checkpoint of checkpoints) {
 		const key = `${checkpoint.namespace}|${checkpoint.checkpointId}`;
 		if (seen.has(key)) continue;
 		seen.add(key);

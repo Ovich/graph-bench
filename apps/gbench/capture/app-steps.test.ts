@@ -41,7 +41,7 @@ async function recorded(args: string[], reads = 1) {
 	}
 	const [row] = records.runs.list({ graphId: "steps_js", limit: 1 });
 	if (!row) throw new Error("no run of steps_js recorded");
-	const state = await State.ofRun({ records }, row, async () => {});
+	const state = await State.ofRuns({ records })(row, async () => {});
 	return { records, row, state, output: run.output };
 }
 

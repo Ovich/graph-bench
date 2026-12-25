@@ -37,6 +37,9 @@ function noStepsWhyOf(records: RecordsReader, run: RunRef): string | undefined {
 		: "a run from the app: the hook keeps its calls and store, not its state";
 }
 
+/** The runs read over one source: near ones are often of one thread, and share their values. */
+const RUNS_A_SOURCE = 50;
+
 export const State = {
 	steps: (context: StateContext, run: RunRef, filter?: StepFilter) =>
 		StateReading.steps(stateSourceOf(context), run, filter),
@@ -67,31 +70,33 @@ export const State = {
 	/** The State tool's view of a run and its thread (graph-bench-state#D11); undefined for a run not recorded. */
 	view: (context: StateContext, run: RunRef) =>
 		StateView.of(stateSourceOf(context), run),
-	/** One run's state, its thread's other runs and every cost left out: a range's row, its values whole. */
-	ofRun: async (
-		context: { records: RecordsReader },
-		run: RunFacts,
-		pause: Pause,
-	) => {
-		const source = {
+	/** Many runs' states, each without its thread's other runs and every cost: a range's rows, their values whole. */
+	ofRuns: (context: { records: RecordsReader }) => {
+		const sourceNow = () => ({
 			...runStateSourceOf(context),
 			marksOnly: true as const,
-		};
-		// the two longest pieces, each kept by the source for the reading below
-		source.checkpoints(run);
-		await pause();
-		StateReading.steps(source, run);
-		await pause();
-		return StateView.aloneOf(source, run, () => {
-			const row = context.records.runs.get(run);
-			return row
-				? {
-						input: context.records.entries.inputOf(row),
-						values: row.values,
-						stepsOut: context.records.entries.stepsOutOf(row.runId),
-					}
-				: {};
 		});
+		let source = sourceNow();
+		let read = 0;
+		return async (run: RunFacts, pause: Pause) => {
+			// what a source has read is held as long as it is
+			if (++read % RUNS_A_SOURCE === 0) source = sourceNow();
+			// the two longest pieces, each kept by the source for the reading below
+			source.checkpoints(run);
+			await pause();
+			StateReading.steps(source, run);
+			await pause();
+			return StateView.aloneOf(source, run, () => {
+				const row = context.records.runs.get(run);
+				return row
+					? {
+							input: context.records.entries.inputOf(row),
+							values: row.values,
+							stepsOut: context.records.entries.stepsOutOf(row.runId),
+						}
+					: {};
+			});
+		};
 	},
 	/** A graph's channels as declared, each its address; none where its schema was never read. */
 	channels: (context: { records: RecordsReader }, graphId: string) =>
