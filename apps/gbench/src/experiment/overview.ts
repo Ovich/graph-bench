@@ -21,7 +21,7 @@ import {
 	type ComparisonRecord,
 	type ExperimentRecord,
 	isListedIn,
-	type Records,
+	Records,
 	type RecordsReader,
 	versionNumbersOf,
 } from "../records";
@@ -805,11 +805,45 @@ function experimentShown(
 const workMarkOf = (records: Records): string =>
 	`${Work.markOf(records)} ${Work.doing(records)} ${Work.judgedFor(records)} ${Work.isJudgeInLoop(records, ASKED_LATELY_MS)}${Work.isUnderway(records) ? ` ${Math.floor(Date.now() / 60_000)}` : ""}`;
 
+/** What was read of the experiments that ended, by what was read and their number. */
+const ENDED_READ = "ended experiments, as last read";
+
+/**
+ * An experiment that ended is read once, and again only when its own rows, the cases or the versions move, or the line
+ * that ended it is said: the running one's every write would read them all again.
+ */
+function keptOnceEnded<T>(
+	records: RecordsReader,
+	record: ExperimentRecord,
+	what: string,
+	read: () => T,
+	/** What it is made from beside the records. */
+	from?: unknown,
+): T {
+	if (!record.ended) return read();
+	const kept = Records.memoryOf(
+		records,
+		ENDED_READ,
+		() => new Map<string, { mark: string; from: unknown; value: unknown }>(),
+	);
+	const key = `${what} ${record.n}`;
+	const mark = `${endedAs(records, record)} ${records.markOfExperiment(record.n)}`;
+	const held = kept.get(key);
+	if (held && held.mark === mark && held.from === from) return held.value as T;
+	const value = read();
+	kept.set(key, { mark, from, value });
+	return value;
+}
+
 /** Every experiment as the list shows it, newest first. */
 const experimentsShown = (records: RecordsReader): ExperimentShown[] =>
 	records.experiments
 		.list()
-		.map((each) => experimentShown(records, each))
+		.map((each) =>
+			keptOnceEnded(records, each, "shown", () =>
+				experimentShown(records, each),
+			),
+		)
 		.sort((one, other) => other.n - one.n);
 
 /**
@@ -837,6 +871,45 @@ function nextToComeOf(
 	return isReady ? versionNumbersOf(records, record).next : undefined;
 }
 
+/** An experiment with its cases and what goes on on it now. */
+function withItsCases(
+	records: Records,
+	record: ExperimentRecord,
+	each: ExperimentShown,
+): OverviewExperiment {
+	const nextToCome = nextToComeOf(records, record);
+	const yourTurn = yourTurnOf(records, record);
+	const unnamed = threadsUnnamed(records, record);
+	const now = nowDoing(records, record, each);
+	return {
+		...each,
+		checkout: sameFolderIn(
+			dirname(record.setup.file.path),
+			records.project.folder,
+		),
+		...casesShown(records, record),
+		...(unnamed ? { unnamed } : {}),
+		// by their place: shown, a version may go by the experiment's own number
+		versions: each.versions.map((version, at) => {
+			const kept = record.setup.versions[at];
+			if (!kept) return version;
+			const stands = caseStandsOf(records, record, kept, version);
+			const perCase = perCaseOf(records, record, kept);
+			return {
+				...version,
+				...(stands ? { stands } : {}),
+				...(stands?.includes("in this wave")
+					? { replaysIn: replaysInOf(records, record, kept) }
+					: {}),
+				...(perCase ? { perCase } : {}),
+			};
+		}),
+		...(nextToCome ? { nextToCome } : {}),
+		...(yourTurn ? { yourTurn } : {}),
+		...(now ? { now } : {}),
+	};
+}
+
 /** Each with its cases and what goes on on it now. */
 const withCases = (
 	records: Records,
@@ -845,39 +918,8 @@ const withCases = (
 	experiments.flatMap((each) => {
 		const record = records.experiments.get(each.n);
 		if (!record) return [];
-		const nextToCome = nextToComeOf(records, record);
-		const yourTurn = yourTurnOf(records, record);
-		const unnamed = threadsUnnamed(records, record);
-		const now = nowDoing(records, record, each);
-		return [
-			{
-				...each,
-				checkout: sameFolderIn(
-					dirname(record.setup.file.path),
-					records.project.folder,
-				),
-				...casesShown(records, record),
-				...(unnamed ? { unnamed } : {}),
-				// by their place: shown, a version may go by the experiment's own number
-				versions: each.versions.map((version, at) => {
-					const kept = record.setup.versions[at];
-					if (!kept) return version;
-					const stands = caseStandsOf(records, record, kept, version);
-					const perCase = perCaseOf(records, record, kept);
-					return {
-						...version,
-						...(stands ? { stands } : {}),
-						...(stands?.includes("in this wave")
-							? { replaysIn: replaysInOf(records, record, kept) }
-							: {}),
-						...(perCase ? { perCase } : {}),
-					};
-				}),
-				...(nextToCome ? { nextToCome } : {}),
-				...(yourTurn ? { yourTurn } : {}),
-				...(now ? { now } : {}),
-			},
-		];
+		const read = () => withItsCases(records, record, each);
+		return [keptOnceEnded(records, record, "with its cases", read, each)];
 	});
 
 export const Overview = {

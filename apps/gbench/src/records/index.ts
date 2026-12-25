@@ -35,6 +35,7 @@ import { changeMarkOf } from "./change-mark";
 import {
 	type ChangeTopic,
 	keptUntilChangedOf,
+	markOfExperiment,
 	markOfTopic,
 	TABLE_MARKS,
 } from "./change-topics";
@@ -1369,6 +1370,8 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 		keptUntilChanged,
 		/** G-2: what a topic's writes stand at (`records/change-topics.ts`). */
 		markOf: (topic: ChangeTopic): string => markOfTopic(database, topic),
+		/** Moves with what experiment `n` alone is read from. */
+		markOfExperiment: (n: number): string => markOfExperiment(database, n),
 		calls: callReadsOf(database),
 		captured: capturedCallReadsOf(database),
 		state: stateReadsOf(database),
