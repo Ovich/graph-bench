@@ -208,7 +208,7 @@ test("two picked cases, then six more: every one counts, a row adds up to the re
 			.getByRole("button", { name: "4 not tried by v1" })
 			.click();
 		await expect(
-			panelOf(page).locator('[data-stand="not tried"]'),
+			panelOf(page).locator('[data-component="UntriedCase"]').first(),
 		).toBeInViewport();
 	});
 });

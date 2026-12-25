@@ -922,7 +922,7 @@ for (const [width, height] of [
 		}
 	});
 
-test("a second line on a version: its cases go on top once, marked, over those done and those not tried; nothing moves while it runs, and at its end they stay in their order", async ({
+test("a second line on a version: its cases are marked where they stand; no case moves, before it, while it runs or after", async ({
 	page,
 }) => {
 	test.setTimeout(120_000);
@@ -944,8 +944,14 @@ test("a second line on a version: its cases go on top once, marked, over those d
 		await expect(panel.locator("[data-pair]")).toHaveCount(18);
 		const rest = panel.locator(".untried");
 		await expect(rest).toHaveCount(6);
-		const bands = panel.locator('[data-component="CaseBand"]');
-		await expect(bands).toHaveText(["Judged · 6", "Not tried by v1 · 6"]);
+		const inOrder = () =>
+			panel
+				.locator("[data-case]")
+				.evaluateAll((all) =>
+					all.map((each) => (each as HTMLElement).dataset.case),
+				);
+		const order = await inOrder();
+		expect(order).toHaveLength(12);
 		const offer = panel.locator('[data-component="MoreCases"]');
 		await expect(offer).toContainText("Run v1 on the other 6 cases");
 		// read, not pressed
@@ -968,11 +974,6 @@ test("a second line on a version: its cases go on top once, marked, over those d
 			await expect(
 				its.locator('[data-component="CaseCover"] .done'),
 			).toHaveCount(judged);
-			await expect(
-				its.locator('[data-component="CaseBand"]', {
-					hasText: `Judged · ${judged}`,
-				}),
-			).toHaveCount(1);
 			await expect(reading.getByTestId("panel-case")).toContainText("replay 1");
 			await expect(its.locator('[data-pair="p1"]')).toHaveAttribute(
 				"aria-pressed",
@@ -989,11 +990,6 @@ test("a second line on a version: its cases go on top once, marked, over those d
 		const inRound = panel.locator(".xp-case.in-round");
 		await expect(inRound).toHaveCount(4);
 		await expect(rest).toHaveCount(2);
-		await expect(bands).toHaveText([
-			"In this wave · 4",
-			"Judged · 6",
-			"Not tried by v1 · 2",
-		]);
 		await expect(offer).toHaveCount(0);
 		await expect(nowLine).toContainText("on four more cases");
 		await expect(
@@ -1002,18 +998,7 @@ test("a second line on a version: its cases go on top once, marked, over those d
 				.locator("xpath=ancestor-or-self::*[@data-line][1]"),
 		).toContainText("4 running");
 		await page.waitForTimeout(300);
-		const inOrder = () =>
-			panel
-				.locator("[data-case]")
-				.evaluateAll((all) =>
-					all.map((each) => (each as HTMLElement).dataset.case),
-				);
-		const order = await inOrder();
-		expect(
-			await inRound.evaluateAll((all) =>
-				all.map((each) => (each as HTMLElement).dataset.case),
-			),
-		).toEqual(order.slice(0, 4));
+		expect(await inOrder()).toEqual(order);
 		await page.evaluate(watch, '[data-pane="version"]');
 		await inRound.first().scrollIntoViewIfNeeded();
 		await inBoth("cases-in-this-wave");
@@ -1021,14 +1006,14 @@ test("a second line on a version: its cases go on top once, marked, over those d
 		const { places } = await watchedIn(page);
 		expect(await inOrder()).toEqual(order);
 		const cases = Object.entries(places).filter(([key]) =>
-			/^(case|pair p\d+$|band)/.test(key),
+			/^(case|pair p\d+$)/.test(key),
 		);
 		expect(cases.length).toBeGreaterThan(40);
 		expect(cases.filter(([, at]) => at.length > 1)).toEqual([]);
 		await shop.until("more done");
 		await expect(inRound).toHaveCount(0);
 		await expect(nowLine).toContainText("on 10 of 12 cases");
-		await expect(bands).toHaveText(["Judged · 10", "Not tried by v1 · 2"]);
+		await expect(rest).toHaveCount(2);
 		await expect(offer).toHaveCount(1);
 		expect(await inOrder()).toEqual(order);
 		await expect(reading).toHaveURL(/compare:\d+\/p1$/);

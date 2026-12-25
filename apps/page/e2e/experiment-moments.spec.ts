@@ -92,9 +92,9 @@ test("before a version the original is open by itself, its cases as they are pla
 		const panel = page.getByTestId("panel-version");
 		await expect(panel).toContainText("your app as it is today");
 		await expect(panel.locator("[data-case]")).toHaveCount(3);
-		// the one no replay was asked for stands with those not tried, as a version's do (runs-cases-waves#D37)
-		await expect(panel.locator('[data-stand="not tried"]')).toHaveText(
-			"Not tried by the original · 1",
+		// the one no replay was asked for stands in its place, in one line
+		await expect(panel.locator('[data-component="UntriedCase"]')).toHaveCount(
+			1,
 		);
 		await expect(panel.locator("[data-case]").last()).toContainText(
 			"not replayed, not judged",
@@ -713,7 +713,7 @@ test("F2: beside a guard at the final step, a version's cases open on the questi
 			await expect(panel.locator("[data-pair]").first()).toBeVisible();
 			await expect(
 				panel.getByLabel("order the cases by").locator("option:checked"),
-			).toHaveText("tone");
+			).toHaveText("recorded");
 			const columns = panel.locator(
 				'[data-component="CasesBand"] [data-criterion]',
 			);

@@ -5,6 +5,7 @@ import {
 	type OverviewExperiment,
 	type PairDetail,
 	type PairRow,
+	type UntriedCase,
 	versionMissOf,
 } from "@graph-bench/contracts";
 import {
@@ -24,7 +25,6 @@ import { isTextField } from "../lib/text-field";
 import { useTopLineEnd } from "../lib/top-line-end";
 import { useRetriedRead } from "../lib/use-read-json";
 import { useVersionedRead } from "../lib/versioned-read";
-import { listedIn } from "./case-groups";
 import { useCaseChoice } from "./case-list";
 import { CaseAsked } from "./case-recorded";
 import {
@@ -53,12 +53,7 @@ import {
 	useRoom,
 	useVersionFolded,
 } from "./panes";
-import {
-	decidingFirst,
-	mainQuestionOf,
-	questionsOf,
-	verdictsOf,
-} from "./questions";
+import { decidingFirst, questionsOf, verdictsOf } from "./questions";
 import { HaltWords } from "./stage";
 import { finalStepOf, isAskedAt } from "./steps";
 import { Tag } from "./verdict-parts";
@@ -374,28 +369,15 @@ export function ExperimentPage(props: {
 	const versionRead = experiment.versions.find(
 		({ name }) => name === detail?.b,
 	);
-	const { stands } = versionRead ?? {};
-	const { everyCase } = experiment;
-	const standsByCase = useMemo(
-		() =>
-			new Map(
-				everyCase?.flatMap(({ case: name }, at) => {
-					const stand = stands?.[at];
-					return stand ? [[name, stand] as const] : [];
-				}),
-			),
-		[everyCase, stands],
-	);
 	const choice = useCaseChoice(
 		of,
 		detail?.pairs ?? NO_PAIRS,
 		detail?.cases ?? NO_CASES,
-		detail && mainQuestionOf(detail),
-		versionRead?.inRound,
-		standsByCase,
-		versionRead?.original === true,
+		// of the original the list knows itself which no line asked for
+		versionRead?.original ? undefined : (detail?.untried ?? NO_UNTRIED),
+		experiment.everyCase,
 	);
-	const listed = listedIn(choice.groups);
+	const listed = choice.listed.flatMap(({ rows }) => rows);
 	const answered = detail?.comparison?.files.reduce(
 		(sum, file) => sum + file.answered,
 		0,
@@ -803,4 +785,5 @@ function finalOf(detail: ComparisonDetail) {
 }
 
 const NO_PAIRS: ComparisonDetail["pairs"] = [];
+const NO_UNTRIED: UntriedCase[] = [];
 const NO_CASES: ComparisonDetail["cases"] = [];

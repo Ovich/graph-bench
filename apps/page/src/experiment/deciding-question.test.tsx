@@ -55,7 +55,7 @@ function Cases({ of }: { of: ComparisonDetail }) {
 			b="v1"
 			questions={new Map()}
 			mainQuestion={mainQuestion}
-			choice={useCaseChoice("v1", read.pairs, read.cases, mainQuestion)}
+			choice={useCaseChoice("v1", read.pairs, read.cases)}
 			onPair={() => {}}
 		/>
 	);
@@ -78,11 +78,11 @@ const answersSeen: CriterionVerdict = {
 	nodes: ["send"],
 };
 
-test("a guard at the final step beside a question to improve: that question's column first, its Δ, its order", () => {
+test("a guard at the final step beside a question to improve: that question's column first, its Δ; the cases as listed", () => {
 	expect(seenIn(judgedOn([answersSeen, 0, 0], [tone, 1, 0.5]))).toEqual({
 		columns: ["tone", "seen"],
-		cases: ["c2", "c1"],
-		deltas: ["+0.50", "+1.00"],
+		cases: ["c1", "c2"],
+		deltas: ["+1.00", "+0.50"],
 	});
 });
 
@@ -92,8 +92,8 @@ test("two questions to improve: the first decides, both before the guards", () =
 		seenIn(judgedOn([length, 0, 0], [tone, 1, -1], [second, -1, 1])),
 	).toEqual({
 		columns: ["tone", "warmth", "length"],
-		cases: ["c2", "c1"],
-		deltas: ["−1.00", "+1.00"],
+		cases: ["c1", "c2"],
+		deltas: ["+1.00", "−1.00"],
 	});
 });
 

@@ -17,7 +17,7 @@ import { type ReactNode, useState } from "react";
 import { countOf as nounOf } from "../lib/amount-words";
 import { useWidth } from "../lib/clock";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
-import { type CaseOrder, sameFilter } from "./case-filters";
+import { sameFilter } from "./case-filters";
 import type { CaseChoice } from "./case-list";
 import {
 	answeredByOf,
@@ -79,7 +79,7 @@ function Count(props: {
 			title={told || undefined}
 			onClick={() => {
 				if (isShown) return choice.onFilter({ all: true });
-				choice.onFilter(filter, worstFirst(on));
+				choice.onFilter(filter);
 				props.onShow();
 			}}
 		>
@@ -87,11 +87,6 @@ function Count(props: {
 		</button>
 	);
 }
-
-const worstFirst = (reading: string): CaseOrder => ({
-	by: { delta: reading },
-	lowestFirst: true,
-});
 
 /** What a question reads against another version it was judged beside, where that is another word than against the original. */
 export function besideOf(
@@ -348,7 +343,7 @@ export function criterionColumnsOf(
 						b={b}
 						isMain={verdict.reading === main}
 						onCases={() => {
-							choice.onFilter({ all: true }, worstFirst(verdict.reading));
+							choice.onFilter({ all: true });
 							onShow();
 						}}
 					/>

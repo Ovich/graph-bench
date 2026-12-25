@@ -399,7 +399,6 @@ export function VersionPanel(props: {
 					pairs={detail.pairs}
 					cases={detail.cases}
 					threads={detail.conversations}
-					untried={detail.untried}
 					inRound={shown?.inRound}
 					stands={shown?.stands}
 					everyCase={experiment.everyCase}

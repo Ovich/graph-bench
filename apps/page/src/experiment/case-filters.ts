@@ -148,7 +148,7 @@ export interface CaseOrder {
 	lowestFirst: boolean;
 }
 
-/** The order that no answer changes: the one they have while their replays and answers come in. */
+/** The order of the experiment's list, which no answer changes: the one they have until another is chosen. */
 export const AS_RECORDED: CaseOrder = {
 	by: { recorded: true },
 	lowestFirst: true,
@@ -160,17 +160,6 @@ export const isUnderWay = (pairs: readonly PairRow[]): boolean =>
 		({ toReplay, readings }) =>
 			toReplay || readings.some(({ pending }) => pending),
 	);
-
-/** Lowest paired difference first on the question that decides (research rec 1); as recorded where there is none, or no
- * case has an answer on it yet (F2). */
-export const firstOrderOf = (
-	cases: readonly CaseSummary[],
-	mainQuestion: string | undefined,
-): CaseOrder =>
-	mainQuestion !== undefined &&
-	cases.some((each) => deltaOf(each, mainQuestion) !== undefined)
-		? { by: { delta: mainQuestion }, lowestFirst: true }
-		: AS_RECORDED;
 
 export const deltaOf = (summary: CaseSummary | undefined, reading: string) =>
 	summary?.deltas.find((each) => each.reading === reading)?.delta;

@@ -23,10 +23,6 @@ export const DISAGREED_TIP =
 export const PICKED_TIP =
 	"Chosen by name when a version was tried, not by the bench. It counts like any other case.";
 
-/** What a wave is, on the band of the one at work. */
-export const WAVE_TIP =
-	"A wave is the cases replayed and judged in one go. This one is at work now.";
-
 /** What `confirmation` says, wherever it stands. */
 export const CONFIRMATION_TIP =
 	"A last check, on demand: the version replayed on recorded cases no version has run on, to see whether its result holds there too.";
