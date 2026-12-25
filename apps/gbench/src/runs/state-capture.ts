@@ -130,13 +130,14 @@ export async function captureThreadHistory(
 
 /**
  * A root checkpoint's tasks (the nodes that ran from it, in the next step) where the stream did not give them, or not
- * their end (#fix-run-complete): a stream that closed before its last parts leaves the run's last nodes out.
+ * their failure (#fix-run-complete): a stream that closed before its last parts leaves the run's last nodes out. The
+ * history does not say when a task ended: the step's checkpoint does, on reading (`withStepTimes`).
  */
 function takeHistoryTasks(
 	records: Records,
 	run: RunRef,
 	state: ThreadState,
-	known: Map<string, { endedAt?: string }>,
+	known: Map<string, { error?: string }>,
 	now: () => string,
 ) {
 	if ((state.checkpoint.checkpoint_ns ?? "") !== "") return;
@@ -146,9 +147,6 @@ function takeHistoryTasks(
 	for (const task of state.tasks ?? []) {
 		// the input checkpoint's `__start__` task is the graph's entry, never a node the run ran (#fix-nodes-start)
 		if (task.name.startsWith("__")) continue;
-		const ended =
-			(task.result !== undefined && task.result !== null) ||
-			(task.error !== undefined && task.error !== null);
 		if (!known.has(task.id)) {
 			records.tasks.add(run, {
 				namespace: "",
@@ -159,14 +157,8 @@ function takeHistoryTasks(
 			});
 			known.set(task.id, {});
 		}
-		if (ended && !known.get(task.id)?.endedAt) {
-			const error = task.error ? errorText(task.error) : undefined;
-			records.tasks.end(run, task.id, {
-				endedAt: at,
-				...(error ? { error } : {}),
-			});
-			known.set(task.id, { endedAt: at });
-		}
+		if (task.error && !known.get(task.id)?.error)
+			records.tasks.end(run, task.id, { error: errorText(task.error) });
 	}
 }
 
