@@ -276,6 +276,22 @@ test("figures of an earlier rubric are said to be that at the head of the table 
 	]);
 });
 
+test("no result in a word while none of its replays is judged on every criterion, one criterion's answers in or not", () => {
+	const at = (done: number, more: Partial<OverviewVersion> = {}) =>
+		textOf(
+			rowWith([tone], {
+				progress: { doing: "judging", done, of: 6 },
+				stage: { at: 3, done, of: 6, words: "" },
+				...more,
+			}),
+		);
+	expect(at(0)).toEndWith("· judging");
+	expect(at(1)).toEndWith("▲ better");
+	expect(at(0, { progress: undefined })).toEndWith("· not judged");
+	// judged before, on an earlier rubric
+	expect(at(0, { earlierQuestions: true })).toEndWith("▲ better");
+});
+
 test("a version with the judges keeps its row and its result; judged for the first time, that it is judging", () => {
 	const row = rowWith([tone], {
 		progress: { doing: "judging", done: 3, of: 8 },

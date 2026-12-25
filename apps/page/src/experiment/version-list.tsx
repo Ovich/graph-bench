@@ -84,6 +84,11 @@ const resultVerdictsOf = (
 const isJudging = ({ progress }: OverviewVersion) =>
 	progress?.doing === "judging";
 
+/** With its judges and none of its replays judged on every criterion yet: one criterion's answers are no result of it. What
+ * an earlier rubric gave stays, said so. */
+const isNoReplayJudged = ({ stage, earlierQuestions }: OverviewVersion) =>
+	stage?.at === 3 && stage.done === 0 && !earlierQuestions;
+
 /** Its questions that must not get worse, how many did; read once no judge is at work on it. */
 function GuardsWorse({ verdicts }: { verdicts: readonly OverviewVerdict[] }) {
 	const worse = verdicts.filter(
@@ -120,9 +125,13 @@ function WhatChanged(props: {
 export function ResultWord({ experiment, version }: Shown) {
 	if (version.original) return null;
 	const verdict = decidingOf(resultVerdictsOf(experiment, version));
-	if (!verdict || verdict.standing === "not judged yet") {
+	if (
+		!verdict ||
+		verdict.standing === "not judged yet" ||
+		isNoReplayJudged(version)
+	) {
 		if (isJudging(version)) return <Tag>· judging</Tag>;
-		return version.unjudged && !version.progress ? (
+		return !version.progress && (version.unjudged || verdict) ? (
 			<Tag>· not judged</Tag>
 		) : null;
 	}
