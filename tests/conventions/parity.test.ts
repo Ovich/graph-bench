@@ -7,6 +7,7 @@ import {
 	parseCommand,
 	verbHelpText,
 } from "../../apps/gbench/src/lib/verb-table";
+import { RANGE_VIEWS, type RangeView } from "../../packages/contracts";
 
 const repoRoot = resolve(import.meta.dir, "../..");
 const COMPONENTS_OF_THE_PAGE = 91;
@@ -84,5 +85,29 @@ test("a row is chrome or names a command whose verb and flags its --help lists",
 			(word) => word.startsWith("--") && word !== "--json",
 		))
 			expect(help, `${row.component}: ${flag}`).toContain(flag);
+	}
+});
+
+test("over a time, every view of the Runs page is one form of `gbench show '@today'`, in its --help and in the table's page", () => {
+	const flagOf: Record<RangeView, string> = {
+		runs: "'@today'",
+		client: "--client",
+		state: "--state",
+		// the same rows: one per model call
+		calls: "--cost",
+		cost: "--cost",
+		cache: "--cache",
+		store: "--store",
+		graph: "--graph <id>",
+	};
+	const parsed = parseCommand(["show"]);
+	const help = "entry" in parsed ? verbHelpText(parsed.entry) : "";
+	const form = help.split("\n").find((line) => line.includes("'@today'")) ?? "";
+	const said = readFileSync(join(repoRoot, "docs/parity.md"), "utf8")
+		.split("\n")
+		.find((line) => line.startsWith("Over a time"));
+	for (const view of RANGE_VIEWS) {
+		expect(form, view).toContain(flagOf[view]);
+		expect(said, view).toContain(flagOf[view]);
 	}
 });

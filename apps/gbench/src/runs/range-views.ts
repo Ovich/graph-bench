@@ -143,18 +143,12 @@ const state: ViewOf<"state"> = (records) => {
 				),
 			).size + rankedSubgraphs.length,
 		nothingOf: () => "nothing of its state recorded",
-		totalsOf: (of) => {
-			const graphs = new Set(
-				of.flatMap(({ rows }) => rows.map(({ graphId }) => graphId)),
-			);
-			return {
-				channels: Object.fromEntries(
-					[...graphs]
-						.map((graphId) => [graphId, channelsOf(graphId)] as const)
-						.filter(([, channels]) => channels.length > 0),
-				),
-			};
-		},
+		// of the graphs whose rows were counted above: every one asked
+		totalsOf: () => ({
+			channels: Object.fromEntries(
+				[...held].filter(([, channels]) => channels.length > 0),
+			),
+		}),
 	};
 };
 
