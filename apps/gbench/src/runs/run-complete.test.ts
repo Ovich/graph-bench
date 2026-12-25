@@ -135,14 +135,14 @@ test("a run whose stream closed early reads ended only once its last node and fi
 		node: "planned",
 		taskId: "t-plan",
 		step: 1,
-		startedAt: "t",
+		startedAt: "2026-12-11T10:00:00Z",
 	});
 	records.tasks.add(run, {
 		namespace: "",
 		node: "section_written",
 		taskId: "t-write",
 		step: 2,
-		startedAt: "t",
+		startedAt: "2026-12-11T10:00:01Z",
 	});
 	let statusWhenHistoryRead: string | undefined;
 	const server = Bun.serve({
@@ -190,9 +190,12 @@ test("a run whose stream closed early reads ended only once its last node and fi
 		"section_written",
 		"edits_joined",
 	]);
-	expect(
-		records.tasks.list(run).every((task) => task.endedAt !== undefined),
-	).toBe(true);
+	// the history times no task: each ended with its step's checkpoint
+	expect(records.tasks.list(run).map((task) => task.endedAt)).toEqual([
+		"2026-12-11T10:00:01Z",
+		"2026-12-11T10:00:02Z",
+		"2026-12-11T10:00:03Z",
+	]);
 	records.close();
 });
 
@@ -258,9 +261,9 @@ test("show lists a node run's nodes that ran and names the pending one as its ne
 		node: "section_written",
 		taskId: "t-write",
 		step: 1,
-		startedAt: "t",
+		startedAt: "2026-12-11T10:00:00Z",
 	});
-	records.tasks.end(nodeRun, "t-write", { endedAt: "t" });
+	records.tasks.end(nodeRun, "t-write", { endedAt: "2026-12-11T10:00:01Z" });
 	// the task interrupt_after left pending: scheduled, never run
 	records.tasks.add(nodeRun, {
 		namespace: "",

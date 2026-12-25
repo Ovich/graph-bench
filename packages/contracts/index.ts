@@ -644,7 +644,10 @@ export interface RunTask {
 	taskId: string;
 	step: number;
 	startedAt: string;
+	/** Absent while it runs, and where nothing told when it ended. */
 	endedAt?: string;
+	/** Several ran side by side and only their step was timed: its start and end, not this task's own. */
+	isStepTime?: true;
 	error?: string;
 }
 

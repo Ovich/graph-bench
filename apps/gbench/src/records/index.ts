@@ -139,6 +139,7 @@ import {
 	summaryAt,
 	worktreeUsesAt,
 } from "./summary-at";
+import { withStepTimes } from "./task-times";
 import { versionReadsOf, versionWritesOf } from "./versions-records";
 
 export type {
@@ -1220,32 +1221,36 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 		},
 		tasks: {
 			list: (run: RunRef): RunTask[] =>
-				readableTasks(
-					database
-						.query<
-							{
-								namespace: string;
-								node: string;
-								task_id: string;
-								step: number;
-								started_at: string;
-								ended_at: string | null;
-								error: string | null;
-							},
-							[string, string]
-						>(
-							"SELECT * FROM tasks WHERE graph_id = ? AND run_name = ? ORDER BY rowid",
-						)
-						.all(run.graphId, run.name)
-						.map((row) => ({
-							namespace: row.namespace,
-							node: row.node,
-							taskId: row.task_id,
-							step: row.step,
-							startedAt: row.started_at,
-							endedAt: orUndefined(row.ended_at),
-							error: orUndefined(row.error),
-						})),
+				withStepTimes(
+					database,
+					run,
+					readableTasks(
+						database
+							.query<
+								{
+									namespace: string;
+									node: string;
+									task_id: string;
+									step: number;
+									started_at: string;
+									ended_at: string | null;
+									error: string | null;
+								},
+								[string, string]
+							>(
+								"SELECT * FROM tasks WHERE graph_id = ? AND run_name = ? ORDER BY rowid",
+							)
+							.all(run.graphId, run.name)
+							.map((row) => ({
+								namespace: row.namespace,
+								node: row.node,
+								taskId: row.task_id,
+								step: row.step,
+								startedAt: row.started_at,
+								endedAt: orUndefined(row.ended_at),
+								error: orUndefined(row.error),
+							})),
+					),
 				),
 		},
 		checkpoints: {
@@ -1496,11 +1501,18 @@ function open(folder: string, options: RecordsOptions) {
 			end: (
 				run: RunRef,
 				taskId: string,
-				ending: { endedAt: string; error?: string },
+				/** No `endedAt` where nothing told when. */
+				ending: { endedAt?: string; error?: string },
 			) => {
 				database.run(
 					"UPDATE tasks SET ended_at = ?, error = ? WHERE graph_id = ? AND run_name = ? AND task_id = ?",
-					[ending.endedAt, ending.error ?? null, run.graphId, run.name, taskId],
+					[
+						ending.endedAt ?? null,
+						ending.error ?? null,
+						run.graphId,
+						run.name,
+						taskId,
+					],
 				);
 			},
 		},

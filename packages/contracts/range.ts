@@ -327,8 +327,10 @@ export interface RangeGraphNode {
 	/** Of those, the ones with a task that failed there. */
 	failed: number;
 	calls: number;
-	/** Its tasks' time together, or its calls' where no task was recorded; null when neither has one. */
+	/** Its tasks' time together, or its calls' where no task was timed; null when neither has one. */
 	ms: number | null;
+	/** Of `runs`, the ones with no time of it known: in no `ms`. */
+	untimed: number;
 	cost: number | null;
 	dollars?: DollarsByKind;
 	storeOps: number;
