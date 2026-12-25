@@ -94,3 +94,21 @@ test("steps no task was recorded of stand in the order they began, each above th
 		"publish",
 	]);
 });
+
+test("a start that is known places a step, a parent has a line above its inner steps, and a step is there once", () => {
+	const starts: Record<string, number> = {
+		warmed: 100,
+		"phase:judge": 200,
+		read: 39,
+		written: 900,
+	};
+	const called = ["warmed", "phase:judge"];
+	const stored = drawnNamesOf(["read", "judge", "written"], called);
+	expect(stepsInOrder(called, stored, (step) => starts[step])).toEqual([
+		"read",
+		"warmed",
+		"phase",
+		"phase:judge",
+		"written",
+	]);
+});
