@@ -3,6 +3,8 @@ import {
 	type ComparisonState,
 	type CriterionGrader,
 	type CriterionVerdict,
+	gradeChangeOf,
+	gradedWordOf,
 	gradesTextOf,
 	type OverviewVerdict,
 	type StandingWord,
@@ -99,6 +101,53 @@ export const gradesWordsOf = (
 	verdict.grader === "single" && verdict.sides
 		? gradesTextOf(verdict.sides, resultOf(verdict).word)
 		: "";
+
+interface Grades {
+	a: string;
+	b: string;
+	/** `+0.6`, `−0.1`, `0.0`. */
+	change: string;
+	/** `clearly better`; the result's own word where nothing is settled. */
+	word: string;
+	/** `3.8 to 4.3`: where more cases would likely put the version's grade. */
+	interval: string;
+	/** On the scale from 1 to 5, 0 to 100. */
+	places: { a: number; b: number; low: number; high: number };
+}
+
+const signed = (grade: number): string =>
+	`${grade > 0 ? "+" : grade < 0 ? "−" : ""}${Math.abs(grade).toFixed(1)}`;
+
+/** `−0.3 to +0.2`. */
+export const gradeSpanWordsOf = (span: { low: number; high: number }): string =>
+	[span.low, span.high]
+		.map((each) => signed(Math.round(each * 10) / 10))
+		.join(" to ");
+
+/** Both versions' grades as the results show them; none for a question that grades nothing, or before a result. */
+export function gradesOf(verdict: CriterionVerdict): Grades | undefined {
+	const { grader, sides, difference, noVerdict } = verdict;
+	if (grader !== "single" || !sides || !difference || noVerdict)
+		return undefined;
+	const held = (grade: number) => Math.max(1, Math.min(5, grade));
+	const placeOf = (grade: number) => (held(grade) - 1) * 25;
+	const [low, high] = [difference.low, difference.high].map((each) =>
+		held(sides.a + each),
+	) as [number, number];
+	return {
+		a: sides.a.toFixed(1),
+		b: sides.b.toFixed(1),
+		change: signed(gradeChangeOf(sides)),
+		word: gradedWordOf(sides, resultOf(verdict).word),
+		interval: `${low.toFixed(1)} to ${high.toFixed(1)}`,
+		places: {
+			a: placeOf(sides.a),
+			b: placeOf(sides.b),
+			low: placeOf(low),
+			high: placeOf(high),
+		},
+	};
+}
 
 /** The standing as it is told in words. */
 export function standingTold(

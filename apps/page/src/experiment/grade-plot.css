@@ -1,0 +1,78 @@
+/* GradePlot: the scale a thin line with a mark a grade; what stands on it, by its middle */
+.grade-plot,
+.grade-scale {
+	position: relative;
+	display: block;
+	flex: 1 1 auto;
+	min-width: 44px;
+	max-width: 330px;
+	height: 16px;
+	margin: 0 5px;
+}
+.grade-plot {
+	--tone: var(--ink);
+	background:
+		linear-gradient(var(--line2), var(--line2)) center / 100% 1px no-repeat;
+}
+.grade-plot.ok {
+	--tone: var(--ok);
+}
+.grade-plot.err {
+	--tone: var(--err);
+}
+.grade-scale > span {
+	position: absolute;
+	line-height: 16px;
+	transform: translateX(-50%);
+}
+.grade-plot > * {
+	position: absolute;
+	top: 50%;
+	box-sizing: border-box;
+	transform: translate(-50%, -50%);
+}
+.grade-plot u {
+	width: 1px;
+	height: 5px;
+	background: var(--faint);
+}
+.grade-plot i {
+	height: 2px;
+	border-radius: 2px;
+	background: var(--tone);
+	transform: translateY(-50%);
+}
+.grade-plot s,
+.grade-plot b {
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+}
+.grade-plot s {
+	border: 2px solid var(--mute);
+	background: var(--bg2);
+}
+.grade-plot b {
+	background: var(--tone);
+}
+/* the room its counts take under a graded criterion's name, each opening its cases */
+.xp .row-foot button.xp-count {
+	min-width: 0;
+	margin: 0 -3px;
+	padding: 0 3px;
+	line-height: inherit;
+}
+/* its row is higher: the counts stand clear of its name, in line with it */
+[data-component="CriterionGrid"] .dg-row:not(.dg-group):has(.grade-plot) {
+	min-height: 48px;
+}
+[data-component="CriterionGrid"]
+	.dg-row:has(.grade-plot)
+	.criterion-room
+	.row-foot {
+	top: calc(50% + 9px);
+	left: 16px;
+}
+[data-component="CriterionGrid"] .dg-row:has(.grade-plot) .criterion-room {
+	transform: translateY(-6px);
+}

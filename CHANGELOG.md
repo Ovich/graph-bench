@@ -18,7 +18,7 @@ Several experiments can be open at once, each on its own branch. A judge can be 
 
 **Grades**
 
-- A criterion graded 1 to 5 now says both averages and how far apart they are, `2.3 → 3.1 of 5, clearly better`, under the criterion on the page and in `try` and `show`.
+- On the page, criteria graded 1 to 5 stand in a part of their own: both averages, the change, and the two versions on a line from 1 to 5. `try` and `show` say it too: `2.3 → 3.1 of 5, clearly better`.
 - After `try original`, a graded criterion says how often two judges gave the very same grade, not only within a point.
 - Where no criterion is graded, `start`, the drafted file and the page say that one can be.
 

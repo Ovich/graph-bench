@@ -14,6 +14,8 @@ import { FactsTip } from "../lib/facts-tip";
 import { identifierOf } from "./criterion-name";
 import {
 	figureOf,
+	gradeSpanWordsOf,
+	gradesOf,
 	intervalWordsOf,
 	placesOf,
 	resultOf,
@@ -95,14 +97,17 @@ export function readsAs(verdict: CriterionVerdict): string {
 		return "Same: the outputs were identical on every replay.";
 	const { low = 0, high = 100 } = placesOf(verdict) ?? {};
 	const { word } = resultOf(verdict);
-	if (word === "better") return "Better: the interval's low end is above 0.";
-	if (word === "worse") return "Worse: the interval's high end is under 0.";
+	const none = verdict.grader === "single" ? "the original's grade" : "0";
+	if (word === "better")
+		return `Better: the interval's low end is above ${none}.`;
+	if (word === "worse")
+		return `Worse: the interval's high end is under ${none}.`;
 	if (word === "same")
 		return isNearNone(verdict)
 			? `Same: the interval stays within ${SAME_BAND} of no change.`
 			: "Same: no replay went better or worse.";
 	return low <= 50 && high >= 50
-		? "Can't tell: the interval reaches across 0."
+		? `Can't tell: the interval reaches across ${none}.`
 		: "Can't tell: no more than chance would give.";
 }
 
@@ -137,12 +142,18 @@ export function IntervalTip(props: {
 	const { spread } = verdict;
 	/** The original against itself: its band is all there is to say, or why there is none. */
 	const isItself = a === b;
-	const interval = intervalWordsOf(verdict);
-	const { word } = resultOf(verdict);
+	const grades = isItself ? undefined : gradesOf(verdict);
+	const interval = grades?.interval ?? intervalWordsOf(verdict);
+	const word = grades?.word ?? resultOf(verdict).word;
 	const went = isItself ? undefined : wentTold(verdict, cases);
 	const result = interval ? (
 		<>
-			<strong>{figureOf(verdict)}</strong> {word}
+			<strong>
+				{grades
+					? `${grades.a} → ${grades.b} of 5, ${grades.change}`
+					: figureOf(verdict)}
+			</strong>{" "}
+			{word}
 		</>
 	) : (
 		word
@@ -183,7 +194,11 @@ export function IntervalTip(props: {
 								name: "[ ] noise band",
 								says: (
 									<>
-										<strong>{scoreSpanWordsOf(verdict, spread)}</strong>
+										<strong>
+											{grades
+												? `${gradeSpanWordsOf(spread)} of a grade`
+												: scoreSpanWordsOf(verdict, spread)}
+										</strong>
 										<small>
 											Between the two marks: how far the original moves against
 											itself on these cases, by chance alone.

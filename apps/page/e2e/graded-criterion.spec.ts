@@ -1,0 +1,109 @@
+import { expect, test } from "@playwright/test";
+import { openedOn, overOf, pictureOf, VIEWPORTS } from "./moments-page";
+import { numberOf, partAnswerOf } from "./part-of-the-cases";
+
+// A graded criterion beside the others: in a part of its own, on the scale it was graded on, at the two sizes that decide,
+// light and dark. The answers are stood in for, one criterion of theirs copied as a graded one.
+type Answer = Record<string, unknown>;
+
+const NAME = "answers it well";
+const ASKED = {
+	name: NAME,
+	grader: "single",
+	asks: "How well does the reply answer?",
+	scale: [
+		"says nothing",
+		"says little",
+		"answers",
+		"answers whole",
+		"nothing left to ask",
+	],
+};
+const JUDGED = {
+	reading: NAME,
+	grader: "single",
+	standing: "better",
+	sides: { a: 3.41, b: 4.02 },
+	difference: { value: 0.61, low: 0.33, high: 0.89 },
+};
+
+/** Every list of criteria, or of their verdicts, with the graded one after its first. */
+function withGrade(answer: unknown): unknown {
+	if (Array.isArray(answer)) {
+		const all = answer.map(withGrade);
+		const first = all[0] as Answer | undefined;
+		if (!first || typeof first !== "object" || !("grader" in first)) return all;
+		const { winRate, guardrail, spread, ...its } = first;
+		return [
+			first,
+			{ ...its, ...("reading" in first ? JUDGED : ASKED) },
+			...all.slice(1),
+		];
+	}
+	if (!answer || typeof answer !== "object") return answer;
+	return Object.fromEntries(
+		Object.entries(answer).map(([key, value]) => [key, withGrade(value)]),
+	);
+}
+
+test("a graded criterion stands apart, its grades on a line from 1 to 5; nothing cut", async ({
+	page,
+}) => {
+	test.setTimeout(60_000);
+	await openedOn(
+		page,
+		async (url) => {
+			for (const viewport of VIEWPORTS) {
+				await page.setViewportSize(viewport);
+				await page.goto(`${url}#exp:${numberOf("eight")}/v1`);
+				const at = `${viewport.width}`;
+				const grid = page
+					.getByTestId("panel-version")
+					.locator('[data-component="CriterionGrid"]');
+				const row = grid.locator(`[data-line="${NAME}"]`);
+				await expect(row, at).toContainText("clearly better");
+				await expect(row, at).toContainText("3.44.0");
+				await expect(row, at).toContainText("+0.6");
+				await expect(grid.locator(".dg-heads"), at).toHaveText(
+					"Graded 1 to 5originalv1Change12345",
+				);
+				await expect(page.locator('[data-component="GradeHint"]')).toHaveCount(
+					0,
+				);
+				// the marks stand under their grades
+				const [scale, marks] = await Promise.all([
+					grid.locator(".grade-scale > span").evaluateAll((all) =>
+						all.map((each) => {
+							const { left, width } = each.getBoundingClientRect();
+							return left + width / 2;
+						}),
+					),
+					row
+						.locator(".grade-plot u")
+						.evaluateAll((all) =>
+							all.map((each) => each.getBoundingClientRect().left),
+						),
+				]);
+				for (const [n, mark] of marks.entries())
+					expect(Math.abs(mark - (scale[n] ?? 0)), at).toBeLessThan(2);
+				await expect.poll(() => overOf(page), { message: at }).toEqual([]);
+				for (const colorScheme of ["light", "dark"] as const) {
+					await page.emulateMedia({ colorScheme });
+					await page.screenshot({
+						path: pictureOf(`graded-${viewport.width}-${colorScheme}`),
+					});
+				}
+				await row.locator(".interval-cell").hover();
+				await expect(
+					page.locator('[data-component="IntervalTip"]'),
+				).toContainText("3.4 → 4.0 of 5, +0.6 clearly better");
+				await page.screenshot({
+					path: pictureOf(`graded-tip-${viewport.width}`),
+				});
+				await page.mouse.move(0, 0);
+			}
+		},
+		(answer) => JSON.stringify(withGrade(JSON.parse(answer))),
+		partAnswerOf,
+	);
+});

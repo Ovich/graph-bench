@@ -1073,10 +1073,19 @@ test("a graded criterion says each version's own grade, and slightly or clearly 
 		gradesWordsOf(graded(2.3, 3.1, { standing: "no clear difference" })),
 	).toBe("2.3 → 3.1 of 5");
 	expect(gradesWordsOf(tone)).toBe("");
-	expect(textOf(gridOf([graded(2.3, 3.1)]))).toContain(
-		"2.3 → 3.1 of 5, clearly better",
+	// in a part of its own, its columns named anew: never a score beside the others'
+	const grid = gridOf([
+		tone,
+		graded(2.3, 3.1, {
+			reading: "warmth",
+			went: { worse: 1, same: 2, better: 5 },
+		}),
+	]);
+	expect(textOf(grid)).toMatch(
+		/Graded 1 to 5 original v\d+ Change 1 2 3 4 5 2 warmth ↓ 1 · = 2 · ↑ 5 (· 8 replays )?judge ▲ clearly better 2\.3 3\.1 \+0\.8/,
 	);
-	expect(textOf(gridOf([tone]))).not.toContain("of 5");
+	expect(grid).toContain('data-component="GradePlot"');
+	expect(textOf(gridOf([tone]))).not.toContain("Graded");
 });
 
 test("the interval is read as the record says, never from the bar alone", () => {

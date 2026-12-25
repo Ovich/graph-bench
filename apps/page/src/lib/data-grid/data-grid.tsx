@@ -42,6 +42,8 @@ export interface GridColumn<Row> extends ColumnFit {
 export interface GridGroup<Row> {
 	/** Its name, in a band over its rows; none, they follow the head. */
 	name?: ReactNode;
+	/** What some columns hold in its rows, by their keys, where it is not what the head says: beside its name, over them. */
+	heads?: Readonly<Record<string, ReactNode>>;
 	rows: readonly Row[];
 }
 
@@ -228,12 +230,24 @@ export function DataGrid<Row>(props: {
 					))}
 				</div>
 			)}
-			{groups.map(({ name, rows }, at) => (
+			{groups.map(({ name, heads, rows }, at) => (
 				// biome-ignore lint/suspicious/noArrayIndexKey: a grid's groups keep their order
 				<Fragment key={at}>
 					{name !== undefined && (
-						<div className="dg-row dg-group">
-							<span>{name}</span>
+						<div className={`dg-row dg-group${heads ? " dg-heads" : ""}`}>
+							{heads ? (
+								columns.map((each, place) => (
+									<span
+										key={each.key}
+										className={cellClass(each)}
+										{...stayOf(each, place)}
+									>
+										{place ? heads[each.key] : name}
+									</span>
+								))
+							) : (
+								<span>{name}</span>
+							)}
 						</div>
 					)}
 					{rows.map((row) => (

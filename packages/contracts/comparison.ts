@@ -359,18 +359,23 @@ export interface ComparisonState {
 /** From this gap between two mean grades of 1 to 5 on, a version is clearly better or worse; under it, slightly. */
 const CLEARLY_FROM = 0.5;
 
-/** `2.3 → 3.1 of 5, clearly better`: how good each version is by its own grades, and how far apart they are, once `word`
- * says the result is settled. */
-export function gradesTextOf(
-	sides: { a: number; b: number },
-	word: string,
-): string {
-	const [a, b] = [sides.a, sides.b].map((grade) => grade.toFixed(1));
-	// of the grades as they are read: two that look the same gap apart get the same word
-	const gap = Math.round(Math.abs(Number(b) - Number(a)) * 10) / 10;
-	return `${a} → ${b} of 5${
-		word === "better" || word === "worse"
-			? `, ${gap >= CLEARLY_FROM ? "clearly" : "slightly"} ${word}`
-			: ""
-	}`;
+interface Sides {
+	a: number;
+	b: number;
+}
+
+/** The change between two mean grades as they are read: two that look the same gap apart are. */
+export const gradeChangeOf = ({ a, b }: Sides): number =>
+	Math.round(Number(b.toFixed(1)) * 10 - Number(a.toFixed(1)) * 10) / 10;
+
+/** `clearly better`, `slightly worse`: by how far apart the grades are, once `word` says the result is settled. */
+export const gradedWordOf = (sides: Sides, word: string): string =>
+	word === "better" || word === "worse"
+		? `${Math.abs(gradeChangeOf(sides)) >= CLEARLY_FROM ? "clearly" : "slightly"} ${word}`
+		: word;
+
+/** `2.3 → 3.1 of 5, clearly better`: how good each version is by its own grades, and how far apart they are, once settled. */
+export function gradesTextOf(sides: Sides, word: string): string {
+	const said = gradedWordOf(sides, word);
+	return `${sides.a.toFixed(1)} → ${sides.b.toFixed(1)} of 5${said === word ? "" : `, ${said}`}`;
 }

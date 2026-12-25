@@ -26,9 +26,11 @@ import {
 	CriterionNumber,
 	identifierOf,
 } from "./criterion-name";
+import { GradeScale } from "./grade-plot";
 import { IntervalCell } from "./interval-graph";
 import { IntervalHead, OnPart } from "./interval-tips";
 import {
+	isGradedBand,
 	mainQuestionOf,
 	numbersOf,
 	questionGroupsOf,
@@ -39,6 +41,7 @@ import { resultDetailsOf } from "./result-details";
 import {
 	besideWordsOf,
 	figureOf,
+	gradesOf,
 	gradesWordsOf,
 	isOnEarlierRubric,
 	resultOf,
@@ -140,6 +143,8 @@ const INTERVAL_LEAST: Record<Form, number> = {
 	close: 82,
 	uncounted: 82,
 };
+/** The widest a graded one says. */
+const WIDEST_GRADED = "▲ slightly better";
 /** The least a result's cell is read in, its words over two lines. */
 const RESULT_LEAST = 76;
 /** The "≠" mark's cell: its 18 px button and a mark cell's 5 px padding on each side. */
@@ -152,11 +157,19 @@ const IN_REPLAYS = "in replays";
 
 /** What a row says of itself while its column's head can't for all of them: in the room the row has under its cell, so that
  * nothing moves as it comes and goes. */
-const RowFoot = (props: { title?: string; children: string }) => (
+const RowFoot = (props: { title?: string; children: ReactNode }) => (
 	<small className="row-foot" title={props.title}>
 		{props.children}
 	</small>
 );
+
+/** What the columns hold in the rows of graded criteria: grades, and the scale they are on. */
+const gradedHeadsOf = ({ a, b }: ComparisonDetail) => ({
+	worse: a,
+	same: b,
+	score: "Change",
+	interval: <GradeScale />,
+});
 
 export function criterionColumnsOf(
 	{ detail, itself, isJudging, choice, onShow, onBeside }: GridProps,
@@ -201,6 +214,28 @@ export function criterionColumnsOf(
 	const countOf = (way: Way) => (verdict: CriterionVerdict) => (
 		<Count {...{ way, verdict, choice, onShow }} />
 	);
+	const isGraded = ({ grader }: CriterionVerdict) => grader === "single";
+	/** One of a graded criterion's own figures, where the others have a count or a score. */
+	const gradeOf = (verdict: CriterionVerdict, which: "a" | "b" | "change") => {
+		const grades = gradesOf(verdict);
+		if (!grades) return isToCome(verdict) ? <ToCome /> : null;
+		return (
+			<span className={which === "a" ? "xp-faint" : undefined}>
+				{grades[which]}
+			</span>
+		);
+	};
+	const hasCounts = form !== "uncounted";
+	/** Under its name: how many of its replays went each way, or its grades where the columns are left out. */
+	const gradedFoot = (verdict: CriterionVerdict) =>
+		!hasCounts
+			? gradesWordsOf(verdict)
+			: verdict.went && (
+					<>
+						↓ {countOf("worse")(verdict)} · = {countOf("same")(verdict)} · ↑{" "}
+						{countOf("better")(verdict)}
+					</>
+				);
 	const resultCell = withResult((verdict) => {
 		const { word, mark, tone } = resultOf(verdict);
 		return (
@@ -221,7 +256,7 @@ export function criterionColumnsOf(
 						{mark}{" "}
 					</span>
 				)}
-				{word}
+				{gradesOf(verdict)?.word ?? word}
 			</span>
 		);
 	});
@@ -232,31 +267,35 @@ export function criterionColumnsOf(
 			head: "Worse",
 			title: "Replays judged worse",
 			holds: "num",
-			cell: countOf("worse"),
+			cell: (verdict) =>
+				isGraded(verdict) ? gradeOf(verdict, "a") : countOf("worse")(verdict),
 		},
 		{
 			key: "same",
 			head: "Same",
 			title: "Replays judged the same",
 			holds: "num",
-			cell: countOf("same"),
+			cell: (verdict) =>
+				isGraded(verdict) ? gradeOf(verdict, "b") : countOf("same")(verdict),
 		},
 		{
 			key: "better",
 			head: "Better",
 			title: "Replays judged better",
 			holds: "num",
-			cell: countOf("better"),
+			cell: (verdict) => !isGraded(verdict) && countOf("better")(verdict),
 		},
 		{
 			key: "score",
 			head: "Score",
 			title:
-				"A change from −100 to +100, 0 none: how much more often judges find this version better than worse, or its difference in grade or pass rate over how far it can move",
+				"A change from −100 to +100, 0 none: how much more often judges find this version better than worse, or its difference in pass rate",
 			holds: "num",
 			room: isWide ? 52 : 44,
 			cell: (verdict) =>
-				isToCome(verdict) ? (
+				isGraded(verdict) ? (
+					gradeOf(verdict, "change")
+				) : isToCome(verdict) ? (
 					<ToCome />
 				) : (
 					withResult((judged) => (
@@ -283,10 +322,8 @@ export function criterionColumnsOf(
 			stays: true,
 			// never cut, never broken: a name is read whole on its line
 			cell: (verdict) => {
-				const foot = [
-					gradesWordsOf(verdict),
-					isOneCount ? "" : replaysCountedWords(verdict),
-				].filter(Boolean);
+				const counted = isOneCount ? "" : replaysCountedWords(verdict);
+				const graded = isGraded(verdict) && gradedFoot(verdict);
 				return (
 					<span className="criterion-room">
 						<CriterionNumber n={numbers.get(verdict.reading)} />
@@ -294,13 +331,15 @@ export function criterionColumnsOf(
 							name={verdict.reading}
 							asked={questions.get(verdict.reading)}
 						/>
-						{foot.length > 0 && (
+						{(graded || counted) && (
 							<RowFoot
 								title={[scoreToldOf(verdict, a, b), onCasesOf(verdict)]
 									.filter(Boolean)
 									.join(" ")}
 							>
-								{foot.join(" · ")}
+								{graded}
+								{graded && counted && " · "}
+								{counted}
 							</RowFoot>
 						)}
 					</span>
@@ -337,14 +376,17 @@ export function criterionColumnsOf(
 			) : (
 				"Result"
 			),
-			room: 96,
+			room: verdicts.some(isGraded) ? 118 : 96,
 			...(form === "uncounted"
 				? { least: RESULT_LEAST, givesWay: 1, isTwoLines: true }
 				: {}),
 			// SH3-10, V6-1: one not judged yet in the CLI's word. Its cell holds room for the widest it says from the first
 			// replay on, so that nothing beside it moves as it changes
 			cell: (verdict) => (
-				<span className="xp-room" data-room={WIDEST_RESULT}>
+				<span
+					className="xp-room"
+					data-room={isGraded(verdict) ? WIDEST_GRADED : WIDEST_RESULT}
+				>
 					{isToCome(verdict) ? (
 						<span>
 							<span className="xp-mute">· </span>
@@ -356,7 +398,7 @@ export function criterionColumnsOf(
 				</span>
 			),
 		},
-		...(form === "uncounted" ? [] : counted),
+		...(hasCounts ? counted : []),
 		{
 			key: "interval",
 			head: (
@@ -463,7 +505,11 @@ export function CriterionGrid(props: GridProps) {
 						setLeast({ names, of: { ...measured, [form]: need } });
 				}}
 				columns={criterionColumnsOf(props, form)}
-				groups={questionGroupsOf(props.detail)}
+				groups={questionGroupsOf(props.detail).map((group) =>
+					isGradedBand(group)
+						? { ...group, heads: gradedHeadsOf(props.detail) }
+						: group,
+				)}
 				keyOf={({ reading }) => reading}
 			/>
 		</div>
