@@ -40,7 +40,7 @@ const ENDS_ITSELF_MS = 45_000;
 /** What each costs at its peak, measured on Windows: a unit worker, a browser with its instance. */
 const COST_MB = { unit: 1_000, worker: 800 };
 const MOST = 4;
-/** Test files with servers of their own at a time: a third took over 4 GB more. */
+/** Test files at a time on the servers: two is what was run whole. */
 const LANES = "2";
 
 const { values: asked } = parseArgs({
