@@ -9,7 +9,7 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { Calls } from "../calls";
-import { earlierRunsLeftOut, inputInShort } from "../cases";
+import { earlierRunsLeftOut } from "../cases";
 import { gbenchLine, pathFromCaller } from "../lib/command-lines";
 import { localTimeOfDayText } from "../lib/local-time";
 import { plural } from "../lib/plural";
@@ -31,23 +31,19 @@ import { casesThere, LIST_LINE, listText } from "./cases-listed";
 import { readExperimentFile } from "./experiment-file";
 import { experimentAddress, stepText } from "./experiment-state";
 import { isSameExperiment } from "./file-taken";
+import {
+	saidTo,
+	type ThreadThere,
+	threadsFree,
+	threadsOfGraph,
+} from "./threads-free";
 import { beforeFirstVersion } from "./your-turn";
 
-/** The newest runs of the graph its threads are told from. */
-const RUNS_READ = 2_000;
 /** Threads told in the answer, and in `--json`. */
 const THREADS_SAID = 20;
 const THREADS_GIVEN = 200;
 /** Runs told of one thread in the answer, the newest of them; `--json` has them all. */
 const RUNS_SAID = 8;
-
-type ThreadRun = ReturnType<Records["runs"]["withThreads"]>[number];
-
-/** A thread with its runs of the graph, the oldest first; `thread` is the run's own name where it had none. */
-interface ThreadThere {
-	thread: string;
-	runs: ThreadRun[];
-}
 
 export async function caseVerb(
 	context: VerbContext<Records>,
@@ -150,16 +146,6 @@ function listTaken(
 		experiment: records.experiments.get(n) as ExperimentRecord,
 		notes: [],
 	};
-}
-
-/** The graph's threads, the one with the newest run first, each with its runs in order. */
-function threadsOfGraph(records: Records, graph: string): ThreadThere[] {
-	return [
-		...Map.groupBy(
-			records.runs.withThreads(graph, RUNS_READ),
-			({ thread }) => thread,
-		),
-	].map(([thread, runs]) => ({ thread, runs: runs.toReversed() }));
 }
 
 const threadSaid = (thread: string, among: readonly ThreadThere[]): string =>
@@ -287,16 +273,6 @@ const casesGiven = (
 		};
 	});
 
-/** What a run was given, in a few words: how one is known among others. */
-function saidTo(records: Records, graph: string, name: string): string {
-	const run = records.runs.get({ graphId: graph, name });
-	return run
-		? inputInShort(
-				records.entries.ofGraphRun(graph, run.runId)?.input ?? run.input,
-			)
-		: "";
-}
-
 /** `a1b2c3d4…  support/r41 18:02  where is my parcel?`, a thread's other runs under it; a run that had no thread, alone. */
 function threadLines(
 	records: Records,
@@ -310,10 +286,10 @@ function threadLines(
 		...(before > 0 ? [`${plural(before, "run")} before these`] : []),
 		...runs
 			.slice(-RUNS_SAID)
-			.map(({ run, startedAt, status }) =>
+			.map((each) =>
 				[
-					`${graph}/${run} ${localTimeOfDayText(startedAt)}${status === "success" ? "" : ` ${status}`}`,
-					saidTo(records, graph, run),
+					`${graph}/${each.run} ${localTimeOfDayText(each.startedAt)}${each.status === "success" ? "" : ` ${each.status}`}`,
+					saidTo(records, graph, each),
 				]
 					.filter(Boolean)
 					.join("  "),
@@ -338,10 +314,7 @@ function listAnswer(
 			return found ? [[name, found] as const] : [];
 		}),
 	);
-	const taken = new Set([...filled.values()].map((each) => each.sourceRun));
-	const free = threads.filter(
-		({ runs }) => !runs.some(({ run }) => taken.has(run)),
-	);
+	const free = threadsFree(threads, filled.values());
 	const widest = Math.max(0, ...Object.keys(cases).map((name) => name.length));
 	const there = casesThere(records, experiment);
 	const more = free.length - THREADS_SAID;
@@ -384,11 +357,11 @@ function listAnswer(
 			cases: casesGiven(records, experiment, threads),
 			threads: free.slice(0, THREADS_GIVEN).map(({ thread, runs }) => ({
 				...(thread === runs[0]?.run ? {} : { thread }),
-				runs: runs.map(({ run, startedAt, status }) => ({
-					run: `${workOn.graph}/${run}`,
-					startedAt,
-					status,
-					said: saidTo(records, workOn.graph, run),
+				runs: runs.map((each) => ({
+					run: `${workOn.graph}/${each.run}`,
+					startedAt: each.startedAt,
+					status: each.status,
+					said: saidTo(records, workOn.graph, each),
 				})),
 			})),
 		},

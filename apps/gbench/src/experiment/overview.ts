@@ -49,6 +49,7 @@ import {
 	judgedAnewIn,
 	newestComparisonOf,
 } from "./standing-comparison";
+import { threadsUnnamed } from "./threads-free";
 import {
 	byWaveOf,
 	isLeft,
@@ -841,6 +842,7 @@ const withCases = (
 		if (!record) return [];
 		const nextToCome = nextToComeOf(records, record);
 		const yourTurn = yourTurnOf(records, record);
+		const unnamed = threadsUnnamed(records, record);
 		const now = nowDoing(records, record, each);
 		return [
 			{
@@ -850,6 +852,7 @@ const withCases = (
 					records.project.folder,
 				),
 				...casesShown(records, record),
+				...(unnamed ? { unnamed } : {}),
 				// by their place: shown, a version may go by the experiment's own number
 				versions: each.versions.map((version, at) => {
 					const kept = record.setup.versions[at];
