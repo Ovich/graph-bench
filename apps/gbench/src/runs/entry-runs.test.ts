@@ -1207,7 +1207,7 @@ test("T130: a plain put then get in one graph: the key is absent from the seed, 
 		const view = row && runStoreOf(records, row)?.view;
 		expect(view?.seed.filter(({ key }) => key === "c")).toEqual([]);
 		expect(view?.changes.map(({ change, key }) => `${change} ${key}`)).toEqual([
-			"add c",
+			"write c",
 		]);
 	}
 });
