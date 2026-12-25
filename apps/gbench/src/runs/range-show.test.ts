@@ -15,6 +15,10 @@ function addRun(
 	graphId: string,
 	name: string,
 	startedAt: string,
+	code: { worktree: string; branch?: string; commit: string } = {
+		worktree: "",
+		commit: "",
+	},
 ) {
 	const run = { graphId, name };
 	records.runs.create({
@@ -23,8 +27,7 @@ function addRun(
 		runId: `lg-${graphId}-${name}`,
 		startedBy: "graph-bench",
 		byBench: true,
-		worktree: "",
-		commit: "",
+		...code,
 		startedAt,
 	});
 	records.calls.add(run, {
@@ -238,4 +241,26 @@ test("what is no time, another view beside it, or --graph with no time is refuse
 		expect(answer.text).toContain(says);
 		expect(answer.next[0]).toStartWith("gbench show '@");
 	}
+});
+
+test("runs of two checkouts come in at once: each line says its branch and commit, those kept before the second one too", async () => {
+	const { records, folder } = folderWith();
+	const on = (branch: string, sha: string) => ({
+		worktree: `C:/wt/${branch}`,
+		branch,
+		commit: sha.repeat(40),
+	});
+	const shown = async () =>
+		(
+			await showVerb(
+				{ records, folder } as never,
+				{ args: ["@2026-12-24"], flags: {} } as never,
+			)
+		).text;
+	addRun(records, "agent", "r1", at(1), on("dates", "a"));
+	expect(await shown()).not.toContain("dates@");
+	addRun(records, "agent", "r2", at(1), on("list", "b"));
+	const text = await shown();
+	expect(text).toContain("agent/r1  dates@aaaaaaa  success");
+	expect(text).toContain("agent/r2  list@bbbbbbb  success");
 });

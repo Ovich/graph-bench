@@ -13,6 +13,7 @@ import type {
 	MismatchItem,
 	NodeCost,
 	RankedChange,
+	RunCode,
 	RunCost,
 	RunStatus,
 	SnapshotRow,
@@ -68,6 +69,8 @@ export interface RangeNestedRun {
 export interface RangeRun {
 	/** `<graph>/<run>`: its key in `RangeAnswer.rows`. */
 	address: string;
+	/** The branch and commit it ran, when the project's runs come from several checkouts. */
+	code?: RunCode;
 	graphId: string;
 	name: string;
 	threadId: string;

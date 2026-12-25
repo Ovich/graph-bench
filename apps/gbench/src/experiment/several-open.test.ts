@@ -134,6 +134,9 @@ test("two tries at once, each judged by its own judging agent: both go to their 
 		"v2 judged",
 		"v1 judged",
 	]);
+	// asked which, each is said in its own numbering
+	const both = await typed(shop, "show");
+	expect(both.text).toMatch(/exp:2 v1 judged: .*\n {2}exp:1 v1 judged: /);
 });
 
 test("a command that names none: by its branch where one experiment tried it, else asked which, with the line for each", async () => {

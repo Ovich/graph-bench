@@ -11,7 +11,7 @@ import {
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
-import { type ExperimentRecord, Records } from "../records";
+import { type ExperimentRecord, Records, versionNumbersOf } from "../records";
 import { Versions } from "../versions";
 import { Overview } from "./overview";
 import { Work } from "./work";
@@ -240,11 +240,9 @@ function whichOf(
 	const text = [
 		`${open.length} experiments are open${isRead ? "" : ": say which with --exp"}`,
 		...open.map((each) => {
-			const { words } = Overview.stageIn(
-				Records.forExperiment(context.records, each),
-				each,
-			);
-			return `  exp:${each.n} ${words}: ${each.question}`;
+			const its = Records.forExperiment(context.records, each);
+			const { words } = Overview.stageIn(its, each);
+			return `  exp:${each.n} ${versionNumbersOf(its, each).shown(words)}: ${each.question}`;
 		}),
 	].join("\n");
 	const next = open.map(({ n }) =>

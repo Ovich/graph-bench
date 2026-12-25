@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { countOf } from "../lib/amount-words";
 import { localTimeOf, wholeMomentOf } from "../lib/local-time";
 import { Live } from "../lib/pulse";
+import { CodeOf } from "./run-code";
 import { isStarterKnown, startedWordOf } from "./run-origin";
 import { costWordsOf, isGoing, runTimeWords, standingOf } from "./run-words";
 
@@ -71,25 +72,26 @@ export function RunDivider(props: {
 			>
 				{run.address}
 			</button>
-			{run.threadId ? (
-				<button
-					type="button"
-					className="run-div-thread"
-					title={
-						props.thread
-							? "every thread again"
-							: `thread ${run.threadId}: press for its runs only`
-					}
-					data-testid="run-thread"
-					onClick={() =>
-						props.onThread(props.thread ? undefined : run.threadId)
-					}
-				>
-					thread {props.threadWord(run.threadId)}
-				</button>
-			) : (
-				<span className="run-div-thread" />
-			)}
+			<span className="run-div-where">
+				{run.code && <CodeOf code={run.code} />}
+				{run.threadId ? (
+					<button
+						type="button"
+						className="run-div-thread"
+						title={
+							props.thread
+								? "every thread again"
+								: `thread ${run.threadId}: press for its runs only`
+						}
+						data-testid="run-thread"
+						onClick={() =>
+							props.onThread(props.thread ? undefined : run.threadId)
+						}
+					>
+						thread {props.threadWord(run.threadId)}
+					</button>
+				) : null}
+			</span>
 			<span className="run-div-by">
 				{isStarterKnown(run) && startedWordOf(run)}
 			</span>

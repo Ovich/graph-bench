@@ -21,6 +21,7 @@ import { parentCallOf } from "./run-nesting";
 import { runStoreOf } from "./run-store";
 
 export { findVerb } from "./find-verb";
+export { codeOfRun } from "./run-code";
 export { nestedInOf } from "./run-nesting";
 export { showVerb } from "./run-show";
 export { resumeVerb, runVerb, waitVerb } from "./run-verbs";

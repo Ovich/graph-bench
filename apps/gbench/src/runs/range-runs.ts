@@ -27,6 +27,7 @@ import {
 	RANGES_KEPT_MOST,
 	RUN_SETTLES_MS,
 } from "./consts";
+import { codeOfRun } from "./run-code";
 
 /** `from` in the range, `to` not; ISO, as the records write a run's start. */
 export interface Between {
@@ -360,6 +361,8 @@ class RangeReading {
 				return `${seen?.recorded.moves}|${seen?.facts}`;
 			}),
 			...(labCalls ?? []),
+			// a second checkout's first run: each one kept says its own from then on
+			this.records.checkouts.haveRunsOfSeveral(),
 		].join("\n");
 		const held = this.memory.kept.get(address);
 		if (held?.moves === moves) return;
@@ -375,6 +378,7 @@ class RangeReading {
 				: undefined) ?? outer.error;
 		const run: RangeRun = {
 			address,
+			...codeOfRun(this.records, outer),
 			graphId: outer.graphId,
 			name: outer.name,
 			threadId: outer.threadId,
