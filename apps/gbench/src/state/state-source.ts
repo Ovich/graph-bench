@@ -55,6 +55,14 @@ export interface RunOnThread extends RunRef {
 }
 
 export interface StateSource {
+	/** Whether two states hold the same in a channel, told without reading it; undefined when it cannot be. */
+	isSameChannel?(
+		before: object,
+		after: object,
+		channel: string,
+	): boolean | undefined;
+	/** A run's own steps say which channels were written, not what: no state between its first and its last is read. */
+	marksOnly?: true;
 	checkpoints(run: RunRef): CheckpointState[];
 	tasks(run: RunRef): TaskState[];
 	schemas(graphId: string): GraphSchemas | undefined;

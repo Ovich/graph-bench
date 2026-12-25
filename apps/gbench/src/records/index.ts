@@ -237,6 +237,7 @@ export type {
 	GraphSchemasRecord,
 	TaskIoRecord,
 } from "./state-records";
+export { isSameChannel } from "./state-records";
 export type { StorePurge, StorePurgeScope } from "./store-purge";
 export type { HomeSummary } from "./summary-at";
 export { versionNumbersOf } from "./version-numbers";

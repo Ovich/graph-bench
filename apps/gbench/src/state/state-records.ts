@@ -1,6 +1,7 @@
 // The records as `StateSource` (graph-bench-state#D1, #D17): the tables runs/ and discovery/ write, read only.
 import { Cost } from "../cost";
 import {
+	isSameChannel,
 	type Records,
 	type RecordsReader,
 	SEEDED_STARTED_BY,
@@ -44,8 +45,9 @@ export function runStateSourceOf(context: {
 }): StateSource {
 	const { records } = context;
 	return {
+		isSameChannel,
 		checkpoints: readOnce(runKey, (run) =>
-			records.state.checkpointsOf(run).map(
+			records.state.checkpointsOf(run, true).map(
 				(row): CheckpointState => ({
 					checkpointId: row.checkpointId,
 					parentId: row.parentId ?? null,
@@ -58,7 +60,7 @@ export function runStateSourceOf(context: {
 			),
 		),
 		tasks: readOnce(runKey, (run) =>
-			records.state.tasksOf(run).map(
+			records.state.tasksOf(run, true).map(
 				(row): TaskState => ({
 					taskId: row.taskId,
 					namespace: row.namespace,

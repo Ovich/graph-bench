@@ -73,20 +73,25 @@ export const State = {
 		run: RunFacts,
 		pause: Pause,
 	) => {
-		const row = context.records.runs.get(run);
-		const source = runStateSourceOf(context);
+		const source = {
+			...runStateSourceOf(context),
+			marksOnly: true as const,
+		};
 		// the two longest pieces, each kept by the source for the reading below
 		source.checkpoints(run);
 		await pause();
 		StateReading.steps(source, run);
 		await pause();
-		return row
-			? StateView.aloneOf(source, run, {
-					input: context.records.entries.inputOf(row),
-					values: row.values,
-					stepsOut: context.records.entries.stepsOutOf(row.runId),
-				})
-			: undefined;
+		return StateView.aloneOf(source, run, () => {
+			const row = context.records.runs.get(run);
+			return row
+				? {
+						input: context.records.entries.inputOf(row),
+						values: row.values,
+						stepsOut: context.records.entries.stepsOutOf(row.runId),
+					}
+				: {};
+		});
 	},
 	/** A graph's channels as declared, each its address; none where its schema was never read. */
 	channels: (context: { records: RecordsReader }, graphId: string) =>

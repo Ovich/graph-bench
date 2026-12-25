@@ -5,31 +5,31 @@ import type {
 	ChannelSchemaItem,
 	ChannelWrite,
 	MismatchItem,
+	RangeStep,
+	RangeWrite,
 	RankedChange,
 	RankedSubgraphChange,
 	RunStateView,
 	SnapshotRow,
-	StateViewChange,
 	StateViewRun,
-	StateViewStep,
 } from "@graph-bench/contracts";
 import { taskNodeOf } from "../calls";
 import { badgeOf } from "./changes/changes-ranking";
 
 export interface RootStep {
-	step: StateViewStep;
+	step: RangeStep;
 	/** The subgraph steps that ran inside it. */
-	inner: StateViewStep[];
+	inner: RangeStep[];
 }
 
 /** The run's own steps, each with the subgraph steps that ran inside it (the bench says which, by `rootStep`). */
 export function rootStepsOf(
-	run: Pick<StateViewRun, "steps"> | undefined,
+	run: Pick<StateOfRun, "steps"> | undefined,
 ): RootStep[] {
 	if (!run) return [];
 	const roots = run.steps
 		.filter((step) => !step.namespace)
-		.map((step) => ({ step, inner: [] as StateViewStep[] }));
+		.map((step) => ({ step, inner: [] as RangeStep[] }));
 	for (const step of run.steps)
 		if (step.namespace)
 			roots.find((root) => root.step.step === step.rootStep)?.inner.push(step);
@@ -90,7 +90,7 @@ export const shapeMarkedAtStep = (
 	writes.length === 1 ? writes[0]?.shape : undefined;
 
 /** The nodes a step ran, said for a person: `input` before the run, `start` for the graph's own first step. */
-export const stepWords = (step: StateViewStep): string =>
+export const stepWords = (step: RangeStep): string =>
 	step.source === "input"
 		? "input"
 		: [...new Set(step.nodes)].join(", ").replaceAll("__start__", "start") ||
@@ -106,7 +106,7 @@ export interface ChannelRow {
 	change?: RankedChange;
 	subgraphChange?: RankedSubgraphChange;
 	/** Its value before the run and after it. */
-	values?: StateViewChange;
+	values?: RangeWrite;
 	/** Indexes into the root steps: those that wrote it. */
 	writtenAt: number[];
 	writers: string[];
@@ -114,7 +114,7 @@ export interface ChannelRow {
 	snapshot?: SnapshotRow;
 	misfits: MismatchItem[];
 	/** A subgraph's channel: each value it was given, and the run's step that held the subgraph. */
-	innerWrites: { at: number; write: StateViewChange }[];
+	innerWrites: { at: number; write: RangeWrite }[];
 }
 
 /** A channel's value after a step (none: at the run's end), or why there is none to show. */
@@ -145,10 +145,10 @@ export const valueThenWords = (then: ValueThen): string =>
 /** The graph's channels as declared, and where the run's end does not hold to them. */
 type Declared = Pick<RunStateView, "channels" | "mismatches">;
 /** What a run did to its state. */
-export type StateOfRun = Pick<
-	StateViewRun,
-	"steps" | "ranked" | "rankedSubgraphs" | "changes"
->;
+export type StateOfRun = Pick<StateViewRun, "ranked" | "rankedSubgraphs"> & {
+	steps: RangeStep[];
+	changes: RangeWrite[];
+};
 
 const misfitsOf = (view: Declared, channel: string) =>
 	view.mismatches.filter(

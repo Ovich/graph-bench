@@ -32,7 +32,7 @@ function countedOf(value: unknown): unknown {
 	);
 }
 
-const countedChangeOf = <Change extends { old: unknown; new: unknown }>(
+const countedChangeOf = <Change extends { old?: unknown; new?: unknown }>(
 	change: Change,
 ): Change => ({
 	...change,
@@ -92,7 +92,7 @@ function sidesOf({ old, now }: PathChange) {
 /** Where the run changed the channel; `values`, whole. */
 function placesOf(
 	{ shape }: RankedChange,
-	values: { old: unknown; new: unknown } | undefined,
+	values: { old?: unknown; new?: unknown } | undefined,
 ): PathChange[] {
 	if (values?.old === undefined || values.old === null) return [];
 	return shape.shape === "keyed"
@@ -116,9 +116,11 @@ export const lightStateOf = ({
 	...its
 }: RunStateAlone): RangeState => ({
 	...its,
-	steps: steps.map((step) => ({
+	steps: steps.map(({ changes, ...step }) => ({
 		...step,
-		changes: step.changes.map(countedChangeOf),
+		changes: step.namespace
+			? changes.map(countedChangeOf)
+			: changes.map(({ channel, writer }) => ({ channel, writer })),
 	})),
 	changes: changes.map(countedChangeOf),
 	ranked: ranked.map((change): RangeStateChange => {

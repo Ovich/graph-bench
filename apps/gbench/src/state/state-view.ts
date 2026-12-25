@@ -170,18 +170,31 @@ const ENDED = "ended";
 function aloneOf(
 	source: StateSource,
 	run: Omit<RunOnThread, "calls" | "tokens" | "costUsd">,
-	{
-		input,
-		values,
-		stepsOut,
-	}: { input?: unknown; values?: unknown; stepsOut?: string },
+	/** What the run was given and gave back, and why it has no steps: read only when it has none. */
+	withoutSteps: () => {
+		input?: unknown;
+		values?: unknown;
+		stepsOut?: string;
+	},
 ): RunStateAlone | undefined {
 	const turn = turnOf(source, run);
 	const { graphId } = run;
 	const stateIn = (from: StateSource) => {
-		const changes = StateReading.channelsChangedBy(from, run);
-		const { input: _, ...its } = runStateOf(from, { ...run, turn, changes });
-		return its;
+		const { input: _, ...its } = runStateOf(from, {
+			...run,
+			turn,
+			changes: [],
+		});
+		const { prior, after } = StateReading.endsOf(from, run);
+		return {
+			...its,
+			changes: its.changes.map(({ channel, writer }) => ({
+				channel,
+				writer,
+				old: prior[channel],
+				new: after[channel],
+			})),
+		};
 	};
 	if (source.checkpoints(run).length)
 		return {
@@ -192,6 +205,7 @@ function aloneOf(
 			end: StateReading.snapshot(source, run)?.rows ?? [],
 			mismatches: mismatchItemsOf(source, run),
 		};
+	const { input, values, stepsOut } = withoutSteps();
 	const given = isChannels(input) ? input : {};
 	const endRecorded = isChannels(values);
 	const ended = { ...given, ...(endRecorded ? values : {}) };

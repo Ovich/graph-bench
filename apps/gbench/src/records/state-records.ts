@@ -96,24 +96,57 @@ function storeBlobs(
 	return hashes;
 }
 
+/** The hashes of the values read when asked for. */
+const hashesOf = new WeakMap<object, Record<string, string>>();
+
+/** Whether a channel holds the same in two states of `lazily`; undefined when one of them was read whole. */
+export function isSameChannel(
+	before: object,
+	after: object,
+	channel: string,
+): boolean | undefined {
+	const [was, is] = [hashesOf.get(before), hashesOf.get(after)];
+	return was && is && was[channel] === is[channel];
+}
+
 function blobsOf(
 	database: Database,
 	hashesText: string | null,
 	/** The values read for one answer: most channels hold one value over many steps, read and held once. */
 	held = new Map<string, unknown>(),
+	/** Each value read only when asked for: a day of runs has thousands of states, and shows few of them. */
+	lazily = false,
 ): unknown {
 	if (hashesText === null) return undefined;
 	const hashes = JSON.parse(hashesText) as Record<string, string>;
-	const read = database.query<{ value: string }, [string]>(
-		"SELECT value FROM state_blobs WHERE hash = ?",
-	);
-	const blocks = blocksOf(database);
+	// the state's values not held yet are read together, as one frame: a channel each would be two queries a channel
+	const readAll = () => {
+		const missing = Object.values(hashes).filter((hash) => !held.has(hash));
+		const frames = database
+			.query<{ hash: string; value: string }, [string]>(
+				"SELECT hash, value FROM state_blobs WHERE hash IN (SELECT value FROM json_each(?))",
+			)
+			.all(JSON.stringify(missing))
+			.map(({ hash, value }) => `"${hash}":${value}`);
+		const values = blocksOf(database).load(`{${frames.join()}}`);
+		for (const [hash, value] of Object.entries(values as object))
+			held.set(hash, value);
+	};
 	const blobValue = (hash: string) => {
-		if (!held.has(hash))
-			held.set(hash, blocks.load(read.get(hash)?.value ?? null));
+		if (!held.has(hash)) readAll();
 		return held.get(hash);
 	};
 	if (WHOLE_VALUE in hashes) return blobValue(hashes[WHOLE_VALUE] as string);
+	if (lazily) {
+		const values = new Proxy(hashes, {
+			get: (_, channel) => {
+				const hash = typeof channel === "string" && hashes[channel];
+				return hash ? blobValue(hash) : undefined;
+			},
+		});
+		hashesOf.set(values, hashes);
+		return values;
+	}
 	return Object.fromEntries(
 		Object.entries(hashes).map(([channel, hash]) => [channel, blobValue(hash)]),
 	);
@@ -143,7 +176,7 @@ interface TaskIoRow {
 export function stateReadsOf(database: Database) {
 	return {
 		/** The run's checkpoints with their state, in the order received, every namespace. */
-		checkpointsOf: (run: RunRef): CheckpointStateRecord[] => {
+		checkpointsOf: (run: RunRef, lazily = false): CheckpointStateRecord[] => {
 			const held = new Map<string, unknown>();
 			return database
 				.query<CheckpointStateRow, [string, string]>(
@@ -157,12 +190,12 @@ export function stateReadsOf(database: Database) {
 					step: row.step,
 					...(row.source === null ? {} : { source: row.source }),
 					next: JSON.parse(row.next) as string[],
-					values: blobsOf(database, row.channels, held),
+					values: blobsOf(database, row.channels, held, lazily),
 					createdAt: row.created_at,
 				}));
 		},
 		/** The run's tasks with what they read and wrote, in the order started. */
-		tasksOf: (run: RunRef): TaskIoRecord[] => {
+		tasksOf: (run: RunRef, lazily = false): TaskIoRecord[] => {
 			const held = new Map<string, unknown>();
 			return database
 				.query<TaskIoRow, [string, string]>(
@@ -174,10 +207,10 @@ export function stateReadsOf(database: Database) {
 					namespace: row.namespace,
 					node: row.node,
 					step: row.step,
-					input: blobsOf(database, row.input, held),
+					input: blobsOf(database, row.input, held, lazily),
 					...(row.result === null
 						? {}
-						: { result: blobsOf(database, row.result, held) }),
+						: { result: blobsOf(database, row.result, held, lazily) }),
 					...(row.error === null ? {} : { error: row.error }),
 				}));
 		},
