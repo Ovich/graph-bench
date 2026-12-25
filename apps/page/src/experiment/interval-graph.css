@@ -159,7 +159,7 @@
 }
 /* the results: the main question's row larger than those under their band */
 [data-component="CriterionGrid"] .dg-row:not(.dg-group) {
-	min-height: 30px;
+	min-height: 36px;
 }
 [data-component="CriterionGrid"] .dg-row:has(.interval-cell.deciding) {
 	min-height: 42px;
@@ -171,7 +171,7 @@
 }
 .row-foot {
 	position: absolute;
-	top: calc(50% + 4px);
+	top: calc(50% + 7px);
 	left: 0;
 	color: var(--mute);
 	font: var(--t1) / 11px var(--sans);

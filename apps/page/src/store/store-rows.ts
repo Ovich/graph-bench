@@ -7,13 +7,17 @@ import {
 	itemAddressOf,
 	opKindsOf,
 	opKindsText,
-	type RunTask,
+	type RangeRun,
+	type RangeStore,
+	type RangeStoreOp,
+	type RangeStoreTotals,
 	type StoreKind,
 	type StoreOp,
 	type StoreView,
 } from "@graph-bench/contracts";
 import {
 	briefWords,
+	isSame,
 	type PathChange,
 	pathChangesOf,
 	pathWords,
@@ -41,6 +45,10 @@ export const SEARCHED_OUTSIDE_WORDS =
 /** A step's mark on a row's strip: a write wins over a read at the same step, a miss over a read. */
 export type StepMark = "write" | "miss" | "read";
 
+/** An operation; in a range, one of a run that was called names it. */
+export type StoreRowOp = StoreOp &
+	Partial<Pick<RangeStoreOp, "at" | "nestedRun">>;
+
 export interface StoreRow {
 	/** Its `data-open-key`: the item's address, or a search's namespace and query. */
 	open: string;
@@ -58,7 +66,7 @@ export interface StoreRow {
 	/** There at the run's end, with its value; unknown for an item read outside the seed. */
 	has: boolean;
 	after?: unknown;
-	ops: StoreOp[];
+	ops: StoreRowOp[];
 	/** Its ops that searched outside the seed and found items (T105, T112): told apart from a miss. */
 	outside: ReadonlySet<number>;
 	marks: ReadonlyMap<number, StepMark>;
@@ -85,12 +93,16 @@ function marksOf(ops: readonly StoreOp[]): Map<number, StepMark> {
 	return marks;
 }
 
-const nodesOf = (ops: readonly StoreOp[]) => [
-	...new Set(ops.map((op) => op.node)),
-];
+/** An operation's node; one of a run this one called, after that run's graph. */
+export const nodeWordsOf = (op: StoreRowOp): string =>
+	op.nestedRun
+		? `${op.nestedRun.slice(0, op.nestedRun.lastIndexOf("/"))} › ${op.node}`
+		: op.node;
+
+const nodesOf = (ops: readonly StoreOp[]) => [...new Set(ops.map(nodeWordsOf))];
 
 /** The rows of a run's store, in the order their first operation ran. */
-export function storeRowsOf(view: StoreView): StoreRow[] {
+export function storeRowsOf(view: StoreView | RangeStore): StoreRow[] {
 	const seed = new Map(
 		view.seed.map((item) => [
 			itemAddressOf(item.namespace, item.key),
@@ -106,8 +118,10 @@ export function storeRowsOf(view: StoreView): StoreRow[] {
 	const searchedOutside = new Set(
 		view.searchedOutside?.map((read) => read.seq),
 	);
-	const held = new Map<string, StoreOp[]>();
-	for (const op of [...view.ops].sort((one, other) => one.seq - other.seq)) {
+	const held = new Map<string, StoreRowOp[]>();
+	for (const op of [...(view.ops as StoreRowOp[])].sort(
+		(one, other) => one.seq - other.seq,
+	)) {
 		const open =
 			op.op === "search" || op.key === undefined
 				? `search:${JSON.stringify([op.namespace, op.query ?? ""])}`
@@ -115,7 +129,7 @@ export function storeRowsOf(view: StoreView): StoreRow[] {
 		held.set(open, [...(held.get(open) ?? []), op]);
 	}
 	return [...held].map(([open, ops]): StoreRow => {
-		const [first] = ops as [StoreOp];
+		const [first] = ops as [StoreRowOp];
 		const marks = marksOf(ops);
 		const writers = nodesOf(ops.filter(writes));
 		const readers = nodesOf(ops.filter((op) => !writes(op)));
@@ -141,8 +155,12 @@ export function storeRowsOf(view: StoreView): StoreRow[] {
 				readers,
 			};
 		const had = seed.has(open);
-		const before = seed.get(open);
 		const change = changes.get(open);
+		// an edit has both of its values whole, a seed's may come cut
+		const before =
+			change && "before" in change && change.before !== undefined
+				? change.before
+				: seed.get(open);
 		const has = change ? change.change !== "remove" : had;
 		const after = change && change.change !== "remove" ? change.after : before;
 		const kind: StoreKind = change
@@ -243,35 +261,101 @@ export function rowWordsOf(row: StoreRow): RowWords {
 	}
 }
 
-/** The run's steps, those its root tasks ran and those its store calls were made at, in order. */
-export function storeStepsOf(
-	view: Pick<StoreView, "ops">,
-	tasks: readonly Pick<RunTask, "namespace" | "step">[] = [],
-): number[] {
-	return [
-		...new Set([
-			...tasks.filter((task) => !task.namespace).map((task) => task.step),
-			...view.ops.map((op) => op.step),
-		]),
-	].sort((one, other) => one - other);
+/** The run's steps, from its first to the last a store call was made at. */
+export function storeStepsOf(view: Pick<StoreView, "ops">): number[] {
+	const steps = view.ops.map((op) => op.step);
+	const first = Math.min(1, ...steps);
+	return Array.from(
+		{ length: Math.max(first, ...steps) - first + 1 },
+		(_, at) => first + at,
+	);
+}
+
+/** An item as one run left it. */
+export interface RunItem {
+	run: RangeRun;
+	row: StoreRow;
+}
+
+/** An item over every run that touched it: what it was before the first, what the last left. */
+export interface ItemRow extends StoreRow {
+	runs: RunItem[];
+	/** The run whose `before` it has, and the one whose `after`. */
+	ends: { first: RangeRun; last: RangeRun };
+}
+
+/** Every item the runs touched, in the order it was first touched; `items` in the order the runs started. */
+export function itemsOf(items: RunItem[]): ItemRow[] {
+	return [...Map.groupBy(items, ({ row }) => row.open).values()].map(acrossOf);
+}
+
+function acrossOf(runs: RunItem[]): ItemRow {
+	const rows = runs.map(({ row }) => row);
+	const first = rows[0] as StoreRow;
+	const runOf = (of: StoreRow) =>
+		(runs.find(({ row }) => row === of) ?? (runs[0] as RunItem)).run;
+	if (rows.length === 1)
+		return {
+			...first,
+			runs,
+			ends: { first: runOf(first), last: runOf(first) },
+		};
+	const { before: _, after: __, beforeNotRead: ___, ...item } = first;
+	const wrote = rows.filter((row) => row.writers.length > 0);
+	// a run that only looked for it outside its seed knows nothing of it
+	const known = rows.filter((row) => row.had || row.has);
+	const start = wrote[0] ?? known[0] ?? first;
+	const end = wrote.at(-1) ?? known.at(-1) ?? first;
+	const { had, before } = start;
+	const { has, after } = end;
+	const kindOf = (): StoreKind => {
+		if (wrote.length === 0)
+			return rows.some(({ kind }) => kind === "missed") ? "missed" : "read";
+		if (start.beforeNotRead) return has ? "written" : "removed";
+		if (had && has) return isSame(before, after) ? "written" : "edited";
+		if (had) return "removed";
+		return has ? "added" : "written";
+	};
+	const nodes = (of: (row: StoreRow) => string[]) => [
+		...new Set(rows.flatMap(of)),
+	];
+	const last = rows.at(-1) as StoreRow;
+	return {
+		...item,
+		...(last.search && { search: last.search }),
+		kind: kindOf(),
+		...(start.beforeNotRead && { beforeNotRead: true as const }),
+		had,
+		...(had && { before }),
+		has,
+		...(has && { after }),
+		ops: rows.flatMap(({ ops }) => ops),
+		outside: new Set(rows.flatMap(({ outside }) => [...outside])),
+		writers: nodes(({ writers }) => writers),
+		readers: nodes(({ readers }) => readers),
+		runs,
+		ends: { first: runOf(start), last: runOf(end) },
+	};
 }
 
 /** A namespace's reads, folded under the rows listed first. */
-interface ReadFold {
+interface ReadFold<Row> {
 	namespace: string[];
-	reads: StoreRow[];
+	reads: Row[];
 }
 
 /** The by-item list as its prototype draws it (D1-1): what the run wrote or missed first, each row its namespace and key,
  * in the order touched; then each namespace's reads, one fold, in the order the namespace was first read. */
-export interface ByItem {
-	first: StoreRow[];
-	folds: ReadFold[];
+export interface ByItem<Row> {
+	first: Row[];
+	folds: ReadFold<Row>[];
 }
 
-export function byItemOf(rows: readonly StoreRow[]): ByItem {
-	const folds = new Map<string, ReadFold>();
-	const first: StoreRow[] = [];
+export function byItemOf<Row extends StoreRow>(
+	rows: readonly Row[],
+): ByItem<Row> {
+	const folds = new Map<string, ReadFold<Row>>();
+	const first: Row[] = [];
 	for (const row of rows) {
 		if (isFirst(row)) {
 			first.push(row);
@@ -288,13 +372,16 @@ export function byItemOf(rows: readonly StoreRow[]): ByItem {
 /** One operation of the run, in order: what it did to its item, as a chip counts it. */
 export interface OpRow {
 	open: string;
-	op: StoreOp;
+	op: StoreRowOp;
 	row: StoreRow;
 	kind: StoreKind;
 }
 
 /** Every operation in the order it ran, each with the row of its item and what it did there. */
-export function opRowsOf(view: StoreView, rows: readonly StoreRow[]): OpRow[] {
+export function opRowsOf(
+	view: StoreView | RangeStore,
+	rows: readonly StoreRow[],
+): OpRow[] {
 	const rowOf = new Map(
 		rows.flatMap((row) => row.ops.map((op) => [op.seq, row] as const)),
 	);
@@ -317,17 +404,23 @@ export function opWordsOf({ op, kind }: OpRow): RowWords {
 	return { text: `→ ${found}`, quiet: found === "nothing" };
 }
 
-/** What the lead facts count: the changes (the CLI's, T128) and their kinds as it says them (SH3-14), the operations,
- * the misses, the searches outside the seed. */
-export function storeCountsOf(view: StoreView) {
+const each = <Kind extends string>(counts: Record<Kind, number>): Kind[] =>
+	(Object.entries(counts) as [Kind, number][]).flatMap(([kind, count]) =>
+		Array<Kind>(count).fill(kind),
+	);
+
+/** What the lead facts say: the changes and their kinds as the CLI says them (SH3-14, T128); the operations by what they
+ * are, so they add up beside the items the changes and the chips count (G-8). */
+export function storeCountsOf(
+	totals: Pick<RangeStoreTotals, "changes" | "ops">,
+) {
+	const changes = each(totals.changes).map((change) => ({ change }));
+	const ops = each(totals.ops).map((op) => ({ op }));
 	return {
-		changed: view.changes.length,
-		changeKinds: changeKindsText(view.changes),
-		operations: view.ops.length,
-		// G-8: what the operations are, so they add up beside the items the changes and the chips count
-		opKinds: opKindsText(view.ops),
-		misses: view.ops.filter((op) => op.miss).length,
-		searchedOutside: view.searchedOutside?.length ?? 0,
+		changed: changes.length,
+		changeKinds: changeKindsText(changes),
+		operations: ops.length,
+		opKinds: opKindsText(ops),
 	};
 }
 
@@ -339,14 +432,12 @@ export const seedWordsOf = ({
 	`${seedNamespaces.length} namespace${seedNamespaces.length === 1 ? "" : "s"}, ${seed.length} item${seed.length === 1 ? "" : "s"}`;
 
 /** Each kind with its count, in the chips' order; those with none left out. */
-export function kindCountsOf(
-	kinds: readonly StoreKind[],
-): { kind: StoreKind; count: number }[] {
-	return STORE_KINDS.map((kind) => ({
-		kind,
-		count: kinds.filter((each) => each === kind).length,
-	})).filter(({ count }) => count > 0);
-}
+export const kindCountsOf = (
+	counts: Partial<Record<StoreKind, number>>,
+): { kind: StoreKind; count: number }[] =>
+	STORE_KINDS.map((kind) => ({ kind, count: counts[kind] ?? 0 })).filter(
+		({ count }) => count > 0,
+	);
 
 /**
  * The namespace segments every row shares, past the first: below 1000 px a row drops them and keeps the first segment

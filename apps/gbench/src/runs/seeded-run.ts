@@ -20,8 +20,7 @@ import {
 	type VersionsAt,
 } from "../versions";
 import { SEEDED_ROW_WAIT_MS, WAIT_POLL_MS } from "./consts";
-import { errorText } from "./followed-runs";
-import { captureThreadHistory } from "./state-capture";
+import { captureThreadHistory, errorText } from "./state-capture";
 
 /** One item as the file gives it; `key: null` names a namespace taken whole and empty. */
 interface GivenItem {

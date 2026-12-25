@@ -30,35 +30,18 @@ export function serverOfGraph(
 	return servers.find((each) => once && each.graphs.includes(once));
 }
 
-/**
- * The left menu's graphs (runs-cases-waves#D21): those that ran on their own most of the time, those other graphs called,
- * each most runs first and once; those neither a server up serves nor the app ran (L-7), apart. None available, all are
- * in sight: that no server runs is the sources' to say.
- */
-export function graphMenuOf(
+/** Several checkouts: whose servers give a graph, where not all do. */
+function servedByOf(
 	servers: AgentServerState[],
-	notAttached: GraphState[],
-): { own: GraphState[]; called: GraphState[]; notAvailable: GraphState[] } {
-	const served = new Set(
-		servers
-			.filter((server) => server.up)
-			.flatMap(({ graphs }) =>
-				graphs.filter(({ state }) => state !== "gone").map((g) => g.graph_id),
-			),
+	graphId: string,
+): string | undefined {
+	if (!servers.some((server) => server.checkout)) return undefined;
+	const giving = servers.filter(({ graphs }) =>
+		graphs.some((each) => each.graph_id === graphId && each.state !== "gone"),
 	);
-	const isAvailable = ({ graph_id, appRunCount = 0 }: GraphState) =>
-		served.has(graph_id) || appRunCount > 0;
-	const all = [
-		...graphsOnce(servers),
-		...notAttached.filter((graph) => !served.has(graph.graph_id)),
-	].sort((one, other) => (other.runCount ?? 0) - (one.runCount ?? 0));
-	const available = all.filter(isAvailable);
-	const listed = available.length ? available : all;
-	return {
-		own: listed.filter((graph) => !isMostlyCalled(graph)),
-		called: listed.filter(isMostlyCalled),
-		notAvailable: all.filter((graph) => !listed.includes(graph)),
-	};
+	return !giving.length || giving.length === servers.length
+		? undefined
+		: `served by ${giving.map(({ checkout }) => checkout?.name).join(", ")}`;
 }
 
 type CountedRuns = Pick<GraphState, "runCount" | "nestedRunCounts">;
@@ -89,16 +72,23 @@ function callersOf(graph: CountedRuns): string | undefined {
 	).join(", ");
 }
 
-/** A graph in the menu, on hover: its runs, who calls it, an app-captured one's last capture (L-7). */
+/** A graph on hover: its runs, who calls it, whose server gives it, an app-captured one's last capture (L-7). */
 export function graphFactsOf(
 	graph: Pick<
 		GraphState,
-		"name" | "runCount" | "nestedRunCounts" | "appRunCount" | "lastRunAt"
+		| "graph_id"
+		| "name"
+		| "runCount"
+		| "nestedRunCounts"
+		| "appRunCount"
+		| "lastRunAt"
 	>,
+	servers: AgentServerState[] = [],
 ): string {
 	return [
 		`${graph.name}: ${countOf(graph.runCount ?? 0, "run")}`,
 		callersOf(graph),
+		servedByOf(servers, graph.graph_id),
 		graph.appRunCount &&
 			graph.lastRunAt &&
 			`last captured ${localTimeOf(graph.lastRunAt)}`,

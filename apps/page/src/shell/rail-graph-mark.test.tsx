@@ -1,51 +1,59 @@
 import { expect, test } from "bun:test";
-import type { ActivityMark, AgentServerState } from "@graph-bench/contracts";
+import type {
+	ActivityMark,
+	AgentServerState,
+	InstanceState,
+} from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
+import { GraphLine } from "./graphs-filter";
 import { GraphSwitcher } from "./keyboard-places";
-import { Rail } from "./rail";
+import { railDrawn } from "./rail.fixture";
 
 const url = "http://localhost:2025";
 
-const railWith = (
+const stateOf = (server: AgentServerState, notServed?: string) =>
+	({
+		servers: [server],
+		notAttached: [],
+		instance: {},
+		project: { folder: "demo" },
+		status: {
+			recording: "recording: off",
+			storeCapture: "store capture: on",
+			servers: {
+				[url]: { state: `${url} up`, ...(notServed && { notServed }) },
+			},
+		},
+	}) as unknown as InstanceState;
+
+/** The menu's Runs entry, which wears the strongest mark; then the graphs as the graphs filter lists them. */
+const drawnWith = (
 	server: AgentServerState,
 	notServed?: string,
 	marks: Record<string, ActivityMark> = {},
-) =>
-	renderToStaticMarkup(
-		<Rail
-			state={
-				{
-					servers: [server],
-					notAttached: [],
-					instance: {},
-					project: { folder: "demo" },
-					status: {
-						recording: "recording: off",
-						storeCapture: "store capture: on",
-						servers: {
-							[url]: { state: `${url} up`, ...(notServed && { notServed }) },
-						},
-					},
-				} as never
-			}
-			disconnected={false}
-			theme="light"
-			onToggleTheme={() => {}}
-			folded={false}
-			onFold={() => {}}
-			onLabs={false}
-			onExperiments={() => {}}
-			onCallLabsShown={false}
-			onCallLabs={() => {}}
-			marks={marks}
-			onShow={() => {}}
-			onGraphs={() => {}}
-			beat={0}
-		/>,
-	);
+) => {
+	const state = stateOf(server, notServed);
+	return {
+		menu: railDrawn(state, { marks }),
+		lines: server.graphs.map((graph) =>
+			renderToStaticMarkup(
+				<GraphLine
+					ran={{ graphId: graph.graph_id, runs: 2, nested: 0 }}
+					state={state}
+					marks={marks}
+					isKept={false}
+					onToggle={() => {}}
+					onOnly={() => {}}
+				/>,
+			),
+		),
+	};
+};
+const runsEntryOf = (html: string) =>
+	/<button[^>]*data-testid="runs-entry".*?<\/button>/s.exec(html)?.[0] ?? "";
 
-test("V3-1: a graph whose server is up and whose last run failed says 'last run failed' on its row and in the graphs tooltip, never 'down'", () => {
-	const html = railWith({
+test("V3-1: a graph whose server is up and whose last run failed says 'last run failed' in the graphs filter and on the Runs entry's hover, never 'down'", () => {
+	const { menu, lines } = drawnWith({
 		url,
 		language: "python",
 		up: true,
@@ -61,16 +69,14 @@ test("V3-1: a graph whose server is up and whose last run failed says 'last run 
 			},
 		],
 	});
-	expect(html).toContain("dev_steps_py: last run failed");
-	expect(html).toMatch(
-		/data-testid="mark-dev_steps_py" title="last run failed"/,
-	);
-	expect(html).not.toContain('title="down"');
-	expect(html).not.toContain("dev_steps_py: failed");
+	expect(menu).toContain("dev_steps_py: last run failed");
+	expect(lines[0]).toContain('class="gmark failed"');
+	expect(lines[0]).toContain(">last run failed<");
+	for (const html of [menu, ...lines]) expect(html).not.toContain("down");
 });
 
-test("V3-1: a graph its server answers without listing says 'not served now' beside its mark, on its row as in the graphs tooltip", () => {
-	const html = railWith(
+test("V3-1: a graph its server answers without listing says 'not served now' beside its mark, in the graphs filter as on the Runs entry's hover", () => {
+	const { menu, lines } = drawnWith(
 		{
 			url,
 			language: "python",
@@ -88,14 +94,12 @@ test("V3-1: a graph its server answers without listing says 'not served now' bes
 		},
 		`not served now: dev_steps_py (${url})`,
 	);
-	expect(html).toContain("dev_steps_py: last run failed · not served now");
-	expect(html).toMatch(
-		/data-testid="mark-dev_steps_py" title="last run failed · not served now"/,
-	);
-	expect(html).not.toContain('title="down"');
+	expect(menu).toContain("dev_steps_py: last run failed · not served now");
+	expect(lines[0]).toContain(">last run failed · not served now<");
+	for (const html of [menu, ...lines]) expect(html).not.toContain("down");
 });
 
-test("V3-1: the graph switcher (g) says a served graph's failed mark as its row does, never 'down'", () => {
+test("V3-1: the graph switcher (g) says a served graph's failed mark as the graphs filter does, never 'down'", () => {
 	const html = renderToStaticMarkup(
 		<GraphSwitcher
 			graphs={[
@@ -107,6 +111,7 @@ test("V3-1: the graph switcher (g) says a served graph's failed mark as its row 
 					lastRunFailed: true,
 				},
 			]}
+			ran={[]}
 			marks={{}}
 			notServed={new Set()}
 			onGo={() => {}}
@@ -118,7 +123,7 @@ test("V3-1: the graph switcher (g) says a served graph's failed mark as its row 
 });
 
 test("F17: a graph whose last finished run didn't fail wears no red dot, whatever its server does: its silence is the server's to say", () => {
-	const html = railWith({
+	const { menu, lines } = drawnWith({
 		url,
 		language: "js",
 		up: false,
@@ -133,10 +138,11 @@ test("F17: a graph whose last finished run didn't fail wears no red dot, whateve
 			},
 		],
 	});
-	expect(html).not.toContain('data-testid="mark-agent_js"');
-	expect(html).not.toContain("gmark failed");
-	expect(html).not.toContain("last run failed");
-	expect(html).not.toMatch(/title="[^"]*\nagent_js: /);
+	for (const html of [menu, ...lines]) {
+		expect(html).not.toContain("gmark failed");
+		expect(html).not.toContain("last run failed");
+		expect(html).not.toMatch(/title="[^"]*\nagent_js: /);
+	}
 });
 
 test("F17: over the red, a thread that waits for a person, then a run going now; the red comes back once neither is there, as after a cut", () => {
@@ -148,8 +154,8 @@ test("F17: over the red, a thread that waits for a person, then a run going now;
 		runCount: 2,
 		lastRunFailed: true as const,
 	});
-	const railMarked = (marks: Record<string, ActivityMark>) =>
-		railWith(
+	const marked = (marks: Record<string, ActivityMark>) =>
+		drawnWith(
 			{
 				url,
 				language: "js",
@@ -160,17 +166,15 @@ test("F17: over the red, a thread that waits for a person, then a run going now;
 			undefined,
 			marks,
 		);
-	const html = railMarked({
-		asks: "interrupted",
-		goes: "running",
-		failed: "new",
-	});
-	expect(html).toMatch(/data-testid="mark-asks" title="waiting"/);
-	expect(html).toMatch(/data-testid="mark-goes" title="running"/);
-	expect(html).toMatch(/data-testid="mark-failed" title="last run failed"/);
-	expect(html).toContain("rail-flag gmark interrupted");
-	expect(railMarked({ goes: "running" })).toContain("rail-flag gmark running");
-	expect(railMarked({})).toMatch(
-		/data-testid="mark-goes" title="last run failed"/,
+	const all = marked({ asks: "interrupted", goes: "running", failed: "new" });
+	expect(all.lines[0]).toContain(">waiting<");
+	expect(all.lines[1]).toContain(">running<");
+	expect(all.lines[2]).toContain(">last run failed<");
+	expect(runsEntryOf(all.menu)).toContain("rail-flag gmark interrupted");
+	expect(runsEntryOf(marked({ goes: "running" }).menu)).toContain(
+		"rail-flag gmark running",
 	);
+	const cut = marked({});
+	expect(cut.lines[1]).toContain(">last run failed<");
+	expect(runsEntryOf(cut.menu)).toContain("rail-flag gmark failed");
 });

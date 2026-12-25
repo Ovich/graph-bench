@@ -86,6 +86,15 @@ function wordIn(cell: Element): Element {
 	return first && first.textContent === cell.textContent ? wordIn(first) : cell;
 }
 
+/** What a head says, and what it says at another moment where it keeps the room of that. */
+function wordsOf(cell: HTMLElement): string[] {
+	const own = cell.textContent ?? "";
+	const kept = cell.querySelector<HTMLElement>("[data-room]");
+	if (!kept) return [own];
+	const before = own.slice(0, own.length - (kept.textContent ?? "").length);
+	return [own, before + (kept.dataset.room ?? "")];
+}
+
 /** The least each head takes, its cell's room around it with it. */
 function headsIn(
 	box: HTMLElement,
@@ -100,10 +109,14 @@ function headsIn(
 		const { fontWeight, fontSize, fontFamily } = getComputedStyle(wordIn(cell));
 		// its parts: with tabular figures the whole `font` reads empty
 		drawn.font = `${fontWeight} ${fontSize} ${fontFamily}`;
-		const words = headLeast(
-			cell.textContent,
-			(each) => Math.ceil(drawn.measureText(each).width),
-			columns[at]?.hasHeadInOneLine ? 1 : lines,
+		const words = Math.max(
+			...wordsOf(cell).map((said) =>
+				headLeast(
+					said,
+					(each) => Math.ceil(drawn.measureText(each).width),
+					columns[at]?.hasHeadInOneLine ? 1 : lines,
+				),
+			),
 		);
 		// its own room, and what its parts keep between them
 		const around = [

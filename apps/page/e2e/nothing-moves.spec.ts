@@ -886,8 +886,8 @@ for (const [width, height] of [
 				// the interval's words beside its graph, under its header, at both (D2-9)
 				expect(seen.results).toContain("Confidence interval");
 				expect(seen.results).toMatch(/[+−]?\d+ to [+−]?\d+/);
-				// of those recorded, as show counts them
-				expect(seen.cases[0]).toMatch(/\d+ of \d+ cases/);
+				// how many there are; how many of them it ran on, each version says beside its squares (runs-cases-waves#D39)
+				expect(seen.cases[0]).toMatch(/version\d+ cases/);
 				expect(seen.cases[1]).toMatch(/\d+ judged · \d+ not tried by v1/);
 				expect(seen.results).not.toContain("To improve");
 				expect(seen.results).toContain("Must not get worse");

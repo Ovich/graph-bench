@@ -23,18 +23,12 @@ test("a graph's address reads as before", () => {
 	});
 });
 
-test("a run the shown graph does not have is said; its runs, and another graph's, open", () => {
-	const held = { shownRuns: { graphId: "agent", names: ["run1", "run2"] } };
-	const open = (typed: string) =>
-		addressFrom(typed, "proj", ["agent", "other"], held);
-	expect(open("agent/nope")).toEqual({ problem: "no run nope in agent" });
-	expect(open("agent/run2")).toEqual({
-		goTo: { graphId: "agent", run: "run2" },
+test("the Runs page is typed as its address says it; a graph of that name is the graph", () => {
+	expect(go("runs")).toEqual({ goTo: { runs: true } });
+	expect(go("gbench://proj/runs")).toEqual({ goTo: { runs: true } });
+	expect(addressFrom("runs", "proj", ["runs"])).toEqual({
+		goTo: { graphId: "runs" },
 	});
-	expect(open("other/nope")).toEqual({
-		goTo: { graphId: "other", run: "nope" },
-	});
-	expect(open("agent")).toEqual({ goTo: { graphId: "agent" } });
 });
 
 test("T127 (V2-24): the CLI's form of a version's replay is said, never silently not opened", () => {

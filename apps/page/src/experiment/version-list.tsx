@@ -169,7 +169,7 @@ function OriginalSays({ experiment, version }: Shown) {
 	const { everyCase = [], playing } = experiment;
 	const goingOn = goingOnIn(experiment, Date.now());
 	const stands = version.stands ?? everyCase.map(() => "not tried" as const);
-	const recording = goingOn?.clock ? playing?.now : undefined;
+	const recording = goingOn.clock ? playing?.now : undefined;
 	return (
 		<span className="original-says" data-component="OriginalSays">
 			{(stands.length > 0 || recording) && (
@@ -179,9 +179,9 @@ function OriginalSays({ experiment, version }: Shown) {
 					cases={everyCase}
 				/>
 			)}
-			{goingOn?.clock && <Live />}
-			{goingOn?.isYourTurn && !goingOn.turnOf && <YourTurn />}
-			{goingOn ? <b>{goingOn.row}</b> : atWork(version)}
+			{goingOn.clock && <Live />}
+			{goingOn.isYourTurn && !goingOn.turnOf && <YourTurn />}
+			<b>{goingOn.row}</b>
 		</span>
 	);
 }

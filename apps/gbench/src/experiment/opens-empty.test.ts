@@ -325,6 +325,34 @@ test("the page: how long its graph is played, from the first run of the stretch,
 	expect(playing()).toEqual({ since: at(200), until: at(360) });
 });
 
+test("one more run in the thread of a case is that case's: running, it is no case to come", async () => {
+	const shop = shopOf({ conversations: 1 });
+	shop.write(ASKING);
+	await shop.start();
+	shop.record(2, (n) => `customer-${n}`);
+	const running = (name: string, threadId: string) =>
+		shop.records.runs.create({
+			graphId: "shop",
+			name,
+			runId: `run-${name}`,
+			threadId,
+			startedBy: "unknown",
+			byBench: false,
+			worktree: "",
+			commit: "",
+			input: { topic: `asked at ${name}` },
+			startedAt: shop.context.clock().toISOString(),
+		} as never);
+	const its = () => Overview.of(shop.records).experiments[0];
+	running("p1", "customer-2");
+	expect(its()).toMatchObject({ recorded: 2 });
+	expect(its()?.playing?.since).toBeDefined();
+	expect(its()?.playing).not.toHaveProperty("until");
+	expect(its()?.playing?.now).toBeUndefined();
+	running("p2", "customer-9");
+	expect(its()?.playing?.now).toEqual([{ opens: "asked at p2" }]);
+});
+
 test("runs kept without their model calls are no case, in start, try, show and on the page: why, and what to type; those kept with them are", async () => {
 	const shop = shopOf({ conversations: 1 });
 	shop.write(GOAL);

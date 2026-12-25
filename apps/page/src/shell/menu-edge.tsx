@@ -24,7 +24,7 @@ export function MenuEdge(props: {
 	const under = (event: PointerMoved) =>
 		widthIn(event.clientX - (frame()?.getBoundingClientRect().left ?? 0));
 	const fitNames = () => {
-		const names = frame()?.querySelectorAll(".rail .gname") ?? [];
+		const names = frame()?.querySelectorAll(".rail .menu-name") ?? [];
 		rest(widthIn(width + Math.max(...[...names].map(missingWidthOf))));
 	};
 	return (
@@ -62,7 +62,7 @@ export function MenuEdge(props: {
 	);
 }
 
-/** What a graph's name lacks to stand on one line; under 0, what it has to spare. */
+/** What a name lacks to stand on one line; under 0, what it has to spare. */
 function missingWidthOf(name: Element): number {
 	const measure = document.createElement("canvas").getContext("2d");
 	if (!measure || !name.clientWidth) return Number.NEGATIVE_INFINITY;

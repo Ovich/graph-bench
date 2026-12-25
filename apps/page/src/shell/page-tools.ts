@@ -27,7 +27,7 @@ export const PAGE_TOOLS: readonly { tool: PageTool; label: string }[] = [
 const CHOSEN_TOOL_KEY = "gbench.tool";
 
 const chosenToolOf = (kept: string | null): PageTool =>
-	PAGE_TOOLS.find((each) => each.tool === kept)?.tool ?? "graph";
+	PAGE_TOOLS.find((each) => each.tool === kept)?.tool ?? "calls";
 
 /** `toolAtLoad`: the tool the URL's hash names, ahead of the one kept, so the hash and the screen agree (v2-F14). */
 export function usePageTool(
@@ -50,3 +50,11 @@ export function usePageTool(
 	}, []);
 	return [tool, setTool];
 }
+
+/** The views not yet drawn over a range. */
+const ONE_RUN_TOOLS = ["state", "graph", "cost", "cache"] as const;
+export type OneRunTool = (typeof ONE_RUN_TOOLS)[number];
+export const isOverRange = (
+	tool: PageTool,
+): tool is Exclude<PageTool, OneRunTool> =>
+	!(ONE_RUN_TOOLS as readonly PageTool[]).includes(tool);

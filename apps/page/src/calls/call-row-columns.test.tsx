@@ -3,45 +3,19 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { CallRow, RunDetail } from "@graph-bench/contracts";
-import { renderToStaticMarkup } from "react-dom/server";
-import { CallsTool } from "./calls-tool";
+import { callRow, rangeRun } from "../runs/range.fixture";
+import { callsDrawn } from "./calls-tool.fixture";
 
-const run = {
-	graphId: "agent",
-	name: "r1",
-	threadId: "thread-0123456789",
-	status: "success",
-	startedBy: "graph-bench",
-	byBench: true,
-	startedAt: "2026-12-10T10:00:00.000Z",
-	calls: 1,
-	callsFrom: "stream",
-} as RunDetail;
-
-const row: CallRow = {
-	seq: 1,
-	kind: "model",
-	n: 1,
-	number: "0001",
-	node: "think",
-	path: ["think"],
-	step: 3,
-	model: "claude-sonnet-5-5",
-	effort: "high",
-	state: "ended",
-	tags: [],
-	source: "live",
-	capture: "exact",
-	outcome: "read",
-	read: 4000,
-	inputTokens: 5000,
-	outputTokens: 300,
-};
-
-const html = renderToStaticMarkup(
-	<CallsTool run={run} rows={[row]} onOpen={() => {}} />,
-);
+const html = callsDrawn([rangeRun(1)], (run) => [
+	callRow(run, 1, {
+		node: "think",
+		path: ["think"],
+		model: "claude-sonnet-5-5",
+		effort: "high",
+		outcome: "read",
+		read: 4000,
+	}),
+]);
 
 test("the model cell names the model and carries no cache tag; model and in / out are the cells that can hide", () => {
 	expect(html).toContain('<span class="calls-model">sonnet-5-5</span>');

@@ -8,6 +8,10 @@ export const keep = (key: string, value: unknown): void => {
 	held.set(key, value);
 };
 
+/** What is kept under `key` now. */
+export const keptAt = <T>(key: string): T | undefined =>
+	held.get(key) as T | undefined;
+
 /** A state kept under `key`; the component is keyed by it too, so another run starts with its own. */
 export function useKept<T>(
 	key: string,

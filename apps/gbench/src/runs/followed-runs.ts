@@ -24,6 +24,7 @@ import {
 import {
 	captureThreadHistory,
 	checkpointIdOf,
+	errorText,
 	StreamedState,
 } from "./state-capture";
 
@@ -120,16 +121,6 @@ class StreamReading {
 			startedAt: this.now(),
 		});
 	}
-}
-
-export function errorText(data: unknown): string {
-	if (typeof data === "string") return data;
-	if (isPayload(data))
-		return (
-			[data.error, data.message].filter(Boolean).join(": ") ||
-			JSON.stringify(data)
-		);
-	return JSON.stringify(data);
 }
 
 /** The mark a run's end sets on its graph (D28): interrupted, else what its other runs leave; a failure is read from the runs themselves (F17). */
@@ -445,30 +436,36 @@ export class FollowedRuns {
 		// graph-bench-state#D1: the thread's history, read whole, fills what the stream did not give (its last nodes,
 		// its final values), BEFORE the run reads ended: a wait returns on the status, so a run that answers "success"
 		// is already whole in the records (#fix-run-complete)
-		await captureThreadHistory(this.records, server, run, () =>
-			this.now().toISOString(),
+		const taskError = await captureThreadHistory(
+			this.records,
+			server,
+			run,
+			() => this.now().toISOString(),
 		).catch(() => undefined);
+		// a stream joined after the failure never says it (JS, Python): the thread keeps it on the task that failed
+		const error =
+			ending.status === "error" ? (streamError ?? taskError) : undefined;
 		this.records.runs.update(run, {
 			status: ending.status,
 			threadStatus: ending.threadStatus,
 			endedAt: await this.endedAtOf(server, run),
 			...(ending.interrupt ? { interrupt: ending.interrupt } : {}),
-			...(ending.status === "error" && streamError
-				? { error: streamError }
-				: {}),
+			...(error ? { error } : {}),
 			...(ending.status === "unknown" ? { error: THREAD_LOST_WORDS } : {}),
 		});
 		// calls#D17: what still answers when the run ended fails, with the run's error when it failed
 		Calls.follow({ records: this.records }, run).end({
 			status: ending.status,
-			...(streamError ? { error: streamError } : {}),
+			error: error ?? streamError,
 		});
 		this.records.activity.add({
 			kind: "event",
 			act: run.byBench,
 			graphId: run.graphId,
 			run: run.name,
-			text: ending.text,
+			text: error
+				? `run ${run.graphId}/${run.name} failed: ${error}`
+				: ending.text,
 			mark: endingMark(ending.status, () => graphMarkNow(this.records, run)),
 		});
 		return true;

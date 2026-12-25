@@ -3,8 +3,13 @@
 // G-1: the newest run, or the agent's last act when newer); after that only the human moves it.
 import type { ActivityMark, ActivityRow } from "@graph-bench/contracts";
 
-/** Where the page is: a graph's place, or the Experiments screen's (call-labs#D26). */
-export type PageAddress = GraphPlace | LabPlace;
+/** Where the page is: the Runs page, with a run of it or a graph named or not, or the Experiments screen (call-labs#D26). */
+export type PageAddress = RunsAddress | GraphPlace | LabPlace;
+
+/** The Runs page, nothing of it named. */
+export interface RunsAddress {
+	runs: true;
+}
 
 /** A graph and, when one is picked, a run of it and a model call of the run (calls#D21). */
 export interface GraphPlace {
@@ -12,6 +17,8 @@ export interface GraphPlace {
 	run?: string;
 	/** A model call's address part, `0002`. */
 	call?: string;
+	/** The run itself is what is opened: its input, its output, how it went. */
+	pane?: "run";
 	/** State opened from a Client `change` row: the state write it points at, and the row to go back to (one-design#D13). */
 	fromClient?: FromClient;
 }
@@ -30,6 +37,9 @@ export interface LabPlace {
 
 export const isLabPlace = (address: PageAddress): address is LabPlace =>
 	"lab" in address;
+
+export const isGraphPlace = (address: PageAddress): address is GraphPlace =>
+	"graphId" in address;
 
 export interface PageState {
 	shown?: PageAddress;
@@ -65,7 +75,7 @@ function marked(page: PageState, row: ActivityRow): PageState {
 /** A graph shown loses its `new` mark (see-graph#D40 (6)). */
 function seen(page: PageState): PageState {
 	const { shown } = page;
-	if (!shown || isLabPlace(shown) || page.marks[shown.graphId] !== "new")
+	if (!shown || !isGraphPlace(shown) || page.marks[shown.graphId] !== "new")
 		return page;
 	const { [shown.graphId]: _new, ...marks } = page.marks;
 	return {

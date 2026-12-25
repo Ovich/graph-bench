@@ -6,7 +6,7 @@ import type {
 	GraphState,
 	InstanceState,
 } from "@graph-bench/contracts";
-import { landingPlaceOf } from "./landing-place";
+import { landingPlaceOf, newestRunOf } from "./landing-place";
 
 const graph = (graph_id: string, state: GraphState["state"]): GraphState => ({
 	graph_id,
@@ -76,7 +76,8 @@ test("G-1/G-6: the newest place is the run started last across every graph, neve
 		[server("http://b", true, [graph("research", "up")])],
 		[...turn].reverse(),
 	);
-	expect(landingPlaceOf(state, [])).toEqual({ graphId: "intake", run: "r30" });
+	expect(landingPlaceOf(state, [])).toEqual({ runs: true });
+	expect(newestRunOf(state.runs)?.name).toBe("r30");
 });
 
 test("G-1: the agent's last act (a seeded run's verb at 03:14) is older than the newest run: the run wins", () => {
@@ -85,8 +86,7 @@ test("G-1: the agent's last act (a seeded run's verb at 03:14) is older than the
 		run: "seeded-it-en-v1-ai",
 	});
 	expect(landingPlaceOf(stateWith([], turn), [seededAct])).toEqual({
-		graphId: "intake",
-		run: "r30",
+		runs: true,
 	});
 });
 
@@ -108,7 +108,6 @@ test("G-6: an act naming a run, however recent (a show of r156), never outranks 
 		run: "r156",
 	});
 	expect(landingPlaceOf(stateWith([], turn), [showAct])).toEqual({
-		graphId: "intake",
-		run: "r30",
+		runs: true,
 	});
 });

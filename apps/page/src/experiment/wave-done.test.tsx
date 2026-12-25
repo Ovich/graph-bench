@@ -118,7 +118,7 @@ test("the version judged last, whichever it is; none judged, nothing", () => {
 	).toBeUndefined();
 });
 
-test("the head's line says it with what to tell the agent; what goes on comes first, and one stopped or ended says nothing", () => {
+test("the head's line says it with what to tell the agent; what goes on comes first, and one stopped or ended says so, nothing to tell the agent", () => {
 	const its = {
 		...judgedOn(standsOf(2, 10), ["no clear difference"]),
 		cases: 2,
@@ -134,10 +134,25 @@ test("the head's line says it with what to tell the agent; what goes on comes fi
 	expect(
 		htmlOf({ playing: { since: new Date().toISOString() } }),
 	).not.toContain("Done:");
-	expect(htmlOf({ phase: "ended" })).toBe("");
+	const ended = htmlOf({ phase: "ended" });
+	expect(ended).toContain(
+		"<b>Ended: v3 on 2 of 12 cases, can&#x27;t tell.</b>",
+	);
+	expect(ended).not.toContain("copy for your agent");
+	const haltedBy = (cause: string, next: string, who: "agent" | "person") =>
+		htmlOf({ stage: { at: 2, words: "", halt: { cause, next, who } } })
+			.replace(/<[^>]+>/g, " ")
+			.replace(/\s+/g, " ");
 	expect(
-		htmlOf({
-			stage: { at: 2, words: "", halt: { cause: "budget", who: "person" } },
-		}),
-	).toBe("");
+		haltedBy(
+			"over the project's budget: 6 replays",
+			"gbench budget 2.40",
+			"person",
+		),
+	).toContain(
+		"Your turn Tell your agent how much more it may spend. The next replays need a budget of $2.40.",
+	);
+	expect(
+		haltedBy("v3 stopped, its server left", "gbench try v3", "agent"),
+	).toBe(" Stopped its server left ");
 });

@@ -178,6 +178,8 @@ const namedTicks = ({ fromMs, toMs }: ClockWindow, wide = false) =>
 export function ClockHead(props: {
 	lane: ClockWindow;
 	whole: boolean;
+	/** Drawn for the rows of several runs, each from its own run's start. */
+	fromStart?: boolean;
 	/** A lane with room for more marks. */
 	wide?: boolean;
 }) {
@@ -187,9 +189,11 @@ export function ClockHead(props: {
 		<span
 			className="clock-axis"
 			title={
-				props.whole
-					? `the run's clock, whole: ${spanWords(span)}`
-					: `${spanWords(span)} of the run's clock, around the rows in view; it moves when scrolling stops`
+				props.fromStart
+					? `${spanWords(span)}, the same for every run in view, each from its own start; chosen again when scrolling stops`
+					: props.whole
+						? `the run's clock, whole: ${spanWords(span)}`
+						: `${spanWords(span)} of the run's clock, around the rows in view; it moves when scrolling stops`
 			}
 		>
 			{namedTicks(props.lane, props.wide).map((at) => (
@@ -198,7 +202,12 @@ export function ClockHead(props: {
 				</i>
 			))}
 			<em>
-				{spanWords(span)} {props.whole ? "run" : "shown"}
+				{spanWords(span)}{" "}
+				{props.fromStart
+					? "from the run's start"
+					: props.whole
+						? "run"
+						: "shown"}
 			</em>
 		</span>
 	);

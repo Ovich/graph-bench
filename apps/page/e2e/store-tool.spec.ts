@@ -6,12 +6,11 @@ import { join, resolve } from "node:path";
 import type {
 	CallRow,
 	InstanceState,
-	RecordingSummary,
 	RunDetail,
-	RunListing,
 	StoreView,
 } from "@graph-bench/contracts";
 import { expect, type Page, test } from "@playwright/test";
+import { rangeAnswer, rangeRun } from "../src/runs/range.fixture";
 import {
 	MANY_READS,
 	PAIR_ORIGINAL,
@@ -94,8 +93,37 @@ const callOf = (run: string): CallRow =>
 		cost: 0.01,
 	}) as CallRow;
 
+/** What the bench says of either store: alike but for how many items are read. */
+const totalsOf = (reads: number) => ({
+	changes: { add: 1, edit: 1, remove: 1, write: 0 },
+	ops: { get: reads, search: 1, put: 2, delete: 1 },
+	misses: 1,
+	searchedOutside: 0,
+	kinds: {
+		added: 1,
+		edited: 1,
+		removed: 1,
+		written: 0,
+		read: reads,
+		missed: 1,
+	},
+});
+
+const ONE_CALL = {
+	steps: [{ graphId: GRAPH, path: ["enrich"], calls: 1 }],
+	tools: 0,
+	failedCalls: 0,
+	cut: { calls: 0, reasons: [] },
+	live: 0,
+	longest: null,
+	models: ["claude-stub"],
+	customEvents: 0,
+};
+
 /** How long the stores are held back: the frame before them is checked. */
 const held = { ms: 0 };
+/** The one run the range holds. */
+const shown = { run: "replayed" };
 
 /** The read API of one graph with two runs: `replayed` on a case's seed, `captured` from a served run, many reads. */
 async function standInForTheReadApi(page: Page) {
@@ -140,39 +168,30 @@ async function standInForTheReadApi(page: Page) {
 			} satisfies InstanceState,
 		});
 	});
-	const recording: RecordingSummary = {
-		id: 1,
-		name: "rec 1",
-		startedAt: "2026-12-22T09:40:00.000Z",
-		live: true,
-		runCount: runs.length,
-		graphs: [GRAPH],
-		bytes: 0,
-		cut: 0,
-	};
-	await page.route("**/api/recordings", (route) =>
-		route.fulfill({ json: [recording] }),
-	);
-	await page.route("**/api/runs?recording=1", (route) =>
-		route.fulfill({
-			json: runs.map(
-				(run): RunListing => ({
-					graphId: run.graphId,
-					name: run.name,
-					threadId: run.threadId,
-					status: run.status,
-					startedAt: run.startedAt,
-					recording: 1,
-					byBench: true,
-					startedBy: run.startedBy,
-					calls: run.calls,
-				}),
-			),
-		}),
-	);
-	await page.route(`**/api/runs?graph=${GRAPH}`, (route) =>
-		route.fulfill({ json: runs }),
-	);
+	await page.route("**/api/range/**", async (route) => {
+		const isStore = route.request().url().includes("/range/store");
+		if (isStore) await new Promise((done) => setTimeout(done, held.ms));
+		const answer = rangeAnswer(
+			runs
+				.filter(({ name }) => name === shown.run)
+				.map((run, n) =>
+					rangeRun(n, {
+						graphId: run.graphId,
+						name: run.name,
+						startedAt: run.startedAt,
+						endedAt: run.endedAt,
+					}),
+				),
+			(run) => (isStore ? [stores[run.name]] : [callOf(run.name)]) as CallRow[],
+		);
+		const reads = shown.run === "captured" ? 122 : 2;
+		await route.fulfill({
+			json: {
+				...answer,
+				totals: { ...answer.totals, ...(isStore ? totalsOf(reads) : ONE_CALL) },
+			},
+		});
+	});
 	for (const run of runs) {
 		await page.route(`**/api/runs/${GRAPH}/${run.name}`, (route) =>
 			route.fulfill({ json: run }),
@@ -180,12 +199,8 @@ async function standInForTheReadApi(page: Page) {
 		await page.route(`**/api/runs/${GRAPH}/${run.name}/calls`, (route) =>
 			route.fulfill({ json: [callOf(run.name)] }),
 		);
-		await page.route(
-			`**/api/runs/${GRAPH}/${run.name}/store`,
-			async (route) => {
-				await new Promise((done) => setTimeout(done, held.ms));
-				await route.fulfill({ json: stores[run.name] });
-			},
+		await page.route(`**/api/runs/${GRAPH}/${run.name}/store`, (route) =>
+			route.fulfill({ json: stores[run.name] }),
 		);
 	}
 	await page.route("**/api/graphs/*/structure*", (route) =>
@@ -269,14 +284,17 @@ test("the Store tool: key 7 opens it, facts, rows, the reads folded, nothing ope
 	const instance = await bench(
 		mkdtempSync(join(tmpdir(), "gbench-e2e-store-")),
 	);
+	const addressOf = (run: string, view: string) =>
+		`${instance.url}#${GRAPH}/${run}?tool=${view}`;
 	try {
 		await standInForTheReadApi(page);
 		// L-8: the tabs are the run's from first paint, Store's among them, while its store is still read; none moves once read
 		held.ms = 1_500;
 		await page.setViewportSize(SIZES[1]);
-		await page.goto(instance.url);
-		const storeRead = page.waitForResponse("**/store", { timeout: 10_000 });
-		await page.getByTestId(`sidebar-graph-${GRAPH}`).click();
+		const storeRead = page.waitForResponse("**/range/store*", {
+			timeout: 10_000,
+		});
+		await page.goto(addressOf("replayed", "store"));
 		const tabs = page.locator('[data-component="tool-tabs"] [role="tab"]');
 		await expect(tabs).toHaveCount(7);
 		const placesOf = () =>
@@ -294,14 +312,9 @@ test("the Store tool: key 7 opens it, facts, rows, the reads folded, nothing ope
 				const at = `${viewport.width} ${colorScheme}`;
 				await page.setViewportSize(viewport);
 				await page.emulateMedia({ colorScheme });
-				await page.goto(instance.url);
-				await page.getByTestId(`sidebar-graph-${GRAPH}`).click();
-				await page.getByTestId("run-picker-button").click();
-				await page
-					.getByTestId("run-menu")
-					.getByRole("menuitem")
-					.filter({ hasText: "replayed" })
-					.click();
+				await page.goto("about:blank");
+				await page.goto(addressOf("replayed", "calls"));
+				await expect(page.getByTestId("call-row").first()).toBeVisible();
 				// the run has store calls: its tab, the seventh, after the six
 				await expect(tabs).toHaveCount(7);
 				await expect(tabs.nth(6)).toHaveAttribute(
@@ -317,9 +330,36 @@ test("the Store tool: key 7 opens it, facts, rows, the reads folded, nothing ope
 				await expect(facts).toContainText("6 operations");
 				await expect(facts).toContainText("1 miss");
 				await expect(facts).toContainText("seeded from c-0412");
-				await expect(page.getByTestId("store-row")).toHaveCount(4);
-				// nothing opens unasked
+				// in order: one row per operation; nothing opens unasked
+				await expect(page.getByTestId("store-row")).toHaveCount(6);
+				await expect(
+					page.locator('[data-component="store-ops"]'),
+				).toContainText("search documents › u-7f3a");
+				await expect(
+					page.locator('[data-component="store-ops"]'),
+				).toContainText("→ 2,000 items");
 				await expect(page.getByTestId("inspector")).toHaveCount(0);
+				expect(await sideways(page), `${at}, in order`).toEqual([]);
+				await page.screenshot({
+					path: info.outputPath(
+						`store-${viewport.width}-${colorScheme}-order.png`,
+					),
+				});
+				// an operation pressed: its item as the run left it, the calls its node made then
+				await page.locator('[data-kind="edited"]').click();
+				const item = page.getByTestId("store-item");
+				await expect(item).toContainText("Changed by this run");
+				await expect(item).toContainText("Value at the end");
+				await expect(item.getByTestId("store-op")).toHaveCount(2);
+				await expect(item.getByTestId("call-numbers")).toContainText("0001");
+				await page.keyboard.press("Escape");
+				await expect(page.getByTestId("inspector")).toHaveCount(0);
+
+				await page
+					.getByTestId("list-order")
+					.getByRole("button", { name: "by item" })
+					.click();
+				await expect(page.getByTestId("store-row")).toHaveCount(4);
 				await expect(page.getByTestId("store-reads")).toHaveAttribute(
 					"aria-expanded",
 					"false",
@@ -337,13 +377,13 @@ test("the Store tool: key 7 opens it, facts, rows, the reads folded, nothing ope
 					path: info.outputPath(`store-${viewport.width}-${colorScheme}.png`),
 				});
 
-				// a row pressed opens it: what the run changed, its value at the end, its operations with their calls
+				// a row pressed opens it: what was changed, its value at the end, its operations under their run
 				await page.locator('[data-kind="edited"]').click();
-				const item = page.getByTestId("store-item");
 				await expect(item).toContainText("Changed by this run");
-				await expect(item).toContainText("Value at the end");
 				await expect(item.getByTestId("store-op")).toHaveCount(2);
-				await expect(item.getByTestId("call-numbers")).toContainText("0001");
+				await expect(item.getByTestId("store-open-run")).toHaveText(
+					`${GRAPH}/replayed`,
+				);
 				await expect(page.locator(".insp-title")).toContainText(
 					"profile_writes › u-7f3a › bio",
 				);
@@ -355,42 +395,17 @@ test("the Store tool: key 7 opens it, facts, rows, the reads folded, nothing ope
 				});
 				await page.keyboard.press("Escape");
 				await expect(page.getByTestId("inspector")).toHaveCount(0);
-
-				// in order: one row per operation
-				await page
-					.getByTestId("store-order")
-					.getByRole("button", { name: "in order" })
-					.click();
-				await expect(page.getByTestId("store-row")).toHaveCount(6);
-				await expect(page.getByTestId("store-ops")).toContainText(
-					"search documents › u-7f3a",
-				);
-				await expect(page.getByTestId("store-ops")).toContainText(
-					"→ 2,000 items",
-				);
-				expect(await sideways(page), `${at}, in order`).toEqual([]);
-				await page.screenshot({
-					path: info.outputPath(
-						`store-${viewport.width}-${colorScheme}-order.png`,
-					),
-				});
-				await page
-					.getByTestId("store-order")
-					.getByRole("button", { name: "by item" })
-					.click();
 			}
 
 		// a captured run: when its seed was taken; its reads one fold, fifty at a time; scrolled, never sideways
 		await page.setViewportSize(SIZES[1]);
-		await page.getByTestId("run-picker-button").click();
-		await page
-			.getByTestId("run-menu")
-			.getByRole("menuitem")
-			.filter({ hasText: "captured" })
-			.click();
+		shown.run = "captured";
+		await page.goto(addressOf("captured", "store"));
+		await page.reload();
 		await expect(page.locator('[data-component="store-facts"]')).toContainText(
 			"seed taken",
 		);
+		await page.getByRole("button", { name: "by item" }).click();
 		const reads = page.getByTestId("store-reads");
 		await expect(reads).toContainText("121 read in documents › u-7f3a");
 		await reads.click();
