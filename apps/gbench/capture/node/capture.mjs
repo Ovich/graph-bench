@@ -53,9 +53,11 @@ const waitingStatus = [];
 let dayFile;
 const statusSoFar = new Map();
 function appendTo(file, stamped) {
+	const line = `${JSON.stringify(stamped)}\n`;
 	try {
-		appendFileSync(file, `${JSON.stringify(stamped)}\n`);
+		appendFileSync(file, line);
 	} catch {}
+	return line.length;
 }
 function todaysFile() {
 	const file = join(
@@ -67,14 +69,14 @@ function todaysFile() {
 	dayFile = file;
 	return file;
 }
-/** A line to today's file, or to the file a call began in: a call's lines stay in one file. */
+/** A line to today's file, or to the file a call began in: a call's lines stay in one file. Its size. */
 function append(line, file = todaysFile()) {
 	const stamped = { t: Date.now(), pid: process.pid, ...line };
 	if (line.type === "status" && line.phase !== "exit") {
 		statusSoFar.delete(line.phase);
 		statusSoFar.set(line.phase, stamped);
 	}
-	appendTo(file, stamped);
+	return appendTo(file, stamped);
 }
 function startFile() {
 	if (fileStarted) return;
@@ -92,7 +94,7 @@ function startFile() {
 }
 function writeLine(line, file) {
 	startFile();
-	append(line, file);
+	return append(line, file);
 }
 function writeStatus(phase, fields = {}) {
 	// a hook error says the build that wrote it: the bench tells this build's from an older one's after an upgrade

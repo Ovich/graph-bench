@@ -429,6 +429,20 @@ export function entryReadsOf(database: Database) {
 						"SELECT output_cut FROM entries WHERE entry = ?",
 					)
 					.get(entry)?.output_cut ?? undefined,
+			/** Why the hook kept no step of an app's run, a run's id being its entry; none when it kept them or never said. */
+			stepsOutOf: (runId: string): string | undefined =>
+				database
+					.query<{ steps_out: string | null }, [string]>(
+						"SELECT steps_out FROM entries WHERE entry = ?",
+					)
+					.get(runId)?.steps_out ?? undefined,
+			/** Each reason the hook gave for keeping no step of a run, and of how many. */
+			stepsOut: (): { why: string; runs: number }[] =>
+				database
+					.query<{ why: string; runs: number }, []>(
+						"SELECT steps_out AS why, COUNT(*) AS runs FROM entries WHERE steps_out IS NOT NULL GROUP BY steps_out",
+					)
+					.all(),
 			/** The entry and every one nested under it: their store calls are its run's, numbered across them (T124, T130). */
 			treeOf: (entry: EntryRecord): string[] => {
 				const children = Map.groupBy(
@@ -810,6 +824,11 @@ export function entryWritesOf(database: Database) {
 			setOutputCut: (entry: string, bytes: number) =>
 				database.run("UPDATE entries SET output_cut = ? WHERE entry = ?", [
 					bytes,
+					entry,
+				]),
+			setStepsOut: (entry: string, why: string) =>
+				database.run("UPDATE entries SET steps_out = ? WHERE entry = ?", [
+					why,
 					entry,
 				]),
 			setNotHermetic: ({ type, t, pid, ...read }: NotHermeticLine) =>

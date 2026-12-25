@@ -23,6 +23,7 @@ import {
 	SEEDED_STARTED_BY,
 } from "../records";
 import { RUNS_SCAN_MAX } from "./consts";
+import { entryStepsClosed } from "./entry-steps";
 import { commitNowOf } from "./run-labels";
 import { nextRunName } from "./run-names";
 
@@ -212,6 +213,7 @@ export function closeEntryRuns(
 			? (lastCallEndOf(records, rootEntry.runId) ?? closing.at)
 			: closing.at;
 		for (const entry of records.entries.ofRoot(closing.root)) {
+			entryStepsClosed(records, entry.entry);
 			const run = records.runs.ofRunId(entry.runId);
 			if (!run || run.status !== "running" || !isHookRun(run)) continue;
 			records.runs.update(

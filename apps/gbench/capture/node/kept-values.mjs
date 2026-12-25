@@ -74,6 +74,13 @@ export function dataOf(value, path, dropped, seen = new WeakSet(), kinds) {
 	if (typeof value !== "object") return drop(droppedKindOf(value));
 	if (seen.has(value)) return drop("other");
 	seen.add(value);
+	const data = insideOf(value, path, dropped, seen, kinds);
+	// one held twice is no circle
+	seen.delete(value);
+	return data;
+}
+
+function insideOf(value, path, dropped, seen, kinds) {
 	if (Array.isArray(value))
 		return value.map((each, i) =>
 			dataOf(each, `${path}[${i}]`, dropped, seen, kinds),
@@ -81,7 +88,9 @@ export function dataOf(value, path, dropped, seen = new WeakSet(), kinds) {
 	const prototype = Object.getPrototypeOf(value);
 	if (prototype !== Object.prototype && prototype !== null) {
 		if (typeof value.toJSON === "function") return value;
-		return drop("class instance");
+		dropped.push(path);
+		if (kinds) kinds[path] = "class instance";
+		return undefined;
 	}
 	return Object.fromEntries(
 		Object.entries(value).map(([key, each]) => [
@@ -127,6 +136,9 @@ export function configurableOf(configurable, dropped, leftOut = [], kinds) {
 		leftOut,
 	);
 }
+
+/** A value as the hook keeps it: as data, its secrets out as a configurable's. */
+export const keptOf = (value) => withoutSecrets(dataOf(value, "", []), "", []);
 
 /** How large an output is kept, its JSON after redaction: past it, its size alone is said (T134). */
 const OUTPUT_CAP_BYTES = 1_000_000;

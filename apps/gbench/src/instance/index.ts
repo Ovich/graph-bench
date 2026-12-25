@@ -9,6 +9,7 @@ import {
 	type InstancePing,
 	type InvokeLine,
 	type InvokeOutputLine,
+	type StepLine,
 	VERB_LINES,
 	type VerbAnswer,
 	type VerbLine,
@@ -1086,6 +1087,8 @@ function intakeOf({ records, folder, clock }: InstanceContext) {
 		},
 		keptOutput: (line: InvokeOutputLine, file: string) =>
 			Runs.keepEntryOutput(checkoutOf(file).records, line),
+		keptStep: (line: StepLine, file: string) =>
+			Runs.keepEntryStep(checkoutOf(file).records, line),
 		touchedRoots: (
 			roots: ReadonlySet<string>,
 			ended: ReadonlyMap<string, RootEnd>,

@@ -115,6 +115,25 @@ export interface InvokeOutputLine extends CaptureLineHead {
 	secretShaped?: string[];
 }
 
+/** One event of an app entry's steps as LangGraph's own loop says it, `data` in the shape of its stream's, `namespace` from
+ * the entry's own graph; or, once, `stepsOut`: why the run has none of them. */
+export type StepLine = CaptureLineHead & {
+	type: "step";
+	entry: string;
+	root_run_id: string;
+} & (
+		| {
+				event: "checkpoints" | "tasks" | "custom";
+				/** Which of the entry's lines of this event, from 1: a file is read again. */
+				n: number;
+				namespace: string[];
+				/** A checkpoint's `values` hold what changed since its `parent_config`'s, `appended` the index a list only
+				 * grew from, `gone` the channels it no longer holds. */
+				data: unknown;
+		  }
+		| { stepsOut: string }
+	);
+
 /** A `store.seed` declaration resolved for one invocation: its namespace, else the placeholder path that found nothing. */
 export type SeedResolved = { declared: string[] } & (
 	| { namespace: string[] }

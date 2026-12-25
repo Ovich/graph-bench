@@ -160,6 +160,7 @@ const ADDED_COLUMNS: readonly {
 	{ table: "entries", column: "secret_shaped", type: "TEXT" }, // T113: the configurable's paths left out as secrets
 	{ table: "snapshots", column: "partial", type: "INTEGER" }, // T94 #1: a snapshot of only what a call read
 	{ table: "entries", column: "output_cut", type: "INTEGER" }, // T134: an output past the hook's cap, its size
+	{ table: "entries", column: "steps_out", type: "TEXT" }, // why the hook kept no step of an app's run
 	{ table: "samples", column: "store", type: "TEXT" }, // store-capture §5: a whole graph's sample keeps its run's store
 	{ table: "runs", column: "recording", type: "INTEGER" }, // a v6 database (recording#D2, #D6)
 	{ table: "runs", column: "started_at_node", type: "TEXT" }, // run-node#1247

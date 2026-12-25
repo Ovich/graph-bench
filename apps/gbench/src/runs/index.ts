@@ -13,6 +13,7 @@ import {
 	PROCESS_ENDED_WORDS,
 	runsInProgress,
 } from "./app-runs";
+import { keepEntryStep } from "./entry-steps";
 import { folderRunsOf } from "./folder-runs";
 import { rangeOf } from "./range";
 import { BLANK_THREAD_WHY, isBlankThread } from "./run-names";
@@ -53,6 +54,8 @@ export const Runs = {
 	keepEntry,
 	/** T134: an app entry's output, its run's values. */
 	keepEntryOutput,
+	/** An app entry's steps, its run's as a server run's stream gives them. */
+	keepEntryStep,
 	/** L-1: the runs of the roots whose end the intake read, closed. */
 	closeEntryRuns,
 	/** L-1: what a run says when the app's process ended before it. */

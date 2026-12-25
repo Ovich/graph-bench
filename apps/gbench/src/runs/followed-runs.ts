@@ -45,7 +45,7 @@ const isPayload = (data: unknown): data is Payload =>
 	typeof data === "object" && data !== null && !Array.isArray(data);
 
 /** What a stream's `tasks`, `checkpoints` and `custom` parts carry, per namespace. */
-class StreamReading {
+export class StreamReading {
 	error: string | undefined;
 	private readonly state: StreamedState;
 

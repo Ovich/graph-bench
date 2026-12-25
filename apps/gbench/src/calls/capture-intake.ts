@@ -15,6 +15,7 @@ import {
 	type ReplaySeedFile,
 	type RootEndedLine,
 	type SnapshotLine,
+	type StepLine,
 	type StoreLine,
 } from "@graph-bench/contracts";
 import type { CapturedCallCreation, Records } from "../records";
@@ -55,6 +56,8 @@ interface CaptureIntakeOptions {
 	keptEntry?(line: InvokeLine, file: string, seeded?: SeededRoot): void;
 	/** An app entry's output (T134), of the project's own process: its run's values, in the checkout `file`'s records. */
 	keptOutput?(line: InvokeOutputLine, file: string): void;
+	/** One event of an app entry's steps, its run's as a server run's stream gives them. */
+	keptStep?(line: StepLine, file: string): void;
 	/** The roots whose lines this read kept, none included: their entries' tags may change, those of the read before settle;
 	 * `ended`, where each root of a hook that says its end stands, when this read moved it (T67b). */
 	touchedRoots?(
@@ -393,6 +396,10 @@ function readCaptureFiles(
 			// T134: a version server's runs keep their own values; an app's go to its checkout's run
 			if (type === "invoke_output") {
 				if (!isVersions) options.keptOutput?.(parsed as InvokeOutputLine, path);
+				continue;
+			}
+			if (type === "step") {
+				if (!isVersions) options.keptStep?.(parsed as StepLine, path);
 				continue;
 			}
 			const root = keepStoreLine(

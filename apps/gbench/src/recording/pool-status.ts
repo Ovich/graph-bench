@@ -166,9 +166,19 @@ export function declaredWalkWords(records: {
 
 /** Doctor's lines of the hooks' errors: now's, what fails and what to do (L-d); an older hook's, folded; none without. */
 export function hookErrorsLines(
-	records: Parameters<typeof hookErrorsOf>[0],
+	records: Parameters<typeof hookErrorsOf>[0] & {
+		entries: Pick<Records["entries"], "stepsOut">;
+	},
 ): string[] {
-	return hookErrorLines(hookErrorsOf(records), hookErrorsAdvice);
+	return [
+		...hookErrorLines(hookErrorsOf(records), hookErrorsAdvice),
+		...records.entries
+			.stepsOut()
+			.map(
+				({ why, runs }) =>
+					`steps not recorded for ${runs} ${runs === 1 ? "run" : "runs"} of the app: ${why}`,
+			),
+	];
 }
 
 /** `2 app, 3 seeded`: where a graph's recorded cases came from. */

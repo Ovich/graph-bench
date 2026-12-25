@@ -232,6 +232,20 @@ export function stateReadsOf(database: Database) {
 export function stateWritesOf(database: Database, now: () => string) {
 	return {
 		...stateReadsOf(database),
+		/** The run as with no step kept; its values stay until a purge sweeps them. */
+		removeSteps: (run: RunRef) => {
+			for (const table of [
+				"tasks",
+				"checkpoints",
+				"checkpoint_states",
+				"task_io",
+				"custom_events",
+			])
+				database.run(
+					`DELETE FROM ${table} WHERE graph_id = ? AND run_name = ?`,
+					[run.graphId, run.name],
+				);
+		},
 		/** A checkpoint once; the same id again (the stream, then the thread's history) keeps the first. */
 		addCheckpoint: (run: RunRef, checkpoint: CheckpointStateCreation) => {
 			database.run(

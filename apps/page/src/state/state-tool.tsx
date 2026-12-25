@@ -111,6 +111,8 @@ function listedOf(
 	if (held?.schema === schema && held.listed.run === run) return held.listed;
 	const made = states.map((of) => ({ of, steps: rootStepsOf(of) }));
 	const stepped = made.find(({ steps }) => steps.length > 0);
+	const why =
+		states[0]?.stepsOut ?? (isAppStartedRun(run) ? "run by the app" : "");
 	const listed: ListedState = {
 		run,
 		rows: made.flatMap(({ of, steps }) => rowsOf(run, of, steps, channels)),
@@ -118,7 +120,7 @@ function listedOf(
 		...(stepped && { stepped }),
 		...(!states[0]?.stepsRecorded && {
 			says: {
-				words: `steps not recorded${isAppStartedRun(run) ? ": run by the app" : ""}`,
+				words: `steps not recorded${why && `: ${why}`}`,
 				title: "listed: what it was given and what it ended with",
 			},
 		}),

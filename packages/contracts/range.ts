@@ -218,6 +218,8 @@ export interface RangeState
 	nestedRun?: string;
 	/** False: no step was kept; `changes` and `ranked` are what it ended with against what it was given, `steps` none. */
 	stepsRecorded: boolean;
+	/** Why no step was kept, when the app's hook said it. */
+	stepsOut?: string;
 	/** False: what it gave back was not kept. `end` is then what it was given; what it changed is not known, and none is listed. */
 	endRecorded: boolean;
 	/** Every channel at the run's end; with no step kept, `step` null and the run's own address. */

@@ -27,6 +27,16 @@ function turnOfText(typed: string): number | undefined {
 	return turn === undefined ? undefined : Number(turn);
 }
 
+/** Why a run by the app has no step kept (T83): what its hook said, or a hook that keeps none; none for another's. */
+function noStepsWhyOf(records: RecordsReader, run: RunRef): string | undefined {
+	const row = records.runs.get(run);
+	if (row?.startedBy !== APP_STARTED_BY) return undefined;
+	const said = records.entries.stepsOutOf(row.runId);
+	return said
+		? `a run from the app, its steps not recorded: ${said}`
+		: "a run from the app: the hook keeps its calls and store, not its state";
+}
+
 export const State = {
 	steps: (context: StateContext, run: RunRef, filter?: StepFilter) =>
 		StateReading.steps(stateSourceOf(context), run, filter),
@@ -74,6 +84,7 @@ export const State = {
 			? StateView.aloneOf(source, run, {
 					input: context.records.entries.inputOf(row),
 					values: row.values,
+					stepsOut: context.records.entries.stepsOutOf(row.runId),
 				})
 			: undefined;
 	},
@@ -92,13 +103,7 @@ export const State = {
 		) =>
 			StateAnswers.steps(context, stateSourceOf(context), run, {
 				...options,
-				// T83: an app's run is made from the hook's lines, which carry no state
-				...(context.records.runs.get(run)?.startedBy === APP_STARTED_BY
-					? {
-							noCheckpointsWhy:
-								"a run from the app: the hook keeps its calls and store, not its state",
-						}
-					: {}),
+				noCheckpointsWhy: noStepsWhyOf(context.records, run),
 			}),
 		changed: (
 			context: StateContext,

@@ -170,7 +170,11 @@ const ENDED = "ended";
 function aloneOf(
 	source: StateSource,
 	run: Omit<RunOnThread, "calls" | "tokens" | "costUsd">,
-	{ input, values }: { input?: unknown; values?: unknown },
+	{
+		input,
+		values,
+		stepsOut,
+	}: { input?: unknown; values?: unknown; stepsOut?: string },
 ): RunStateAlone | undefined {
 	const turn = turnOf(source, run);
 	const { graphId } = run;
@@ -221,6 +225,7 @@ function aloneOf(
 		steps: [],
 		graphId,
 		stepsRecorded: false,
+		...(stepsOut ? { stepsOut } : {}),
 		endRecorded,
 		end: (StateReading.snapshot(kept, run)?.rows ?? []).map((channel) => ({
 			...channel,
