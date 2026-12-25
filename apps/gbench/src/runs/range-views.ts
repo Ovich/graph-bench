@@ -18,6 +18,7 @@ import {
 	type RangeViews,
 	stepPathOf,
 } from "@graph-bench/contracts";
+import { Cache } from "../cache";
 import { Client } from "../client";
 import { Cost } from "../cost";
 import { lightOf } from "../lib/light-value";
@@ -320,7 +321,7 @@ const tokensOf = (calls: CacheCall[]) => {
 	};
 };
 
-const cache: ViewOf<"cache"> = () => ({
+const cache: ViewOf<"cache"> = (records) => ({
 	rowsOf: ({ cache: its, rows }) => {
 		const calledOf = new Map(rows.map((row) => [row.number, row.nestedRun]));
 		if (!its?.calls.length) return [];
@@ -349,8 +350,16 @@ const cache: ViewOf<"cache"> = () => ({
 		const byNode = Map.groupBy(calls, ({ graphId, call }) =>
 			[graphId, ...call.path].join("/"),
 		);
+		const expired = Cache.expiredOver(
+			records,
+			of.map(({ read, rows }) => ({
+				run: read.facts,
+				calls: rows.flatMap((row) => row.calls),
+			})),
+		);
 		return {
 			...tokensOf(calls.map(({ call }) => call)),
+			...(expired ? { expired } : {}),
 			saved: dollarsOf(runs.map((run) => run.saved)),
 			onWrites: dollarsOf(runs.map((run) => run.onWrites)),
 			perNode: [...byNode.values()]

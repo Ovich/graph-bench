@@ -101,6 +101,21 @@ export function readInsteadOf(
 	return tokens.written * (write - read) + tokens.plain * (input - read);
 }
 
+/** What writing these tokens of a call for 1 h costs over writing them for 5 min; null when not priced. */
+export function longerWriteOf(
+	table: PriceTable,
+	call: CallRecord,
+	tokens: number,
+): number | null {
+	const { cost, tier, geo } = callCostOf(table, call);
+	const row = table.rowOf(call.model);
+	if (cost === null || !row) return null;
+	const prices = tier === 2 && row.tier2 ? row.tier2 : row;
+	return (
+		(tokens * (prices.write_1h - prices.write_5m) * geo) / TOKENS_PER_PRICE
+	);
+}
+
 /** What the cache changed in a call's price (the Cache tool's figures): reads saved against the input price, the write premium over it; null when not priced. */
 export function cacheEffectOf(
 	table: PriceTable,

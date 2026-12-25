@@ -179,11 +179,18 @@ function answersOf(sent: Sent[], given?: ReturnType<typeof usagesOf>) {
 			cause: call.cause,
 			at: call.changedBlock ?? null,
 			missed: call.missed ?? 0,
+			expired: call.expired ?? 0,
 			isEstimate: call.missedIsEstimate ?? false,
 			from: call.missedFrom ?? null,
 		}));
 	});
-	return { calls, groups, twice };
+	const last = records.runs.get({ graphId: "g", name: "r1" });
+	return {
+		calls,
+		groups,
+		twice,
+		expired: last && Cache.ofRun({ records }, last).expired,
+	};
 }
 
 const FIRST = "first write of this prefix";
@@ -202,6 +209,7 @@ interface Case {
 			cause: string | null;
 			at?: string;
 			missed?: number;
+			expired?: number;
 			isEstimate?: boolean;
 			from?: string;
 		}
@@ -259,8 +267,8 @@ const CASES: Case[] = [
 			{ at: 4300, blocks: ["S|5m"] },
 		],
 		right: {
-			"r1/2": { cause: EXPIRED, missed: TOKENS, isEstimate: false },
-			"r1/3": { cause: EXPIRED, missed: 0 },
+			"r1/2": { cause: EXPIRED, missed: 0, expired: TOKENS },
+			"r1/3": { cause: EXPIRED, missed: 0, expired: 0 },
 		},
 	},
 	{
@@ -582,6 +590,30 @@ const CASES: Case[] = [
 		];
 	}),
 ];
+
+test("what a 1 h cache would have saved: the reads it would have given, less the dearer write of each beginning", () => {
+	// Haiku 5.5, a million tokens: written 0.125 for 5 min, 0.2 for 1 h, read 0.01
+	const million = 1_000_000;
+	const again = answersOf([
+		{ at: 0, blocks: ["S|5m"] },
+		{ at: 600, blocks: ["S|5m"] },
+		{ at: 1200, blocks: ["S|5m"] },
+	]);
+	expect(again.expired?.tokens).toBe(2 * TOKENS);
+	expect(again.expired?.saved).toBeCloseTo(
+		(2 * TOKENS * (0.125 - 0.01) - TOKENS * (0.2 - 0.125)) / million,
+		12,
+	);
+	// written by three more that never came back to it: the 1 h write is paid by all of them
+	const seldom = answersOf([
+		{ at: 0, blocks: ["S|5m", "a|5m"] },
+		{ at: 0.1, blocks: ["S|5m", "b|5m"] },
+		{ at: 0.2, blocks: ["S|5m", "c|5m"] },
+		{ at: 600, blocks: ["S|5m", "d|5m"] },
+	]);
+	expect(seldom.expired?.tokens).toBe(TOKENS);
+	expect(seldom.expired?.saved).toBeLessThan(0);
+});
 
 for (const each of CASES)
 	test(each.name, () => {

@@ -32,7 +32,12 @@ interface Missed {
 interface CachePricer {
 	ofCall(call: CallRecord): CacheCall["cost"];
 	ofWrite(call: CallRecord): number | null;
-	ofMissed(call: CallRecord, missed: Missed): number | null;
+	ofMissed(
+		call: CallRecord,
+		missed: Pick<Missed, "written" | "plain">,
+	): number | null;
+	/** What writing that many of its tokens for 1 h costs over 5 min. */
+	ofLongerWrite(call: CallRecord, tokens: number): number | null;
 	effectOf(call: CallRecord): { saved: number; onWrites: number } | null;
 	minimumOf(call: CallRecord): number | null;
 }
@@ -263,8 +268,13 @@ interface CauseScene {
 	minimum: number | null;
 }
 
-/** The last call to carry the longest earlier prefix still whole in this request, when every carrier's lifetime was over at this send. */
-function expired({ entry, around }: CauseScene) {
+/** The longest earlier prefix still whole in this request, when every carrier's lifetime was over at this send, and the last to carry it. */
+function expired({
+	entry,
+	around,
+}: Pick<CauseScene, "entry" | "around">):
+	| { last: ProjectCall; hash: string }
+	| undefined {
 	const sentAt = entry.sentAt;
 	if (sentAt === null) return undefined;
 	for (const hash of entry.hashes.toReversed()) {
@@ -280,7 +290,7 @@ function expired({ entry, around }: CauseScene) {
 				),
 			);
 		const last = carriers.at(-1);
-		if (last) return isOver() ? last : undefined;
+		if (last) return isOver() ? { last, hash } : undefined;
 	}
 	return undefined;
 }
@@ -371,7 +381,14 @@ function changedBlockOf(scene: CauseScene): string | undefined {
 	if (previous.front.tools !== entry.front.tools) return "tools";
 	if (previous.front.format !== entry.front.format)
 		return "output_config.format";
-	return entry.blocks[sharedBlocks(previous, entry)]?.address;
+	const block = entry.blocks[sharedBlocks(previous, entry)];
+	if (block?.role !== "system") {
+		const { toolChoice, thinking, effort } = entry.settings;
+		if (previous.settings.toolChoice !== toolChoice) return "tool_choice";
+		if (previous.settings.thinking !== thinking) return "thinking";
+		if (previous.settings.effort !== effort) return "output_config.effort";
+	}
+	return block?.address;
 }
 
 function firstWrite({ entry, around }: CauseScene): boolean {
@@ -434,7 +451,7 @@ function comparedWith(
 ): ProjectCall | undefined {
 	switch (cause) {
 		case "the prefix expired":
-			return expired(scene);
+			return expired(scene)?.last;
 		case "an earlier block changed":
 		case "no marker":
 			return previousOf(scene);
@@ -486,6 +503,58 @@ function missedOf(
 			earlier.front.format === entry.front.format,
 	);
 }
+
+/**
+ * What a 1 h cache would have saved on calls whose prefix had expired: their tokens read instead of written, less the
+ * dearer write of those beginnings in every call that would still have written them; null when one has no price.
+ */
+export function savedWithAnHourOf(
+	calls: { entry: ProjectCall; tokens: number }[],
+	around: CallsAround,
+	pricer: Pick<CachePricer, "ofMissed" | "ofLongerWrite">,
+): number | null {
+	const keyOf = (entry: ProjectCall, hash: string) =>
+		`${entry.call.model}:${hash}`;
+	const beginnings = new Set<string>();
+	const writers: ProjectCall[] = [];
+	for (const { entry } of calls) {
+		const hash = expired({ entry, around })?.hash;
+		if (!hash || beginnings.has(keyOf(entry, hash))) continue;
+		beginnings.add(keyOf(entry, hash));
+		writers.push(...around.carrying(entry.call.model, hash));
+	}
+	const longerWrites = around.once([...new Set(writers)]).map((entry) => {
+		const until = entry.prefixes.findLast(({ hash }) =>
+			beginnings.has(keyOf(entry, hash)),
+		)?.blocks;
+		const held = entry.hashes.findLastIndex((hash) =>
+			around
+				.carrying(entry.call.model, hash)
+				.some((other) => couldReadWithAnHour(entry, other, around)),
+		);
+		const { written } = partOfSent(
+			entry,
+			around,
+			(at) => at > held && at < (until ?? 0),
+		);
+		return written ? pricer.ofLongerWrite(entry.call, written) : 0;
+	});
+	const saved = calls.map(({ entry, tokens }) =>
+		pricer.ofMissed(entry.call, { written: tokens, plain: 0 }),
+	);
+	return [...saved, ...longerWrites].includes(null)
+		? null
+		: sumOf(saved.map(Number)) - sumOf(longerWrites.map(Number));
+}
+
+const couldReadWithAnHour = (
+	entry: ProjectCall,
+	other: ProjectCall,
+	around: CallsAround,
+) =>
+	isEarlier(other, entry, around) &&
+	firstContentOf(other) <= (entry.sentAt ?? 0) &&
+	(entry.sentAt ?? 0) - (other.sentAt ?? 0) <= PREFIX_LIFETIME_MS["1h"];
 
 /** D17, as found in the call's visible markers. */
 function rulesOf(entry: ProjectCall): RuleBroken[] {
@@ -543,6 +612,14 @@ function nodeMatches(path: string[], node: string | undefined): boolean {
 	return whole === node || whole.endsWith(`/${node}`);
 }
 
+/** The tokens of these calls a cache had held until it expired. */
+export const expiredTokensOf = (calls: CacheCall[]) => ({
+	tokens: sumOf(calls.map((call) => call.expired ?? 0)),
+	...(calls.some((call) => call.expiredIsEstimate)
+		? { isEstimate: true as const }
+		: {}),
+});
+
 const sumOf = (values: number[]) => values.reduce((sum, v) => sum + v, 0);
 
 export function cacheRunOf(
@@ -558,6 +635,7 @@ export function cacheRunOf(
 		.filter((entry) => nodeMatches(entry.call.path, node));
 	const groups = doubleWriteGroupsOf(own, around);
 	const laterWriters = new Set(groups.flatMap((group) => group.slice(1)));
+	const expiredCalls: { entry: ProjectCall; tokens: number }[] = [];
 	const calls: CacheCall[] = own
 		.sort((a, b) => (a.call.n ?? 0) - (b.call.n ?? 0))
 		.map((entry) => {
@@ -583,6 +661,8 @@ export function cacheRunOf(
 			// a beginning under the model's minimum is never read
 			const isMissed =
 				tokens > 0 && entry.usage.read + tokens >= (scene.minimum ?? 0);
+			if (isMissed && cause === "the prefix expired")
+				expiredCalls.push({ entry, tokens });
 			return {
 				call: numberOf(entry),
 				path: entry.call.path,
@@ -619,7 +699,13 @@ export function cacheRunOf(
 				...(earlier && (isMissed || cause !== "no marker")
 					? { missedFrom: addressOf(earlier) }
 					: {}),
-				...(missed && isMissed
+				...(missed && isMissed && cause === "the prefix expired"
+					? {
+							expired: tokens,
+							...(missed.approximate ? { expiredIsEstimate: true } : {}),
+						}
+					: {}),
+				...(missed && isMissed && cause !== "the prefix expired"
 					? {
 							missed: tokens,
 							missedCost: pricer.ofMissed(entry.call, missed),
@@ -668,6 +754,14 @@ export function cacheRunOf(
 		onWrites: effects.length ? sumOf(effects.map((e) => e.onWrites)) : null,
 		followedLive,
 		calls,
+		...(expiredCalls.length
+			? {
+					expired: {
+						...expiredTokensOf(calls),
+						saved: savedWithAnHourOf(expiredCalls, around, pricer),
+					},
+				}
+			: {}),
 		doubleWrites,
 		rulesBroken: own.flatMap(rulesOf),
 	};
