@@ -151,10 +151,15 @@ test("every case filled, the next line is the page's step: a budget where none i
 		const shop = shopOf({ conversations: 2, dollars });
 		const list = listOf(["r1", "r2"]);
 		written(shop, list.replace(", run: shop/r2", ""));
-		await shop.start();
+		// one still empty comes first, on the page and here, a budget set or not
+		const started = await shop.start();
+		expect(started.next).toEqual(["gbench case r2 'shop/<run>'"]);
+		expect(started.text).toContain("no run yet: r2");
+		expect(pageOf(shop)?.yourTurn).toBeUndefined();
 		const filled = await named(shop, "r2", "shop/r2");
 		expect(filled.text).toEndWith("exp:1: 2 cases");
 		expect(filled.next).toEqual([line]);
+		expect((await named(shop)).next).toEqual([line]);
 		expect((await shop.start()).next).toEqual([line]);
 		const stands = showExperiment(shop.context, {
 			verb: "show",

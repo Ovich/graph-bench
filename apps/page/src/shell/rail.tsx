@@ -229,7 +229,7 @@ function CheckoutServers(props: {
 						.filter(Boolean)
 						.join("\n")}
 				>
-					<i className={isRunning(server, props.status) ? "dot" : "dot off"} />
+					<i className={isRunning(server) ? "dot" : "dot off"} />
 					<span className="rail-v-name menu-name">{server.checkout?.name}</span>
 					{server.state && server.state !== "up" && (
 						<span className="rail-v-state">{SERVING_WORD[server.state]}</span>

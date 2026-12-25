@@ -1,5 +1,6 @@
 // The experiments as the page and the index list them: each with its versions, their results against the original, how far
 // the one under way is, and its best version so far. Worked out from the records alone: no reader, judge or git runs here.
+import { dirname } from "node:path";
 import {
 	type Decision,
 	type ExperimentLine,
@@ -15,9 +16,11 @@ import {
 	type VersionStop,
 } from "@graph-bench/contracts";
 import { Compare, judgedTakenOut } from "../compare";
+import { sameFolderIn } from "../lib/repository";
 import {
 	type ComparisonRecord,
 	type ExperimentRecord,
+	isListedIn,
 	type Records,
 	type RecordsReader,
 	versionNumbersOf,
@@ -751,8 +754,11 @@ function experimentShown(
 	);
 	const ended = endedAs(records, state);
 	const draw = records.calibrations.of(state.n).at(-1);
-	const toLabel = (draw?.pairs ?? []).filter((pair) =>
-		draw?.criteria.some((each) => pair.labels[each] === undefined),
+	const isListed = isListedIn(record.setup.file.read);
+	const toLabel = (draw?.pairs ?? []).filter(
+		(pair) =>
+			isListed(pair.case) &&
+			draw?.criteria.some((each) => pair.labels[each] === undefined),
 	).length;
 	return {
 		n: state.n,
@@ -839,6 +845,10 @@ const withCases = (
 		return [
 			{
 				...each,
+				checkout: sameFolderIn(
+					dirname(record.setup.file.path),
+					records.project.folder,
+				),
 				...casesShown(records, record),
 				// by their place: shown, a version may go by the experiment's own number
 				versions: each.versions.map((version, at) => {

@@ -28,12 +28,12 @@ const shown = (shop: Shop, ...args: string[]) =>
 	});
 
 /** v1 judged on eight cases, two of them then taken out of the file. */
-const withTwoTakenOut = async () => {
+const withTwoTakenOut = async (reply = FIRST) => {
 	const shop = shopWith({ conversations: 8 });
 	open.push(shop);
 	const whole = readFileSync(shop.path, "utf8");
 	await shop.start();
-	await shop.judged(shop.tryIt(shop.worktree("a", FIRST), { cases: "all" }));
+	await shop.judged(shop.tryIt(shop.worktree("a", reply), { cases: "all" }));
 	const before = shown(shop, "v1").text;
 	const names = ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8"];
 	const rest = names.filter((name) => name !== "r2" && name !== "r5");
@@ -63,6 +63,13 @@ test("judged cases taken out are named by start, show, a verdict and the report,
 		expect(text).toMatch(
 			new RegExp(`v1 · .*better says when.* · on 6 cases.* · ${TAKEN_OUT}`),
 		);
+});
+
+test("what no version was better on is said of the cases left, never of all there were", async () => {
+	const { shop } = await withTwoTakenOut("late");
+	const { text } = await shop.finish();
+	expect(text).toContain("\n  not better on the cases left: says when\n");
+	expect(text).not.toContain("never better");
 });
 
 test("compared anew on the cases left, they are still told; their lines back, nothing is", async () => {

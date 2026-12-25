@@ -189,7 +189,11 @@ export function learntLines(
 			versionLine(records, experiment, name, { isOnSaid: true }),
 		),
 		...(versions.length && never.length
-			? [line("never better", never.join(", "))]
+			? [
+					comparisons.some((each) => each?.judgedTakenOut)
+						? `  not better on the cases left: ${never.join(", ")}`
+						: line("never better", never.join(", ")),
+				]
 			: []),
 		...labelled(
 			"reads worse",

@@ -200,7 +200,7 @@ async function started(
 				: []),
 			...(dropped.length ? [`  asked no more: ${dropped.join(", ")}`] : []),
 			...plan.told.map((each) => `  ${each}`),
-			...(hasRuns && !newest ? [`  ${first.how}`] : []),
+			...(hasRuns && !newest && !left ? [`  ${first.how}`] : []),
 		].join("\n"),
 		[
 			!hasRuns

@@ -63,6 +63,15 @@ export function mainFolderOf(folder: string): string {
 		: folder;
 }
 
+/** One folder however it is written: separators, a trailing one, and on Windows its letters' case (T132). */
+export const isSameFolder = (one: string, other: string): boolean => {
+	const plain = (folder: string) => {
+		const resolved = resolve(folder);
+		return process.platform === "win32" ? resolved.toLowerCase() : resolved;
+	};
+	return plain(one) === plain(other);
+};
+
 /** The same folder as `folder` in the checkout holding `inside`, of one repository (T15b); `folder` itself otherwise. */
 export function sameFolderIn(inside: string, folder: string): string {
 	const [there, here] = [checkoutOf(inside), checkoutOf(folder)];

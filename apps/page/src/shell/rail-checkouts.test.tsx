@@ -83,24 +83,42 @@ test("a graph is up while one server has it up, and is read from that one", () =
 	expect(serverOfGraph(turned, "agent")?.checkout?.name).toBe("fix-refunds");
 });
 
-test("an app that doesn't run has no light among the servers either", () => {
-	const lightWith = (recording: string) =>
-		/data-testid="checkout-server"[^>]*><i class="([^"]*)"/.exec(
-			railDrawn({
-				servers: ["main", "other"].map((name) => ({
-					url: "app:",
-					language: "js",
-					up: true,
-					checkout: { name, folder: name },
-					graphs: [],
-				})),
-				status: { recording, storeCapture: "", servers: {} },
+/** The app run from two checkouts, and one server beside; `up`: where a hooked process runs. */
+const appOf = (up: string[]) =>
+	railOf([
+		...["main", "fix-refunds"].map((name) =>
+			server(0, name, [graph("agent")], {
+				url: "app:",
+				isAppRunning: up.includes(name),
 			}),
-		)?.[1];
-	expect(lightWith("runs of demo kept (no hooked app running)")).toBe(
-		"dot off",
+		),
+		server(47302, "fix-refunds", [graph("agent")]),
+	]);
+const footOf = (html: string) =>
+	/data-testid="sources"[^>]*title="([^"]*)"[^>]*><i class="[^"]*"><\/i><span>(.*?)<\/span>/
+		.exec(html)
+		?.slice(1);
+
+test("the app's light is on only in the checkout it runs in, and its tip says the same", () => {
+	const lights = [
+		...appOf(["fix-refunds"]).matchAll(
+			/data-testid="checkout-server" title="([^"]*)"><i class="([^"]*)"/g,
+		),
+	].map(([, tip = "", light]) => [tip.split("\n")[1], light]);
+	expect(lights.slice(0, 2)).toEqual([
+		["the app in main: not running", "dot off"],
+		["the app in fix-refunds: running", "dot"],
+	]);
+});
+
+test("the foot counts servers as servers and says the app apart, by its checkout's name", () => {
+	expect(footOf(appOf(["fix-refunds"]))?.[1]).toBe(
+		"the app in fix-refunds · 1 server up",
 	);
-	expect(lightWith("runs of demo kept")).toBe("dot");
+	expect(footOf(appOf(["main", "fix-refunds"]))?.[1]).toBe(
+		"the app in main and fix-refunds · 1 server up",
+	);
+	expect(footOf(appOf([]))?.[1]).toBe("the app is not running · 1 server up");
 });
 
 test("recorded runs and no server attached: the foot says no server is; with no graph at all, the menu says so", () => {

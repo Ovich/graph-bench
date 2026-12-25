@@ -533,6 +533,8 @@ export interface AgentServerState {
 	attachedBy?: "argument" | "probe" | "attach";
 	/** Whose it is, while several checkouts use the bench: the branch, or the short commit when detached. */
 	checkout?: { name: string; folder: string };
+	/** Of the app's own entry, `up` as long as it has runs: whether a hooked process of its checkout runs now. */
+	isAppRunning?: boolean;
 	graphs: GraphState[];
 }
 

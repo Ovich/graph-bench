@@ -38,6 +38,7 @@ const server = (
 const app = (graphs: GraphState[]): AgentServerState => ({
 	...server(0, graphs),
 	url: "app:",
+	isAppRunning: true,
 });
 
 const menuOf = railDrawn;
@@ -132,7 +133,7 @@ test("a server whose recorder is an older build's has to be restarted: one plain
 
 test("no 'no hooked app running', no store words: the app that doesn't run is said so", () => {
 	const html = menuOf({
-		servers: [app([graph("orders", 3)])],
+		servers: [{ ...app([graph("orders", 3)]), isAppRunning: false }],
 		recording: {
 			on: true,
 			since: new Date().toISOString(),

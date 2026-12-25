@@ -311,6 +311,8 @@ export const REPLAYS = 3;
 
 /** An experiment with its versions and comparisons, every result on it. */
 export interface OverviewExperiment extends ExperimentLine {
+	/** The project's folder in the checkout its file is in. */
+	checkout?: string;
 	/** The step it works on, and the one finally seen. */
 	step: string;
 	final?: string;

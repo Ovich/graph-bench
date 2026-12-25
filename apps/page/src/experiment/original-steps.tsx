@@ -1,12 +1,14 @@
 // The original's strip: from the app it runs in to the first version, what each step is until it begins
 // (runs-cases-waves#D36).
 import type {
-	InstanceState,
+	AgentServerState,
 	OverviewExperiment,
 	OverviewVersion,
 } from "@graph-bench/contracts";
+import type { ReactNode } from "react";
 import { countOf } from "../lib/amount-words";
-import { isRunning } from "../lib/server-running";
+import { Explained } from "../lib/explained";
+import { isRunning, isUnhooked } from "../lib/server-running";
 import {
 	areOriginalReplaysIn,
 	budgetAwaited,
@@ -24,7 +26,7 @@ const REPLAYS_WORDS = "each one run again, 3 times";
 
 const StepThere = (props: {
 	name: string;
-	count: string;
+	count: ReactNode;
 	says?: string;
 	/** Done where it is neither. */
 	is?: "now" | "away";
@@ -39,11 +41,38 @@ const StepThere = (props: {
 	</div>
 );
 
+const oneSpelling = (folder: string) =>
+	folder.replaceAll("\\", "/").toLowerCase();
+
+/** Whether it is of the experiment's own checkout; each is where several checkouts aren't told apart. */
+const isOfIts =
+	({ checkout }: OverviewExperiment) =>
+	(server: AgentServerState): boolean =>
+		!server.checkout ||
+		!checkout ||
+		oneSpelling(server.checkout.folder) === oneSpelling(checkout);
+
 /** Connected, said of a server that answers alone; else when the app was last seen: a server's last answer, or a run. */
-function AppStep({ instance }: { instance: InstanceState | null }) {
-	const { servers = [], notAttached = [], status } = instance ?? {};
-	if (servers.some((server) => isRunning(server, status)))
+function AppStep({ experiment }: { experiment: OverviewExperiment }) {
+	const instance = useExperimentsInstance();
+	const { servers: all = [], notAttached = [], status } = instance ?? {};
+	const own = all.filter(isOfIts(experiment));
+	const servers = own.length ? own : all;
+	const running = own.filter(isRunning);
+	if (running.some((server) => !isUnhooked(server)))
 		return <StepThere name="your app" count="connected" />;
+	if (running.length)
+		return (
+			<StepThere
+				name="your app"
+				is="away"
+				count={
+					<Explained says="No run made in it now can fill a case. Ask your agent to start it again with the hook.">
+						up, its runs aren't kept
+					</Explained>
+				}
+			/>
+		);
 	const last = [
 		...[...notAttached, ...servers.flatMap(({ graphs }) => graphs)].map(
 			({ lastRunAt = "" }) => lastRunAt,
@@ -104,7 +133,7 @@ export function OriginalSteps(props: {
 			isJudgeAwaited={
 				judgingOf(experiment, "original") === "waiting for a judge"
 			}
-			app={<AppStep instance={useExperimentsInstance()} />}
+			app={<AppStep experiment={experiment} />}
 			cases={<CasesStep experiment={experiment} />}
 			toCome={{
 				replays: waitsForBudget ?? REPLAYS_WORDS,

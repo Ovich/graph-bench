@@ -1,17 +1,15 @@
 // Whether what gives the runs runs now, one rule for every place that says so.
-import {
-	type AgentServerState,
-	type CliStatus,
-	isAppServer,
-} from "@graph-bench/contracts";
+import { type AgentServerState, isAppServer } from "@graph-bench/contracts";
 
-/** The end of the CLI's recording line while the app doesn't run (T116a). */
-const APP_NOT_RUNNING = "(no hooked app running)";
-
-/** A server that answers; the app's own entry, up as long as it has runs, only while a hooked process of it runs. */
+/** A server that answers; the app's own entry, up as long as it has runs, only while a hooked process of its checkout runs. */
 export const isRunning = (
-	server: Pick<AgentServerState, "url" | "up">,
-	status?: CliStatus,
+	server: Pick<AgentServerState, "url" | "up" | "isAppRunning">,
 ): boolean =>
-	server.up &&
-	!(isAppServer(server) && status?.recording.endsWith(APP_NOT_RUNNING));
+	server.up && (!isAppServer(server) || server.isAppRunning === true);
+
+/** Up without the hook: a run made there keeps neither its calls nor its store. */
+export const isUnhooked = (
+	server: Pick<AgentServerState, "url" | "capture">,
+): boolean =>
+	!isAppServer(server) &&
+	(server.capture === "off" || server.capture === "not-loaded");
