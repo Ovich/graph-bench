@@ -352,19 +352,30 @@ function tasksAt(tasks: TaskState[], checkpoint: CheckpointState): TaskState[] {
 	);
 }
 
+/** A run's steps by source, which lives for one answer: its changes, its ranking and its end each read them. */
+const stepsRead = new WeakMap<StateSource, Map<string, StateStep[]>>();
+
 function steps(
 	source: StateSource,
 	run: RunRef,
 	filter: StepFilter = {},
 ): StateStep[] {
+	const read = stepsRead.get(source) ?? new Map<string, StateStep[]>();
+	stepsRead.set(source, read);
+	const all = read.get(runAddressOf(run)) ?? allSteps(source, run);
+	read.set(runAddressOf(run), all);
+	return all.filter(
+		({ checkpoint, nodes }) =>
+			(filter.namespace === undefined ||
+				checkpoint.namespace === filter.namespace) &&
+			(!filter.node || nodes.includes(filter.node)),
+	);
+}
+
+function allSteps(source: StateSource, run: RunRef): StateStep[] {
 	const tasks = tasksOnce(source, run);
-	return orderedCheckpoints(source, run)
-		.filter(
-			({ checkpoint }) =>
-				filter.namespace === undefined ||
-				checkpoint.namespace === filter.namespace,
-		)
-		.map(({ checkpoint, stepRef, rootStep, before, baseline }) => {
+	return orderedCheckpoints(source, run).map(
+		({ checkpoint, stepRef, rootStep, before, baseline }) => {
 			const wrote = tasksAt(tasks, checkpoint);
 			const after = checkpoint.values ?? {};
 			const prior = before?.values ?? {};
@@ -396,8 +407,8 @@ function steps(
 				changes,
 				tasks: wrote,
 			};
-		})
-		.filter((step) => !filter.node || step.nodes.includes(filter.node));
+		},
+	);
 }
 
 /** The channels a run's root steps changed, each once in the order first changed: `steps`' own, without their values. */

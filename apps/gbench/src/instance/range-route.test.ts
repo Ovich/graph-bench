@@ -3,11 +3,28 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { join } from "node:path";
-import type { CallRow, RangeAnswerOf, RangeView } from "@graph-bench/contracts";
-import { folderWith } from "../calls/capture-fixture-files";
+import type {
+	CacheRun,
+	CallRow,
+	RangeAnswerOf,
+	RangeView,
+	RunCost,
+	RunStateView,
+	StateViewRun,
+	StoreView,
+} from "@graph-bench/contracts";
+import { folderWith, NOW } from "../calls/capture-fixture-files";
 import type { Records } from "../records";
 import { nestedProject } from "../runs/nested-run.fixture";
-import { callsResponse, costResponse, rangeResponse } from "./read-api";
+import {
+	cacheResponse,
+	callsResponse,
+	clientResponse,
+	costResponse,
+	rangeResponse,
+	stateViewResponse,
+	storeResponse,
+} from "./read-api";
 
 const DAY = Date.parse("2026-12-24T08:00:00.000Z");
 const isoAt = (minute: number) => new Date(DAY + minute * 60_000).toISOString();
@@ -87,6 +104,18 @@ async function ask<View extends RangeView>(
 	expect(response.status).toBe(200);
 	return (await response.json()) as RangeAnswerOf<View>;
 }
+
+const storeLine = (entry: string, seq: number, call: object) => ({
+	t: NOW - 500 + seq,
+	pid: 5,
+	type: "store",
+	entry,
+	node: "save",
+	step: 1,
+	seq,
+	namespace: ["notes"],
+	...call,
+});
 
 const rowsOf = async (
 	records: Records,
@@ -242,6 +271,303 @@ test("a range with no run names the newest day that has some", async () => {
 		to: empty.newest?.to ?? "",
 	});
 	expect(there.runs).toHaveLength(2);
+});
+
+test("Client: each run's own reading, long text cut, an app's input as the hook kept it, a called run named", async () => {
+	const { records } = nestedProject();
+	const long = "word ".repeat(400);
+	const run = addRun(records, "r1", 0, { calls: 0 });
+	records.runs.update(run, { values: { reply: long, items: [1, 2, 3] } });
+	records.state.addCustomEvent(run, {
+		namespace: "writer:1",
+		step: 1,
+		value: { kind: "text", text: long },
+	});
+	const answer = await ask(records, "client");
+	const app = answer.runs.find((each) => each.graphId === "intake");
+	const given = { kind: "input", value: { userId: "u1" } } as const;
+	expect(
+		answer.rows[app?.address ?? ""]?.map((row) => [
+			row.in,
+			row.output,
+			row.nestedRun,
+		]),
+	).toEqual([
+		[[given], null, undefined],
+		[[given], null, `profile_reading/${app?.nested[0]?.name}`],
+	]);
+	const own = (await clientResponse(records, {
+		graphId: "agent",
+		run: "r1",
+	}).json()) as { out: { payload: { text: string } }[] };
+	expect(own.out[0]?.payload.text).toBe(long);
+	const [row] = answer.rows["agent/r1"] ?? [];
+	expect(row?.out.map((each) => [each.n, each.kind, each.node])).toEqual([
+		[1, "text", "writer"],
+	]);
+	expect(JSON.stringify(row).length).toBeLessThan(1_800);
+	expect(row?.output).toEqual({ reply: expect.any(String), items: [1, 2, 3] });
+	expect(answer.totals.rows).toBe(4);
+});
+
+test("Cost: the sums of each run's own answer, a node by the graph whose node it is", async () => {
+	const { records } = nestedProject();
+	addRun(records, "r1", 0, { calls: 2 });
+	addRun(records, "r2", 30, { graphId: "other" });
+	const answer = await ask(records, "cost");
+	const own = await Promise.all(
+		answer.runs.map(
+			async (run) =>
+				(await costResponse(records, {
+					graphId: run.graphId,
+					run: run.name,
+				}).json()) as RunCost,
+		),
+	);
+	const sum = (of: (cost: RunCost) => number) =>
+		own.reduce((total, each) => total + of(each), 0);
+	const { totals } = answer;
+	expect(totals.cost).toBeCloseTo(
+		sum((each) => each.cost ?? 0),
+		12,
+	);
+	expect([totals.calls, totals.input, totals.output, totals.rows]).toEqual([
+		4,
+		sum((each) => each.input),
+		sum((each) => each.output),
+		4,
+	]);
+	expect(totals.dollars?.written).toBeCloseTo(
+		sum((each) => each.dollars?.written ?? 0),
+		12,
+	);
+	expect(
+		totals.perNode.map((node) => [node.graphId, node.path, node.calls]),
+	).toEqual(
+		expect.arrayContaining([
+			["agent", ["think"], 2],
+			["other", ["think"], 1],
+			["profile_reading", ["profile_read"], 1],
+		]),
+	);
+});
+
+test("Cache: each run's own reading, its blocks joined between the markers; what could have been read, by node", async () => {
+	const { records } = nestedProject();
+	const first = addRun(records, "r1", 0, { calls: 0 });
+	const second = addRun(records, "r2", 0, { calls: 0 });
+	// each before the other's answer: the second writes what the first writes
+	addCall(records, first, 1, 100);
+	addCall(records, second, 1, 110);
+	const answer = await ask(records, "cache");
+	const own = (await cacheResponse(
+		records,
+		{ graphId: "agent", run: "r2" },
+		new URL("http://bench/"),
+	).json()) as CacheRun;
+	const [row] = answer.rows["agent/r2"] ?? [];
+	expect(row?.doubleWrites).toEqual(own.doubleWrites);
+	expect(row?.doubleWrites[0]?.addresses).toEqual([
+		"agent/r1/0001",
+		"agent/r2/0001",
+	]);
+	expect(row?.calls[0]).toMatchObject({
+		outcome: "double write",
+		missed: 4_000,
+		blocks: [{ address: "system[0]" }, { address: "messages[0].content[0]" }],
+		markers: [{ block: 0 }],
+	});
+	const app = answer.runs.find((each) => each.graphId === "intake");
+	expect(answer.rows[app?.address ?? ""]?.[0]?.calls[0]?.nestedRun).toBe(
+		`profile_reading/${app?.nested[0]?.name}`,
+	);
+	expect(answer.totals).toMatchObject({ rows: 3 });
+	const [worst, ...rest] = answer.totals.perNode;
+	expect(worst).toMatchObject({
+		graphId: "agent",
+		path: ["think"],
+		calls: 2,
+		missed: 4_000,
+		written: 8_000,
+	});
+	expect(rest.map((node) => [node.graphId, node.missed])).toEqual([
+		["profile_reading", 0],
+	]);
+});
+
+test("Store: a run's own store in one row, each operation with its time and the called run that made it", async () => {
+	const lines = [
+		storeLine("e1", 1, { op: "put", key: "k1", value: { n: 1 } }),
+		storeLine("e2", 2, { op: "get", key: "k1", result: null }),
+	];
+	const { records } = nestedProject([{}], lines);
+	addRun(records, "r1", 0);
+	const answer = await ask(records, "store");
+	const app = answer.runs.find((each) => each.graphId === "intake");
+	const params = { graphId: "intake", run: app?.name ?? "" };
+	const own = (await storeResponse(records, params).json()) as StoreView;
+	expect(own.ops).toHaveLength(2);
+	const [row, ...more] = answer.rows[app?.address ?? ""] ?? [];
+	expect(more).toEqual([]);
+	expect(row).toEqual({
+		...own,
+		ops: own.ops.map((op, at) => ({
+			...op,
+			at: new Date(lines[at]?.t ?? 0).toISOString(),
+			...(at === 1
+				? { nestedRun: `profile_reading/${app?.nested[0]?.name}` }
+				: {}),
+		})),
+	});
+	expect(answer.nothing).toEqual({ "agent/r1": "no store operation" });
+	expect(answer.totals.rows).toBe(2);
+
+	records.purgeStore({ every: true });
+	const purged = await ask(records, "store", { changed: answer.stamp });
+	expect(purged.since).toBeUndefined();
+	expect(purged.totals.rows).toBe(0);
+});
+
+test("State: a run's channels as its own answer has them; with no step kept, what it ended with against what it was given", async () => {
+	const { records } = folderWith();
+	records.state.setSchemas("agent", {
+		stateSchema: { properties: { topic: { type: "string" }, notes: {} } },
+	});
+	const stepped = addRun(records, "r1", 0, { calls: 0 });
+	for (const [step, notes] of [[], ["a"], ["a", "b"]].entries())
+		records.state.addCheckpoint(stepped, {
+			namespace: "",
+			checkpointId: `c${step}`,
+			step,
+			source: "loop",
+			next: [],
+			values: { topic: "trees", notes },
+			createdAt: isoAt(0),
+		});
+	addRun(records, "r2", 1, { calls: 0 });
+	records.runs.create({
+		graphId: "agent",
+		name: "app",
+		threadId: "t",
+		runId: "lg-app",
+		startedBy: "app",
+		byBench: false,
+		worktree: "",
+		commit: "",
+		startedAt: isoAt(2),
+		input: { topic: "trees", draft: "x" },
+		values: { topic: "forests" },
+	});
+	const answer = await ask(records, "state");
+	const view = (await stateViewResponse(records, {
+		graphId: "agent",
+		run: "r1",
+	}).json()) as RunStateView;
+	const [own] = view.runs;
+	const {
+		calls: _,
+		costUsd: __,
+		readShare: ___,
+		...state
+	} = own as StateViewRun;
+	const [row] = answer.rows["agent/r1"] ?? [];
+	expect(row).toMatchObject({ ...state, stepsRecorded: true });
+	expect(row?.end.map((each) => [each.channel, each.value, each.step])).toEqual(
+		[
+			["topic", "trees", 0],
+			["notes", ["a", "b"], 2],
+		],
+	);
+	const [app] = answer.rows["agent/app"] ?? [];
+	expect(app).toMatchObject({
+		stepsRecorded: false,
+		steps: [],
+		mismatches: [],
+	});
+	expect(
+		app?.changes.map((each) => [each.channel, each.old, each.new]),
+	).toEqual([["topic", "trees", "forests"]]);
+	expect(app?.ranked.map((each) => each.channel)).toEqual(["topic"]);
+	expect(app?.end.map((each) => [each.channel, each.value])).toEqual([
+		["topic", "forests"],
+		["draft", "x"],
+	]);
+	expect(answer.nothing).toEqual({
+		"agent/r2": "nothing of its state recorded",
+	});
+	expect(answer.totals.channels.agent?.map((each) => each.channel)).toEqual([
+		"topic",
+		"notes",
+	]);
+	// the declared ones, and `draft` the app was given beside them
+	expect(answer.totals.rows).toBe(5);
+});
+
+test("Graph: in how many runs of each graph something was recorded of a node, a called run's apart", async () => {
+	const { records } = nestedProject(
+		[{}],
+		[storeLine("e1", 1, { op: "put", key: "k1", value: 1 })],
+	);
+	for (const [name, minute] of [
+		["r1", 0],
+		["r2", 5],
+	] as const) {
+		const run = addRun(records, name, minute, { calls: 1 });
+		const task = { namespace: "", node: "think", taskId: `t-${name}`, step: 1 };
+		records.tasks.add(run, { ...task, startedAt: isoAt(minute) });
+		records.tasks.end(run, task.taskId, {
+			endedAt: new Date(Date.parse(isoAt(minute)) + 400).toISOString(),
+			...(name === "r2" ? { error: "it broke" } : {}),
+		});
+		records.state.setTaskResult(run, {
+			...task,
+			result: { topic: 1, notes: [] },
+		});
+	}
+	const inner = { namespace: "research:7", node: "write", taskId: "t-in" };
+	records.tasks.add(
+		{ graphId: "agent", name: "r1" },
+		{ ...inner, step: 1, startedAt: isoAt(0) },
+	);
+	const drawn = (id: string) => ({ nodes: [{ id }], edges: [] });
+	for (const [node, at] of [
+		["old", -9_000],
+		["think", 1],
+		["later", 9_000_000],
+	] as const)
+		records.structures.keep(
+			"agent",
+			{ xray: drawn(node), flat: drawn(node) },
+			isoAt(at),
+		);
+	const { sums } = (await ask(records, "graph")).totals;
+	// only a change between two of its runs is one within the range
+	expect(sums.map((sum) => sum.definitionChanged)).toEqual([
+		[isoAt(1)],
+		[],
+		[],
+	]);
+	expect(
+		sums.map((sum) => [sum.graphId, sum.runs, sum.withTasks, sum.calledOnly]),
+	).toEqual([
+		["agent", 2, 2, false],
+		["intake", 1, 0, false],
+		["profile_reading", 1, 0, true],
+	]);
+	const nodeOf = (at: number, id: string) =>
+		sums[at]?.nodes.find(({ node }) => node === id);
+	expect(nodeOf(0, "think")).toMatchObject({
+		runs: 2,
+		failed: 1,
+		calls: 2,
+		ms: 800,
+		writes: 4,
+	});
+	expect(nodeOf(0, "research:write")).toMatchObject({ runs: 1, ms: null });
+	// told by its inner node alone
+	expect(nodeOf(0, "research")).toMatchObject({ runs: 1, calls: 0 });
+	expect(nodeOf(1, "save")).toMatchObject({ runs: 1, storeOps: 1 });
+	expect(nodeOf(2, "profile_read")).toMatchObject({ runs: 1, calls: 1 });
 });
 
 test("what is no moment and what is no view say so", async () => {

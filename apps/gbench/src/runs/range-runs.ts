@@ -3,6 +3,8 @@
 // reads only the runs that moved, and those whose cache the moved ones may explain. A long range is read in slices, so a
 // command never waits for it (rule 0f).
 import {
+	type CacheCall,
+	type CacheRun,
 	type CallRow,
 	type RangeRun,
 	shownStatusOf,
@@ -35,13 +37,32 @@ export interface Between {
 /** An outermost run as a range answers it. */
 export interface RangeRunRead {
 	run: RangeRun;
+	facts: RunFacts;
+	/** Every run it called, at any depth, oldest first. */
+	nested: RunFacts[];
 	rows: CallRow[];
+	/** Its cache as last read, each call's blocks joined between its markers. */
+	cache?: CacheRun;
+	/** What each view made of it, with the run's stamp then (`keptOf`). */
+	views: Map<string, { stamp: string; made: unknown }>;
 	/** The read that last found something of it moved. */
 	movedAt: number;
 }
 
+/** What a view makes of a run, made once per change of it. */
+export function keptOf<Made>(
+	{ run, views }: RangeRunRead,
+	view: string,
+	make: () => Made,
+): Made {
+	const held = views.get(view);
+	if (held?.stamp === run.stamp) return held.made as Made;
+	const made = make();
+	views.set(view, { stamp: run.stamp, made });
+	return made;
+}
+
 interface KeptRun extends RangeRunRead {
-	facts: RunFacts;
 	/** What its rows and its nested runs' stood at. */
 	moves: string;
 	prices: string;
@@ -170,6 +191,29 @@ function labCallsOf(records: RecordsReader): Map<string, Set<string>> {
 		calls.set(run, (calls.get(run) ?? new Set()).add(source.address));
 	}
 	return calls;
+}
+
+/** A call's blocks up to each marker as one, at the marker's address: the bar's places and lengths are the same. */
+function joinedBlocksOf(call: CacheCall): CacheCall {
+	const ends = [
+		...new Set([
+			...call.markers.map(({ block }) => block),
+			call.blocks.length - 1,
+		]),
+	].sort((a, b) => a - b);
+	return {
+		...call,
+		blocks: ends.flatMap((end, at) => {
+			const last = call.blocks[end];
+			const joined = call.blocks.slice((ends[at - 1] ?? -1) + 1, end + 1);
+			const chars = joined.reduce((sum, { chars }) => sum + chars, 0);
+			return last ? [{ ...last, chars }] : [];
+		}),
+		markers: call.markers.map((marker) => ({
+			...marker,
+			block: ends.indexOf(marker.block),
+		})),
+	};
 }
 
 /** One read of a range: what moved since the last is read, the rest is as kept. */
@@ -364,9 +408,11 @@ class RangeReading {
 		};
 		this.memory.kept.set(address, {
 			run,
-			rows: plain,
-			plain,
 			facts: outer,
+			nested,
+			rows: plain,
+			views: new Map(),
+			plain,
 			moves,
 			prices: "",
 			cacheAt: 0,
@@ -410,6 +456,7 @@ class RangeReading {
 		);
 		for (const each of stale) {
 			const cache = cacheOf(each.facts);
+			each.cache = { ...cache, calls: cache.calls.map(joinedBlocksOf) };
 			each.rows = Calls.withFacts(each.plain, Cache.factsIn(cache));
 			each.prices = this.prices;
 			const run = {
@@ -420,7 +467,7 @@ class RangeReading {
 				stamp: "",
 			};
 			const stamp = Bun.hash(
-				JSON.stringify([run, each.rows, each.moves]),
+				JSON.stringify([run, each.rows, each.cache, each.moves]),
 			).toString(36);
 			if (stamp !== each.run.stamp) each.movedAt = this.at;
 			each.run = { ...run, stamp };

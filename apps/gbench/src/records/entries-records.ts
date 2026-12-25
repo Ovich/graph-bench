@@ -474,6 +474,14 @@ export function entryReadsOf(database: Database) {
 					"run_id = ? ORDER BY parent_entry IS NOT NULL, started_at LIMIT 1",
 					runId,
 				)[0],
+			/** What a run was given: an app's run is given its input by the app, and the hook's line of it holds what it was. */
+			inputOf: (run: { runId: string; input?: unknown }): unknown =>
+				run.input === undefined
+					? entriesWhere(
+							"run_id = ? ORDER BY parent_entry IS NOT NULL, started_at LIMIT 1",
+							run.runId,
+						)[0]?.input
+					: run.input,
 			/** Its store calls, in order, as the hook wrote them. */
 			storeOps: (entry: string): StoreLine[] =>
 				database

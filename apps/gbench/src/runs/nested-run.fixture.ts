@@ -19,8 +19,11 @@ const invoke = (entry: string, graph: string, extra: object = {}) =>
 		...extra,
 	});
 
-/** A recorded root `intake` whose node invoked `profile_reading`, the one model call the nested graph's. */
-export function nestedProject() {
+/** A recorded root `intake` whose node invoked `profile_reading`, every model call the nested graph's: one, or those given; and any other lines of the hook. */
+export function nestedProject(
+	calls: { at?: number; request?: string; body?: Uint8Array }[] = [{}],
+	lines: object[] = [],
+) {
 	const made = folderWith();
 	made.records.recordings.start();
 	writeFileSync(
@@ -29,12 +32,21 @@ export function nestedProject() {
 			invoke("e1", "intake"),
 			invoke("e2", "profile_reading", { root_run_id: "e1", parentEntry: "e1" }),
 			// the nested graph's call, under a LangGraph run of its own
-			...callLines(5, 1, NOW - 900, {
-				root_run_id: "lg-nested",
-				entry: "e2",
-				node: "profile_read",
-				graph_id: "profile_reading",
-			}),
+			...calls.flatMap(({ at = NOW - 900, ...sent }, i) =>
+				callLines(
+					5,
+					i + 1,
+					at,
+					{
+						root_run_id: "lg-nested",
+						entry: "e2",
+						node: "profile_read",
+						graph_id: "profile_reading",
+					},
+					sent,
+				),
+			),
+			...lines.map((each) => JSON.stringify(each)),
 		].join("\n")}\n`,
 	);
 	Calls.captured.readNow(made.records, {

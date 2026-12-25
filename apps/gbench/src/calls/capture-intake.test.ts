@@ -40,6 +40,20 @@ test("a file's complete call is kept with its bytes, tags and timing; the file r
 	expect(call?.doneAt).toBe(new Date(NOW - 991).toISOString());
 });
 
+test("a graph's definition an app wrote is kept from when it was drawn", () => {
+	const { records, intake, file } = folderWith();
+	const drawn = (id: string) => ({ nodes: [{ id }], edges: [] });
+	writeFileSync(
+		file(43),
+		`${JSON.stringify({ type: "graph_structure", t: NOW, pid: 43, graph: "outer", xray: drawn("in:think"), flat: drawn("in") })}\n`,
+	);
+	Calls.captured.readNow(records, intake);
+	expect(records.structures.at("outer", { xray: true })).toEqual({
+		...drawn("in:think"),
+		since: new Date(NOW).toISOString(),
+	});
+});
+
 test("a call still open waits for its done; the process's exit or its pid gone keeps it as incomplete", () => {
 	const { records, intake, file } = folderWith();
 	const open = callLines(7, 1, NOW - 500, tagsOf("think"), { done: false });

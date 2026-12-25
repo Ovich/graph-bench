@@ -64,7 +64,7 @@ export interface GraphSchemasRecord {
 }
 
 /** The blobs' column for a value kept whole, never a channel name LangGraph allows (it starts with `__`). */
-const WHOLE_VALUE = "__whole__";
+export const WHOLE_VALUE = "__whole__";
 
 const isChannels = (value: unknown): value is ChannelValues =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
@@ -96,15 +96,23 @@ function storeBlobs(
 	return hashes;
 }
 
-function blobsOf(database: Database, hashesText: string | null): unknown {
+function blobsOf(
+	database: Database,
+	hashesText: string | null,
+	/** The values read for one answer: most channels hold one value over many steps, read and held once. */
+	held = new Map<string, unknown>(),
+): unknown {
 	if (hashesText === null) return undefined;
 	const hashes = JSON.parse(hashesText) as Record<string, string>;
 	const read = database.query<{ value: string }, [string]>(
 		"SELECT value FROM state_blobs WHERE hash = ?",
 	);
 	const blocks = blocksOf(database);
-	const blobValue = (hash: string) =>
-		blocks.load(read.get(hash)?.value ?? null);
+	const blobValue = (hash: string) => {
+		if (!held.has(hash))
+			held.set(hash, blocks.load(read.get(hash)?.value ?? null));
+		return held.get(hash);
+	};
 	if (WHOLE_VALUE in hashes) return blobValue(hashes[WHOLE_VALUE] as string);
 	return Object.fromEntries(
 		Object.entries(hashes).map(([channel, hash]) => [channel, blobValue(hash)]),
@@ -135,8 +143,9 @@ interface TaskIoRow {
 export function stateReadsOf(database: Database) {
 	return {
 		/** The run's checkpoints with their state, in the order received, every namespace. */
-		checkpointsOf: (run: RunRef): CheckpointStateRecord[] =>
-			database
+		checkpointsOf: (run: RunRef): CheckpointStateRecord[] => {
+			const held = new Map<string, unknown>();
+			return database
 				.query<CheckpointStateRow, [string, string]>(
 					"SELECT * FROM checkpoint_states WHERE graph_id = ? AND run_name = ? ORDER BY rowid",
 				)
@@ -148,12 +157,14 @@ export function stateReadsOf(database: Database) {
 					step: row.step,
 					...(row.source === null ? {} : { source: row.source }),
 					next: JSON.parse(row.next) as string[],
-					values: blobsOf(database, row.channels),
+					values: blobsOf(database, row.channels, held),
 					createdAt: row.created_at,
-				})),
+				}));
+		},
 		/** The run's tasks with what they read and wrote, in the order started. */
-		tasksOf: (run: RunRef): TaskIoRecord[] =>
-			database
+		tasksOf: (run: RunRef): TaskIoRecord[] => {
+			const held = new Map<string, unknown>();
+			return database
 				.query<TaskIoRow, [string, string]>(
 					"SELECT * FROM task_io WHERE graph_id = ? AND run_name = ? ORDER BY rowid",
 				)
@@ -163,12 +174,13 @@ export function stateReadsOf(database: Database) {
 					namespace: row.namespace,
 					node: row.node,
 					step: row.step,
-					input: blobsOf(database, row.input),
+					input: blobsOf(database, row.input, held),
 					...(row.result === null
 						? {}
-						: { result: blobsOf(database, row.result) }),
+						: { result: blobsOf(database, row.result, held) }),
 					...(row.error === null ? {} : { error: row.error }),
-				})),
+				}));
+		},
 		/** The run's custom stream parts, in the order received. */
 		customEventsOf: (run: RunRef): CustomEventRecord[] =>
 			database

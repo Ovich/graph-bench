@@ -108,6 +108,8 @@ const rootCalls = new Map();
 const entries = new Map();
 const itemsWritten = new Set();
 const unservedTold = new Set();
+/** The graphs whose definition this process has written. */
+const structuresTold = new Set();
 /** The declarations whose prefix a store could not list, said once each. */
 const unlistableTold = new Set();
 
@@ -248,6 +250,10 @@ async function entryBegun(graph, input, options) {
 		(parent || !(metadata.run_id ?? options?.configurable?.run_id));
 	return {
 		options: next,
+		// a server draws its own graphs: only a run no server started says its graph's definition
+		stepped() {
+			if (keepsOutput) void structureSaid(graph, name);
+		},
 		completed(lastChunk) {
 			if (!keepsOutput) return;
 			const output = ownValuesOf(lastChunk, options);
@@ -290,6 +296,21 @@ function ownValuesOf(chunk, { streamMode, subgraphs } = {}) {
 		: undefined;
 }
 
+/** The `graph_structure` line, once per process and graph: the definition as LangGraph draws it, its subgraphs' insides and
+ * without. Started between two steps and never waited for; a graph that cannot be drawn is the hook's error. */
+async function structureSaid(graph, name) {
+	if (structuresTold.has(name)) return;
+	structuresTold.add(name);
+	try {
+		const drawn = async (xray) =>
+			(await graph.getGraphAsync({ xray })).toJSON();
+		const [xray, flat] = [await drawn(true), await drawn(false)];
+		writeLine({ type: "graph_structure", graph: name, xray, flat });
+	} catch (error) {
+		hookErrorSaid("graph structure", error, name);
+	}
+}
+
 /** The `invoke_output` line: an entry's output once its invoke completed, as the hook keeps a value (T134). */
 function outputSaid(entry, rootId, values) {
 	writeLine({
@@ -319,10 +340,14 @@ function patchPregel(Pregel) {
 		try {
 			// each chunk passed on as it comes; the last one is the output only once the iterator returned on its own (T134)
 			let last;
+			let chunks = 0;
 			for await (const chunk of original.call(this, input, begun.options)) {
 				last = chunk;
 				yield chunk;
+				// the first may be the input as given; by the second a step has run
+				if (++chunks === 2) begun.stepped();
 			}
+			begun.stepped();
 			try {
 				begun.completed(last);
 			} catch (error) {

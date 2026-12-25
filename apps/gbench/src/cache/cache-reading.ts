@@ -24,6 +24,7 @@ import {
 interface CachePricer {
 	ofCall(call: CallRecord): CacheCall["cost"];
 	ofWrite(call: CallRecord): number | null;
+	ofMissed(call: CallRecord, tokens: number): number | null;
 	effectOf(call: CallRecord): { saved: number; onWrites: number } | null;
 	minimumOf(call: CallRecord): number | null;
 }
@@ -66,16 +67,26 @@ function overlappingWritersOf(writers: ProjectCall[]): ProjectCall[][] {
 }
 
 /** Sent before it on the same model, and held by the API: its usage read or wrote a prefix. */
-const isEarlier = (other: ProjectCall, entry: ProjectCall) =>
+const isEarlier = (
+	other: ProjectCall,
+	entry: ProjectCall,
+	around: CallsAround,
+) =>
 	other.sentAt !== null &&
 	entry.sentAt !== null &&
 	other.sentAt < entry.sentAt &&
 	other.call.model === entry.call.model &&
-	other.usage.read + other.usage.written > 0;
+	other.usage.read + other.usage.written > 0 &&
+	!around.isSame(other, entry);
 
 /** A marked prefix of an earlier call this one could read: same model, its writer already answering, its lifetime not over. */
-const canRead = (entry: ProjectCall, other: ProjectCall, hash: string) =>
-	isEarlier(other, entry) &&
+const canRead = (
+	entry: ProjectCall,
+	other: ProjectCall,
+	hash: string,
+	around: CallsAround,
+) =>
+	isEarlier(other, entry, around) &&
 	firstContentOf(other) <= (entry.sentAt ?? 0) &&
 	other.prefixes.some(
 		(carried) =>
@@ -93,7 +104,7 @@ function writtenPrefixesOf(entry: ProjectCall, around: CallsAround) {
 	const read = entry.prefixes.findLastIndex((prefix) =>
 		around
 			.carrying(entry.call.model, prefix.hash)
-			.some((other) => canRead(entry, other, prefix.hash)),
+			.some((other) => canRead(entry, other, prefix.hash, around)),
 	);
 	// it read what no recorded call explains (another client's, a tool set): only its longest part is surely written
 	const written =
@@ -111,8 +122,9 @@ function groupsOfPrefix(
 	const key = `${model}:${hash}`;
 	const kept = around.groups.get(key);
 	if (kept) return kept;
+	// a nested run's call is held by the runs above it too: one writer, never two in parallel
 	const writers = around
-		.carrying(model, hash)
+		.once(around.carrying(model, hash))
 		.filter(
 			(entry) =>
 				entry.sentAt !== null &&
@@ -126,13 +138,17 @@ function groupsOfPrefix(
 	return found;
 }
 
+/** Whether the group holds the call, by this run's record of it or another's. */
+const isIn = (group: ProjectCall[], entry: ProjectCall, around: CallsAround) =>
+	group.some((each) => around.isSame(each, entry));
+
 /** Whether the call is in a parallel write of a longer prefix than `blocks`. */
 const isInLonger = (entry: ProjectCall, blocks: number, around: CallsAround) =>
 	writtenPrefixesOf(entry, around).some(
 		(prefix) =>
 			prefix.blocks > blocks &&
 			groupsOfPrefix(entry.call.model, prefix.hash, around).groups.some(
-				(group) => group.includes(entry),
+				(group) => isIn(group, entry, around),
 			),
 	);
 
@@ -151,7 +167,7 @@ function doubleWriteGroupsOf(
 		for (const { hash, blocks } of writtenPrefixesOf(entry, around)) {
 			const { first, groups } = groupsOfPrefix(entry.call.model, hash, around);
 			for (const group of groups)
-				if (group.includes(entry)) found.set(group, { blocks, first });
+				if (isIn(group, entry, around)) found.set(group, { blocks, first });
 		}
 	}
 	const placeOf = (group: ProjectCall[]) =>
@@ -166,7 +182,7 @@ function doubleWriteGroupsOf(
 				a.first - b.first ||
 				placeOf(one) - placeOf(other),
 		)
-		.map(([group]) => group);
+		.map(([group]) => around.once(group, own));
 }
 
 /** The part of a call's write its group wrote too: the whole of it, or a share by characters (`approximate`). */
@@ -185,9 +201,9 @@ function sharedWriteOf(
 		return { tokens, share: 1, approximate: false };
 	const first = written[0] as (typeof written)[number];
 	const from = entry.prefixes[entry.prefixes.indexOf(first) - 1]?.blocks ?? 0;
-	const chars = (to: number) =>
-		sumOf(entry.blocks.slice(from, to).map((block) => block.chars));
-	const share = chars(shared.blocks) / Math.max(1, chars(last.blocks));
+	const share =
+		charsOf(entry, from, shared.blocks) /
+		Math.max(1, charsOf(entry, from, last.blocks));
 	return { tokens: Math.round(tokens * share), share, approximate: true };
 }
 
@@ -197,24 +213,26 @@ interface CauseScene {
 	minimum: number | null;
 }
 
-/** The longest earlier prefix still whole in this request, carried before,, whose every carrier's lifetime was over at this send. */
-function expired({ entry, around }: CauseScene): boolean {
+/** The longest earlier prefix still whole in this request, carried before,, whose every carrier's lifetime was over at this send: its last carrier, and its blocks. */
+function expired({ entry, around }: CauseScene) {
 	const sentAt = entry.sentAt;
-	if (sentAt === null) return false;
-	for (const hash of entry.hashes.toReversed()) {
+	if (sentAt === null) return undefined;
+	for (const [at, hash] of [...entry.hashes.entries()].reverse()) {
 		const carriers = around
 			.carrying(entry.call.model, hash)
-			.filter((other) => isEarlier(other, entry));
-		if (carriers.length > 0)
-			return carriers.every((other) =>
+			.filter((other) => isEarlier(other, entry, around));
+		const isOver = () =>
+			carriers.every((other) =>
 				other.prefixes.every(
 					(carried) =>
 						carried.hash !== hash ||
 						(other.sentAt ?? 0) + carried.lifetimeMs < sentAt,
 				),
 			);
+		const last = carriers.at(-1);
+		if (last) return isOver() ? { last, blocks: at + 1 } : undefined;
 	}
-	return false;
+	return undefined;
 }
 
 /** Both say their parallel copy, in this run (every run gives its copies new ids), and it differs. */
@@ -235,7 +253,7 @@ function previousOf({ entry, around }: CauseScene) {
 	let bestShared = -1;
 	for (const other of around.ofFamily(entry.family)) {
 		if (
-			!isEarlier(other, entry) ||
+			!isEarlier(other, entry, around) ||
 			(other.run.name === entry.run.name &&
 				other.call.step === entry.call.step) ||
 			otherCopy(other, entry)
@@ -307,13 +325,13 @@ function firstWrite({ entry, around }: CauseScene): boolean {
 		prefix &&
 		around
 			.carrying(entry.call.model, prefix.hash)
-			.some((other) => isEarlier(other, entry))
+			.some((other) => isEarlier(other, entry, around))
 	);
 }
 
 /** D15's order: the causes the developer can act on first; "first write" is not a miss. */
 const WRITTEN_CAUSES: [Cause, (scene: CauseScene) => boolean][] = [
-	["the prefix expired", expired],
+	["the prefix expired", (scene) => expired(scene) !== undefined],
 	["an earlier block changed", earlierBlockChanged],
 	["first write of this prefix", firstWrite],
 ];
@@ -352,6 +370,36 @@ function causeOf(scene: CauseScene, outcome: Outcome): Cause | null {
 				? "below the model's minimum"
 				: "unexplained";
 	}
+}
+
+const charsOf = (entry: ProjectCall, from: number, to: number) =>
+	sumOf(entry.blocks.slice(from, to).map((block) => block.chars));
+
+/**
+ * The tokens the call wrote that an earlier one had put in the cache: all it holds in common with a parallel writer; else
+ * what the earlier call left there, whole when a block changed before it, as far as this request goes on alike when it
+ * expired (by characters, where that is inside its prefix).
+ */
+function missedOf(
+	scene: CauseScene,
+	cause: Cause | null,
+	parallel: ProjectCall[] | undefined,
+): number {
+	const { entry, around } = scene;
+	if (parallel) return sharedWriteOf(entry, parallel, around).tokens;
+	const over = cause === "the prefix expired" ? expired(scene) : undefined;
+	const earlier =
+		over?.last ??
+		(cause === "an earlier block changed" ? previousOf(scene) : undefined);
+	if (!earlier) return 0;
+	const whole = lastPrefix(earlier)?.blocks ?? 0;
+	const share = over
+		? charsOf(earlier, 0, over.blocks) / Math.max(1, charsOf(earlier, 0, whole))
+		: 1;
+	const left = (earlier.usage.read + earlier.usage.written) * share;
+	return Math.round(
+		Math.min(entry.usage.written, Math.max(0, left - entry.usage.read)),
+	);
 }
 
 /** D17, as found in the call's visible markers. */
@@ -441,6 +489,11 @@ export function cacheRunOf(
 				cause === "an earlier block changed"
 					? changedBlockOf(scene)
 					: undefined;
+			const missed = missedOf(
+				scene,
+				cause,
+				groups.find((group) => group.indexOf(entry) > 0),
+			);
 			return {
 				call: numberOf(entry),
 				path: entry.call.path,
@@ -472,6 +525,9 @@ export function cacheRunOf(
 				timing: timingOf(entry),
 				cost: pricer.ofCall(entry.call),
 				split: entry.usage.split,
+				...(missed
+					? { missed, missedCost: pricer.ofMissed(entry.call, missed) }
+					: {}),
 			};
 		});
 	const doubleWrites: DoubleWrite[] = followedLive
@@ -487,6 +543,10 @@ export function cacheRunOf(
 				const approximate = writes.some((write) => write.approximate);
 				return {
 					calls: group.map(numberOf),
+					addresses: group.map(
+						(entry) =>
+							`${entry.run.graphId}/${entry.run.name}/${numberOf(entry)}`,
+					),
 					prefixTokens: writes[0]?.tokens ?? 0,
 					writtenTwice: sumOf(writes.slice(1).map((write) => write.tokens)),
 					cost: priced.length ? sumOf(priced) : null,

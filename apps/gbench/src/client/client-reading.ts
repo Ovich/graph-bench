@@ -1,5 +1,5 @@
 // The Client reading of a run (one-design#D3, #D4), from the records.
-import type { Records } from "../records";
+import type { RecordsReader } from "../records";
 import { matchChanges, type StateWrite } from "./client-match";
 import { outRowsOf } from "./client-out";
 import type { ClientIn, ClientReading } from "./client-types";
@@ -11,7 +11,7 @@ const isChannels = (value: unknown): value is Record<string, unknown> =>
 
 /** The run's final values on the output schema's channels; all of them when the schema is not known. */
 function outputOf(
-	records: Records,
+	records: RecordsReader,
 	run: RunRef,
 	values: unknown,
 ): Record<string, unknown> | null {
@@ -29,7 +29,7 @@ function outputOf(
  * the time it was received live. Unknown (all undefined) when the two lists do not line up.
  */
 function arrivalsOf(
-	records: Records,
+	records: RecordsReader,
 	run: RunRef,
 	count: number,
 ): (number | undefined)[] {
@@ -56,7 +56,7 @@ function rootNodeAt(
 
 /** The run's Client reading; undefined when the run is not in the records. */
 export function readClient(
-	context: { records: Records },
+	context: { records: RecordsReader },
 	run: RunRef,
 ): ClientReading | undefined {
 	const { records } = context;
@@ -79,7 +79,8 @@ export function readClient(
 			: [],
 	);
 	matchChanges(rows, writes);
+	const input = records.entries.inputOf(row);
 	const given: ClientIn[] =
-		row.input === undefined ? [] : [{ kind: "input", value: row.input }];
+		input === undefined ? [] : [{ kind: "input", value: input }];
 	return { in: given, out: rows, output: outputOf(records, run, row.values) };
 }

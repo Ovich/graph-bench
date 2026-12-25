@@ -34,15 +34,30 @@ export class CallsIndex {
 	readonly byFamily = new Map<string, ProjectCall[]>();
 	readonly byRun = new Map<string, ProjectCall[]>();
 	readonly placeOf = new Map<ProjectCall, number>();
+	/** Of a call several runs hold (the run called and the ones above it), the one that stands for it. */
+	private readonly standsFor = new Map<ProjectCall, ProjectCall>();
 
 	constructor(calls: readonly ProjectCall[]) {
+		const byId = new Map<string, ProjectCall>();
 		for (const [place, call] of calls.entries()) {
+			const ids = [
+				call.capturedId && `hook ${call.capturedId}`,
+				call.call.lcRunId && `stream ${call.call.lcRunId}`,
+			].filter((id) => id !== undefined);
+			const first = ids.map((id) => byId.get(id)).find((held) => held) ?? call;
+			for (const id of ids) byId.set(id, first);
+			this.standsFor.set(call, first);
 			this.placeOf.set(call, place);
 			addTo(this.byFamily, call.family, call);
 			addTo(this.byRun, runKey(call.run), call);
 			for (const hash of new Set(call.prefixes.map((each) => each.hash)))
 				addTo(this.byPrefix, carriedKey(call.call.model, hash), call);
 		}
+	}
+
+	/** The call itself, whichever run's record of it is given. */
+	callOf(call: ProjectCall): ProjectCall {
+		return this.standsFor.get(call) ?? call;
 	}
 }
 
@@ -70,6 +85,25 @@ export class CallsAround {
 
 	ofRun(run: Pick<RunFacts, "graphId" | "name">): readonly ProjectCall[] {
 		return this.index.byRun.get(runKey(run)) ?? NONE;
+	}
+
+	/** Whether two runs' records are of one call: it is never read against itself. */
+	isSame(one: ProjectCall, other: ProjectCall): boolean {
+		return this.index.callOf(one) === this.index.callOf(other);
+	}
+
+	/** Each call once, its first record; `own` instead where that is a record of it. */
+	once(calls: readonly ProjectCall[], own: readonly ProjectCall[] = []) {
+		const records = new Map<ProjectCall, ProjectCall>();
+		for (const call of calls) {
+			const itself = this.index.callOf(call);
+			if (!records.has(itself)) records.set(itself, call);
+		}
+		for (const call of own) {
+			const itself = this.index.callOf(call);
+			if (records.has(itself)) records.set(itself, call);
+		}
+		return [...records.values()];
 	}
 
 	/** Its place among all of them, in send order. */

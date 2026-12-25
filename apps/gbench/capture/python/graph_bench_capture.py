@@ -16,6 +16,7 @@ capture (capture-hook#D33, D34a).
 import atexit
 import base64
 import contextvars
+import functools
 import importlib.abc
 import importlib.util
 import json
@@ -483,9 +484,56 @@ def _audit(event, args):
         pass
 
 
+_structures_told = set()
+
+
+def _tell_structure(graph, name):
+    """The `graph_structure` line: the definition as LangGraph draws it, its subgraphs' insides and without."""
+    try:
+        drawn = {form: graph.get_graph(xray=form == "xray").to_json() for form in ("xray", "flat")}
+        _write_line({"type": "graph_structure", "graph": name, **drawn})
+    except Exception as error:
+        _write_status("hook_error", where="graph structure", graph=name, error=repr(error))
+
+
+def _structure_due(graph, config):
+    """Once per process and graph, for a run no server started: drawn on a thread beside the run, which never waits for it."""
+    try:
+        if not (_capture_is_on() and _recording()):
+            return
+        given = {**(getattr(graph, "config", None) or {}), **(config or {})}
+        metadata, configurable = given.get("metadata") or {}, given.get("configurable") or {}
+        if metadata.get("run_id") or configurable.get("run_id"):
+            return
+        outer = _langgraph_tags()
+        # a subgraph running as a node of its parent is drawn inside it: only a graph named apart is its own
+        if (outer.get("node") or "__pregel_task_id" in configurable) and metadata.get("graph_id") in (None, outer.get("graph_id")):
+            return
+        name = metadata.get("graph_id") or graph.name
+        if name not in _structures_told:
+            _structures_told.add(name)
+            threading.Thread(target=_tell_structure, args=(graph, name)).start()
+    except Exception as error:
+        _write_status("hook_error", where="graph structure", error=repr(error))
+
+
+def _patch_pregel(module):
+    def telling(original):
+        @functools.wraps(original)
+        def stream(self, input, config=None, *args, **kwargs):
+            _structure_due(self, config)
+            return original(self, input, config, *args, **kwargs)
+
+        return stream
+
+    for method in ("stream", "astream"):
+        setattr(module.Pregel, method, telling(getattr(module.Pregel, method)))
+
+
 def _install():
     for library_name in HTTP_LIBRARIES:
         _patch_when_imported(library_name)
+    _patch_when_imported("langgraph.pregel", _patch_pregel)
     _patch_when_imported("langchain_core.tracers.context", lambda _module: _install_model_start_hook())
     sys.addaudithook(_audit)
     _capture_is_on()  # the variable already set at load (a shell's export): the capture starts now, `load` line included

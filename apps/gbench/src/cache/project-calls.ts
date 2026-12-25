@@ -4,7 +4,7 @@
 import { createHash } from "node:crypto";
 import { type Block, isModelCall } from "@graph-bench/contracts";
 import type { Usage } from "@graph-bench/langgraph";
-import { Calls, type RequestMarker } from "../calls";
+import { Calls, type ReadCall, type RequestMarker } from "../calls";
 import { workSlices } from "../lib/work-slices";
 import {
 	type CallRecord,
@@ -27,6 +27,8 @@ interface Prefix {
 export interface ProjectCall {
 	run: RunFacts;
 	call: CallRecord;
+	/** The hook's id of it, when it saw it. */
+	capturedId?: string;
 	usage: Usage;
 	/** The request's blocks, their shape only: the texts are dropped once hashed, so the kept project stays small. */
 	blocks: Block[];
@@ -56,7 +58,7 @@ function blockHashes(blocks: Block[]): string[] {
 
 function projectCallOf(
 	run: RunFacts,
-	call: CallRecord,
+	{ record: call, captured }: ReadCall,
 	usageOf: (call: CallRecord) => Usage,
 ): ProjectCall {
 	const { blocks, markers } = Calls.request(call);
@@ -75,6 +77,7 @@ function projectCallOf(
 	return {
 		run,
 		call: kept,
+		...(captured ? { capturedId: captured.last.id } : {}),
 		usage: usageOf(call),
 		blocks: blocks.map((block) => ({ ...block, text: "" })),
 		hashes,
@@ -135,9 +138,8 @@ const runCallsOf = (
 	usageOf: (call: CallRecord) => Usage,
 ): ProjectCall[] =>
 	Calls.read(records, run)
-		.map((read) => read.record)
-		.filter(isModelCall)
-		.map((call) => projectCallOf(run, call, usageOf));
+		.filter(({ record }) => isModelCall(record))
+		.map((read) => projectCallOf(run, read, usageOf));
 
 /** One run's calls as kept, read now when they moved since: what a read ahead and a time range's read fill. */
 export function readRunCalls(

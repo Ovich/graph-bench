@@ -1125,6 +1125,8 @@ export interface Timing {
 export interface DoubleWrite {
 	/** The group's calls, first sent first (`0002`); the first kept `written`. */
 	calls: string[];
+	/** `calls` whole, `<graph>/<run>/<0001>`: a group may span runs. */
+	addresses: string[];
 	/** The part they wrote in common. */
 	prefixTokens: number;
 	/** The part is split by characters, not counted. */
@@ -1174,6 +1176,10 @@ export interface CacheCall {
 	timing: Timing | null;
 	cost: CallCost;
 	split: Usage["split"];
+	/** Tokens it wrote that an earlier call had put in the cache: expired, changed before them, or in parallel. */
+	missed?: number;
+	/** What reading them instead would have saved, in dollars; null when not priced. */
+	missedCost?: number | null;
 }
 
 /** A call's cause as the CLI and the page both say it: `an earlier block changed: system[1]`; null with none. */

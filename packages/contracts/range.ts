@@ -8,7 +8,6 @@ import type {
 	ChannelSchemaItem,
 	ClientReading,
 	DollarsByKind,
-	DoubleWrite,
 	MismatchItem,
 	NodeCost,
 	RunCost,
@@ -151,12 +150,13 @@ export interface RangeClient extends ClientReading {
 }
 
 /** A run's channels as State lists them: the outermost run's first, then each run it called, named. */
-export interface RangeState extends StateViewRun {
+export interface RangeState
+	extends Omit<StateViewRun, "calls" | "costUsd" | "readShare"> {
 	graphId: string;
 	nestedRun?: string;
 	/** False: no step was kept; `changes` and `ranked` are what it ended with against what it was given, `steps` none. */
 	stepsRecorded: boolean;
-	/** Every channel at the run's end. */
+	/** Every channel at the run's end; with no step kept, `step` null and the run's own address. */
 	end: SnapshotRow[];
 	/** Its last step against the declared schema. */
 	mismatches: MismatchItem[];
@@ -181,19 +181,13 @@ export interface RangeCostTotals
 }
 
 /** A run's cache reading; a call's `blocks` are joined between its markers, whose places on the bar they keep. */
-export interface RangeCache extends Omit<CacheRun, "calls" | "doubleWrites"> {
+export interface RangeCache extends CacheRun {
 	calls: RangeCacheCall[];
-	doubleWrites: RangeDoubleWrite[];
 }
 
 export interface RangeCacheCall extends CacheCall {
 	/** `<graph>/<run>` of the run called that made it; absent for the run's own. */
 	nestedRun?: string;
-}
-
-export interface RangeDoubleWrite extends DoubleWrite {
-	/** `calls` whole, `<graph>/<run>/<0001>`: a group may span runs. */
-	addresses: string[];
 }
 
 /** One node's cache over the range. */
@@ -206,9 +200,9 @@ export interface RangeCacheNode {
 	read: number;
 	written: number;
 	plain: number;
-	/** Tokens written again that an earlier call had put in the cache: expired, changed before them, or in parallel. */
+	/** Its calls' `missed` together. */
 	missed: number;
-	/** What reading them instead would have saved, in dollars; null when none is priced. */
+	/** Their `missedCost`; null when none is priced. */
 	missedCost: number | null;
 	cost: number | null;
 }

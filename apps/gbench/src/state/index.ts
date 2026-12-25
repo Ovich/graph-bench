@@ -1,9 +1,14 @@
 // state (graph-bench-state §3): a LangGraph state as it is and as it changed, read from the records for `show` and
 // the read API. Reads only the records; never touches calls/ (graph-bench-state#D17).
-import { APP_STARTED_BY, type Records } from "../records";
+import {
+	APP_STARTED_BY,
+	type Records,
+	type RecordsReader,
+	type RunFacts,
+} from "../records";
 import { StateAnswers, type StateBounds } from "./state-answers";
 import { StateReading, type StepFilter } from "./state-reading";
-import { stateSourceOf } from "./state-records";
+import { runStateSourceOf, stateSourceOf } from "./state-records";
 import type { RunRef, ThreadRef } from "./state-source";
 import { StateView } from "./state-view";
 
@@ -49,6 +54,19 @@ export const State = {
 	/** The State tool's view of a run and its thread (graph-bench-state#D11); undefined for a run not recorded. */
 	view: (context: StateContext, run: RunRef) =>
 		StateView.of(stateSourceOf(context), run),
+	/** One run's state, its thread's other runs and every cost left out: a range's row, its values whole. */
+	ofRun: (context: { records: RecordsReader }, run: RunFacts) => {
+		const row = context.records.runs.get(run);
+		return row
+			? StateView.aloneOf(runStateSourceOf(context), run, {
+					input: context.records.entries.inputOf(row),
+					values: row.values,
+				})
+			: undefined;
+	},
+	/** A graph's channels as declared, each its address; none where its schema was never read. */
+	channels: (context: { records: RecordsReader }, graphId: string) =>
+		StateView.channelsOf(runStateSourceOf(context), graphId),
 	/** What the page's header and picker say of a run's state, without a value of it. */
 	head: (context: StateContext, run: RunRef) =>
 		StateView.headOf(stateSourceOf(context), run),
