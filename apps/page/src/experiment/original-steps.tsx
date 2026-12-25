@@ -140,7 +140,7 @@ export function OriginalSteps(props: {
 				judging:
 					areOriginalReplaysIn(experiment) && !questions.length
 						? "waits for the rubric"
-						: "is each output good?",
+						: "against itself, for the noise band",
 			}}
 			replaysWaitFor={
 				areOriginalReplaysIn(experiment) ? undefined : waitsForBudget

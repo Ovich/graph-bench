@@ -9,9 +9,10 @@ import {
 	type OverviewVersion,
 	REPLAYS,
 } from "@graph-bench/contracts";
-import { useMemo } from "react";
-import { ORIGINAL_WORDS } from "./before-first-version";
+import { useMemo, useRef } from "react";
+import { originalWordsOf } from "./before-first-version";
 import { type CaseChoice, CaseList } from "./case-list";
+import { NoiseBandWord } from "./interval-tips";
 import { casesWithNoRun } from "./listed-cases";
 import { judgingOf } from "./now-doing";
 import { OriginalGrid } from "./original-grid";
@@ -19,19 +20,21 @@ import { OriginalSteps } from "./original-steps";
 import { mainQuestionOf, questionsOf } from "./questions";
 import { Shadow } from "./shadow";
 import { isOnEarlierRubric } from "./verdict-figures";
-import { CloseButton, Standing } from "./version-panel";
+import { CloseButton, intoView, Standing } from "./version-panel";
 
 const OriginalHead = (props: {
 	original: OverviewVersion;
 	/** Judged, or being: two replays of it against each other. */
 	comparison: OverviewComparison | undefined;
 	isAgainstItself: boolean;
+	/** A criterion of it is met or not, each replay by itself. */
+	hasYesOrNo: boolean;
 	onClose?: (() => void) | undefined;
 }) => (
 	<>
 		<header className="xp-top" data-component="VersionHead" tabIndex={-1}>
 			<code>original</code>
-			<h2>{ORIGINAL_WORDS}</h2>
+			<h2>{originalWordsOf(props.original)}</h2>
 			{props.onClose && (
 				<span className="xp-steps">
 					<CloseButton what="original" onClose={props.onClose} />
@@ -39,7 +42,14 @@ const OriginalHead = (props: {
 			)}
 		</header>
 		<div className="xp-sub xp-sides">
-			<div>{props.isAgainstItself && <span>against itself</span>}</div>
+			<div>
+				{(props.isAgainstItself || props.original.stage) && (
+					<span>
+						Against itself: gives the <NoiseBandWord />
+						{props.hasYesOrNo && ", and how often each criterion holds"}.
+					</span>
+				)}
+			</div>
 			{props.isAgainstItself && (
 				<Standing version={props.original} comparison={props.comparison} />
 			)}
@@ -79,6 +89,7 @@ export function OriginalPanel(props: {
 }) {
 	const { experiment, original, detail, choice } = props;
 	const questions = useMemo(() => detail && questionsOf(detail), [detail]);
+	const cases = useRef<HTMLDivElement>(null);
 	return (
 		<>
 			<OriginalHead
@@ -87,6 +98,9 @@ export function OriginalPanel(props: {
 					({ n }) => n === detail?.comparison?.n,
 				)}
 				isAgainstItself={detail?.comparison !== undefined}
+				hasYesOrNo={[...(questions?.values() ?? [])].some(
+					({ grader }) => grader === "yes or no" || grader === "programmatic",
+				)}
 				onClose={props.onClose}
 			/>
 			<OriginalSteps experiment={experiment} original={original} />
@@ -95,6 +109,10 @@ export function OriginalPanel(props: {
 					<OriginalGrid
 						detail={detail}
 						isJudging={judgingOf(experiment, original.name) === "judging"}
+						onCases={() => {
+							choice.onFilter({ all: true });
+							intoView(cases.current);
+						}}
 					/>
 				) : (
 					experiment.phase === "running" && (
@@ -105,7 +123,7 @@ export function OriginalPanel(props: {
 					)
 				)}
 			</div>
-			<div>
+			<div ref={cases}>
 				{detail &&
 				questions &&
 				(detail.cases.length || experiment.everyCase.length) ? (

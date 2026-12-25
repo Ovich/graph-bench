@@ -980,7 +980,8 @@
 .xp .xp-case.untried {
 	position: sticky;
 	left: 0;
-	grid-template-columns: var(--first) minmax(0, 1fr);
+	/* its name whole: what it shows gives way */
+	grid-template-columns: minmax(var(--first), max-content) minmax(0, 1fr);
 	width: 100cqi;
 	min-width: 0;
 }

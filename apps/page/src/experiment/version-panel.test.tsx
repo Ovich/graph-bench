@@ -95,7 +95,9 @@ test("the versions newest first: what each changed and what got worse in red, it
 		"v2 warmer words must not get worse: 1 got worse ▲ better",
 	);
 	expect(v2).toContain('aria-current="true"');
-	expect(textOf(original ?? "")).toBe("original your app as it is today");
+	expect(textOf(original ?? "")).toBe(
+		"original your app when this started · origina",
+	);
 });
 
 test("the original's row opens on its cases; its axis is there from the start, its band once it was read against itself, its result never", () => {
@@ -115,7 +117,9 @@ test("the original's row opens on its cases; its axis is there from the start, i
 	expect(original).toMatch(/NoiseBand" style="left:40%;width:2\d/);
 	// neither bar nor score nor word: it is no result
 	expect(original).not.toMatch(/<[ib] (?:class|style)/);
-	expect(textOf(original ?? "")).toBe("original your app as it is today");
+	expect(textOf(original ?? "")).toBe(
+		"original your app when this started · origina",
+	);
 	expect(placeOf(held, held.versions[0] as OverviewVersion)).toEqual({
 		experiment: 1,
 		version: "original",
@@ -137,7 +141,7 @@ test("the original judged against itself: its row says what it is, its line how 
 			: each,
 	);
 	const row = rowsOf(listOf({ ...experiment, versions }))[3] ?? "";
-	expect(textOf(row)).toBe("original your app as it is today");
+	expect(textOf(row)).toBe("original your app when this started · origina");
 	expect(row).toContain("IntervalPlot");
 });
 
@@ -1203,7 +1207,7 @@ test("the original opened: the app as it is, its four steps, its own answers wit
 	);
 	const said = textOf(html);
 	expect(said).toStartWith(
-		"original your app as it is today × against itself judged",
+		"original your app when this started · origina × Against itself: gives the noise band , and how often each criterion holds. judged",
 	);
 	expect(said).toMatch(
 		/judged 18 Dec, 11:00 your app not seen yet cases 6 with a run original replays done/,
@@ -1211,7 +1215,7 @@ test("the original opened: the app as it is, its four steps, its own answers wit
 	// a version is there: none is to come
 	expect(said).not.toMatch(/confirmation|better|one change/);
 	expect(said).toMatch(
-		/Criterion By The original tone judge .* Must not get worse length check/,
+		/Criterion By The original Confidence interval tone judge Must not get worse length check/,
 	);
 	// no pair of its replays judged: no question named over its cases, no difference
 	expect(said).not.toContain("its replays");

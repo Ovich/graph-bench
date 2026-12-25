@@ -68,10 +68,10 @@ test("cases of the list with no run yet: that comes next, how many have one and 
 	).not.toContain("pulse");
 	// every one filled, or its replays asked for: its replays are said
 	expect(textOf(listed(3, 3))).toBe(
-		`Next: the original&#x27;s replays 3 cases not replayed yet: each is run again through your app as it is today.`,
+		`Next: the original&#x27;s replays 3 cases not replayed yet: each is run again through your app as it was when this started.`,
 	);
 	expect(textOf({ ...listed(2, 3), cases: 2 })).toBe(
-		`Next: the original&#x27;s replays 2 cases not replayed yet: each is run again through your app as it is today.`,
+		`Next: the original&#x27;s replays 2 cases not replayed yet: each is run again through your app as it was when this started.`,
 	);
 });
 
@@ -138,7 +138,7 @@ test("ended, the experiment opened since is said, with the way to it", () => {
 test("at rest the new cases wait, with no dot; none new, all of them; ended, that no version was tried", () => {
 	const over = { ...withNew, ...noneTried };
 	expect(textOf(over)).toBe(
-		`Next: the original&#x27;s replays 3 new cases not replayed yet: each is run again through your app as it is today.`,
+		`Next: the original&#x27;s replays 3 new cases not replayed yet: each is run again through your app as it was when this started.`,
 	);
 	expect(renderToStaticMarkup(<NowLine experiment={over} />)).not.toContain(
 		"pulse",
@@ -147,7 +147,7 @@ test("at rest the new cases wait, with no dot; none new, all of them; ended, tha
 		"Next: the original&#x27;s replays 1 new case not replayed yet: it is run again",
 	);
 	expect(textOf({ ...over, recorded: 7 })).toBe(
-		`Next: the original&#x27;s replays 7 cases not replayed yet: each is run again through your app as it is today.`,
+		`Next: the original&#x27;s replays 7 cases not replayed yet: each is run again through your app as it was when this started.`,
 	);
 	expect(textOf({ ...over, phase: "ended" })).toBe(
 		"Ended No version was tried.",

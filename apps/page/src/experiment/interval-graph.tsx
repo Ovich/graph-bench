@@ -118,8 +118,9 @@ export function IntervalCell(props: {
 	onCases: () => void;
 }) {
 	const { verdict, a, b, isMain } = props;
-	// an answer in and more to come says nothing yet: the axis alone
-	const isBandAlone = !hasResult(verdict);
+	// an answer in and more to come says nothing yet: the axis alone; the original against itself has no result, only its band
+	const isItself = a === b;
+	const isBandAlone = isItself || !hasResult(verdict);
 	const words = isBandAlone ? "" : intervalWordsOf(verdict);
 	return (
 		<Explained
@@ -133,9 +134,11 @@ export function IntervalCell(props: {
 			says={<IntervalTip verdict={verdict} cases={props.cases} a={a} b={b} />}
 			onPress={props.onCases}
 		>
-			<span className="interval-words" data-room={WIDEST_INTERVAL}>
-				{words}
-			</span>
+			{!isItself && (
+				<span className="interval-words" data-room={WIDEST_INTERVAL}>
+					{words}
+				</span>
+			)}
 			<IntervalPlot
 				verdict={verdict}
 				isBandAlone={isBandAlone}
