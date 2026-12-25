@@ -24,7 +24,7 @@ const calledByOrders = (count: number) => ({
 
 const stateOf = (state: InstanceState): InstanceState => ({
 	...state,
-	project: { ...state.project, name: "shop-bot" },
+	project: { ...state.project, name: "customer_reading_documents" },
 	recording: {
 		on: true,
 		since: new Date(Date.now() - 68 * 3_600_000).toISOString(),
@@ -110,12 +110,10 @@ test("the menu's edge drags from 208 to 420 px and stays, pressed twice it fits 
 					expect(await widthOf(page)).toBe(width);
 					expect(await cutIn(page)).toEqual([]);
 					// on a line of its own, wide or narrow: nothing goes down as recording starts
-					const heading = await page
-						.locator(".rail-graphs-head h2")
-						.boundingBox();
+					const entry = await page.getByTestId("runs-entry").boundingBox();
 					const toggle = await page.getByTestId("record-toggle").boundingBox();
-					expect(toggle?.y).toBeGreaterThan(
-						(heading?.y ?? 0) + (heading?.height ?? 0),
+					expect(toggle?.y).toBeGreaterThanOrEqual(
+						(entry?.y ?? 0) + (entry?.height ?? 0),
 					);
 					await page.mouse.move(viewport.width / 2, 20);
 					await page.screenshot({
@@ -133,11 +131,9 @@ test("the menu's edge drags from 208 to 420 px and stays, pressed twice it fits 
 		const fitted = (await widthOf(page)) ?? 0;
 		expect(fitted).toBeGreaterThan(208);
 		expect(fitted).toBeLessThan(420);
-		const longest = page
-			.getByTestId("sidebar-graph-customer_reading_documents")
-			.locator(".gname");
-		const inTwoLines = (await longest.boundingBox())?.height ?? 99;
-		expect(inTwoLines).toBeLessThan(24);
+		const longest = page.locator('[data-testid="project-name"] .menu-name');
+		const inOneLine = (await longest.boundingBox())?.height ?? 99;
+		expect(inOneLine).toBeLessThan(24);
 		await edge.press("ArrowRight");
 		expect(await widthOf(page)).toBe(fitted + 16);
 	});

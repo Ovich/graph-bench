@@ -3,7 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
-import { needsExampleGraph } from "./example-graph";
+import { needsExampleGraph, showGraph } from "./example-graph";
 
 // The Graph tool on a review run (see-graph#D26, US3): drawn from /graph, `approve` lit interrupted, the resume line shown.
 // Needs a served example: GBENCH_EXAMPLE_JS or GBENCH_EXAMPLE_PY (see-graph#D36).
@@ -66,7 +66,8 @@ for (const [graphId, url] of examples) {
 			data: { url: string };
 		};
 		await page.goto(opened.data.url);
-		await page.getByTestId(`sidebar-graph-${graphId}`).click();
+		await showGraph(page, graphId);
+		await page.keyboard.press("n");
 		await expect(page.getByTestId("graph-picture")).toBeVisible();
 		await expect(page.locator('[data-node="draft"]')).toBeVisible();
 		await expect(page.locator('[data-node="approve"]')).toHaveAttribute(

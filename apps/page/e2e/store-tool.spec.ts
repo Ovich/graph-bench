@@ -6,12 +6,11 @@ import { join, resolve } from "node:path";
 import type {
 	CallRow,
 	InstanceState,
-	RecordingSummary,
 	RunDetail,
-	RunListing,
 	StoreView,
 } from "@graph-bench/contracts";
 import { expect, type Page, test } from "@playwright/test";
+import { rangeAnswer, rangeRun } from "../src/runs/range.fixture";
 import {
 	MANY_READS,
 	PAIR_ORIGINAL,
@@ -140,38 +139,20 @@ async function standInForTheReadApi(page: Page) {
 			} satisfies InstanceState,
 		});
 	});
-	const recording: RecordingSummary = {
-		id: 1,
-		name: "rec 1",
-		startedAt: "2026-12-22T09:40:00.000Z",
-		live: true,
-		runCount: runs.length,
-		graphs: [GRAPH],
-		bytes: 0,
-		cut: 0,
-	};
-	await page.route("**/api/recordings", (route) =>
-		route.fulfill({ json: [recording] }),
-	);
-	await page.route("**/api/runs?recording=1", (route) =>
+	await page.route("**/api/range/**", (route) =>
 		route.fulfill({
-			json: runs.map(
-				(run): RunListing => ({
-					graphId: run.graphId,
-					name: run.name,
-					threadId: run.threadId,
-					status: run.status,
-					startedAt: run.startedAt,
-					recording: 1,
-					byBench: true,
-					startedBy: run.startedBy,
-					calls: run.calls,
-				}),
+			json: rangeAnswer(
+				runs.map((run, n) =>
+					rangeRun(n, {
+						graphId: run.graphId,
+						name: run.name,
+						startedAt: run.startedAt,
+						endedAt: run.endedAt,
+					}),
+				),
+				(run) => [callOf(run.name)],
 			),
 		}),
-	);
-	await page.route(`**/api/runs?graph=${GRAPH}`, (route) =>
-		route.fulfill({ json: runs }),
 	);
 	for (const run of runs) {
 		await page.route(`**/api/runs/${GRAPH}/${run.name}`, (route) =>
@@ -269,14 +250,15 @@ test("the Store tool: key 7 opens it, facts, rows, the reads folded, nothing ope
 	const instance = await bench(
 		mkdtempSync(join(tmpdir(), "gbench-e2e-store-")),
 	);
+	const addressOf = (run: string, view: string) =>
+		`${instance.url}#${GRAPH}/${run}?tool=${view}`;
 	try {
 		await standInForTheReadApi(page);
 		// L-8: the tabs are the run's from first paint, Store's among them, while its store is still read; none moves once read
 		held.ms = 1_500;
 		await page.setViewportSize(SIZES[1]);
-		await page.goto(instance.url);
 		const storeRead = page.waitForResponse("**/store", { timeout: 10_000 });
-		await page.getByTestId(`sidebar-graph-${GRAPH}`).click();
+		await page.goto(addressOf("replayed", "store"));
 		const tabs = page.locator('[data-component="tool-tabs"] [role="tab"]');
 		await expect(tabs).toHaveCount(7);
 		const placesOf = () =>
@@ -294,14 +276,9 @@ test("the Store tool: key 7 opens it, facts, rows, the reads folded, nothing ope
 				const at = `${viewport.width} ${colorScheme}`;
 				await page.setViewportSize(viewport);
 				await page.emulateMedia({ colorScheme });
-				await page.goto(instance.url);
-				await page.getByTestId(`sidebar-graph-${GRAPH}`).click();
-				await page.getByTestId("run-picker-button").click();
-				await page
-					.getByTestId("run-menu")
-					.getByRole("menuitem")
-					.filter({ hasText: "replayed" })
-					.click();
+				await page.goto("about:blank");
+				await page.goto(addressOf("replayed", "calls"));
+				await expect(page.getByTestId("call-row").first()).toBeVisible();
 				// the run has store calls: its tab, the seventh, after the six
 				await expect(tabs).toHaveCount(7);
 				await expect(tabs.nth(6)).toHaveAttribute(
@@ -382,12 +359,7 @@ test("the Store tool: key 7 opens it, facts, rows, the reads folded, nothing ope
 
 		// a captured run: when its seed was taken; its reads one fold, fifty at a time; scrolled, never sideways
 		await page.setViewportSize(SIZES[1]);
-		await page.getByTestId("run-picker-button").click();
-		await page
-			.getByTestId("run-menu")
-			.getByRole("menuitem")
-			.filter({ hasText: "captured" })
-			.click();
+		await page.goto(addressOf("captured", "store"));
 		await expect(page.locator('[data-component="store-facts"]')).toContainText(
 			"seed taken",
 		);
