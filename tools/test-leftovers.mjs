@@ -1,60 +1,35 @@
 // node tools/test-leftovers.mjs <command…>   e.g. node tools/test-leftovers.mjs bun test
-// Runs the command, then lists the processes it left behind: started since it began, their command line naming this
-// checkout (a server, stand-in or instance the tests spawned from it). Each is printed, then stopped by its PID; exits 1
-// when any was left, else with the command's own exit. tools/e2e.mjs runs the same check after its stacks. And the
-// shared repository must be as the run found it (T35): `core.bare` and what the main checkout's HEAD points at, else
-// the run fails naming what changed. The command runs without an inherited GIT_DIR (`git bisect run` sets one).
+// Runs the command, then lists the processes it left behind: those that carry the run's mark in their environment
+// (tools/run-mark.mjs), a detached instance too, never by the checkout they name: others may work in it. Each is printed,
+// then stopped by its PID; exits 1 when any was left, else with the command's own exit. tools/e2e.mjs runs the same check
+// after its stacks. And the shared repository must be as the run found it (T35): `core.bare` and what the main checkout's
+// HEAD points at, else the run fails naming what changed. The command runs without an inherited GIT_DIR (`git bisect run`
+// sets one).
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { git, gitEnvironment } from "./git.mjs";
 import { processTable } from "./process-table.mjs";
+import { markedPids, markRun } from "./run-mark.mjs";
 
 const root = resolve(import.meta.dirname, "..");
-const flat = (text) => text.replaceAll(/\\+/g, "/").toLowerCase();
-/** The pid a POSIX orphan is reparented to. */
-const ORPHANS_REAPER = 1;
-const escaped = (text) => text.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** Ends with the process it was made for, by itself. */
+const CONSOLE_HOST = /\bconhost\.exe\b/i;
 
 /**
- * The processes of `table` (tools/process-table.mjs's rows) started at or after `sinceMs` whose command line names `checkout` as a whole path, and that
- * descend from `runPid` where the list still tells it: a parent alive since before the run that is not the run's is
- * someone else's. `runPid`'s own ancestors are never one (T43: a driver shell started just before the run, the capped
- * run whose job holds it). One reparented to init is an orphan whose line is lost (T81).
+ * The processes of `table` (tools/process-table.mjs's rows) that a run started, by the pids that carry its mark
+ * (tools/run-mark.mjs); never `runPid`, which marked its own environment, nor its ancestors (T43).
  */
-export function leftoversIn(table, sinceMs, checkout, runPid) {
-	const named = new RegExp(`${escaped(flat(checkout))}(?=[/"'\\s]|$)`);
-	const all = new Map(
-		table.map(({ pid, ppid, startedMs, command }) => [
-			pid,
-			{ parent: ppid, startMs: startedMs, command },
-		]),
-	);
+export function leftoversIn(table, marked, runPid) {
+	const parentOf = new Map(table.map(({ pid, ppid }) => [pid, ppid]));
 	const ancestors = new Set();
-	for (let at = runPid; all.has(at) && !ancestors.has(at); ) {
+	for (let at = runPid; parentOf.has(at) && !ancestors.has(at); ) {
 		ancestors.add(at);
-		at = all.get(at).parent;
+		at = parentOf.get(at);
 	}
-	const isOthers = (pid) => {
-		for (let at = all.get(pid)?.parent, seen = 0; seen < 64; seen++) {
-			if (at === runPid) return false;
-			// T81: reparented to init, as a POSIX orphan is (a detached server whose starter ended): its line is lost too
-			if (at === ORPHANS_REAPER) return false;
-			const above = all.get(at);
-			// gone, or its number reused since: the line is lost, so it may be ours
-			if (!above || above.startMs > (all.get(pid)?.startMs ?? 0)) return false;
-			if (above.startMs < sinceMs - 1000) return true;
-			at = above.parent;
-		}
-		return false;
-	};
-	return [...all].flatMap(([pid, { startMs, command }]) =>
-		!ancestors.has(pid) &&
-		startMs >= sinceMs - 1000 &&
-		named.test(flat(command)) &&
-		!isOthers(pid)
-			? [{ pid, command }]
-			: [],
+	return table.filter(
+		({ pid, command }) =>
+			marked.has(pid) && !ancestors.has(pid) && !CONSOLE_HOST.test(command),
 	);
 }
 
@@ -95,12 +70,31 @@ export function repositoryChanges(before, after) {
 	];
 }
 
-const leftoversSince = (sinceMs, checkout = root) =>
-	leftoversIn(processTable(), sinceMs, checkout, process.pid);
+/** What is ending as the run does (a git, a console) is given this long. */
+const ENDS_BY_ITSELF_MS = 1_000;
 
-/** Prints and stops each leftover by its PID (its tree on Windows); how many there were. */
-export function stopLeftovers(sinceMs, checkout = root) {
-	const left = leftoversSince(sinceMs, checkout);
+/** What of the run marked `mark` still runs, and still does a second later: the same process, not its number again. */
+function leftoversOf(mark) {
+	const look = () => leftoversIn(processTable(), markedPids(mark), process.pid);
+	const first = look();
+	if (!first.length) return [];
+	Atomics.wait(
+		new Int32Array(new SharedArrayBuffer(4)),
+		0,
+		0,
+		ENDS_BY_ITSELF_MS,
+	);
+	const wasThere = new Set(
+		first.map(({ pid, startedMs }) => `${pid} ${startedMs}`),
+	);
+	return look().filter(({ pid, startedMs }) =>
+		wasThere.has(`${pid} ${startedMs}`),
+	);
+}
+
+/** Prints and stops each leftover of the run marked `mark` by its PID (its tree on Windows); how many there were. */
+export function stopLeftovers(mark) {
+	const left = leftoversOf(mark);
 	for (const { pid, command } of left) {
 		console.error(
 			`left running after the tests: pid ${pid}  ${command.slice(0, 200)}`,
@@ -120,7 +114,7 @@ export function stopLeftovers(sinceMs, checkout = root) {
 if (resolve(process.argv[1] ?? "") === resolve(import.meta.filename)) {
 	const [command, ...args] = process.argv.slice(2);
 	if (!command) throw new Error("node tools/test-leftovers.mjs <command…>");
-	const sinceMs = Date.now();
+	const mark = markRun();
 	const repository = repositoryState();
 	const ran = spawnSync(command, args, {
 		cwd: root,
@@ -128,7 +122,7 @@ if (resolve(process.argv[1] ?? "") === resolve(import.meta.filename)) {
 		shell: process.platform === "win32",
 		env: gitEnvironment(),
 	});
-	const left = stopLeftovers(sinceMs);
+	const left = stopLeftovers(mark);
 	const changed = repositoryChanges(repository, repositoryState());
 	for (const line of changed)
 		console.error(`the run changed the shared repository: ${line}`);

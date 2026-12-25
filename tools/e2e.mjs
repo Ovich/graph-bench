@@ -27,6 +27,7 @@ import { basename, join, resolve } from "node:path";
 import { exampleCopy } from "./example-copy.mjs";
 import { whenShort } from "./free-memory.mjs";
 import { removeRealKeyFromThisProcess } from "./real-key.mjs";
+import { markRun } from "./run-mark.mjs";
 import { scratchBenchHomeForThisProcess } from "./scratch-home.mjs";
 import { stopLeftovers } from "./test-leftovers.mjs";
 
@@ -79,7 +80,8 @@ const specs = asked.length
 			.map((file) => file.replace(/\.spec\.ts$/, ""));
 const isTest = (name) => /^(tests|packages)[\\/]/.test(name);
 const started = [];
-const startedMs = Date.now();
+/** In the environment of all this script starts: what it may stop at its end, and nothing else (tools/run-mark.mjs). */
+const mark = markRun();
 const WORKERS = Number(process.env.GBENCH_E2E_WORKERS ?? 1);
 const LANES = Number(process.env.GBENCH_E2E_LANES ?? 1);
 // the examples run near 300 MB, the stand-in near 70 MB (T29): a cap over that, never the machine's memory
@@ -553,7 +555,7 @@ try {
 const outlived = started.filter(stillRuns);
 for (const pid of outlived)
 	console.error(`left running after its stop: pid ${pid} (its group)`);
-const left = stopLeftovers(startedMs) + outlived.length;
+const left = stopLeftovers(mark) + outlived.length;
 const sum = (word) =>
 	results.reduce((total, each) => total + each[word], 0) +
 	[...endOf.values()].filter((end) => end === word).length;
