@@ -1,6 +1,6 @@
 // A run named from elsewhere (an old link, the CLI's words, Activity) in the time it was: the outermost run that holds it
 // says which day, and which runs must be asked for so that the page lists it.
-import type { RunDetail } from "@graph-bench/contracts";
+import type { RangeAnswer, RunDetail } from "@graph-bench/contracts";
 import type { GraphPlace } from "../attention";
 import { type JsonReading, readJson } from "../lib/read-json";
 import { runPathOf } from "../lib/run-address";
@@ -33,6 +33,35 @@ export async function locateRun(
 		at = got.value.nestedIn;
 	}
 	return { isGone: false, problem: `${place.run} is nested without an end` };
+}
+
+/** `<graph>/thread:<id>`: that thread's runs, in the day it had them all, else whenever they were. */
+export async function locateThread(
+	graphId: string,
+	thread: string,
+	read: (path: string) => Promise<JsonReading<RangeAnswer<never>>> = readJson,
+): Promise<{ asked: RunsAsked } | { problem: string; isGone: boolean }> {
+	const got = await read(
+		`/api/range/runs?${new URLSearchParams({ from: new Date(0).toISOString(), graph: graphId, thread })}`,
+	);
+	if ("problem" in got)
+		return {
+			isGone: false,
+			problem: `thread ${thread} could not be read: ${got.problem}`,
+		};
+	const { runs, earlier } = got.value;
+	const [first, last] = [runs[0], runs.at(-1)];
+	if (!first || !last)
+		return { isGone: true, problem: `no thread ${thread} in ${graphId}` };
+	const day = dayRangeOf(last.startedAt, new Date());
+	const isOneDay = !earlier && isIn(first.startedAt, boundsOf(day, new Date()));
+	return {
+		asked: {
+			range: isOneDay ? day : { when: "everything" },
+			graphs: [],
+			thread,
+		},
+	};
 }
 
 /** What is asked, changed only as far as it leaves the run out: its day, every graph, every thread. */

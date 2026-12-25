@@ -52,3 +52,10 @@
 	background: var(--hov);
 	color: var(--ink);
 }
+.case-run {
+	color: inherit;
+	font: 400 11px / 20px var(--mono);
+}
+.case-run:hover {
+	color: var(--ink);
+}

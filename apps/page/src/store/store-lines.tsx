@@ -94,6 +94,7 @@ export function OpList(props: {
 						title={`#${each.op.seq}, ${stepOf(each.op)}`}
 						name={
 							<NameCell
+								isKey
 								lead={opLeadOf(each.op)}
 								path={nameOf(each.row, each.op.query)}
 								shared={props.shared}
@@ -156,6 +157,7 @@ export function ItemList(props: {
 					onOpen={() => props.onOpen(item)}
 					name={
 						<NameCell
+							isKey
 							lead={item.search ? "search" : undefined}
 							path={nameOf(item)}
 							shared={props.shared}
