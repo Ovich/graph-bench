@@ -97,6 +97,8 @@
 /* the room of the bar it will have: the strip is as high with none begun */
 .stage-steps .next .count {
 	margin-bottom: 18px;
+	/* off its outline, where a begun one's words may use the box's whole width */
+	margin-right: 0;
 }
 .stage-steps > div {
 	position: relative;
