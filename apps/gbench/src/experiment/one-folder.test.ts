@@ -213,7 +213,7 @@ test("an experiment another checkout runs ends at a start here, said", async () 
 });
 
 test("T72: a project in a subfolder of its repository works beside the repository, never inside the person's tree", () => {
-	const repo = join(mkdtempSync(join(tmpdir(), "gbench-beside-")), "JOBAPP");
+	const repo = join(mkdtempSync(join(tmpdir(), "gbench-beside-")), "MYSHOP");
 	const folder = join(repo, "packages", "graph-server");
 	mkdirSync(folder, { recursive: true });
 	git(repo, "init", "-q");
@@ -225,7 +225,7 @@ test("T72: a project in a subfolder of its repository works beside the repositor
 		},
 	} as unknown as VerbContext<Records>;
 	expect(workFolderOf(context, "soft_skills")).toBe(
-		join(dirname(repo), "JOBAPP-soft_skills-work"),
+		join(dirname(repo), "MYSHOP-soft_skills-work"),
 	);
 });
 

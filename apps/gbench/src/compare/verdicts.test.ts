@@ -242,7 +242,7 @@ test("on five cases as on six: the interval's word, and how every replay went be
 });
 
 test("picked cases count as any other, each replay by its own way: no number falls as cases are added, every sum is the replays judged", () => {
-	// JOBAPP's v3: two picked ones first, then six more; no case goes one way with all its replays
+	// MYSHOP's v3: two picked ones first, then six more; no case goes one way with all its replays
 	const picked = { p1: { replays: 3, lost: 1 }, p2: { replays: 3, lost: 1 } };
 	const more = {
 		c1: { replays: 3, lost: 2 },

@@ -14,8 +14,8 @@ const instance = {
 	experiments: { count: 2, dropped },
 	instance: { port: 4180, startedAt: "2026-12-22T00:41:00.000Z", version: "x" },
 	project: {
-		folder: "C:\\JOBAPP\\.claude\\worktrees\\draft-fixtures",
-		name: "JOBAPP",
+		folder: "C:\\MYSHOP\\.claude\\worktrees\\draft-fixtures",
+		name: "MYSHOP",
 	},
 };
 
@@ -45,7 +45,7 @@ test("V2-17: one experiment dropped is said in the singular", () => {
 test("not dropped (newer than what the records hold, or no upgrade): the checkout this bench serves and what it holds, no guess", () => {
 	const why = goneWhyOf(9, [4, 5], instance);
 	expect(why).toContain(
-		"This bench serves C:\\JOBAPP\\.claude\\worktrees\\draft-fixtures, and its records hold experiments 4, 5",
+		"This bench serves C:\\MYSHOP\\.claude\\worktrees\\draft-fixtures, and its records hold experiments 4, 5",
 	);
 	expect(why).toContain("shows on that checkout's bench");
 	expect(why).not.toContain("agent");

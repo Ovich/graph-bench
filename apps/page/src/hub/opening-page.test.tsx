@@ -13,8 +13,8 @@ const textOf = (html: string) =>
 		.trim();
 const project: OpeningProject = {
 	key: "9bb480d9aa00ff11",
-	name: "JOBAPP",
-	folder: "C:\\JOBAPP",
+	name: "MYSHOP",
+	folder: "C:\\MYSHOP",
 	since: "2026-12-22T01:00:00.000Z",
 	limitMs: 30_000,
 };
@@ -26,7 +26,7 @@ const shown = (state: Shown, seconds = 2) =>
 
 test("the first paint: the project's name and folder, its bench starting", () => {
 	const html = shown({ starting: true });
-	expect(textOf(html)).toBe("JOBAPP starting its bench C:\\JOBAPP");
+	expect(textOf(html)).toBe("MYSHOP starting its bench C:\\MYSHOP");
 	expect(html).toContain('class="pulse waits"');
 });
 
@@ -51,7 +51,7 @@ test("could not start: its reason, and what to do when something does", () => {
 		next: "ask the agent working there to stop its bench, then open it again",
 	});
 	expect(textOf(busy)).toBe(
-		"JOBAPP could not start: instance busy (pid 4120) on :47130, not answering C:\\JOBAPP ask the agent working there to stop its bench, then open it again",
+		"MYSHOP could not start: instance busy (pid 4120) on :47130, not answering C:\\MYSHOP ask the agent working there to stop its bench, then open it again",
 	);
 	expect(busy).toContain('class="dot err"');
 	expect(busy).toContain('class="line err"');
@@ -63,6 +63,6 @@ test("could not start: its reason, and what to do when something does", () => {
 		lost: true,
 	});
 	expect(textOf(lost)).toBe(
-		"JOBAPP the index stopped answering C:\\JOBAPP open it again from the project",
+		"MYSHOP the index stopped answering C:\\MYSHOP open it again from the project",
 	);
 });

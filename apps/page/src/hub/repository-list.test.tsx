@@ -8,9 +8,9 @@ import { RepositoryList, repositoriesOf } from "./repository-list";
 const entry = (
 	fields: Partial<ProjectEntry> & Pick<ProjectEntry, "key">,
 ): ProjectEntry => ({
-	name: "JOBAPP",
+	name: "MYSHOP",
 	folder: null,
-	repository: "C:\\JOBAPP",
+	repository: "C:\\MYSHOP",
 	folderGone: false,
 	newer: false,
 	state: "stopped",
@@ -25,10 +25,10 @@ const entry = (
 });
 
 const projects = [
-	entry({ key: "a", folder: "C:\\JOBAPP" }),
+	entry({ key: "a", folder: "C:\\MYSHOP" }),
 	entry({
 		key: "b",
-		folder: "C:\\JOBAPP\\.claude\\worktrees\\draft-fixtures",
+		folder: "C:\\MYSHOP\\.claude\\worktrees\\draft-fixtures",
 		state: "running",
 		lastRun: {
 			graph: "intake",
@@ -37,20 +37,20 @@ const projects = [
 			status: "success",
 		},
 	}),
-	entry({ key: "c", folder: "C:\\JOBAPP\\apps\\api" }),
+	entry({ key: "c", folder: "C:\\MYSHOP\\apps\\api" }),
 	entry({
 		key: "d",
-		name: "stefa",
-		folder: "C:\\Users\\stefa",
-		repository: "C:\\Users\\stefa",
+		name: "marco",
+		folder: "C:\\Users\\marco",
+		repository: "C:\\Users\\marco",
 	}),
 ];
 
 test("one row per repository, at work first; its own header, never the experiments' columns", () => {
 	const rows = repositoriesOf(projects);
 	expect(rows.map(({ name, entries }) => [name, entries.length])).toEqual([
-		["JOBAPP", 3],
-		["stefa", 1],
+		["MYSHOP", 3],
+		["marco", 1],
 	]);
 	const html = renderToStaticMarkup(
 		<RepositoryList
@@ -81,7 +81,7 @@ test("T127 round 2: a running repository's dot names what runs, the main checkou
 	const html = renderToStaticMarkup(
 		<RepositoryList
 			rows={repositoriesOf([
-				entry({ key: "m", folder: "C:\\JOBAPP", state: "running" }),
+				entry({ key: "m", folder: "C:\\MYSHOP", state: "running" }),
 			])}
 			experiments={{}}
 			actionsOf={() => null}
@@ -94,7 +94,7 @@ test("T127 round 2: a running repository's dot names what runs, the main checkou
 test("T127 round 2: a project's link says it opens the project's own bench, on its own port, not the index's", () => {
 	const html = renderToStaticMarkup(
 		<RepositoryList
-			rows={repositoriesOf([entry({ key: "m", folder: "C:\\JOBAPP" })])}
+			rows={repositoriesOf([entry({ key: "m", folder: "C:\\MYSHOP" })])}
 			experiments={{}}
 			actionsOf={() => null}
 		/>,
@@ -123,8 +123,8 @@ test("V4-11: a repository's path may break after each separator only; a project 
 			rows={repositoriesOf([
 				entry({
 					key: "t",
-					folder: "C:\\Users\\stefa\\AppData\\Local\\Temp\\app",
-					repository: "C:\\Users\\stefa\\AppData\\Local\\Temp\\app",
+					folder: "C:\\Users\\marco\\AppData\\Local\\Temp\\app",
+					repository: "C:\\Users\\marco\\AppData\\Local\\Temp\\app",
 				}),
 			])}
 			experiments={{}}
@@ -132,7 +132,7 @@ test("V4-11: a repository's path may break after each separator only; a project 
 		/>,
 	);
 	expect(html).toContain(
-		"C:\\<wbr/>Users\\<wbr/>stefa\\<wbr/>AppData\\<wbr/>Local\\<wbr/>Temp\\<wbr/>app",
+		"C:\\<wbr/>Users\\<wbr/>marco\\<wbr/>AppData\\<wbr/>Local\\<wbr/>Temp\\<wbr/>app",
 	);
 	const text = html.replace(/<[^>]*>/g, " ").replaceAll(/\s+/g, " ");
 	expect(text).toContain("no budget no run none");
@@ -143,8 +143,8 @@ test("F8: a budget and experiments that couldn't be read are said so, on the rep
 		renderToStaticMarkup(
 			<RepositoryList
 				rows={repositoriesOf([
-					entry({ key: "a", folder: "C:\\JOBAPP" }),
-					entry({ key: "b", folder: "C:\\JOBAPP\\apps\\api" }),
+					entry({ key: "a", folder: "C:\\MYSHOP" }),
+					entry({ key: "b", folder: "C:\\MYSHOP\\apps\\api" }),
 				])}
 				experiments={experiments}
 				actionsOf={() => null}
@@ -177,7 +177,7 @@ test("F15: a repository's spend is said in cents, one under a cent as that: it n
 	const budgetShown = (spent: number) =>
 		renderToStaticMarkup(
 			<RepositoryList
-				rows={repositoriesOf([entry({ key: "a", folder: "C:\\JOBAPP" })])}
+				rows={repositoriesOf([entry({ key: "a", folder: "C:\\MYSHOP" })])}
 				experiments={{ a: { experiments: [], budget: { spent, dollars: 5 } } }}
 				actionsOf={() => null}
 			/>,
@@ -194,7 +194,7 @@ test("F12: an experiment not ended counts as running only where its own bench is
 			<RepositoryList
 				rows={repositoriesOf(
 					states.map((state, k) =>
-						entry({ key: `${k}`, folder: `C:\\JOBAPP\\f${k}`, state }),
+						entry({ key: `${k}`, folder: `C:\\MYSHOP\\f${k}`, state }),
 					),
 				)}
 				experiments={Object.fromEntries(

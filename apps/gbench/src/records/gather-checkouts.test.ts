@@ -94,7 +94,7 @@ test("the client's home: its repository's projects gathered by git's common dir,
 	const { benchHome, homeOf, gather, open, earlier } = scratchHome(scratch);
 	const [drafts, two] = [worktree("draft-fixtures"), worktree("two")];
 	const graph = join(main, "packages", "graph");
-	// another repository whose path starts with this one's (C:\JOBAPP and C:\JOBAPP-cv-editor)
+	// another repository whose path starts with this one's (C:\MYSHOP and C:\MYSHOP-cv-editor)
 	const editor = `${main}-cv-editor`;
 	mkdirSync(editor);
 	git(editor, "init", "-q");
