@@ -73,6 +73,7 @@ import { callsAnswer } from "./show-calls";
 import {
 	type CaseShown,
 	callShownLines,
+	caseData,
 	caseOf,
 	judgedAgainst,
 	shownLines,
@@ -973,11 +974,7 @@ function caseAnswer(
 			].join("\n"),
 			[...(next ? [next.line] : []), `gbench show ${version}`],
 			EXIT.done,
-			{
-				sample: shown.sample,
-				...(shown.against ? { against: shown.against } : {}),
-				answers: shown.answers,
-			},
+			caseData(shown),
 		),
 		...(version === originalIn(records, experiment)
 			? caseOfOriginalPageOf(context, experiment.n, version, name)

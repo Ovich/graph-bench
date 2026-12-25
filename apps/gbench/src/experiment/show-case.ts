@@ -435,13 +435,9 @@ function finalLines(
 	return [...sideOf(reference, against), ...sideOf(version, sample)];
 }
 
-/** One case of a version in lines; nothing when it has no replay of it. */
-export function caseLines(
-	records: Records,
-	experiment: ExperimentRecord,
-	version: string,
-	name: string,
-): string[] {
-	const shown = caseOf(records, experiment, version, name);
-	return shown ? shownLines(records, shown, experiment) : [];
-}
+/** One case as `--json` carries it, whichever verb shows it, judged or not: `answers` is empty before any judge. */
+export const caseData = ({ sample, against, answers }: CaseShown) => ({
+	sample,
+	...(against ? { against } : {}),
+	answers,
+});

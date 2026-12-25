@@ -97,7 +97,7 @@ test("V6-5: a version's address names its experiment and reads back to that vers
 	);
 });
 
-test("V7-5: a commit looked at, then tried in full, is pointed to the number it took", async () => {
+test("V7-5: a commit looked at, then tried in full, opens by either address, its number or its commit", async () => {
 	const { shop, show, tryIt } = await twoExperiments();
 	const firstCase = "r25";
 	const work = shop.worktree("b", "it comes Monday");
@@ -105,12 +105,15 @@ test("V7-5: a commit looked at, then tried in full, is pointed to the number it 
 	await tryIt(work, { only: firstCase });
 	expect((await show(commit)).text).toStartWith(`${commit} · 1 replay kept`);
 	await tryIt(work);
-	const now = await show(commit);
-	expect(now.text).toBe(`${commit} is now v1`);
-	expect(now.next).toEqual(["gbench show v1"]);
-	expect((await show(`${commit}/${firstCase}`)).next).toEqual([
-		`gbench show v1/${firstCase}`,
-	]);
+	for (const [address, numbered] of [
+		[commit, "v1"],
+		[`${commit}/${firstCase}`, `v1/${firstCase}`],
+		[`exp:2/${commit}/${firstCase}`, `exp:2/v1/${firstCase}`],
+	] as const) {
+		const now = await show(address);
+		expect(now.exit).toBe(0);
+		expect(now).toEqual(await show(numbered));
+	}
 });
 
 test("V7-3: --against reads two versions judged against each other the same either way round, counts included", async () => {
