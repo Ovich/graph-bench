@@ -1,8 +1,6 @@
 // A view that draws one run (see-graph#D27, calls#D22): its graph's state banner, the run's failure, and the tool chosen.
 import { type GraphServingState, isAppServer } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
-import { CacheTool } from "../cache";
-import { CostTool } from "../cost";
 import { GraphTool } from "../graph";
 import { Loading } from "../lib/loading";
 import { APP_RUN_NOTE, isAppStartedRun, RunFailedBanner } from "../runs";
@@ -15,19 +13,12 @@ export function GraphScreen(props: {
 	shown: ShownGraph;
 	liveSeq: number;
 	tool: OneRunTool;
-	onOpenCall: (call: string | undefined) => void;
 	/** From another page: a model call in Calls, a step in State. */
 	onGoToCall: (call: string) => void;
 	onGoToStep: (step: number, channel?: string) => void;
 }) {
 	const { shownGraph, shownRun, calls, view, runReading } = props.shown;
 	const { graphId, tool, liveSeq } = props;
-	const noRunOf = (shownTool: OneRunTool) =>
-		runReading ? (
-			<RunReading problem={view.runsProblem} />
-		) : (
-			<NoRunYet graphId={graphId} tool={shownTool} />
-		);
 	// app-project#1261: an app run has no Agent Server behind it: no state, no client stream, no structure to draw
 	const appRun = isAppServer({ url: props.shown.serverUrl });
 	const banner = graphBannerOf({
@@ -89,37 +80,6 @@ export function GraphScreen(props: {
 							/>
 						)
 					}
-					cost={
-						shownRun ? (
-							<CostTool
-								graphId={shownRun.graphId}
-								runName={shownRun.name}
-								liveSeq={liveSeq}
-								run={shownRun}
-								rows={calls.rows}
-								opened={calls.opened}
-								openedNumber={props.shown.openedCall}
-								onOpen={props.onOpenCall}
-							/>
-						) : (
-							noRunOf("cost")
-						)
-					}
-					cache={
-						shownRun ? (
-							<CacheTool
-								graphId={shownRun.graphId}
-								runName={shownRun.name}
-								liveSeq={liveSeq}
-								run={shownRun}
-								opened={calls.opened}
-								openedNumber={props.shown.openedCall}
-								onOpen={props.onOpenCall}
-							/>
-						) : (
-							noRunOf("cache")
-						)
-					}
 				/>
 			</div>
 		</>
@@ -157,19 +117,10 @@ function bannerNameOf(state: GraphServingState): string | undefined {
 }
 
 /** The tool chosen (calls#D22). */
-function ShownTool(props: {
-	tool: OneRunTool;
-	graph: ReactNode;
-	cost: ReactNode;
-	cache: ReactNode;
-}) {
+function ShownTool(props: { tool: OneRunTool; graph: ReactNode }) {
 	switch (props.tool) {
 		case "graph":
 			return props.graph;
-		case "cost":
-			return props.cost;
-		case "cache":
-			return props.cache;
 		default: {
 			const unknownTool: never = props.tool;
 			throw new Error(`an unknown tool: ${String(unknownTool)}`);
@@ -189,20 +140,6 @@ function RunReading(props: { problem?: string }) {
 		</div>
 	) : (
 		<Loading testId="run-reading" what="reading the run…" />
-	);
-}
-
-/** A tool of a graph with no run yet: what is missing, and that the agent runs it; never a command (the page speaks to the human). */
-function NoRunYet(props: { graphId: string; tool: OneRunTool }) {
-	return (
-		<div
-			className="empty"
-			data-testid={`${props.tool}-no-run`}
-			data-component="empty-state"
-		>
-			No run of <span className="m mono">{props.graphId}</span> yet. Ask your
-			agent to run it.
-		</div>
 	);
 }
 

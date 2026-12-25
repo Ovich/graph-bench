@@ -2,7 +2,10 @@ import "./runs.css";
 
 export { APP_RUN_NOTE, isAppStartedRun } from "./app-run";
 export { copiesWhole } from "./copies-whole";
+export { KeptFact } from "./kept-fact";
 export { ListOrder } from "./list-order";
+export { NextFact } from "./next-fact";
+export { NodeList, useNodeList } from "./node-list";
 export { holderOf } from "./range-answer";
 export type { AskedRange, RangeReading } from "./range-reader";
 export { runCountedFromRows } from "./run-calls-count";

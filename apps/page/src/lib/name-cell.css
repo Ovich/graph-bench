@@ -64,6 +64,16 @@
 .remark.err {
 	color: var(--err);
 }
+/* why it failed is said as far as there is room, never left out */
+.namecell:has(> .err) {
+	flex-wrap: nowrap;
+}
+.namecell > .err {
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
 .remark.warn {
 	padding: 0 7px;
 	border-radius: 9px;

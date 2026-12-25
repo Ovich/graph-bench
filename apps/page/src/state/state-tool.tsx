@@ -18,10 +18,10 @@ import { Fact, matchesFilter } from "../lib/tool-page";
 import { useReadJson } from "../lib/use-read-json";
 import {
 	isAppStartedRun,
+	NextFact,
 	type RangeReading,
 	type RunsPlace,
 	RunsTool,
-	useNextOf,
 	useOpenedOfRun,
 } from "../runs";
 import {
@@ -399,16 +399,6 @@ function StateFacts(props: {
 	onOpen: (row: StateRow) => void;
 }) {
 	const { totals, only, misfits } = props;
-	const { toNext, isReading } = useNextOf(
-		props.place,
-		misfits.map(({ id }) => id),
-		totals.mismatches,
-		props.opened,
-		(id) => {
-			const row = misfits.find((each) => each.id === id);
-			if (row) props.onOpen(row);
-		},
-	);
 	const steps = only ? rootStepsOf(only).length : 0;
 	return (
 		<>
@@ -430,19 +420,19 @@ function StateFacts(props: {
 					label={`${totals.rows === 1 ? "channel" : "channels"} in ${countOf(totals.runs, "run")}`}
 				/>
 			)}
-			{totals.mismatches > 0 && (
-				<span className="fact warn">
-					<button
-						type="button"
-						title="open the next one"
-						data-testid="state-mismatches"
-						onClick={toNext}
-					>
-						{countOf(totals.mismatches, "value")} of another type than declared
-						{isReading && ": reading the earlier runs…"}
-					</button>
-				</span>
-			)}
+			<NextFact
+				place={props.place}
+				tone="warn"
+				keys={misfits.map(({ id }) => id)}
+				all={totals.mismatches}
+				words={`${countOf(totals.mismatches, "value")} of another type than declared`}
+				opened={props.opened}
+				onOpen={(id) => {
+					const row = misfits.find((each) => each.id === id);
+					if (row) props.onOpen(row);
+				}}
+				testId="state-mismatches"
+			/>
 		</>
 	);
 }

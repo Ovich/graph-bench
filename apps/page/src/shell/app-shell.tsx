@@ -15,9 +15,10 @@ import {
 	placeOf,
 	usePageAttention,
 } from "../attention";
+import { CacheTool } from "../cache";
 import { type CallPlace, CallsTool } from "../calls";
 import { ClientTool, type StateWriteLink } from "../client";
-import { SpendingCapLine } from "../cost";
+import { CostTool, SpendingCapLine } from "../cost";
 import { LABS_ADDRESS } from "../experiment";
 import { keyInAddress, useBrowserHistory } from "../lib/browser-history";
 import { CellOverflow } from "../lib/cell-overflow";
@@ -249,6 +250,9 @@ export function AppShell() {
 		runs.arrive(call, asked);
 		setTool("calls");
 	};
+	/** The call opened, or none: its run stays named. */
+	const showCall = (call: CallPlace | undefined) =>
+		call ? show(call) : at && show({ graphId: at.graphId, run: at.run });
 	const goToStep = (step: number, channel?: string) => {
 		const opened: StateOpened = { step, channel: channel ?? null };
 		keep(stateKeyOf(onePlace?.graphId ?? "", shown.runName ?? ""), opened);
@@ -431,11 +435,7 @@ export function AppShell() {
 								range={runs.range as RangeReading<"calls">}
 								liveSeq={liveSeq}
 								captureOf={captureOf}
-								onOpen={(call) =>
-									call
-										? show(call)
-										: at && show({ graphId: at.graphId, run: at.run })
-								}
+								onOpen={showCall}
 								onOpenLab={openLab}
 								onOpenClient={() => setTool("client")}
 							/>
@@ -476,6 +476,26 @@ export function AppShell() {
 							/>
 						</div>
 					)}
+					{isRunsShown && !nothingToShow && tool === "cost" && (
+						<div className="toolwrap">
+							<CostTool
+								place={runs.place}
+								range={runs.range as RangeReading<"cost">}
+								liveSeq={liveSeq}
+								onOpen={showCall}
+							/>
+						</div>
+					)}
+					{isRunsShown && !nothingToShow && tool === "cache" && (
+						<div className="toolwrap">
+							<CacheTool
+								place={runs.place}
+								range={runs.range as RangeReading<"cache">}
+								liveSeq={liveSeq}
+								onOpen={showCall}
+							/>
+						</div>
+					)}
 					{isRunsShown && !nothingToShow && tool === "store" && (
 						<div className="toolwrap">
 							<StoreTool
@@ -501,14 +521,6 @@ export function AppShell() {
 								})
 							}
 							onGoToStep={goToStep}
-							onOpenCall={(call) =>
-								shown.shownRun &&
-								show({
-									graphId: shown.shownRun.graphId,
-									run: shown.shownRun.name,
-									call,
-								})
-							}
 						/>
 					)}
 					{!page.shown && (

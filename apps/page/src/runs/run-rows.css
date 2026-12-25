@@ -15,7 +15,8 @@
 .run-div {
 	position: sticky;
 	top: var(--run-head, 28px);
-	z-index: 1;
+	/* over the rows and what is drawn in them */
+	z-index: 2;
 	display: grid;
 	grid-template-columns: var(--run-when, 54px) var(--run-name, 212px) max-content max-content minmax(
 			0,
