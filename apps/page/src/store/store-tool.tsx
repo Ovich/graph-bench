@@ -46,7 +46,6 @@ import {
 	sharedSegmentsOf,
 	storeCountsOf,
 	storeRowsOf,
-	storeStepsOf,
 	storeTextsOf,
 } from "./store-rows";
 import "./store-tool.css";
@@ -193,10 +192,6 @@ export function StoreTool(props: {
 		() => sharedSegmentsOf(rows.map((each) => rowOf(each).namespace)),
 		[rows],
 	);
-	const steps = useMemo(
-		() => storeStepsOf({ ops: views.flatMap(({ ops }) => ops) }),
-		[views],
-	);
 	const openedId = isByItem ? openedItem : openedOp;
 	const opened = openedId ? rows.find(({ id }) => id === openedId) : undefined;
 	const open = (each: StoreLineRow | undefined) => {
@@ -260,7 +255,9 @@ export function StoreTool(props: {
 				matchesFilter(
 					filter,
 					...storeTextsOf(rowOf(each)),
-					...("op" in each ? [each.op.op, wordsText(opWordsOf(each))] : []),
+					...("op" in each
+						? [each.op.op, each.op.nestedRun ?? "", wordsText(opWordsOf(each))]
+						: []),
 				)
 			}
 			keyOf={keyOf}
@@ -323,7 +320,6 @@ export function StoreTool(props: {
 						place={place}
 						shown={shown as ListedRun<OpLineRow>[]}
 						none={none}
-						steps={steps}
 						shared={shared}
 						opened={openKey}
 						onOpen={(each) => toggle(each, openKey)}
