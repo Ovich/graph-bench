@@ -238,6 +238,17 @@ export function labReadsOf(database: Database) {
 						"SELECT MAX(n) AS n FROM tries WHERE variant = ? AND kind = 'try'",
 					)
 					.get(variant)?.n ?? 0,
+			/** SPIKE: an experiment's tries with no reply read: what a mark needs. */
+			marksOf: (experiment: number) =>
+				database
+					.query<
+						{ variant: string; round: number; n: number; status: TryStatus; output: number | null },
+						[number]
+					>(
+						`SELECT variant, round, n, status, json_extract(usage, '$.output_tokens') AS output
+						FROM tries WHERE experiment = ? AND kind = 'try' ORDER BY rowid`,
+					)
+					.all(experiment),
 			/** Every try sent under an experiment, round by round (experiments#D13). */
 			ofExperiment: (experiment: number): TryRecord[] =>
 				database

@@ -43,7 +43,12 @@ function usageOutcomeOf(entry: ProjectCall): Outcome {
 }
 
 const firstContentOf = (entry: ProjectCall) =>
-	entry.firstContentAt ?? Number.POSITIVE_INFINITY;
+	entry.firstContentAt ??
+	(entry.sentAt !== null &&
+	entry.call.endedMs !== undefined &&
+	entry.call.sentMs !== undefined
+		? entry.sentAt + entry.call.endedMs - entry.call.sentMs
+		: Number.POSITIVE_INFINITY);
 
 /** One prefix's writers, in send order, cut into the runs each sent before any earlier one's first content. */
 function overlappingWritersOf(writers: ProjectCall[]): ProjectCall[][] {
@@ -63,19 +68,79 @@ function overlappingWritersOf(writers: ProjectCall[]): ProjectCall[][] {
 	return groups.filter((each) => each.length > 1);
 }
 
+/** SPIKE: a call's marked prefix this one could read: same model, its writer already answering, its lifetime not over. */
+const canRead = (entry: ProjectCall, other: ProjectCall, hash: string) =>
+	isEarlier(other, entry) &&
+	firstContentOf(other) <= (entry.sentAt ?? 0) &&
+	other.prefixes.some(
+		(carried) =>
+			carried.hash === hash &&
+			(other.sentAt ?? 0) + carried.lifetimeMs >= (entry.sentAt ?? 0),
+	);
+
+/** SPIKE: sent before it on the same model, and held by the API: its usage read or wrote a prefix. */
+const isEarlier = (other: ProjectCall, entry: ProjectCall) =>
+	other.sentAt !== null &&
+	entry.sentAt !== null &&
+	other.sentAt < entry.sentAt &&
+	other.call.model === entry.call.model &&
+	other.usage.read + other.usage.written > 0;
+
+/** SPIKE: the prefixes the call's write holds: past the longest one it could read, every one when it read nothing. */
+function writtenPrefixesOf(entry: ProjectCall, project: ProjectCall[]) {
+	if (usageOutcomeOf(entry) !== "written") return [];
+	if (entry.usage.read === 0) return entry.prefixes;
+	const read = entry.prefixes.findLastIndex((prefix) =>
+		project.some((other) => canRead(entry, other, prefix.hash)),
+	);
+	return entry.prefixes.slice(read + 1);
+}
+
 /**
- * D16: calls writing the same first marked prefix, each sent before any other's first content. The groups, each in
- * send order, the first kept `written`.
+ * D16, SPIKE: calls writing the same marked prefix, each sent before any other's first content, whether or not they
+ * read a shorter one first. The groups, each in send order, the first kept `written`; a group held by a longer
+ * prefix's is dropped.
  */
 function doubleWriteGroupsOf(project: ProjectCall[]): ProjectCall[][] {
-	const byPrefix = new Map<string, ProjectCall[]>();
+	const byPrefix = new Map<string, { blocks: number; writers: ProjectCall[] }>();
 	for (const entry of project) {
-		const key = entry.prefixes[0]?.hash;
-		if (!key || entry.sentAt === null || usageOutcomeOf(entry) !== "written")
-			continue;
-		byPrefix.set(key, [...(byPrefix.get(key) ?? []), entry]);
+		if (entry.sentAt === null) continue;
+		for (const { hash, blocks } of writtenPrefixesOf(entry, project)) {
+			const key = `${entry.call.model}:${hash}`;
+			const held = byPrefix.get(key) ?? { blocks, writers: [] };
+			held.writers.push(entry);
+			byPrefix.set(key, held);
+		}
 	}
-	return [...byPrefix.values()].flatMap(overlappingWritersOf);
+	const seen = new Set<string>();
+	return [...byPrefix.values()]
+		.sort((a, b) => b.blocks - a.blocks)
+		.flatMap(({ writers }) => overlappingWritersOf(writers))
+		.filter((group) => {
+			const fresh = group
+				.slice(1)
+				.some((entry) => !seen.has(idOf(entry)));
+			for (const entry of group) seen.add(idOf(entry));
+			return fresh;
+		});
+}
+
+const idOf = (entry: ProjectCall) =>
+	`${entry.run.graphId}/${entry.run.name}/${entry.call.seq}`;
+
+/** SPIKE: the share of a call's write its group wrote too: 1 when it is the whole write, else by characters. */
+function sharedWriteOf(entry: ProjectCall, group: ProjectCall[], project: ProjectCall[]) {
+	const written = writtenPrefixesOf(entry, project);
+	const shared = written.findLast((prefix) =>
+		group.every((other) => other.prefixes.some((p) => p.hash === prefix.hash)),
+	);
+	const last = written.at(-1);
+	if (!shared || !last || shared === last) return 1;
+	const first = written[0] as (typeof written)[number];
+	const from = entry.prefixes[entry.prefixes.indexOf(first) - 1]?.blocks ?? 0;
+	const chars = (to: number) =>
+		sumOf(entry.blocks.slice(from, to).map((block) => block.chars));
+	return chars(shared.blocks) / Math.max(1, chars(last.blocks));
 }
 
 interface CauseScene {
@@ -84,28 +149,50 @@ interface CauseScene {
 	minimum: number | null;
 }
 
-/** The prefix this call wrote was carried before, and every carrier's lifetime was over at this send. */
+/** SPIKE: a prefix carried before, whole in this request, whose every carrier's lifetime was over at this send. */
 function expired({ entry, earlier }: CauseScene): boolean {
-	const prefix = lastPrefix(entry);
-	if (!prefix || entry.sentAt === null) return false;
-	const carriers = earlier.filter((other) =>
-		other.prefixes.some((carried) => carried.hash === prefix.hash),
-	);
 	const sentAt = entry.sentAt;
-	return (
-		carriers.length > 0 &&
-		carriers.every((other) => (other.sentAt ?? 0) + prefix.lifetimeMs < sentAt)
-	);
+	if (sentAt === null) return false;
+	const until = new Map<string, { blocks: number; until: number }>();
+	for (const other of earlier)
+		for (const carried of other.prefixes)
+			if (entry.hashes[carried.blocks - 1] === carried.hash)
+				until.set(carried.hash, {
+					blocks: carried.blocks,
+					until: Math.max(
+						until.get(carried.hash)?.until ?? 0,
+						(other.sentAt ?? 0) + carried.lifetimeMs,
+					),
+				});
+	const longest = [...until.values()].sort((a, b) => b.blocks - a.blocks)[0];
+	return longest !== undefined && longest.until < sentAt;
 }
+
+/** SPIKE: the family's previous call, never a sibling of the same step (a fan-out's workers differ by design). */
+const previousOf = (entry: ProjectCall, earlier: ProjectCall[]) =>
+	earlier
+		.filter(
+			(other) =>
+				other.family === entry.family &&
+				!(
+					other.run.name === entry.run.name &&
+					other.call.step === entry.call.step
+				),
+		)
+		.at(-1);
 
 /** The same family's previous call carried a marked prefix this call matches only up to an earlier block. */
 function earlierBlockChanged({ entry, earlier }: CauseScene): boolean {
-	const previous = earlier
-		.filter((other) => other.family === entry.family)
-		.at(-1);
+	const previous = previousOf(entry, earlier);
 	const carried = previous && lastPrefix(previous);
 	if (!previous || !carried) return false;
 	return sharedBlocks(previous, entry) < carried.blocks;
+}
+
+/** SPIKE: the first block that differs from the same family's previous call. */
+function changedBlockOf({ entry, earlier }: CauseScene): string | undefined {
+	const previous = previousOf(entry, earlier);
+	return previous && entry.blocks[sharedBlocks(previous, entry)]?.address;
 }
 
 function firstWrite({ entry, earlier }: CauseScene): boolean {
@@ -229,12 +316,7 @@ export function cacheRunOf(
 				: usageOutcomeOf(entry);
 			const scene: CauseScene = {
 				entry,
-				earlier: project.filter(
-					(other) =>
-						other.sentAt !== null &&
-						entry.sentAt !== null &&
-						other.sentAt < entry.sentAt,
-				),
+				earlier: project.filter((other) => isEarlier(other, entry)),
 				minimum: pricer.minimumOf(entry.call),
 			};
 			return {
@@ -243,6 +325,9 @@ export function cacheRunOf(
 				state: entry.call.state,
 				outcome,
 				cause: followedLive ? causeOf(scene, outcome) : null,
+				...(followedLive && causeOf(scene, outcome) === "an earlier block changed"
+					? { stoppedAt: changedBlockOf(scene) }
+					: {}),
 				...(outcome === "failed" && entry.call.error
 					? { error: entry.call.error }
 					: {}),
@@ -276,12 +361,22 @@ export function cacheRunOf(
 				)
 				.map((group) => {
 					const later = group.slice(1);
-					const costs = later.map((entry) => pricer.ofWrite(entry.call));
+					const shares = later.map((entry) =>
+						sharedWriteOf(entry, group, project),
+					);
+					const costs = later.map((entry, i) => {
+						const cost = pricer.ofWrite(entry.call);
+						return cost === null ? null : cost * (shares[i] ?? 1);
+					});
 					const priced = costs.filter((cost): cost is number => cost !== null);
 					return {
 						calls: group.map(numberOf),
 						prefixTokens: group[0]?.usage.written ?? 0,
-						writtenTwice: sumOf(later.map((entry) => entry.usage.written)),
+						writtenTwice: sumOf(
+							later.map((entry, i) =>
+								Math.round(entry.usage.written * (shares[i] ?? 1)),
+							),
+						),
 						cost: priced.length ? sumOf(priced) : null,
 						fix: DOUBLE_WRITE_FIX,
 					};

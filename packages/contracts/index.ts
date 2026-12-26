@@ -743,6 +743,8 @@ export interface CallCost {
 	geo: 1 | 1.1;
 	/** A write priced as 5 min writes because its split was not reported. */
 	splitNotReported: boolean;
+	/** SPIKE: `cost` by token kind; they add up to it. Absent when not priced. */
+	parts?: { plain: number; read: number; written: number; output: number };
 }
 
 /** One node's line of `RunCost.perNode`. */
@@ -884,6 +886,8 @@ export interface CacheCall {
 	state: CallState;
 	outcome: Outcome;
 	cause: Cause | null;
+	/** SPIKE: the block an earlier change sits in, when that is the cause. */
+	stoppedAt?: string;
 	/** A failed call's failure, the provider's words (cost-cache#D15, §6); absent otherwise. */
 	error?: string;
 	/** As reported; `input` null with no usage. */
@@ -1410,6 +1414,22 @@ export interface ExperimentDetail extends ExperimentSummary {
 	verdicts: ExperimentVerdict[];
 	events: ExperimentEvent[];
 	personWords: PersonWords[];
+	/** SPIKE: why it waits for the person; absent when it does not. */
+	waiting?: string[];
+	/** SPIKE: every try, oldest first, no reply text. */
+	tries?: ExperimentTry[];
+}
+
+/** SPIKE: one try of an experiment, as a mark. */
+export interface ExperimentTry {
+	variant: string;
+	round: number;
+	n: number;
+	status: TryStatus;
+	/** Output tokens, as reported. */
+	output?: number;
+	/** The grades it holds, newest per grader and check. */
+	grades?: { by: string; check?: string; ok: boolean }[];
 }
 
 /** What an experiment's Activity row is (experiments#D21); `round`, a send under it, so a following page stays on the experiment. */

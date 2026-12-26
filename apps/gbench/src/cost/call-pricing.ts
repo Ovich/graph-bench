@@ -108,7 +108,16 @@ export function usageCostOf(
 	const tier2 =
 		row.tier2 && (usage.input ?? 0) > row.tier2.over ? row.tier2 : null;
 	const geo = usage.inferenceGeo === US_GEO ? US_GEO_FACTOR : 1;
+	const none = { ...usage, plain: 0, read: 0, written: 0, output: 0, split: { fiveMin: 0, oneHour: 0 } } as Usage;
+	const alone = (part: Partial<Usage>) =>
+		dollarsOf({ ...none, ...part }, tier2 ?? row) * geo;
 	return {
+		parts: {
+			plain: alone({ plain: usage.plain }),
+			read: alone({ read: usage.read }),
+			written: alone({ written: usage.written, split: usage.split }),
+			output: alone({ output: usage.output }),
+		},
 		cost: dollarsOf(usage, tier2 ?? row) * geo,
 		tier: tier2 ? 2 : 1,
 		geo,

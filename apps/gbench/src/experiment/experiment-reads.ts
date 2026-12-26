@@ -6,6 +6,7 @@ import type {
 	ExperimentList,
 	ExperimentRound,
 	ExperimentSummary,
+	ExperimentTry,
 	ExperimentVerdict,
 	PersonWords,
 	RoundDotKind,
@@ -64,7 +65,7 @@ import {
 	visibleVerdicts,
 	waitingWords,
 } from "./experiment-verdicts";
-import { roundGradesOf } from "./round-grades";
+import { countedGradesOf, roundGradesOf } from "./round-grades";
 
 /** `@exp` (the open one) or `exp:<n>`. */
 function addressed(
@@ -589,6 +590,32 @@ export function experimentDetail(
 	return experiment && detailOf(context, experiment);
 }
 
+/** SPIKE: its tries as marks, each with the grades the experiment counts. */
+function triesOf(
+	context: ExperimentContext,
+	experiment: ExperimentRecord,
+): ExperimentTry[] {
+	const marks = context.records.tries.marksOf(experiment.id);
+	const grades = new Map<string, NonNullable<ExperimentTry["grades"]>>();
+	for (const variant of new Set(marks.map((mark) => mark.variant)))
+		for (const { target, by, check, ok } of countedGradesOf(context, experiment, variant)) {
+			if (target.kind !== "try") continue;
+			const key = `${variant}/${target.n}`;
+			grades.set(key, [
+				...(grades.get(key) ?? []),
+				{ by, ok, ...(check === undefined ? {} : { check }) },
+			]);
+		}
+	return marks.map(({ output, ...mark }) => {
+		const held = grades.get(`${mark.variant}/${mark.n}`);
+		return {
+			...mark,
+			...(output === null ? {} : { output }),
+			...(held ? { grades: held } : {}),
+		};
+	});
+}
+
 function detailOf(
 	context: ExperimentContext,
 	experiment: ExperimentRecord,
@@ -598,7 +625,10 @@ function detailOf(
 	const pauses = events.filter(
 		(event) => event.kind === "paused" || event.kind === "continued",
 	);
+	const { reasons } = shownStateOf(context, experiment);
 	return {
+		...(reasons.length ? { waiting: reasons } : {}),
+		tries: triesOf(context, experiment),
 		...summaryOf(context, experiment),
 		runSpend: runSpendOf(context, experiment.question),
 		mandate: experiment.mandate,
