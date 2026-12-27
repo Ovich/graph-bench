@@ -500,10 +500,6 @@
 	padding: 0 4px 0 8px;
 	text-overflow: ellipsis;
 }
-/* `all · 50 cases · 126 pairs` whole */
-.xp [data-component="CaseFilters"] select {
-	width: 190px;
-}
 .xp .picks select.on {
 	background: var(--sel);
 	color: var(--acc);

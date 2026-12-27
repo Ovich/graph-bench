@@ -91,20 +91,20 @@ function Pick<Choice>(props: {
 	);
 }
 
-/** Which cases are shown: all, or those of one kind; anything but all is marked, and let go of with ×. */
+/** Which pairs are shown: all, or those of one kind; anything but all is marked, and let go of with ×. */
 function ShowPick(props: {
 	choice: CaseChoice;
 	pairs: readonly PairRow[];
 	cases: readonly CaseSummary[];
 }) {
-	const { filter, inAll, onFilter } = props.choice;
-	const choices = choicesOf(filter, props.pairs, props.cases, inAll);
+	const { filter, onFilter } = props.choice;
+	const choices = choicesOf(filter, props.pairs, props.cases);
 	const isOn = !("all" in filter);
 	return (
 		<span data-component="CaseFilters">
 			<Pick
 				label="show"
-				says="which cases are shown"
+				says="which pairs are shown"
 				testId="cases-shown"
 				isOn={isOn}
 				choices={choices.map(({ filter: choice, words }) => ({
@@ -190,8 +190,6 @@ export interface CaseChoice {
 	isUnderWay: boolean;
 	/** The cases with a pair kept, in that order, and in their places among them those nothing was asked of. */
 	listed: CaseListed[];
-	/** How many there are with all of them shown. */
-	inAll: number;
 	onFilter: (filter: CaseFilter) => void;
 	onOrder: (order: CaseOrder) => void;
 }
@@ -328,10 +326,6 @@ export function useCaseChoice(
 			),
 		].sort((one, other) => rankOf(one) - rankOf(other));
 	}, [pairs, filter, cases, ranks, rest, others]);
-	const inAll =
-		(pairs.length ? new Set(pairs.map((row) => row.case)).size : cases.length) +
-		rest.length +
-		casesWithNoRun({ everyCase: others }).length;
 	const choose = (more: { filter?: CaseFilter; order?: CaseOrder }) =>
 		setChosen({ ...held, ...more });
 	return {
@@ -339,7 +333,6 @@ export function useCaseChoice(
 		order,
 		isUnderWay: underWay,
 		listed,
-		inAll,
 		onFilter: (next) => choose({ filter: next }),
 		onOrder: (next) => choose({ order: next }),
 	};

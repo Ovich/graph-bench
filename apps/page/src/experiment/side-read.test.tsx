@@ -107,7 +107,6 @@ test("over its results a version says which side they are against, the other the
 				order: { by: { name: true }, lowestFirst: true },
 				isUnderWay: false,
 				listed: [],
-				inAll: 0,
 				onFilter: () => {},
 				onOrder: () => {},
 			}}

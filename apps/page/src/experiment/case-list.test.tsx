@@ -132,30 +132,19 @@ test("what can be shown, each with how many there are: what has none is not offe
 	const words = (shown: Parameters<typeof choicesOf>[0], of = pairs) =>
 		choicesOf(shown, of, cases).map((each) => each.words);
 	expect(words({ all: true })).toEqual([
-		"all · 4 cases · 4 pairs",
-		"tone differs · 1",
-		"pick differs · 1",
-		"length differs · 1",
-		"a check fails · 1",
-		"judges disagree · 1",
-		"unstable · 1",
+		"all · 4 pairs",
+		"tone differs · 1 pair",
+		"pick differs · 1 pair",
+		"length differs · 1 pair",
+		"a check fails · 1 pair",
+		"judges disagree · 1 pair",
+		"unstable · 1 pair",
 	]);
-	// two replays of one case are one case in the list
-	const twice = pairs.flatMap((row) => [row, { ...row, id: `${row.id}b` }]);
-	expect(words({ all: true }, twice)).toEqual([
-		"all · 4 cases · 8 pairs",
-		...words({ all: true }).slice(1),
-	]);
-	expect(choicesOf({ all: true }, pairs, cases, 9)[0]?.words).toBe(
-		"all · 9 cases · 4 pairs",
-	);
 	const [even] = pairs;
-	expect(words({ all: true }, even ? [even] : [])).toEqual([
-		"all · 1 case · 1 pair",
-	]);
+	expect(words({ all: true }, even ? [even] : [])).toEqual(["all · 1 pair"]);
 	expect(words({ checkFails: true }, even ? [even] : [])).toEqual([
-		"all · 1 case · 1 pair",
-		"a check fails · 0",
+		"all · 1 pair",
+		"a check fails · 0 pairs",
 	]);
 	// a number pressed in the results, in its words
 	expect(words({ replayWent: "better", on: "tone" })[1]).toBe(
@@ -245,7 +234,7 @@ const orderIn = (html: string) =>
 test("each case is a grid: its name and its paired difference on its head line, its pairs under it, the criteria named once over all; unstable marked", () => {
 	const html = renderToStaticMarkup(<Listed />);
 	expect(html).toContain(">4 cases<");
-	expect(html).not.toContain("1 pair<");
+	expect(html).not.toMatch(/1 pair<(?!\/option>)/);
 	expect(html).toContain("Δ −100");
 	expect(html).toContain("Δ +50");
 	// each mark a term whose tip says what it means (mark-tips.ts); no legend line says it beside them
