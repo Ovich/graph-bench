@@ -58,9 +58,9 @@ const portOf = (url: string): number => Number(new URL(url).port);
  */
 export async function startPort(
 	servers: { list(): { url: string }[]; elsewhere(): string[] } | undefined,
-	listening = discoveryOff()
+	listening: Promise<{ port: number }[]> = discoveryOff()
 		? Promise.resolve([])
-		: listeners().catch((): Listener[] => []),
+		: listeners().catch(() => []),
 ): Promise<number> {
 	const taken = new Set([
 		0,
@@ -71,6 +71,20 @@ export async function startPort(
 	let port = own.find((each) => !taken.has(each)) ?? START_PORT;
 	while (taken.has(port)) port++;
 	return port;
+}
+
+/**
+ * Whether something holds the usual port that none of these servers does: one that began to listen since they were read,
+ * or another program.
+ */
+export async function isUsualPortUnexplained(
+	known: string[],
+	listening: Promise<{ port: number }[]> = listeners().catch(() => []),
+): Promise<boolean> {
+	return (
+		(await listening).some(({ port }) => port === START_PORT) &&
+		!known.some((url) => portOf(url) === START_PORT)
+	);
 }
 
 /** The command lines that hold `named`, by pid, of every process: a server's watcher listens on nothing. */

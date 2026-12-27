@@ -1,5 +1,9 @@
 import { expect, test } from "bun:test";
-import { procListeningOf } from "./process-table";
+import {
+	processTableSoon,
+	procListeningOf,
+	wholeTableOf,
+} from "./process-table";
 
 test("T78: /proc/net/tcp{,6} listening sockets, by inode, on the loopback the bench reaches", () => {
 	const tcp = [
@@ -23,3 +27,35 @@ test("T78: /proc/net/tcp{,6} listening sockets, by inode, on the loopback the be
 		"2003": { url: "http://127.0.0.1:47763", port: 47763 },
 	});
 });
+
+test("a process list that does not hold this very process is a reading that failed, never a machine with none", async () => {
+	expect(() => wholeTableOf("")).toThrow("process list");
+	expect(() => wholeTableOf("4 0 1798380000000 System")).toThrow();
+	const row = `${process.pid} 4 1798380000000 bun  test`;
+	expect(wholeTableOf(row)).toMatchObject([{ pid: process.pid }]);
+	expect(
+		(await processTableSoon()).some(({ pid }) => pid === process.pid),
+	).toBe(true);
+});
+
+test.skipIf(process.platform !== "win32")(
+	"on Windows, a process list and a list of ports that come back empty are refused, never read as none",
+	() => {
+		// no powershell.exe nor netstat to be found
+		const { stdout } = Bun.spawnSync(
+			[
+				process.execPath,
+				"--no-env-file",
+				"-e",
+				`import { listenersSoon, processTableSoon } from "./process-table.ts";
+				for (const read of [processTableSoon, listenersSoon])
+					console.log(await read().then((all) => all.length, () => "refused"));`,
+			],
+			{ cwd: import.meta.dir, env: { PATH: "" }, windowsHide: true },
+		);
+		expect(stdout.toString().trim().split(/\s+/)).toEqual([
+			"refused",
+			"refused",
+		]);
+	},
+);

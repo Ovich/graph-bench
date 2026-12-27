@@ -210,22 +210,35 @@ export function isSameProcess(
 export const processTable = (pids?: readonly number[]): ProcessRow[] =>
 	pids?.length === 0 ? [] : rowsOf(outputNow(tableCommand(pids)));
 
-/** Every process, read without holding the caller; refused past `limitMs`. */
+/** Every process, as the system said them: refused where this very one is missing, a reading that failed or was cut. */
+export function wholeTableOf(said: string): ProcessRow[] {
+	const rows = rowsOf(said);
+	if (!rows.some(({ pid }) => pid === process.pid))
+		throw new Error("the process list was not read whole");
+	return rows;
+}
+
+/** Every process, read without holding the caller; refused past `limitMs`, or not whole. None on a Linux without `ps`. */
 export const processTableSoon = async (
 	limitMs = PROCESS_TABLE_LIMIT_MS,
-): Promise<ProcessRow[]> => rowsOf(await outputSoon(tableCommand(), limitMs));
+): Promise<ProcessRow[]> =>
+	isLinux && !Bun.which("ps")
+		? []
+		: wholeTableOf(await outputSoon(tableCommand(), limitMs));
 
 /** What listens on this machine now: each socket's address and its process. */
 export const listenersNow = (): Listener[] =>
 	isLinux ? procListeners() : listenersOf(outputNow(LISTENERS_COMMAND));
 
-/** The same, read without holding the caller; refused past `limitMs`. */
-export const listenersSoon = async (
+/** The same, read without holding the caller; refused past `limitMs`, or empty on Windows, which always listens itself. */
+export async function listenersSoon(
 	limitMs = PROCESS_TABLE_LIMIT_MS,
-): Promise<Listener[]> =>
-	isLinux
-		? procListeners()
-		: listenersOf(await outputSoon(LISTENERS_COMMAND, limitMs));
+): Promise<Listener[]> {
+	if (isLinux) return procListeners();
+	const all = listenersOf(await outputSoon(LISTENERS_COMMAND, limitMs));
+	if (isWindows && !all.length) throw new Error("netstat: no answer");
+	return all;
+}
 
 /** The folder a process runs in, as /proc (Linux) or `lsof` (macOS) says it; none on Windows, which tells no one. */
 export async function workingFolderSoon(
