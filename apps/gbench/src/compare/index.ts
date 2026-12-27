@@ -1,7 +1,7 @@
 // compare (node-replay §3 compare): two versions of an experiment judged blind on the replays it holds, question by
 // question, by judges that wrote neither, by programs, and by both. Hides the pairs, the judges' files and answers, readers
 // and checks, the statistics. It is handed the experiment; it never imports experiment/.
-import type { RubricCriterion } from "@graph-bench/contracts";
+import type { ReadText, RubricCriterion } from "@graph-bench/contracts";
 import { Cases } from "../cases";
 import { selfCommand } from "../lib/self-command";
 import {
@@ -82,10 +82,10 @@ export { caseStoreView, storeViewLines, storeViewOf } from "./store-view";
 export const readTextsOf = (
 	{ readTexts }: Pick<ComparisonRecord["setup"], "readTexts">,
 	sample: string,
-): { readings: string[]; text: string }[] =>
+): ReadText[] =>
 	readTexts
 		.filter((each) => each.sample === sample)
-		.map(({ readings, text }) => ({ readings, text }));
+		.map(({ sample: _, ...read }) => read);
 
 /** How many of the newest comparisons the instance's watch reads. */
 const WATCHED_COMPARISONS = 20;

@@ -116,7 +116,8 @@ const FILE_FORM = `  person:                        # decided by the person; any
   a check: words <10-45> | numbers-in-sources, the bench's own, or a script of yours, a file beside this one; what follows its path is its arg (check: ./checks/days.mjs 2):
     export const nodes = ["<step>"]; export default ({ nodes: [{ node, output }], sources, arg, reference }) => ({ pass, why }) or ({ right, of, why }), null for nothing to read
     sources: what the step was given; reference: the case's own entry in the references
-  a reader: a file beside this one too: export default ({ nodes, sources }) => the text a judge reads, or ({ leftOut: "<why>" })
+  a reader: a file beside this one too: export default ({ nodes, sources }) => the text a judge reads, ({ markdown: "…" }) or ({ json: <value> }), or ({ leftOut: "<why>" })
+    markdown is read as written and shown formatted on the page; json is read printed and shown as a tree. Only a part of a JSON output matters: export default ({ nodes: [{ output }] }) => ({ json: output.experience })
     nodes holds the one step it is named for: work_on's, or final's under "at the final step"; export const nodes = ["<step>", …] gives it others of the replay
     try runs each reader and each check on what its cases recorded, free, and says where one gives nothing
   a check or a reader changed is another criterion, asked of a version when it is tried again

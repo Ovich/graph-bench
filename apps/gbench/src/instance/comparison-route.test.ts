@@ -443,6 +443,58 @@ test("two criteria read different things of a replay: the page has each text und
 	expect(await readOf()).toEqual(both);
 }, 30_000);
 
+test("a reader's Markdown and another's JSON reach the pair as what they are, before the judging and after it", async () => {
+	const shop = shopWith();
+	const readers = {
+		note: '({ markdown: "**" + nodes[0].output + "**" })',
+		// a text in JSON: the stand-in judge reads a line of an output
+		field: "({ json: nodes[0].output })",
+	};
+	for (const [name, gives] of Object.entries(readers)) {
+		const file = scriptFileOf(shop.records.project, "readers", name);
+		mkdirSync(dirname(file), { recursive: true });
+		writeFileSync(file, `export default ({ nodes }) => ${gives};`);
+	}
+	shop.write(
+		FILE.replace(
+			/( {4}says when: )(.*)\n/,
+			"$1{ which: 'Which says it sooner?', read: note }\n",
+		).replace(
+			/( {4}kind: )(.*)\n/,
+			"$1{ which: 'Which is kinder?', read: field }\n",
+		),
+	);
+	await shop.start();
+	shop.ways.wait = { pollMs: 5, takenMs: 100, answerMs: 60_000 };
+	const made = shop.worktree("a", "Monday it comes, thank you");
+	await shop.tryIt(made);
+	const isAsGiven = ({ b, read }: PairDetail) =>
+		expect(read?.b).toEqual([
+			{
+				readings: ["says when"],
+				text: `**${outputOf(b)}**`,
+				form: "markdown",
+			},
+			{
+				readings: ["kind"],
+				text: JSON.stringify(outputOf(b)),
+				form: "json",
+			},
+		]);
+	isAsGiven(
+		(await (
+			await replayPairResponse(shop.records, "1", "v1", "p1")
+		).json()) as PairDetail,
+	);
+	await shop.judged(shop.tryIt(made));
+	const [last] = shop.records.comparisons.newest(1);
+	const judged = (await (
+		await pairDetailResponse(shop.records, `${last?.n}`, "p1")
+	).json()) as PairDetail;
+	expect(judged.judgements.length).toBeGreaterThan(0);
+	isAsGiven(judged);
+}, 30_000);
+
 test("F19: a reader that never ends is said over both outputs by the page's server, its answer never cut before", async () => {
 	const shop = shopWith();
 	const reader = scriptFileOf(shop.records.project, "readers", "stuck");

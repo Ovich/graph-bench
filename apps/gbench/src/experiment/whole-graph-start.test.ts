@@ -497,7 +497,7 @@ test("T70: a try runs a whole graph's reader on what its cases recorded, its sto
 	);
 	expect((await start("experiments/intake.yaml")).exit).toBe(EXIT.done);
 	expect(everyCaseChecked(context).join("\n")).toContain(
-		"reader probe gives nothing on 6 of 6 as recorded: r5, r4, r1, r2, r3, r6 (reader probe answered null, expected a text or { leftOut }); final state checked on replays only",
+		'reader probe gives nothing on 6 of 6 as recorded: r5, r4, r1, r2, r3, r6 (reader probe answered null, expected a text, { markdown: "…" }, { json: <value> } or { leftOut: "<why>" }); final state checked on replays only',
 	);
 	const calls = readFileSync(given, "utf8").trim().split("\n");
 	expect(calls).toHaveLength(6);
