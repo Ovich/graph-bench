@@ -58,7 +58,6 @@ const gbench = (...args: string[]) => {
 };
 const linkOf = () =>
 	(JSON.parse(gbench("--json").out) as { data: { url: string } }).data.url;
-const oneSpace = (text: string) => text.replace(/\s+/g, " ").trim();
 
 async function untilAnswers(url: string, limitMs: number) {
 	const end = Date.now() + limitMs;
