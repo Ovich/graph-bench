@@ -3,6 +3,7 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { showComparisonAnswer } from "../compare";
 import type { ComparisonRecord, Records } from "../records";
+import type { ReplaySender } from "./replays";
 import { FILE, type Shop, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 import { Work } from "./work";
@@ -122,6 +123,65 @@ test("the original's reasons are named, its comparison against itself at a pair 
 	);
 	expect(show(shop, "original/r1/3").text).toContain(
 		"\n  facts: replay 3 no (by rule)\n",
+	);
+});
+
+const FACTS = FILE.replace(
+	"    kind:",
+	"    facts: { yes or no: Does it promise only what it can keep? }\n    kind:",
+);
+
+test("a no on the original's last replay alone, in no pair, is the one named, by its number", async () => {
+	const shop = shopWith({ conversations: 8 });
+	shop.write(FACTS);
+	const { sender } = shop.ways;
+	// r2's third replay alone promises what the shop can't keep
+	shop.ways.sender = (...asked) => {
+		const made = sender?.(...asked) as ReplaySender;
+		return {
+			...made,
+			replay: async (...replayed) => {
+				const sample = await made.replay(...replayed);
+				return replayed[2].endsWith("/r2/original/3")
+					? JSON.parse(JSON.stringify(sample).replaceAll("(3)", "10 % (3)"))
+					: sample;
+			},
+		};
+	};
+	await shop.start();
+	const tried = await shop.judged(shop.tryIt("original"));
+	expect(tried.text).toContain("yes in 17 of 18 judged");
+	expect(tried.text).toContain(
+		"\n  each answer and its reason: gbench show original/r2/3\n",
+	);
+	expect(show(shop, "original/r2/3").text).toContain(
+		"\n  facts: replay 3 no (by rule)\n",
+	);
+	for (const address of ["original", "original/r2"])
+		expect(show(shop, address, { no: true }).next).toEqual([
+			"gbench show original/r2/3",
+		]);
+	// a case with no no: its pair, as before
+	expect(show(shop, "original/r1", { no: true }).next).toEqual([
+		"gbench show compare:1/p1",
+	]);
+});
+
+test("the original on a single replay is not judged, nothing waiting: why is said, of a case and of all", async () => {
+	const why = "is not judged: itself against itself takes 2 replays of a case";
+	const shop = shopWith({ conversations: 8 });
+	shop.write(FACTS);
+	await shop.start();
+	await shop.tryIt("original", { replays: "1" });
+	expect(show(shop, "original", { no: true }).text).toBe(`original ${why}`);
+	expect(show(shop, "original/r1", { no: true }).text).toBe(
+		`original/r1 ${why}`,
+	);
+	// beside cases that are judged
+	await shop.judged(shop.tryIt("original", { replays: "3" }));
+	await shop.judged(shop.tryIt("original", { cases: "r7", replays: "1" }));
+	expect(show(shop, "original/r7", { no: true }).text).toBe(
+		`original/r7 ${why}`,
 	);
 });
 
