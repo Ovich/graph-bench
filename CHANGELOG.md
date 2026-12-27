@@ -4,6 +4,7 @@
 
 ### What changes
 
+- Pointed at, a graded criterion shows what each grade means, 1 to 5.
 - A graded criterion is told to the nearest 0.05, with two decimals: `3.15 → 3.35 of 5`, `+0.20`. A gain of 0.19 was told as +0.1.
 - A case's difference, Δ, is in the unit of its criterion's own score: −100 to +100, and grades for a graded one. It was −1 to +1 beside a score out of 100.
 

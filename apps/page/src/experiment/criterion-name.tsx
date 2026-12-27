@@ -1,5 +1,5 @@
 // A criterion by its name, written the same wherever it stands: an identifier, its words joined by hyphens, never broken
-// over two lines; over the cases' narrow columns its number stands for it. Pointed at, reached by Tab or touched, the whole question and how it is answered. The records keep
+// over two lines; over the cases' narrow columns its number stands for it. Pointed at, reached by Tab or touched, the whole question, how it is answered and what each grade means. The records keep
 // the name as the experiment's file has it.
 import {
 	type CriterionAsked,
@@ -53,6 +53,26 @@ export const answeredByOf = ({
 export const CriterionNumber = ({ n }: { n: number | undefined }) =>
 	n === undefined ? null : <span className="criterion-n">{n}</span>;
 
+/** What its tip holds. */
+export function CriterionTold(props: { name: string; asked: CriterionAsked }) {
+	const { name, asked } = props;
+	const asks = questionWordsOf(asked);
+	return (
+		<span className="criterion-told">
+			<code>{identifierOf(name)}</code>
+			{asks && <span>{asks}</span>}
+			<small>{answeredWordsOf(asked)}</small>
+			{asked.scale && (
+				<ol className="criterion-scale">
+					{asked.scale.map((means) => (
+						<li key={means}>{means}</li>
+					))}
+				</ol>
+			)}
+		</span>
+	);
+}
+
 export function CriterionName(props: {
 	name: string;
 	/** None once it is asked no more: the name alone. */
@@ -64,7 +84,6 @@ export function CriterionName(props: {
 }) {
 	const { name, asked } = props;
 	const shown = props.inPlace ?? identifierOf(name);
-	const asks = asked && questionWordsOf(asked);
 	return (
 		<span
 			className="criterion"
@@ -74,14 +93,9 @@ export function CriterionName(props: {
 			{asked ? (
 				<Explained
 					isInControl={props.isInRow}
+					isWide={asked.scale !== undefined}
 					{...(props.inPlace ? { label: identifierOf(name) } : {})}
-					says={
-						<span className="criterion-told">
-							<code>{identifierOf(name)}</code>
-							{asks && <span>{asks}</span>}
-							<small>{answeredWordsOf(asked)}</small>
-						</span>
-					}
+					says={<CriterionTold name={name} asked={asked} />}
 				>
 					{shown}
 				</Explained>

@@ -27,6 +27,18 @@
 	color: var(--faint);
 	font-size: var(--t2);
 }
+/* what each grade means, 1 to 5 */
+.criterion-scale {
+	display: grid;
+	gap: 3px;
+	margin: 0;
+	padding-left: 18px;
+	font-size: var(--t2);
+}
+.criterion-scale li::marker {
+	color: var(--faint);
+	font-variant-numeric: tabular-nums;
+}
 .criterion-n {
 	display: inline-block;
 	/* its space after it, two digits too */

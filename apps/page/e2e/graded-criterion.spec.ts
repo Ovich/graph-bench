@@ -122,7 +122,7 @@ test("a graded criterion stands apart, its grades on a line from 1 to 5; nothing
 				await list.getByLabel("Criterion the chart shows").selectOption(NAME);
 				await expect(
 					page.getByTestId("version-v1").locator(".version-chart"),
-				).toHaveAttribute("title", /3\.4 → 4\.0 of 5, clearly better/);
+				).toHaveAttribute("title", /3\.40 → 4\.00 of 5, clearly better/);
 				await expect.poll(() => offIn(list), { message: at }).toBeLessThan(1);
 				await page.screenshot({
 					path: pictureOf(`graded-list-${viewport.width}`),
@@ -162,7 +162,7 @@ test("the original's own grade: its average of 5, on the same scale, with how fa
 				await row.locator(".interval-cell").hover();
 				await expect(
 					page.locator('[data-component="IntervalTip"]'),
-				).toContainText(/3\.4 of 5 on average.*−0\.3 to \+0\.3 of a grade/);
+				).toContainText(/3\.40 of 5 on average.*−0\.25 to \+0\.25 of a grade/);
 				await page.screenshot({
 					path: pictureOf(`graded-original-${viewport.width}`),
 				});
