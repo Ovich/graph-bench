@@ -211,7 +211,7 @@ export interface OverviewVersion {
 	/** The comparison its judges are at, or were left at, on the rubric changed since: opened, the version is read there; its
 	 * `result` stands in the list until this one is judged. */
 	judgedAnew?: number;
-	/** The comparison that confirmed it, against the original. */
+	/** The comparison of its last final check, against the original, whatever it came to. */
 	confirmation?: number;
 	against?: string;
 	/** Judged, and not by the questions in force: it can't be the best. */

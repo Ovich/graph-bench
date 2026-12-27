@@ -317,13 +317,12 @@ export function judgeFilesWaitingWords(
 const isJudgingLeft = ({ unit, done = 0, of = 0 }: ExperimentStage) =>
 	unit === "replays judged" && done < of;
 
-/** The comparison that confirmed a version, while that is what was last found of it. */
+/** The comparison a version's last final check was read on, whatever it came to: confirmed, not, or can't tell. */
 function confirmationIn(
 	{ decisions }: ExperimentState,
 	version: string,
 ): number | undefined {
-	const last = decisions.findLast((each) => each.version === version);
-	return last?.kind === "confirmed" ? last.comparison : undefined;
+	return decisions.findLast((each) => each.version === version)?.comparison;
 }
 
 /** What `finish` last found of a version. */

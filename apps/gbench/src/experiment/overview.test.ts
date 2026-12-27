@@ -1,7 +1,11 @@
 // The experiments as the page and the index list them: a version's result, what became of it, how far the one under way is,
 // and the best so far.
 import { expect, setSystemTime, test } from "bun:test";
-import { EXIT, type OverviewExperiment } from "@graph-bench/contracts";
+import {
+	type Decision,
+	EXIT,
+	type OverviewExperiment,
+} from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import { budgetBriefLine } from "../cost";
 import { Halts } from "./halts";
@@ -426,6 +430,25 @@ test("a version confirmed is the best whatever else reads better; what was found
 	});
 	expect(versionIn(shop, "v2")?.decided?.kind).toBe("can't tell");
 	expect(seen(shop).best?.version).toBe("v1");
+});
+
+test("a version's last final check is where it is read, whatever it came to; its result where that check had nothing to look at", async () => {
+	const shop = await shopStarted();
+	await shop.judged(shop.tryIt(shop.worktree("a", SOONER)));
+	const checked = (kind: Decision["kind"], comparison?: number) => {
+		shop.records.decisions.add(1, {
+			version: "v1",
+			kind,
+			reason: "read it",
+			...(comparison === undefined ? {} : { comparison }),
+		});
+		return versionIn(shop, "v1")?.confirmation;
+	};
+	expect(versionIn(shop, "v1")?.confirmation).toBeUndefined();
+	expect(checked("confirmed", 7)).toBe(7);
+	expect(checked("can't tell", 8)).toBe(8);
+	expect(checked("not confirmed", 9)).toBe(9);
+	expect(checked("can't tell")).toBeUndefined();
 });
 
 test("T51: a version better only on a question that must not get worse is never the best", async () => {

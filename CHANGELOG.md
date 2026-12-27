@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### What is fixed
+
+- A version opens on its final check whatever that came to, "can't tell" and "not confirmed" too, where it opened on the cases it was worked on.
+
 ## 0.4.1 (2026-12-27)
 
 A reader can give Markdown or JSON, which the page draws as such, and six faults of a first use are repaired. It was not tried on a real project before it went out.
