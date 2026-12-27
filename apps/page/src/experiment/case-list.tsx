@@ -426,6 +426,11 @@ function criteriaJudgedWords(pairs: readonly PairRow[]): string | undefined {
 		: undefined;
 }
 
+/** Every case of this list is judged: nothing of it to come, nor to try. */
+const isAllJudged = (stands: Stands) =>
+	stands.includes("judged") &&
+	stands.every((each) => each === "judged" || each === "in another comparison");
+
 /** `6 replayed · 2 judged` in work, `8 judged · 4 not tried by v1` after: the number of each alone, the rest on its tip. */
 function CountWords(props: {
 	/** On the cases that have a run. */
@@ -461,7 +466,8 @@ function CountWords(props: {
 		threads,
 		picked,
 	});
-	const said = words.join(" · ");
+	// all of the list judged: the boxes say it
+	const said = isAllJudged(stands) ? "" : words.join(" · ");
 	return (
 		<>
 			{said && facts.length > 0 ? (
@@ -588,6 +594,7 @@ export function CaseList(props: {
 				? props.mainQuestion
 				: undefined;
 	const counted = pairs.filter((row) => !row.onLaterRubric);
+	const onRuns = stands ? standsOnRuns(stands, everyCase) : [];
 	const caseCount = pairs.length
 		? new Set(counted.map((row) => row.case)).size
 		: cases.length;
@@ -635,6 +642,14 @@ export function CaseList(props: {
 											? "= the same, ≠ judges found one replay better; Y yes, N no; ✓ passed, ✕ failed"
 											: "↑ better, = the same, ↓ worse; Y yes, N no; ✓ passed, ✕ failed, before and after the change",
 									},
+									...(isAllJudged(onRuns)
+										? countFactsOf({
+												pairs: counted,
+												cases: casesIn(onRuns, "judged"),
+												threads: props.threads,
+												picked: picked.length,
+											})
+										: []),
 								]}
 							/>
 						}
@@ -655,7 +670,7 @@ export function CaseList(props: {
 				<span className="xp-faint">
 					{hasRuns && (
 						<CountWords
-							stands={stands ? standsOnRuns(stands, everyCase) : []}
+							stands={onRuns}
 							version={b}
 							cases={caseCount}
 							pairs={counted}

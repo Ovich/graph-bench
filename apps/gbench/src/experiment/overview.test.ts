@@ -1,11 +1,7 @@
 // The experiments as the page and the index list them: a version's result, what became of it, how far the one under way is,
 // and the best so far.
 import { expect, setSystemTime, test } from "bun:test";
-import {
-	type Decision,
-	EXIT,
-	type OverviewExperiment,
-} from "@graph-bench/contracts";
+import { EXIT, type OverviewExperiment } from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import { budgetBriefLine } from "../cost";
 import { Halts } from "./halts";
@@ -432,23 +428,26 @@ test("a version confirmed is the best whatever else reads better; what was found
 	expect(seen(shop).best?.version).toBe("v1");
 });
 
-test("a version's last final check is where it is read, whatever it came to; its result where that check had nothing to look at", async () => {
-	const shop = await shopStarted();
-	await shop.judged(shop.tryIt(shop.worktree("a", SOONER)));
-	const checked = (kind: Decision["kind"], comparison?: number) => {
-		shop.records.decisions.add(1, {
-			version: "v1",
-			kind,
-			reason: "read it",
-			...(comparison === undefined ? {} : { comparison }),
-		});
-		return versionIn(shop, "v1")?.confirmation;
-	};
+test("a version is read on its final check from the moment its judges are asked, one that does not confirm it too", async () => {
+	const shop = shopWith({ conversations: 24 });
+	await shop.start();
+	const made = shop.worktree("a", "it comes");
+	await shop.judged(shop.tryIt(made));
 	expect(versionIn(shop, "v1")?.confirmation).toBeUndefined();
-	expect(checked("confirmed", 7)).toBe(7);
-	expect(checked("can't tell", 8)).toBe(8);
-	expect(checked("not confirmed", 9)).toBe(9);
-	expect(checked("can't tell")).toBeUndefined();
+	const told = new Set<string>();
+	const watching = setInterval(() => {
+		const { confirmation, progress, decided } = versionIn(shop, "v1") ?? {};
+		if (progress && !decided)
+			told.add(`${progress.doing} ${confirmation === undefined}`);
+	}, 1);
+	await shop.judged(shop.confirm(made, "8"));
+	clearInterval(watching);
+	expect(told).toContain("judging false");
+	expect(told).not.toContain("replaying false");
+	const its = versionIn(shop, "v1");
+	expect(its?.decided?.kind).toBe("not confirmed");
+	const read = seen(shop).comparisons.find(({ n }) => n === its?.confirmation);
+	expect(read).toMatchObject({ b: "v1", isConfirming: true });
 });
 
 test("T51: a version better only on a question that must not get worse is never the best", async () => {

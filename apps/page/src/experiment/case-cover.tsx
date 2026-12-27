@@ -53,6 +53,7 @@ const CLASSES: Record<CaseStand, string> = {
 	replayed: "replayed",
 	"not judged": "left",
 	"not tried": "open",
+	"in another comparison": "done elsewhere",
 };
 const ORDER: CaseStand[] = [
 	"judged",
@@ -60,6 +61,7 @@ const ORDER: CaseStand[] = [
 	"replayed",
 	"not judged",
 	"not tried",
+	"in another comparison",
 ];
 
 /** `8 judged, 4 not tried by v2`. */

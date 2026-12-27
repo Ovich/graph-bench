@@ -376,6 +376,10 @@ export function ExperimentPage(props: {
 		[lastRead],
 	);
 	const detail = problem ? undefined : inOrder;
+	/** The comparison open, or the version before one: what the line at work runs of it. */
+	const lineOn =
+		experiment.comparisons.find(({ n }) => n === detail?.comparison?.n) ??
+		experiment.versions.find(({ name }) => name === detail?.b);
 	const versionRead = experiment.versions.find(
 		({ name }) => name === detail?.b,
 	);
@@ -590,9 +594,9 @@ export function ExperimentPage(props: {
 				now: experiment.now,
 				a: detail.a,
 				b: detail.b,
-				inRound: versionRead?.inRound,
+				inRound: lineOn?.inRound,
 			}),
-		[detail, experiment.now, versionRead?.inRound],
+		[detail, experiment.now, lineOn?.inRound],
 	);
 	/** `replay 2`, of the original's own two `replay 1 · replay 2`. */
 	const replaysNamed = (row && replayPlacesOf(ownPairs).get(row.id))

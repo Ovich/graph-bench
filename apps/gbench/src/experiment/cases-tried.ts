@@ -117,6 +117,48 @@ const replayedAndJudged = (
 		"experiments",
 	);
 
+/** The cases answered in every comparison like this one: the same two, on those worked on or on those that confirm. */
+const judgedOn = (
+	records: Records,
+	{ n }: ExperimentRecord,
+	{
+		a,
+		b,
+		isConfirming,
+	}: Pick<ComparisonRecord["setup"], "a" | "b" | "isConfirming">,
+): ReadonlySet<string> =>
+	records.keptUntilChanged(
+		`cases judged of exp:${n}/${b} against ${a}${isConfirming ? ", confirming" : ""}`,
+		() =>
+			new Set(
+				records.comparisons
+					.of(n)
+					.filter(
+						({ setup }) =>
+							setup.a === a &&
+							setup.b === b &&
+							setup.isConfirming === isConfirming,
+					)
+					.flatMap((comparison) => casesAnswered(records, comparison)),
+			),
+		"experiments",
+	);
+
+/** The cases that confirm a version, or, of the original, any: those a comparison was drawn on. */
+const confirmedOn = (
+	records: Records,
+	{ n }: ExperimentRecord,
+	version?: string,
+): ComparisonRecord[] =>
+	records.comparisons
+		.of(n)
+		.filter(
+			({ setup }) =>
+				setup.isConfirming &&
+				!setup.selfCheck &&
+				(version === undefined || setup.b === version),
+		);
+
 /** The cases the original has one replay of, which nothing of its own is judged against: judged as a version's beside it is. */
 const judgedBesideVersions = (
 	records: Records,
@@ -206,16 +248,74 @@ export function replaysInOf(
 	});
 }
 
-/** Where a version stands on every case, by its place among them; none while it has no replay and no line runs it. */
+/** What is at work on a version: its line, and the cases it runs; `isConfirming`, on those that confirm it. */
+type AtWork = Pick<OverviewVersion, "inRound" | "progress"> & {
+	isConfirming?: boolean;
+};
+
+/** Where a case asked of a version stands, by what of it is in. */
+const standWhileAsked = (
+	replayed: ReadonlyMap<string, number>,
+	askedOf: (name: string) => number,
+	{ inRound = [], progress }: AtWork,
+) => {
+	/** Of a case the line at work runs: some of its replays are to come. */
+	const isRunning = (name: string) => {
+		const count = replayed.get(name) ?? 0;
+		return !count || (progress?.doing !== "judging" && count < askedOf(name));
+	};
+	return (name: string): CaseStand => {
+		if ((inRound.includes(name) || progress) && isRunning(name))
+			return "in this wave";
+		return replayed.has(name) ? "replayed" : "not judged";
+	};
+};
+
+/** Where a version stands on every case in one comparison of it, by its place among them: each against has cases of its own,
+ * and those of another one are none of its list. Those of the newest on the cases worked on are the version's own. */
+export function caseStandsIn(
+	records: Records,
+	experiment: ExperimentRecord,
+	{ setup }: ComparisonRecord,
+	atWork: AtWork,
+): CaseStand[] {
+	const { b: version, isConfirming } = setup;
+	const judged = judgedOn(records, experiment, setup);
+	const { replayed } = replayedAndJudged(records, experiment, version);
+	const isOn =
+		Boolean(isConfirming) === Boolean(atWork.isConfirming) &&
+		(isConfirming || setup.a === referenceOf(records, experiment, version));
+	const standOf = standWhileAsked(
+		replayed,
+		askedOn(experiment, version),
+		isOn ? atWork : {},
+	);
+	const its = new Set(
+		isConfirming
+			? confirmingOn(experiment.setup, version).keys()
+			: setup.a === referenceOf(records, experiment, version)
+				? casesAskedOf(experiment.setup, version)
+				: setup.pairs.map((pair) => pair.case),
+	);
+	const untried = new Set(
+		untriedOf(records, experiment, version).map((each) => each.case),
+	);
+	return casesSoFar(records, experiment).map(({ case: name }) => {
+		if (judged.has(name)) return "judged";
+		if (its.has(name)) return standOf(name);
+		return untried.has(name) ? "not tried" : "in another comparison";
+	});
+}
+
+/** Where a version stands on every case, by its place among them, its result read on those worked on; none while it has no
+ * replay and no line runs it. */
 export function caseStandsOf(
 	records: Records,
 	experiment: ExperimentRecord,
 	version: string,
-	{
-		inRound = [],
-		progress,
-	}: Pick<OverviewVersion, "inRound" | "progress"> = {},
+	atWork: AtWork = {},
 ): CaseStand[] | undefined {
+	const { inRound = [], isConfirming } = atWork;
 	const every = casesSoFar(records, experiment);
 	const { replayed, judged, judgedAnew } = replayedAndJudged(
 		records,
@@ -223,31 +323,55 @@ export function caseStandsOf(
 		version,
 	);
 	if (!every.length || !(replayed.size || inRound.length)) return undefined;
+	const isOriginal = version === originalIn(records, experiment);
 	const casesJudged =
 		judgedAnew ??
-		(version === originalIn(records, experiment)
+		(isOriginal
 			? judged.union(judgedBesideVersions(records, experiment, version))
 			: judged);
 	const untried = new Set(
 		untriedOf(records, experiment, version).map((each) => each.case),
 	);
 	const confirming = confirmingOn(experiment.setup, version);
+	const confirmed = confirmedOn(
+		records,
+		experiment,
+		isOriginal ? undefined : version,
+	);
+	const inConfirmation = new Set(
+		confirmed.flatMap(({ setup }) => setup.pairs.map((pair) => pair.case)),
+	);
+	// of the original, whose cases are all in one list: judged beside the version they confirm
+	const isConfirmedOn = (name: string) =>
+		confirmed.some(({ setup }) =>
+			judgedOn(records, experiment, setup).has(name),
+		);
 	const askedOf = askedOn(experiment, version);
-	/** Of a case the line at work runs: some of its replays are to come. */
-	const isRunning = (name: string) => {
-		const count = replayed.get(name) ?? 0;
-		return !count || (progress?.doing !== "judging" && count < askedOf(name));
-	};
+	// the original's cases are asked by a version's line, whichever it works on
+	const isLineOn = (isOnConfirming: boolean) =>
+		isOriginal || isOnConfirming === Boolean(isConfirming);
+	const standOf = standWhileAsked(
+		replayed,
+		askedOf,
+		isLineOn(false) ? atWork : {},
+	);
+	const standConfirming = standWhileAsked(
+		replayed,
+		askedOf,
+		isLineOn(true) ? atWork : {},
+	);
 	return every.map((each): CaseStand => {
 		// before its wave: judged, it stays so while the others of the wave go on, and while more replays of it come
 		if (casesJudged.has(each.case)) return "judged";
-		if (inRound.includes(each.case))
-			return isRunning(each.case) ? "in this wave" : "replayed";
-		if (untried.has(each.case)) return "not tried";
-		if (confirming.has(each.case)) return "judged";
-		// the original's, whose cases are asked by a version's line
-		if (progress && isRunning(each.case)) return "in this wave";
-		return replayed.has(each.case) ? "replayed" : "not judged";
+		if (untried.has(each.case) && !inRound.includes(each.case))
+			return "not tried";
+		if (!confirming.has(each.case)) return standOf(each.case);
+		if (isOriginal)
+			return isConfirmedOn(each.case) ? "judged" : standConfirming(each.case);
+		// until its judges are asked there is no comparison to read them in
+		return inConfirmation.has(each.case)
+			? "in another comparison"
+			: standConfirming(each.case);
 	});
 }
 

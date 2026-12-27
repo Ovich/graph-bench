@@ -212,11 +212,31 @@ test("a square in work fills as its replays come in, each said; the count is of 
 	expect(inWorkWords([judged, untried])).toBeUndefined();
 });
 
-test("judged on every case: their count, those picked said", () => {
+test("judged on every case: the boxes say it, with no words beside them", () => {
 	const all = Array<CaseStand>(4).fill("judged");
 	const own = renderToStaticMarkup(<Listed stands={all} picked />);
-	expect(textOf(own)).toContain("4 judged");
+	expect(textOf(own)).toStartWith("Cases show all");
+	expect(own).toContain('aria-label="4 judged"');
 	expect(own).not.toContain("not tried");
+});
+
+test("the cases of another comparison of the version are faded, never counted as judged here; what is in work in this one keeps its words", () => {
+	const elsewhere = Array<CaseStand>(4).fill("in another comparison");
+	const done = renderToStaticMarkup(
+		<Listed stands={[...elsewhere, "judged", "judged"]} />,
+	);
+	expect(done).toContain('aria-label="2 judged, 4 in another comparison"');
+	expect(done.match(/class="done elsewhere"/g)).toHaveLength(4);
+	expect(done.match(/class="done"/g)).toHaveLength(2);
+	expect(textOf(done)).toStartWith("Cases show all");
+	const atWork = renderToStaticMarkup(
+		<Listed
+			stands={[...elsewhere, "replayed", "judged"]}
+			inRound={["r3", "r4"]}
+		/>,
+	);
+	expect(textOf(atWork)).toContain("Cases 2 replayed · 1 judged");
+	expect(atWork).toContain('class="replayed"');
 });
 
 test("judged on some of the cases: the number judged and not tried alone; the replays, what they count as and those picked on its tip", () => {

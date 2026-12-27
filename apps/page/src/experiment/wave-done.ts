@@ -1,15 +1,22 @@
-// What the head's line says once a version's wave is judged and nothing goes on: what it came to, on how many of the cases,
-// and what could come next. It suggests, nothing starts by itself (runs-cases-waves#D35).
-import {
-	type OverviewExperiment,
-	type OverviewVerdict,
-	type OverviewVersion,
-	questionWordOf,
+// What the head's line says once a version's wave is judged and nothing goes on: its score, on how many of the cases, and the
+// final check's beside it, on its own; then what is left to run or to judge (runs-cases-waves#D35).
+import type {
+	OverviewExperiment,
+	OverviewVerdict,
+	OverviewVersion,
 } from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
 import { casesIn, casesUnjudged } from "./case-cover";
+import { identifierOf } from "./criterion-name";
 import { casesWithNoRun, NO_RUN, standsOnRuns } from "./listed-cases";
-import { FIRST_WAVE, moreCasesOf } from "./more-cases";
+import { moreCasesOf } from "./more-cases";
+import {
+	figureOf,
+	gradesOf,
+	type ResultTone,
+	resultOf,
+} from "./verdict-figures";
+import { chartedOf, criteriaOf } from "./version-chart";
 
 /** The version judged last. */
 const judgedLast = ({ versions, comparisons }: OverviewExperiment) =>
@@ -32,27 +39,54 @@ const judgedLast = ({ versions, comparisons }: OverviewExperiment) =>
 			undefined,
 		);
 
-/** `another version, more cases or the final check`. */
-const orWords = (choices: readonly string[]): string =>
-	`${choices.slice(0, -1).join(", ")} or ${choices.at(-1)}`;
-
-/** None better, none worse: `can't tell`, `the same`, or how many of each, as each criterion's own row has it. */
-function evenWords(words: readonly string[]): string {
-	const same = words.filter((each) => each === "same").length;
-	const open = words.filter((each) => each === "can't tell").length;
-	if (!open) return "the same";
-	return same
-		? `the same on ${countOf(same, "criterion", "criteria")}, can't tell on ${open}`
-		: "can't tell";
+/** One result as the line has it: `v4 ▲ +61 16 cases`. */
+export interface WaveFigure {
+	/** Whose it is, or of which other criterion; none where the one before says it. */
+	of: string;
+	mark: string;
+	tone: ResultTone;
+	/** `+61`; the result's word where it has no score. */
+	score: string;
+	/** `16 cases`, `8 of 16 cases`. */
+	on?: string;
 }
 
 export interface WaveDone {
 	version: string;
+	/** The same in words, for one line of text. */
 	what: string;
+	figures: WaveFigure[];
 	rest: string;
 	/** What the agent could be told, for more cases. */
 	sentence?: string;
 }
+
+/** The deciding criterion's result, then every other one that got better or worse: none is hidden behind the first. */
+function figuresOf(
+	experiment: OverviewExperiment,
+	verdicts: readonly OverviewVerdict[],
+	of: string,
+	on: string,
+): WaveFigure[] {
+	const decides = chartedOf(criteriaOf(experiment), undefined)?.name;
+	const main =
+		verdicts.find(({ reading }) => reading === decides) ?? verdicts[0];
+	if (!main) return [];
+	const figure = (verdict: OverviewVerdict) => {
+		const { mark, tone, word } = resultOf(verdict);
+		const score = gradesOf(verdict)?.change ?? figureOf(verdict);
+		return { mark, tone, score: score || word };
+	};
+	return [
+		{ of, ...figure(main), on },
+		...verdicts
+			.filter((each) => each !== main && resultOf(each).tone !== "plain")
+			.map((each) => ({ of: identifierOf(each.reading), ...figure(each) })),
+	];
+}
+
+const figureWords = ({ of, mark, score, on }: WaveFigure): string =>
+	[of, mark, score, on].filter(Boolean).join(" ");
 
 export function waveDone(experiment: OverviewExperiment): WaveDone | undefined {
 	const last = judgedLast(experiment);
@@ -60,48 +94,41 @@ export function waveDone(experiment: OverviewExperiment): WaveDone | undefined {
 	const noRun = casesWithNoRun(experiment).length;
 	const judged = casesIn(stands, "judged");
 	if (!last || !judged) return undefined;
-	const { name, against, judgedTakenOut } = last.version;
-	const than = against ? ` than ${against}` : "";
-	const beside = against ? ` against ${against}` : "";
-	const words = last.verdicts.map(questionWordOf);
-	const [better, worse] = (["better", "worse"] as const).map(
-		(word) => words.filter((each) => each === word).length,
-	) as [number, number];
-	const [isBetter, isWorse] = [better > 0, worse > 0];
+	const { name, against, judgedTakenOut, confirmation } = last.version;
 	const open = casesIn(stands, "not tried");
 	const left = casesUnjudged(stands);
-	const on =
-		judged === stands.length
-			? judged === 1
-				? "on the one case"
-				: `on all ${judged} cases`
-			: `on ${judged} of ${countOf(stands.length, "case")}`;
-	const onLeft = `${on}${judgedTakenOut?.length ? " left in the list" : ""}`;
-	const what =
-		isBetter && isWorse
-			? `${name} is better${than} on ${better} ${better === 1 ? "criterion" : "criteria"} and worse on ${worse}, ${onLeft}`
-			: isBetter
-				? `${name} is better${than}, ${onLeft}`
-				: isWorse
-					? `${name} is worse${than}, ${onLeft}`
-					: `${name}${beside} ${onLeft}, ${evenWords(words)}`;
-	const isGain = isBetter && !isWorse;
-	const others = open === 1 ? "the other case" : `the other ${open} cases`;
-	// all of it judged: what is open to do, whatever it came to
-	const choices = [
-		"another version",
-		"more cases",
-		...(last.version.decided ? [] : ["the final check"]),
+	const on = `${open || left ? `${judged} of ` : ""}${countOf(
+		open || left ? stands.length : judged,
+		"case",
+	)}${judgedTakenOut?.length ? " left in the list" : ""}`;
+	const confirming = experiment.comparisons.find(
+		({ n, judgedAt }) => n === confirmation && judgedAt,
+	);
+	const figures = [
+		...figuresOf(
+			experiment,
+			last.verdicts,
+			against ? `${name} against ${against}` : name,
+			on,
+		),
+		...(confirming
+			? figuresOf(
+					experiment,
+					confirming.verdicts,
+					"confirmation",
+					countOf(
+						casesIn(
+							standsOnRuns(confirming.stands ?? [], experiment.everyCase),
+							"judged",
+						),
+						"case",
+					),
+				)
+			: []),
 	];
 	const rest = [
 		left ? `${countOf(left, "case")} not judged yet.` : "",
-		!open
-			? left
-				? ""
-				: `What can come next: ${orWords(choices)}.`
-			: isGain || judged < FIRST_WAVE
-				? `${countOf(open, "case")} not tried yet.`
-				: `Go to the next version, or run ${name} on ${others}.`,
+		open ? `${countOf(open, "case")} not tried yet.` : "",
 		noRun ? `${countOf(noRun, "case")} with ${NO_RUN}.` : "",
 	]
 		.filter(Boolean)
@@ -109,7 +136,8 @@ export function waveDone(experiment: OverviewExperiment): WaveDone | undefined {
 	const sentence = moreCasesOf(experiment, last.version)?.sentence;
 	return {
 		version: name,
-		what: `Done: ${what}.`,
+		what: figures.map(figureWords).join(" · "),
+		figures,
 		rest,
 		...(sentence ? { sentence } : {}),
 	};

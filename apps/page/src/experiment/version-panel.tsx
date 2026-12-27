@@ -250,6 +250,8 @@ export function VersionPanel(props: {
 	const shown = experiment.versions.find((each) => each.name === name);
 	/** The comparison open, as the experiment's own reading times it. */
 	const timed = experiment.comparisons.find(({ n }) => n === comparison?.n);
+	/** Each against has cases of its own; before one there is the version alone. */
+	const covered = timed?.stands ? timed : shown;
 	const at = readable.findIndex((each) => each.name === name);
 	const sides = sidesOf(experiment, name, comparison?.n);
 	const restsOn = comparisonDetailsOf(detail).join("\n") || undefined;
@@ -419,9 +421,9 @@ export function VersionPanel(props: {
 					pairs={detail.pairs}
 					cases={detail.cases}
 					threads={detail.conversations}
-					inRound={shown?.inRound}
-					stands={shown?.stands}
-					replaysIn={shown?.replaysIn}
+					inRound={covered?.inRound}
+					stands={covered?.stands}
+					replaysIn={covered?.replaysIn}
 					everyCase={experiment.everyCase}
 					numbers={numbersOf(detail)}
 					offer={shown && <MoreCases experiment={experiment} version={shown} />}

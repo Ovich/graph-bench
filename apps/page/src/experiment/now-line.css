@@ -25,6 +25,12 @@
 	font-size: var(--t2);
 	font-weight: 600;
 }
+.xp .now-figure {
+	display: inline-flex;
+	flex: none;
+	gap: 8px;
+	margin-right: 12px;
+}
 .now-line .far {
 	color: var(--mute);
 }

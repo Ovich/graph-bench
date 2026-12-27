@@ -4,7 +4,10 @@
 
 ### What is fixed
 
-- A version opens on its final check whatever that came to, "can't tell" and "not confirmed" too, where it opened on the cases it was worked on.
+- A version opens on its final check from the moment its judges are asked, whatever it comes to, where one that could not be told or was not confirmed opened on the cases it was worked on.
+- Each comparison of a version shows its own cases: a box is filled only where the list under it has the case, and those of another comparison are faded. All of them were filled, whichever was open.
+- The cases of a final check are drawn as they are replayed, then judged. They stood as judged from the moment they were asked for.
+- The line at the top gives a version's score on the cases it was worked on, and its final check's own beside it. It said "better, on all 26 cases" where 10 of them could not tell.
 
 ## 0.4.1 (2026-12-27)
 

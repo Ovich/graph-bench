@@ -229,10 +229,15 @@ export function personsTurnIn(
 /** Over: what it came to, where a version was judged. */
 export function endedWords(
 	experiment: OverviewExperiment,
-	done: Pick<GoingOn, "what"> | undefined,
+	done: Pick<GoingOn, "what" | "figures"> | undefined,
 ): GoingOn {
 	const { name, original } = newestOf(experiment);
-	if (done) return { what: done.what.replace(/^Done/, "Ended"), far: "" };
+	if (done)
+		return {
+			what: `Ended: ${done.what}`,
+			...(done.figures ? { figures: done.figures } : {}),
+			far: "",
+		};
 	if (!isBeforeFirstResult(experiment)) return { what: "Ended", far: "" };
 	return {
 		what: "Ended",

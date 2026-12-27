@@ -22,6 +22,10 @@
 .case-cover .done {
 	background: var(--mute);
 }
+/* its result is in another comparison of the version, whose list has it */
+.case-cover .elsewhere {
+	opacity: 0.28;
+}
 /* in work until it is judged, filling in a lighter tone as its replays come in; judged it is solid: a case with a replay in is
  * never dashed again (runs-cases-waves#D37) */
 .case-cover .now,
