@@ -184,11 +184,12 @@ export interface WaveCase {
 }
 
 /** Where a version stands on a case: judged by the questions in force; run by the line at work; replayed, its judge to come;
- * asked of it, no replay in; never tried (runs-cases-waves#D37); or of another comparison of it, which has its result. */
+ * with replays that never came in, its line at work no more; asked of it, no replay in; never tried (runs-cases-waves#D37); or of another comparison of it, which has its result. */
 export type CaseStand =
 	| "judged"
 	| "in this wave"
 	| "replayed"
+	| "partly replayed"
 	| "not judged"
 	| "not tried"
 	| "in another comparison";

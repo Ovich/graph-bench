@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### What changes
+
+- A graded criterion is told to the nearest 0.05, with two decimals: `3.15 → 3.35 of 5`, `+0.20`. A gain of 0.19 was told as +0.1.
+- A case's difference, Δ, is in the unit of its criterion's own score: −100 to +100, and grades for a graded one. It was −1 to +1 beside a score out of 100.
+
+### What is fixed
+
+- A case with some of its replays missing, its line stopped, is "partly replayed". It was counted as replayed.
+
 ## 0.4.2 (2026-12-27)
 
 The figures of an experiment's page agree with the list under them, checked on the records of a real project.

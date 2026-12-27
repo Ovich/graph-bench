@@ -1,15 +1,23 @@
 // What the cases' marks mean, each said in its own mark's tip and nowhere else (no legend lines, as the approved
 // sequential-testing prototype has it): Δ, how much better the version is than the one it is read against in that case;
 // ±, a case whose replays answered very differently; the dashed outline, an answer its judges disagree on (T146).
+import type { CriterionGrader } from "@graph-bench/contracts";
 import { Explained } from "../lib/explained";
 import { identifierOf } from "./criterion-name";
 
-/** Δ's tip: `Δ how much better v5 is than original on holds_more_value, in that case: −1 to +1, above 0 better`; the original's, between
+/** Δ's tip: `Δ how much better v5 is than original on holds_more_value, in that case: −100 to +100, above 0 better`; the original's, between
  * two of its replays. */
-export const deltaTipOf = (a: string, b: string, on: string) =>
-	a === b
-		? `Δ how far two replays of ${a} stand apart on ${identifierOf(on)}, in that case: −1 to +1`
-		: `Δ how much better ${b} is than ${a} on ${identifierOf(on)}, in that case: −1 to +1, above 0 better`;
+export const deltaTipOf = (
+	a: string,
+	b: string,
+	on: string,
+	grader?: CriterionGrader,
+) => {
+	const span = grader === "single" ? "in grades, −4 to +4" : "−100 to +100";
+	return a === b
+		? `Δ how far two replays of ${a} stand apart on ${identifierOf(on)}, in that case: ${span}`
+		: `Δ how much better ${b} is than ${a} on ${identifierOf(on)}, in that case: ${span}, above 0 better`;
+};
 
 /** ±'s tip. */
 export const UNSTABLE_TIP =

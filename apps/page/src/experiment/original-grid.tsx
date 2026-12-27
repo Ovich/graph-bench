@@ -3,6 +3,7 @@
 import {
 	type ComparisonDetail,
 	type CriterionVerdict,
+	gradeWords,
 	NOT_JUDGED,
 	type OwnAnswers,
 } from "@graph-bench/contracts";
@@ -29,7 +30,7 @@ const answersWords = (own: OwnAnswers, isGraded: boolean) =>
 	"yes" in own
 		? `${own.yes} of ${own.of} yes`
 		: isGraded
-			? `${own.mean.toFixed(1)} of 5`
+			? `${gradeWords(own.mean)} of 5`
 			: `${Math.round(own.mean * 100)} % on average`;
 
 function OwnAnswer(props: {

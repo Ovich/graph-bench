@@ -321,7 +321,7 @@ test("the chart shows the criterion chosen, a graded one on its scale from 1 to 
 	expect(textOf(better ?? "")).toBe("v2 ▲ better ▼ ▲ warmer words");
 	expect(grades).toContain("GradePlot");
 	expect(grades).toContain(
-		'title="how-well: 3.4 → 4.0 of 5, clearly better. Confidence interval 3.7 to 4.3."',
+		'title="how-well: 3.40 → 4.00 of 5, clearly better. Confidence interval 3.70 to 4.30."',
 	);
 	// one no longer in the rubric leaves the one that decides
 	expect(drawn("gone")).toEqual(drawn());
@@ -1147,10 +1147,17 @@ test("a graded criterion says each version's own grade, and slightly or clearly 
 		return [a, b, change, word];
 	};
 	expect(read(graded(2.3, 3.1))).toEqual([
-		"2.3",
-		"3.1",
-		"+0.8",
+		"2.30",
+		"3.10",
+		"+0.80",
 		"clearly better",
+	]);
+	// a gain of 0.19 is never told as 0.1
+	expect(read(graded(3.1538, 3.3462))).toEqual([
+		"3.15",
+		"3.35",
+		"+0.20",
+		"slightly better",
 	]);
 	expect(read(graded(4.04, 4.33))[3]).toBe("slightly better");
 	expect(read(graded(3.1, 2.6, { standing: "worse" }))[3]).toBe(
@@ -1172,7 +1179,7 @@ test("a graded criterion says each version's own grade, and slightly or clearly 
 	expect(textOf(grid)).toMatch(
 		/Graded 1 to 5 1 2 3 4 5 2 warmth (8 replays )?judge ▲ clearly better 1 2 5 \+0\.8/,
 	);
-	expect(grid).toContain('title="Graded 2.3 of 5 in ');
+	expect(grid).toContain('title="Graded 2.30 of 5 in ');
 	expect(grid).toContain('data-component="GradePlot"');
 	expect(textOf(gridOf([tone]))).not.toContain("Graded");
 });

@@ -272,7 +272,9 @@ const standWhileAsked = (
 	return (name: string): CaseStand => {
 		if ((inRound.includes(name) || progress) && isRunning(name))
 			return "in this wave";
-		return replayed.has(name) ? "replayed" : "not judged";
+		const count = replayed.get(name) ?? 0;
+		if (!count) return "not judged";
+		return count < askedOf(name) ? "partly replayed" : "replayed";
 	};
 };
 

@@ -94,7 +94,7 @@ test("a graded criterion stands apart, its grades on a line from 1 to 5; nothing
 					.locator('[data-component="CriterionGrid"]');
 				const row = grid.locator(`[data-line="${NAME}"]`);
 				await expect(row, at).toContainText("clearly better");
-				await expect(row, at).toContainText("+0.6");
+				await expect(row, at).toContainText("+0.60");
 				await expect(grid.locator(".dg-heads"), at).toHaveText(
 					"Graded 1 to 512345",
 				);
@@ -112,7 +112,7 @@ test("a graded criterion stands apart, its grades on a line from 1 to 5; nothing
 				await row.locator(".interval-cell").hover();
 				await expect(
 					page.locator('[data-component="IntervalTip"]'),
-				).toContainText("3.4 → 4.0 of 5, +0.6 clearly better");
+				).toContainText("3.40 → 4.00 of 5, +0.60 clearly better");
 				await page.screenshot({
 					path: pictureOf(`graded-tip-${viewport.width}`),
 				});
@@ -150,7 +150,7 @@ test("the original's own grade: its average of 5, on the same scale, with how fa
 					.getByTestId("panel-version")
 					.locator('[data-component="CriterionGrid"]');
 				const row = grid.locator(`[data-line="${NAME}"]`);
-				await expect(row, at).toContainText("3.4 of 5");
+				await expect(row, at).toContainText("3.40 of 5");
 				await expect(
 					row.locator('[data-component="GradePlot"] em'),
 				).toHaveCount(1);

@@ -1,4 +1,5 @@
 // Every case of the experiment is told of every version, tried or not (runs-cases-waves#D28).
+import { Database } from "bun:sqlite";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import type { CaseStand, ComparisonDetail } from "@graph-bench/contracts";
 import {
@@ -422,4 +423,25 @@ test("each against has its own cases: a box is filled only where the list under 
 	// its judgments show as they come in
 	expect(seen.get("v2 against original confirming")).toContain("replayed");
 	expect(seen.get("v2 against original confirming")).toContain("judged");
+});
+
+test("a line that stopped with a replay of a case to come: that case is partly replayed, never told as replayed", async () => {
+	const shop = shopWith();
+	open.push(shop);
+	await shop.start();
+	const { wait } = shop.ways;
+	shop.ways.wait = { pollMs: 5, takenMs: 100, answerMs: 200 };
+	await shop.tryIt(shop.worktree("a", "Monday it comes"), { cases: "2" });
+	shop.ways.wait = wait;
+	shop.reopened((file) => {
+		const db = new Database(file);
+		db.run(
+			"DELETE FROM experiment_samples WHERE version = (SELECT name FROM versions WHERE original = 0) AND k = 3 AND case_name = (SELECT min(case_name) FROM experiment_samples WHERE version = (SELECT name FROM versions WHERE original = 0))",
+		);
+		db.close();
+	});
+	const v1 = Overview.of(shop.records).experiments[0]?.versions.at(-1);
+	expect(
+		(v1?.stands ?? []).filter((each) => each !== "not tried").sort(),
+	).toEqual(["partly replayed", "replayed"]);
 });

@@ -185,7 +185,3 @@ export function casesInOrder(
 		return (a - b) * turn;
 	});
 }
-
-/** `+1.50`, `−0.25`, `0.00`: a paired difference signed, as wide for all, one under the other. */
-export const deltaWords = (delta: number): string =>
-	`${delta > 0 ? "+" : delta < 0 ? "−" : ""}${Math.abs(delta).toFixed(2)}`;

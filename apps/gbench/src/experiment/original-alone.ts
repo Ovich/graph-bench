@@ -3,6 +3,7 @@
 import {
 	type ComparisonState,
 	type CriterionVerdict,
+	gradeWords,
 	hasResult,
 	spreadWordsOf,
 } from "@graph-bench/contracts";
@@ -71,7 +72,7 @@ const itselfText = (verdict: CriterionVerdict): string =>
 		verdict.noVerdict,
 		verdict.grader === "single" &&
 			verdict.sides &&
-			`${verdict.sides.a.toFixed(1)} of 5`,
+			`${gradeWords(verdict.sides.a)} of 5`,
 		spreadWordsOf(verdict),
 		verdict.yes && `yes in ${verdict.yes.count} of ${verdict.yes.of} judged`,
 	]

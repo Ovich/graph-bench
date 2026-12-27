@@ -4,6 +4,7 @@ import {
 	CONFIDENCE,
 	type ComparisonState,
 	type CriterionVerdict,
+	caseDeltaWordsOf,
 	casesText,
 	type JudgeStanding,
 	judgedTakenOutWords,
@@ -337,11 +338,6 @@ export function comparisonState(
 
 const percent = (share: number) => `${Math.round(share * 100)} %`;
 /** `+0.25`, `-0.50`; float noise and −0 read `0.00`, never `-0.00`. */
-const signed = (value: number, digits: number) => {
-	const shown = Number(value.toFixed(digits)) || 0;
-	return `${shown > 0 ? "+" : ""}${shown.toFixed(digits)}`;
-};
-
 /** `97.5 %`. */
 const percentText = (share = CONFIDENCE) =>
 	`${Number((100 * share).toFixed(2))} %`;
@@ -405,7 +401,10 @@ function verdictLines(
 	].filter(Boolean);
 	const deltas = verdict.deltas
 		.slice(0, DELTAS_SHOWN)
-		.map(({ case: of, delta }) => `${of} ${signed(delta, 2)}`);
+		.map(
+			({ case: of, delta }) =>
+				`${of} ${caseDeltaWordsOf(verdict.grader, delta)}`,
+		);
 	return [
 		said.join(" · ").replace(":  · ", ": "),
 		...(verdict.failsNow

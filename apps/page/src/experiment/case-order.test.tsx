@@ -209,6 +209,13 @@ test("a square in work fills as its replays come in, each said; the count is of 
 		judged: "1 judged",
 		isReplaying: false,
 	});
+	// a line stopped before all replays of a case were in: never told as replayed
+	expect(inWorkWords([waits, "partly replayed", judged])).toEqual({
+		replayed: "2 replayed",
+		partly: "1 partly",
+		judged: "1 judged",
+		isReplaying: false,
+	});
 	expect(inWorkWords([judged, untried])).toBeUndefined();
 });
 

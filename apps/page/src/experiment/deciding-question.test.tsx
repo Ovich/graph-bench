@@ -83,7 +83,7 @@ test("a guard at the final step beside a question to improve: that question's co
 	expect(seenIn(judgedOn([answersSeen, 0, 0], [tone, 1, 0.5]))).toEqual({
 		columns: ["tone", "seen"],
 		cases: ["c1", "c2"],
-		deltas: ["+1.00", "+0.50"],
+		deltas: ["+100", "+50"],
 	});
 });
 
@@ -94,7 +94,7 @@ test("two questions to improve: the first decides, both before the guards", () =
 	).toEqual({
 		columns: ["tone", "warmth", "length"],
 		cases: ["c1", "c2"],
-		deltas: ["+1.00", "−1.00"],
+		deltas: ["+100", "−100"],
 	});
 });
 

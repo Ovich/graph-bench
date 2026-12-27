@@ -449,6 +449,7 @@ function CountWords(props: {
 	const words = inWork
 		? [
 				inWork.replayed,
+				...(inWork.partly ? [inWork.partly] : []),
 				// no case has every answer yet: what is in is said by criterion, never as nothing judged
 				(!judged && criteriaJudgedWords(pairs)) || inWork.judged,
 			]
@@ -736,6 +737,11 @@ export function CaseList(props: {
 								rows={rows}
 								summary={summaryOf.get(name)}
 								deltaOn={deltaOn}
+								deltaGrader={
+									deltaOn === undefined
+										? undefined
+										: props.questions.get(deltaOn)?.grader
+								}
 								a={a}
 								b={b}
 								standings={standings}
@@ -876,7 +882,14 @@ function CasesBand(props: {
 					))}
 					<span className="delta">
 						{deltaOn !== undefined && (
-							<Explained says={deltaTipOf(props.a, props.b, deltaOn)}>
+							<Explained
+								says={deltaTipOf(
+									props.a,
+									props.b,
+									deltaOn,
+									props.questions.get(deltaOn)?.grader,
+								)}
+							>
 								Δ
 							</Explained>
 						)}
