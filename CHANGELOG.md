@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.4
+
+### What changes
+
+- The list of versions shows every criterion at once, with none to choose over it: a green square for each criterion that clearly got better, a red one for each that got worse, a dot where none clearly changed. Each row says what it is compared with: "better than v4", "mixed against v4" where some got better and others worse. A change of the rubric empties no row any more.
+- A version's own panel has the same word at its head. How far each criterion moved, with its interval, stays in its table.
+
 ## 0.4.3 (2026-12-27)
 
 ### What changes

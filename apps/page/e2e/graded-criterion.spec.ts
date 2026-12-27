@@ -117,11 +117,12 @@ test("a graded criterion stands apart, its grades on a line from 1 to 5; nothing
 					path: pictureOf(`graded-tip-${viewport.width}`),
 				});
 				await page.mouse.move(0, 0);
-				// the list of versions, that criterion chosen over its chart
+				// the list of versions: a square for it, on the side it went
 				const list = page.locator('[data-component="VersionList"]');
-				await list.getByLabel("Criterion the chart shows").selectOption(NAME);
 				await expect(
-					page.getByTestId("version-v1").locator(".version-chart"),
+					page
+						.getByTestId("version-v1")
+						.locator('.version-chart .better i[title*="of 5"]'),
 				).toHaveAttribute("title", /3\.40 → 4\.00 of 5, clearly better/);
 				await expect.poll(() => offIn(list), { message: at }).toBeLessThan(1);
 				await page.screenshot({

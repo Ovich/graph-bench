@@ -47,6 +47,44 @@ export function resultOf(
 	return RESULTS[standingWordOf(verdict)];
 }
 
+/** What a version came to over every criterion: which got better, which worse, and that in one word; a loss is never hidden
+ * behind gains. None before a criterion is judged. */
+export function overallOf(verdicts: readonly OverviewVerdict[]):
+	| (Result & {
+			better: OverviewVerdict[];
+			worse: OverviewVerdict[];
+			/** Its word up to the version it is against: `better than`. */
+			against: string;
+	  })
+	| undefined {
+	const judged = verdicts.filter(
+		({ standing, noVerdict }) => standing !== "not judged yet" && !noVerdict,
+	);
+	if (!judged.length) return undefined;
+	const of = (word: string) =>
+		judged.filter((each) => resultOf(each).word === word);
+	const [better, worse] = [of("better"), of("worse")];
+	const told = { better, worse };
+	if (better.length && worse.length)
+		return {
+			...told,
+			word: "mixed",
+			mark: "±",
+			tone: "plain",
+			against: "mixed against",
+		};
+	if (better.length)
+		return { ...told, ...RESULTS.better, against: "better than" };
+	if (worse.length) return { ...told, ...RESULTS.worse, against: "worse than" };
+	return of("same").length === judged.length
+		? { ...told, ...RESULTS.same, against: "same as" }
+		: {
+				...told,
+				...RESULTS["can't tell"],
+				against: "can't tell from",
+			};
+}
+
 /** `12 cases`, `9 cases, counted as 2` where some are of one thread or have the same input (runs-cases-waves#D41). */
 export const casesWordsOf = (cases: number, counted: number): string =>
 	`${countOf(cases, "case")}${counted === cases ? "" : `, counted as ${counted}`}`;

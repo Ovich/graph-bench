@@ -10,13 +10,13 @@ import { casesIn, casesUnjudged } from "./case-cover";
 import { identifierOf } from "./criterion-name";
 import { casesWithNoRun, NO_RUN, standsOnRuns } from "./listed-cases";
 import { moreCasesOf } from "./more-cases";
+import { decidingOf } from "./questions";
 import {
 	figureOf,
 	gradesOf,
 	type ResultTone,
 	resultOf,
 } from "./verdict-figures";
-import { chartedOf } from "./version-chart";
 
 /** The version judged last. */
 const judgedLast = ({ versions, comparisons }: OverviewExperiment) =>
@@ -68,7 +68,7 @@ function figuresOf(
 	of: string,
 	on: string,
 ): WaveFigure[] {
-	const decides = chartedOf(experiment)?.name;
+	const decides = decidingOf(experiment.questions)?.name;
 	const main =
 		verdicts.find(({ reading }) => reading === decides) ?? verdicts[0];
 	if (!main) return [];
