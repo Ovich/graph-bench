@@ -428,8 +428,7 @@ function criteriaJudgedWords(pairs: readonly PairRow[]): string | undefined {
 
 /** Every case of this list is judged: nothing of it to come, nor to try. */
 const isAllJudged = (stands: Stands) =>
-	stands.includes("judged") &&
-	stands.every((each) => each === "judged" || each === "in another comparison");
+	stands.includes("judged") && stands.every((each) => each === "judged");
 
 /** `6 replayed · 2 judged` in work, `8 judged · 4 not tried by v1` after: the number of each alone, the rest on its tip. */
 function CountWords(props: {
@@ -716,11 +715,12 @@ export function CaseList(props: {
 					/>
 				)}
 				<div className="plist" data-component="CasePick" ref={list}>
-					{listed.map(({ name, rows, untried, hasNoRun }) =>
+					{listed.map(({ name, rows, untried, hasNoRun }, at) =>
 						untried || hasNoRun ? (
 							<UntriedCaseRow
 								key={name}
 								name={name}
+								nth={at + 1}
 								shows={showsOf.get(name)}
 								run={runOf.get(name)}
 								recorded={untried?.recorded}
@@ -730,6 +730,7 @@ export function CaseList(props: {
 							<CaseGrid
 								key={name}
 								name={name}
+								nth={at + 1}
 								shows={showsOf.get(name)}
 								run={runOf.get(name)}
 								rows={rows}

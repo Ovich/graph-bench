@@ -329,7 +329,12 @@ export function comparisonDetailResponse(
 	const since = Experiment.pairsSince(records, record);
 	// a wave at work: the cases are those of the version by now, not the judged ones alone
 	const asked = since.some((each) => !each.onLaterRubric)
-		? Experiment.replaysOf(records, record.setup.experiment, record.setup.b)
+		? Experiment.replaysOf(
+				records,
+				record.setup.experiment,
+				record.setup.b,
+				record.setup.isConfirming,
+			)
 		: undefined;
 	const pairs = [
 		...pairRowsOf(records, record),
@@ -468,9 +473,16 @@ export function versionReplaysResponse(
 	records: Records,
 	n: string | undefined,
 	version: string | undefined,
+	/** Those of its final check, before its judges are asked. */
+	isConfirming = false,
 ): Response {
 	const experiment = Experiment.numbered(records, Number(n));
-	const replays = Experiment.replaysOf(records, Number(n), version ?? "");
+	const replays = Experiment.replaysOf(
+		records,
+		Number(n),
+		version ?? "",
+		isConfirming,
+	);
 	if (!experiment || !replays)
 		return missing(`no replay of ${version} in exp:${n}`);
 	const { against, pairs, conversations, picked } = replays;
@@ -501,6 +513,7 @@ export function versionReplaysResponse(
 			pairs.find(({ a, b }) => b ?? (isAlone && a)) ?? pairs[0],
 		),
 		...(comparison ? { comparison } : {}),
+		...(isConfirming ? { isConfirming: true as const } : {}),
 		pairs: rows,
 		cases,
 		...(isAlone ? {} : untriedField(records, Number(n), version ?? "")),
@@ -517,6 +530,7 @@ export async function replayPairResponse(
 	n: string | undefined,
 	version: string | undefined,
 	pairId: string | undefined,
+	isConfirming = false,
 ): Promise<Response> {
 	const experiment = Experiment.numbered(records, Number(n));
 	const isOriginal = experiment?.versions.some(
@@ -544,6 +558,7 @@ export async function replayPairResponse(
 		records,
 		Number(n),
 		version ?? "",
+		isConfirming,
 	)?.pairs.find((each) => each.id === pairId);
 	return pair && experiment
 		? unjudgedPairResponse(records, experiment, pair)

@@ -288,17 +288,40 @@ const lookOf = async (shop: Shop) => {
 	const names = its?.everyCase.map((each) => each.case) ?? [];
 	const by = (stands: readonly CaseStand[] = []) =>
 		Object.fromEntries(names.map((name, at) => [name, stands[at]]));
-	const comparisons = await Promise.all(
-		(its?.comparisons ?? []).map(async ({ n, a, b, isConfirming, stands }) => {
-			const answer = comparisonDetailResponse(shop.records, `${n}`);
-			const { cases } = (await answer.json()) as ComparisonDetail;
-			return {
-				of: `${b} against ${a}${isConfirming ? " confirming" : ""}`,
-				listed: cases.map((each) => each.case).sort(),
-				stands: by(stands),
-			};
-		}),
-	);
+	const seenIn = async (
+		of: string,
+		answer: Response,
+		stands: readonly CaseStand[] | undefined,
+	) => {
+		const { cases, untried = [] } = (await answer.json()) as ComparisonDetail;
+		return {
+			of,
+			listed: cases.map((each) => each.case).sort(),
+			untried: untried.map((each) => each.case).sort(),
+			stands: by(stands),
+		};
+	};
+	const comparisons = await Promise.all([
+		...(its?.comparisons ?? []).map(({ n, a, b, isConfirming, stands }) =>
+			seenIn(
+				`${b} against ${a}${isConfirming ? " confirming" : ""}`,
+				comparisonDetailResponse(shop.records, `${n}`),
+				stands,
+			),
+		),
+		// its final check replayed, before its judges are asked
+		...(its?.versions ?? []).flatMap(({ name, confirming }) =>
+			confirming
+				? [
+						seenIn(
+							`${name} to be confirmed`,
+							versionReplaysResponse(shop.records, "1", name, true),
+							confirming.stands,
+						),
+					]
+				: [],
+		),
+	]);
 	return {
 		comparisons,
 		of: (version: string) =>
@@ -318,16 +341,25 @@ test("each against has its own cases: a box is filled only where the list under 
 	await shop.start();
 	const seen = new Map<string, Set<CaseStand>>();
 	const before = new Set<string>();
+	const own = new Set<string>();
+	const onReplays: ReturnType<typeof lookOf>[] = [];
 	let isDone = false;
+	const check = (look: Awaited<ReturnType<typeof lookOf>>) => {
+		for (const { of, listed, untried, stands } of look.comparisons) {
+			expect([of, filledIn(stands)]).toEqual([of, listed]);
+			// a box for each case of the list, tried or not, and no other
+			const open = Object.keys(stands).filter(
+				(name) => stands[name] === "not tried",
+			);
+			expect([of, open.sort()]).toEqual([of, untried]);
+			const all = seen.get(of) ?? new Set();
+			for (const name of listed) if (stands[name]) all.add(stands[name]);
+			seen.set(of, all);
+		}
+	};
 	const watch = async () => {
 		while (!isDone) {
-			const look = await lookOf(shop);
-			for (const { of, listed, stands } of look.comparisons) {
-				expect([of, filledIn(stands)]).toEqual([of, listed]);
-				const all = seen.get(of) ?? new Set();
-				for (const name of listed) if (stands[name]) all.add(stands[name]);
-				seen.set(of, all);
-			}
+			check(await lookOf(shop));
 			await Bun.sleep(1);
 		}
 	};
@@ -337,8 +369,11 @@ test("each against has its own cases: a box is filled only where the list under 
 		const [its] = Overview.of(shop.records).experiments;
 		const v2 = its?.versions.find(({ name }) => name === "v2");
 		if (v2?.confirmation !== undefined) return;
-		for (const [at, { case: name }] of (its?.everyCase ?? []).entries())
-			before.add(`${name} ${v2?.stands?.[at]}`);
+		onReplays.push(lookOf(shop));
+		for (const [at, { case: name }] of (its?.everyCase ?? []).entries()) {
+			before.add(`${name} ${v2?.confirming?.stands?.[at]}`);
+			own.add(`${name} ${v2?.stands?.[at]}`);
+		}
 	};
 	const watching = watch();
 	const v1 = shop.worktree("a", "Monday it comes, thank you");
@@ -350,6 +385,7 @@ test("each against has its own cases: a box is filled only where the list under 
 	await shop.judged(shop.confirm(v2, "4"));
 	isDone = true;
 	await watching;
+	for (const look of await Promise.all(onReplays)) check(look);
 
 	const last = await lookOf(shop);
 	const countIn = (of: string) => {
@@ -378,6 +414,11 @@ test("each against has its own cases: a box is filled only where the list under 
 	).flatMap(([name, stand]) => (stand === "judged" ? [name] : []));
 	expect(before).toContain(`${first} in this wave`);
 	expect(before).not.toContain(`${first} judged`);
+	// nor is it ever one of those the version is worked on
+	expect([...own].filter((each) => each.startsWith(`${first} `))).toEqual([
+		`${first} in another comparison`,
+	]);
+	expect(seen.get("v2 to be confirmed")).toContain("in this wave");
 	// its judgments show as they come in
 	expect(seen.get("v2 against original confirming")).toContain("replayed");
 	expect(seen.get("v2 against original confirming")).toContain("judged");

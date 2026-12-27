@@ -121,9 +121,15 @@ function Cell(props: {
 	);
 }
 
+/** Its number down the list, to count them by. */
+const Nth = ({ nth }: { nth: number }) => (
+	<span className="case-nth">{nth}</span>
+);
+
 /** A case a version was not tried on, one no run fills yet, or a thread no case names: one line, nothing to press. */
 export function UntriedCaseRow(props: {
 	name: string;
+	nth?: number;
 	shows?: string | undefined;
 	recorded?: CaseRecorded | undefined;
 	run?: string | undefined;
@@ -144,6 +150,7 @@ export function UntriedCaseRow(props: {
 		>
 			<div className="prow">
 				<span className="pid">
+					{props.nth !== undefined && <Nth nth={props.nth} />}
 					<code>
 						<UnderscoreBreaks name={name} />
 					</code>
@@ -165,6 +172,8 @@ const heightOf = (lines: { isTold: boolean; rows: number }): number =>
 
 export const CaseGrid = memo(function CaseGrid(props: {
 	name: string;
+	/** Its place in the list as it is shown, from 1. */
+	nth: number;
 	/** What it should show, by the experiment's file. */
 	shows?: string | undefined;
 	/** The run it is an input of. */
@@ -207,6 +216,7 @@ export const CaseGrid = memo(function CaseGrid(props: {
 		>
 			<div className="xp-case-head">
 				<span className="pid">
+					<Nth nth={props.nth} />
 					<code>
 						<UnderscoreBreaks name={name} />
 					</code>

@@ -23,6 +23,18 @@ async function shopStarted() {
 	return shop;
 }
 
+test("the best of two better on the goal: one that also gained on what must not get worse is never the lesser for it", async () => {
+	const shop = await shopStarted();
+	await shop.judged(shop.tryIt(shop.worktree("a", SOONER)));
+	await shop.judged(shop.tryIt(shop.worktree("b", `${SOONER}, sorry`, "a")));
+	const { best } = seen(shop);
+	expect(best?.version).toBe("v2");
+	expect(best?.results.map(({ standing }) => standing)).toEqual([
+		"better",
+		"better",
+	]);
+});
+
 test("what an experiment is, each version's result against the original, and its best: better on most, less what it is worse on", async () => {
 	const shop = await shopStarted();
 	expect(seen(shop)).toMatchObject({

@@ -13,6 +13,8 @@ export interface ExperimentPlace {
 	comparison?: number;
 	/** Replayed and not judged: there is no comparison to name. */
 	version?: string;
+	/** Of that version, its final check. */
+	isConfirming?: true;
 	pair?: string;
 	caseName?: string;
 }
@@ -28,8 +30,15 @@ export const caseOpenIn = ({
 export const openedIn = ({
 	comparison,
 	version,
-}: Pick<ExperimentPlace, "comparison" | "version">): string | undefined =>
-	comparison === undefined ? version : `compare:${comparison}`;
+	isConfirming,
+}: Pick<ExperimentPlace, "comparison" | "version" | "isConfirming">):
+	| string
+	| undefined =>
+	comparison !== undefined
+		? `compare:${comparison}`
+		: version && isConfirming
+			? `${version}/confirmation`
+			: version;
 
 export type ExperimentsPlace =
 	| { screen: "overview" }
@@ -51,11 +60,11 @@ const SETUP_BEFORE = /^exp:(\d+)\/setup(?:\/rubric:\d+)?$/;
 const DRAFT_BEFORE = /^setup:./;
 
 const EXPERIMENT =
-	/^exp:(\d+)(?:\/(?:compare:(\d+)|([^/:]+))(?:\/(?:(p\d+)|([^/]+)))?)?$/;
+	/^exp:(\d+)(?:\/(?:compare:(\d+)|([^/:]+?)(\/confirmation)?)(?:\/(?:(p\d+)|([^/]+)))?)?$/;
 /** A sample's id: `exp:<n>/<case>/<version>/<k>`. */
 const SAMPLE = /^exp:\d+\/[^/]+\/[^/]+\/\d+$/;
 
-/** `exp:<n>[/compare:<m>[/<pair>]]`, as the bench prints them; `exp:<n>/<version>[/<pair>]` before its judges; a case's own,
+/** `exp:<n>[/compare:<m>[/<pair>]]`, as the bench prints them; `exp:<n>/<version>[/confirmation][/<pair>]` before its judges; a case's own,
  * its name where the pair's is, `exp:<n>/original/<case>`. */
 export const experimentAddressOf = (place: ExperimentPlace): string => {
 	const opened = openedIn(place);
@@ -74,7 +83,7 @@ export function experimentsPlaceOf(address: string): ExperimentsPlace {
 	if (setupOf) return { screen: "experiment", experiment: Number(setupOf) };
 	const calibration = calibrationPlaceOf(address);
 	if (calibration) return { screen: "calibration", calibration };
-	const [, experiment, comparison, version, pair, caseName] =
+	const [, experiment, comparison, version, confirming, pair, caseName] =
 		EXPERIMENT.exec(address) ?? [];
 	if (experiment)
 		return {
@@ -82,6 +91,7 @@ export function experimentsPlaceOf(address: string): ExperimentsPlace {
 			experiment: Number(experiment),
 			...(comparison ? { comparison: Number(comparison) } : {}),
 			...(version ? { version } : {}),
+			...(confirming ? { isConfirming: true as const } : {}),
 			...(pair ? { pair } : {}),
 			...(caseName ? { caseName } : {}),
 		};

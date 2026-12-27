@@ -16,13 +16,15 @@ export const noRunWordsOf = ({ unnamed }: Unnamed): string =>
 export const casesWithNoRun = ({ everyCase }: Listed): ListedCase[] =>
 	everyCase.filter(({ run }) => !run);
 
-/** Where a version stands on the cases that have a run. */
+/** Where a version stands on the cases of its list that have a run: those of another comparison are in that one's. */
 export const standsOnRuns = (
 	stands: Stands | undefined,
 	everyCase: readonly ListedCase[],
 ): Stands =>
 	(stands ?? everyCase.map(() => "not tried" as const)).filter(
-		(_, at) => everyCase[at]?.run ?? !everyCase[at],
+		(stand, at) =>
+			stand !== "in another comparison" &&
+			(everyCase[at]?.run ?? !everyCase[at]),
 	);
 
 /** What a case is told by beside its name: what it should show, else what its run opens with. */

@@ -144,20 +144,25 @@ const judgedOn = (
 		"experiments",
 	);
 
-/** The cases that confirm a version, or, of the original, any: those a comparison was drawn on. */
-const confirmedOn = (
+/** The cases of the original judged beside a version they confirm. */
+const judgedConfirming = (
 	records: Records,
-	{ n }: ExperimentRecord,
-	version?: string,
-): ComparisonRecord[] =>
-	records.comparisons
-		.of(n)
-		.filter(
-			({ setup }) =>
-				setup.isConfirming &&
-				!setup.selfCheck &&
-				(version === undefined || setup.b === version),
-		);
+	experiment: ExperimentRecord,
+	original: string,
+): ReadonlySet<string> =>
+	new Set(
+		experiment.setup.versions.flatMap((version) =>
+			version === original
+				? []
+				: [
+						...judgedOn(records, experiment, {
+							a: original,
+							b: version,
+							isConfirming: true,
+						}),
+					],
+		),
+	);
 
 /** The cases the original has one replay of, which nothing of its own is judged against: judged as a version's beside it is. */
 const judgedBesideVersions = (
@@ -276,15 +281,16 @@ const standWhileAsked = (
 export function caseStandsIn(
 	records: Records,
 	experiment: ExperimentRecord,
-	{ setup }: ComparisonRecord,
+	of: Pick<ComparisonRecord["setup"], "a" | "b" | "isConfirming" | "pairs">,
 	atWork: AtWork,
 ): CaseStand[] {
-	const { b: version, isConfirming } = setup;
-	const judged = judgedOn(records, experiment, setup);
+	const { a, b: version, isConfirming } = of;
+	const judged = judgedOn(records, experiment, of);
+	const isResults = a === referenceOf(records, experiment, version);
 	const { replayed } = replayedAndJudged(records, experiment, version);
 	const isOn =
 		Boolean(isConfirming) === Boolean(atWork.isConfirming) &&
-		(isConfirming || setup.a === referenceOf(records, experiment, version));
+		(isConfirming || isResults);
 	const standOf = standWhileAsked(
 		replayed,
 		askedOn(experiment, version),
@@ -293,9 +299,9 @@ export function caseStandsIn(
 	const its = new Set(
 		isConfirming
 			? confirmingOn(experiment.setup, version).keys()
-			: setup.a === referenceOf(records, experiment, version)
+			: isResults
 				? casesAskedOf(experiment.setup, version)
-				: setup.pairs.map((pair) => pair.case),
+				: of.pairs.map((pair) => pair.case),
 	);
 	const untried = new Set(
 		untriedOf(records, experiment, version).map((each) => each.case),
@@ -327,51 +333,28 @@ export function caseStandsOf(
 	const casesJudged =
 		judgedAnew ??
 		(isOriginal
-			? judged.union(judgedBesideVersions(records, experiment, version))
+			? judged
+					.union(judgedBesideVersions(records, experiment, version))
+					.union(judgedConfirming(records, experiment, version))
 			: judged);
 	const untried = new Set(
 		untriedOf(records, experiment, version).map((each) => each.case),
 	);
 	const confirming = confirmingOn(experiment.setup, version);
-	const confirmed = confirmedOn(
-		records,
-		experiment,
-		isOriginal ? undefined : version,
-	);
-	const inConfirmation = new Set(
-		confirmed.flatMap(({ setup }) => setup.pairs.map((pair) => pair.case)),
-	);
-	// of the original, whose cases are all in one list: judged beside the version they confirm
-	const isConfirmedOn = (name: string) =>
-		confirmed.some(({ setup }) =>
-			judgedOn(records, experiment, setup).has(name),
-		);
-	const askedOf = askedOn(experiment, version);
-	// the original's cases are asked by a version's line, whichever it works on
-	const isLineOn = (isOnConfirming: boolean) =>
-		isOriginal || isOnConfirming === Boolean(isConfirming);
+	// the original's cases are asked by a version's line, whichever it works on, and all are in one list
 	const standOf = standWhileAsked(
 		replayed,
-		askedOf,
-		isLineOn(false) ? atWork : {},
-	);
-	const standConfirming = standWhileAsked(
-		replayed,
-		askedOf,
-		isLineOn(true) ? atWork : {},
+		askedOn(experiment, version),
+		isOriginal || !isConfirming ? atWork : {},
 	);
 	return every.map((each): CaseStand => {
 		// before its wave: judged, it stays so while the others of the wave go on, and while more replays of it come
 		if (casesJudged.has(each.case)) return "judged";
 		if (untried.has(each.case) && !inRound.includes(each.case))
 			return "not tried";
-		if (!confirming.has(each.case)) return standOf(each.case);
-		if (isOriginal)
-			return isConfirmedOn(each.case) ? "judged" : standConfirming(each.case);
-		// until its judges are asked there is no comparison to read them in
-		return inConfirmation.has(each.case)
+		return confirming.has(each.case) && !isOriginal
 			? "in another comparison"
-			: standConfirming(each.case);
+			: standOf(each.case);
 	});
 }
 

@@ -11,6 +11,7 @@ test("a case's name in the cases grid breaks after its underscores only", async 
 	const html = renderToStaticMarkup(
 		<CaseGrid
 			name="profile_reading-3_turn"
+			nth={1}
 			rows={[]}
 			a="original"
 			b="v1"

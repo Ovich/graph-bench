@@ -416,7 +416,9 @@ function bestOf(
 						version: name,
 						results,
 						decided: decided?.kind,
-						score: 2 * better - results.length,
+						score:
+							better -
+							results.filter((each) => each.standing === "worse").length,
 					},
 				]
 			: [];
@@ -893,9 +895,12 @@ function casesCovered(
 	kept: string,
 	version: OverviewVersion,
 	comparisons: readonly OverviewComparison[],
-): { own: CasesCovered; its: ReadonlyMap<number, CasesCovered> } {
-	const isConfirming =
-		version.progress !== undefined && version.stage?.at === 4;
+): {
+	own: CasesCovered & Pick<OverviewVersion, "confirming">;
+	its: ReadonlyMap<number, CasesCovered>;
+} {
+	const isAtConfirming = version.stage?.at === 4;
+	const isConfirming = version.progress !== undefined && isAtConfirming;
 	const coveredBy = (
 		stands: CaseStand[] | undefined,
 		inRound?: string[],
@@ -914,27 +919,47 @@ function casesCovered(
 	};
 	const own = coveredBy(caseStandsOf(records, record, kept, atWork), inRound);
 	const against = referenceOf(records, record, kept);
+	const roundConfirming = isConfirming
+		? [...confirmingOn(record.setup, kept).keys()]
+		: undefined;
+	const isDrawn = comparisons.some(
+		({ b, isConfirming }) => b === version.name && isConfirming,
+	);
+	const confirming =
+		isAtConfirming && !isDrawn && !version.original
+			? coveredBy(
+					caseStandsIn(
+						records,
+						record,
+						{
+							a: originalIn(records, record),
+							b: kept,
+							isConfirming: true,
+							pairs: [],
+						},
+						atWork,
+					),
+					roundConfirming,
+				)
+			: undefined;
 	return {
-		own,
+		own: { ...own, ...(confirming ? { confirming } : {}) },
 		its: new Map(
 			comparisons.flatMap(({ n }) => {
 				const comparison = records.comparisons.get(n);
 				if (comparison?.setup.b !== kept) return [];
 				if (n === (judgedAnew ?? result)) return [[n, own] as const];
 				const { setup } = comparison;
-				const isItsLine = setup.isConfirming
-					? isConfirming
-					: setup.a === against;
 				return [
 					[
 						n,
 						coveredBy(
-							caseStandsIn(records, record, comparison, atWork),
-							!isItsLine
-								? undefined
-								: setup.isConfirming
-									? [...confirmingOn(record.setup, kept).keys()]
-									: inRound,
+							caseStandsIn(records, record, setup, atWork),
+							setup.isConfirming
+								? roundConfirming
+								: setup.a === against
+									? inRound
+									: undefined,
 						),
 					] as const,
 				];

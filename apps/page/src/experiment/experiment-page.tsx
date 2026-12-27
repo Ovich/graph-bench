@@ -109,9 +109,26 @@ export function placeRead(
 	const version = experiment.versions.find(
 		({ name }) => name === place.version,
 	);
-	const { pair, caseName } = place;
+	const { pair, caseName, isConfirming } = place;
+	const isCaseOpen = pair !== undefined || caseName !== undefined;
+	const { confirming, confirmation, ...workedOn } = version ?? {};
+	// a pair of the version alone is one of those it is worked on, whatever confirms it since
+	const its = isConfirming
+		? confirmation !== undefined
+			? { experiment: experiment.n, comparison: confirmation }
+			: confirming
+				? place
+				: undefined
+		: undefined;
+	const opens =
+		its ??
+		(version &&
+			placeOf(
+				experiment,
+				isCaseOpen && !isConfirming ? (workedOn as OverviewVersion) : version,
+			));
 	return {
-		...((version && placeOf(experiment, version)) ?? place),
+		...(opens ?? place),
 		...(pair ? { pair } : {}),
 		...(caseName ? { caseName } : {}),
 	};
@@ -230,9 +247,10 @@ const pathOf = ({
 	experiment,
 	comparison,
 	version,
+	isConfirming,
 }: ExperimentPlace): string =>
 	comparison === undefined
-		? `/api/experiments/${experiment}/versions/${encodeURIComponent(version ?? "")}`
+		? `/api/experiments/${experiment}/versions/${encodeURIComponent(version ?? "")}${isConfirming ? "/confirmation" : ""}`
 		: `/api/comparisons/${comparison}`;
 
 /** The keys that step through the pairs: ↓ or j the next, ↑ or k the one before (GP1 GUI-10); with none open, from row to
@@ -377,12 +395,12 @@ export function ExperimentPage(props: {
 	);
 	const detail = problem ? undefined : inOrder;
 	/** The comparison open, or the version before one: what the line at work runs of it. */
-	const lineOn =
-		experiment.comparisons.find(({ n }) => n === detail?.comparison?.n) ??
-		experiment.versions.find(({ name }) => name === detail?.b);
 	const versionRead = experiment.versions.find(
 		({ name }) => name === detail?.b,
 	);
+	const lineOn =
+		experiment.comparisons.find(({ n }) => n === detail?.comparison?.n) ??
+		(detail?.isConfirming ? versionRead?.confirming : versionRead);
 	const choice = useCaseChoice(
 		of,
 		detail?.pairs ?? NO_PAIRS,

@@ -145,7 +145,7 @@ test("none has a run yet: each by its name and what it should show; an empty lis
 		{ case: "empty-order" },
 	]);
 	expect(said).toEndWith(
-		"2 with no run yet refund-refused a refund the rules forbid no run yet empty-order no run yet",
+		"2 with no run yet 1 refund-refused a refund the rules forbid no run yet 2 empty-order no run yet",
 	);
 	expect(said).not.toContain("Criterion");
 	expect(saidOf([])).toEndWith(

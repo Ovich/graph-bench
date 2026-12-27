@@ -6,7 +6,14 @@ import type { ComparisonRecord, Records } from "../records";
 import { originalIn, referenceOf } from "./experiment-state";
 import { heldReplays } from "./held-replays";
 import { isJudged } from "./standing-comparison";
-import { addedByWave, pickedOf, wantedOf, wavesAsShown } from "./waves";
+import {
+	addedByWave,
+	confirmedByWave,
+	confirmingOn,
+	pickedOf,
+	wantedOf,
+	wavesAsShown,
+} from "./waves";
 
 export interface ReplayPair {
 	/** The one a comparison of them all gives it. */
@@ -23,6 +30,8 @@ export function replaysOf(
 	records: Records,
 	n: number,
 	version: string,
+	/** Those that confirm it, in place of those it is worked on. */
+	isConfirming = false,
 ):
 	| {
 			against: string;
@@ -36,7 +45,9 @@ export function replaysOf(
 	if (!experiment) return undefined;
 	const { setup } = experiment;
 	const held = heldReplays(records, experiment);
-	const against = referenceOf(records, experiment, version);
+	const against = isConfirming
+		? originalIn(records, experiment)
+		: referenceOf(records, experiment, version);
 	if (
 		!setup.versions.includes(version) &&
 		!held.some((each) => each.version === version)
@@ -48,11 +59,12 @@ export function replaysOf(
 			.filter((each) => each.caseName === name && each.version === side)
 			.sort((one, other) => one.k - other.k);
 	// the order a comparison has its cases in, and its pairs: the first replay of the one beside the first of the other
-	const wanted = wantedOf(setup, version);
+	const wanted = (isConfirming ? confirmingOn : wantedOf)(setup, version);
 	const cases = Cases.named(records, n, [...wanted.keys()]).sort((one, other) =>
 		one.name.localeCompare(other.name),
 	);
-	const nameOf = pairNamesOf(wavesAsShown(setup, addedByWave(setup, version)));
+	const byWave = isConfirming ? confirmedByWave : addedByWave;
+	const nameOf = pairNamesOf(wavesAsShown(setup, byWave(setup, version)));
 	const pairs = cases
 		.flatMap(({ name }) => {
 			const sides = [on(name, against), on(name, version)] as const;
@@ -81,7 +93,7 @@ export function replaysOf(
 				...(each.b ? { b: each.b } : {}),
 			}),
 		);
-	const picked = pickedOf(setup, version);
+	const picked = isConfirming ? [] : pickedOf(setup, version);
 	return {
 		against,
 		pairs,
@@ -97,8 +109,9 @@ export function pairsSince(
 	{ n, setup }: ComparisonRecord,
 ): ReplayPair[] {
 	const { experiment } = setup;
-	const replays = replaysOf(records, experiment, setup.b);
-	if (!replays || setup.isConfirming || replays.against !== setup.a) return [];
+	const { isConfirming } = setup;
+	const replays = replaysOf(records, experiment, setup.b, isConfirming);
+	if (!replays || replays.against !== setup.a) return [];
 	const later = records.comparisons
 		.of(experiment)
 		.filter(
@@ -106,7 +119,7 @@ export function pairsSince(
 				each.n > n &&
 				each.setup.a === setup.a &&
 				each.setup.b === setup.b &&
-				!each.setup.isConfirming &&
+				each.setup.isConfirming === isConfirming &&
 				each.setup.rubric !== setup.rubric &&
 				isJudged(records, each),
 		);

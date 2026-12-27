@@ -71,6 +71,7 @@ export function placeOf(
 		original,
 		judgedAnew,
 		confirmation,
+		confirming,
 		result,
 		unjudged,
 		progress,
@@ -79,6 +80,8 @@ export function placeOf(
 	// the original is read by itself, on its own replays (runs-cases-waves#D8)
 	if (original || (unjudged && progress?.doing !== "judging"))
 		return { experiment, version: name };
+	if (confirming && judgedAnew === undefined)
+		return { experiment, version: name, isConfirming: true };
 	const comparison =
 		judgedAnew ??
 		confirmation ??

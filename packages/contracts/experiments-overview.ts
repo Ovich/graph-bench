@@ -223,6 +223,8 @@ export interface OverviewVersion extends CasesCovered {
 	judgedAnew?: number;
 	/** The comparison of its last final check, against the original, from the moment its judges are asked, whatever it comes to. */
 	confirmation?: number;
+	/** Its final check is replayed, or was, and no judge asked yet: no comparison to name, its cases can be read. */
+	confirming?: CasesCovered;
 	against?: string;
 	/** Judged, and not by the questions in force: it can't be the best. */
 	earlierQuestions?: true;

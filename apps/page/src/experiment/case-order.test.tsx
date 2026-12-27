@@ -220,13 +220,13 @@ test("judged on every case: the boxes say it, with no words beside them", () => 
 	expect(own).not.toContain("not tried");
 });
 
-test("the cases of another comparison of the version are faded, never counted as judged here; what is in work in this one keeps its words", () => {
+test("as many boxes as the list has cases: those of another comparison have none here; what is in work in this one keeps its words", () => {
 	const elsewhere = Array<CaseStand>(4).fill("in another comparison");
 	const done = renderToStaticMarkup(
 		<Listed stands={[...elsewhere, "judged", "judged"]} />,
 	);
-	expect(done).toContain('aria-label="2 judged, 4 in another comparison"');
-	expect(done.match(/class="done elsewhere"/g)).toHaveLength(4);
+	expect(done).toContain('aria-label="2 judged"');
+	expect(done.match(/<i /g)).toHaveLength(2);
 	expect(done.match(/class="done"/g)).toHaveLength(2);
 	expect(textOf(done)).toStartWith("Cases show all");
 	const atWork = renderToStaticMarkup(
