@@ -102,11 +102,16 @@ export const sameFilter = (one: CaseFilter, other: CaseFilter) =>
 export const readingsOf = (pairs: readonly PairRow[]): PairReadingSummary[] =>
 	pairs.find(({ readings }) => readings.length)?.readings ?? [];
 
-/** What can be shown of these pairs, each with how many there are: all, and only what has any, or is shown now. */
+const casesOf = (pairs: readonly PairRow[]): number =>
+	new Set(pairs.map((row) => row.case)).size;
+
+/** What can be shown of these cases, each with how many cases the list then has: all, and only what has any, or is shown now. */
 export function choicesOf(
 	shown: CaseFilter,
 	pairs: readonly PairRow[],
 	cases: readonly CaseSummary[],
+	/** Every case of the list, those with no pair too. */
+	inAll = casesOf(pairs),
 ): { filter: CaseFilter; words: string }[] {
 	const offered: { filter: CaseFilter; words: string }[] = [
 		...readingsOf(pairs).map(({ reading }) => ({
@@ -119,7 +124,7 @@ export function choicesOf(
 		{ filter: { unstable: true }, words: "unstable" },
 	];
 	return [
-		{ filter: EVERY_PAIR, words: `all · ${pairs.length}` },
+		{ filter: EVERY_PAIR, words: `all · ${inAll}` },
 		// a number pressed in the results stands here while it is what is shown
 		...("replayWent" in shown
 			? [
@@ -130,7 +135,7 @@ export function choicesOf(
 				]
 			: []),
 		...offered.flatMap(({ filter, words }) => {
-			const count = pairsKept(filter, pairs, cases).length;
+			const count = casesOf(pairsKept(filter, pairs, cases));
 			return count || sameFilter(filter, shown)
 				? [{ filter, words: `${words} · ${count}` }]
 				: [];

@@ -2,6 +2,7 @@
 // case a grid of its own under one band of the criteria's names (prototype cases-band); which are shown and in what order,
 // on one line. While replays and answers come in nothing moves.
 import type {
+	CaseStand,
 	CaseSummary,
 	OverviewExperiment,
 	OverviewVersion,
@@ -90,20 +91,20 @@ function Pick<Choice>(props: {
 	);
 }
 
-/** Which pairs are shown: all, or those of one kind; anything but all is marked, and let go of with ×. */
+/** Which cases are shown: all, or those of one kind; anything but all is marked, and let go of with ×. */
 function ShowPick(props: {
 	choice: CaseChoice;
 	pairs: readonly PairRow[];
 	cases: readonly CaseSummary[];
 }) {
-	const { filter, onFilter } = props.choice;
-	const choices = choicesOf(filter, props.pairs, props.cases);
+	const { filter, inAll, onFilter } = props.choice;
+	const choices = choicesOf(filter, props.pairs, props.cases, inAll);
 	const isOn = !("all" in filter);
 	return (
 		<span data-component="CaseFilters">
 			<Pick
 				label="show"
-				says="which replays are shown"
+				says="which cases are shown"
 				testId="cases-shown"
 				isOn={isOn}
 				choices={choices.map(({ filter: choice, words }) => ({
@@ -189,6 +190,8 @@ export interface CaseChoice {
 	isUnderWay: boolean;
 	/** The cases with a pair kept, in that order, and in their places among them those nothing was asked of. */
 	listed: CaseListed[];
+	/** How many there are with all of them shown. */
+	inAll: number;
 	onFilter: (filter: CaseFilter) => void;
 	onOrder: (order: CaseOrder) => void;
 }
@@ -325,6 +328,10 @@ export function useCaseChoice(
 			),
 		].sort((one, other) => rankOf(one) - rankOf(other));
 	}, [pairs, filter, cases, ranks, rest, others]);
+	const inAll =
+		(pairs.length ? new Set(pairs.map((row) => row.case)).size : cases.length) +
+		rest.length +
+		casesWithNoRun({ everyCase: others }).length;
 	const choose = (more: { filter?: CaseFilter; order?: CaseOrder }) =>
 		setChosen({ ...held, ...more });
 	return {
@@ -332,6 +339,7 @@ export function useCaseChoice(
 		order,
 		isUnderWay: underWay,
 		listed,
+		inAll,
 		onFilter: (next) => choose({ filter: next }),
 		onOrder: (next) => choose({ order: next }),
 	};
@@ -427,6 +435,14 @@ function criteriaJudgedWords(pairs: readonly PairRow[]): string | undefined {
 }
 
 /** Every case of this list is judged: nothing of it to come, nor to try. */
+/** A case of the original with no replay in this list and a stand of its own: it was asked for by a version's final check. */
+const elsewhereWordsOf = (stand: CaseStand | undefined) =>
+	stand === "judged"
+		? { says: "judged in a final check" }
+		: stand === "replayed"
+			? { says: "replayed for a final check, not judged" }
+			: {};
+
 const isAllJudged = (stands: Stands) =>
 	stands.includes("judged") && stands.every((each) => each === "judged");
 
@@ -595,6 +611,9 @@ export function CaseList(props: {
 				: undefined;
 	const counted = pairs.filter((row) => !row.onLaterRubric);
 	const onRuns = stands ? standsOnRuns(stands, everyCase) : [];
+	const standOf = new Map(
+		everyCase.map((each, at) => [each.case, stands?.[at]]),
+	);
 	const caseCount = pairs.length
 		? new Set(counted.map((row) => row.case)).size
 		: cases.length;
@@ -684,7 +703,8 @@ export function CaseList(props: {
 						/>
 					)}
 					{noRun > 0 && `${hasRuns ? " · " : ""}${noRun} with ${NO_RUN}`}
-					{laterCount > 0 && ` · ${laterCount} more ${ON_LATER_RUBRIC}`}
+					{laterCount > 0 &&
+						` · ${laterCount} ${stands ? "" : "more "}${ON_LATER_RUBRIC}`}
 				</span>
 				{props.isOnEarlierRubric && <EarlierRubricTag />}
 				{hasCriteria && (
@@ -725,7 +745,9 @@ export function CaseList(props: {
 								shows={showsOf.get(name)}
 								run={runOf.get(name)}
 								recorded={untried?.recorded}
-								{...(hasNoRun ? { says: NO_RUN } : {})}
+								{...(hasNoRun
+									? { says: NO_RUN }
+									: elsewhereWordsOf(standOf.get(name)))}
 							/>
 						) : (
 							<CaseGrid

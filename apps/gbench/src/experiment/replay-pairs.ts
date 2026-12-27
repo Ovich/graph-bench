@@ -68,10 +68,11 @@ export function replaysOf(
 	const pairs = cases
 		.flatMap(({ name }) => {
 			const sides = [on(name, against), on(name, version)] as const;
-			const most = Math.max(
-				wanted.get(name) ?? 0,
-				Math.min(sides[0].length, sides[1].length),
-			);
+			const asked = wanted.get(name) ?? 0;
+			// what was replayed of it for another list since is none of a final check's
+			const most = isConfirming
+				? asked
+				: Math.max(asked, Math.min(sides[0].length, sides[1].length));
 			const [a, b] = sides.map((its) => (at: number) => {
 				// sent several at once: until all are in, each stands at its own number
 				const found =

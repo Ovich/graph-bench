@@ -11,6 +11,13 @@
 ### What is fixed
 
 - A case with some of its replays missing, its line stopped, is "partly replayed". It was counted as replayed.
+- The original opened has its boxes too, as many as the cases of its list. A case only a final check asked of it says so; it was told as neither replayed nor judged.
+- "show" counts cases, as the list under it does: "all · 8". It counted rows, 16 of them for 8 cases.
+- A comparison on an earlier rubric fills a box for each case it judged itself, as its table counts them, not for those judged since.
+- A final check lists the replays it was judged on. One whose cases were replayed more since listed those too.
+- Two replays of the original are no more told as "better" or "worse": they are of the same code.
+- A version whose replays stopped short says "stopped", not since when they run.
+- A long project name goes over two lines, not under the icon beside it.
 
 ## 0.4.2 (2026-12-27)
 

@@ -236,7 +236,8 @@ export const CaseGrid = memo(function CaseGrid(props: {
 							disputed
 						</Tag>
 					)}
-					{summary?.goal && (
+					{/* two replays of the same code: neither is an improvement on the other */}
+					{summary?.goal && a !== b && (
 						<span className={`case-went ${summary.goal}`}>{summary.goal}</span>
 					)}
 					{isToReplay && <span className="case-went">not replayed yet</span>}

@@ -131,6 +131,9 @@ export function OriginalPanel(props: {
 						pairs={detail.pairs}
 						cases={detail.cases}
 						threads={detail.conversations}
+						inRound={original.inRound}
+						stands={original.stands}
+						replaysIn={original.replaysIn}
 						everyCase={experiment.everyCase}
 						unnamed={experiment.unnamed}
 						numbers={numbersOf(detail)}

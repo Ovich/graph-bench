@@ -140,6 +140,10 @@ test("what can be shown, each with how many there are: what has none is not offe
 		"judges disagree · 1",
 		"unstable · 1",
 	]);
+	// two replays of one case are one case in the list
+	const twice = pairs.flatMap((row) => [row, { ...row, id: `${row.id}b` }]);
+	expect(words({ all: true }, twice)).toEqual(words({ all: true }));
+	expect(choicesOf({ all: true }, pairs, cases, 9)[0]?.words).toBe("all · 9");
 	const [even] = pairs;
 	expect(words({ all: true }, even ? [even] : [])).toEqual(["all · 1"]);
 	expect(words({ checkFails: true }, even ? [even] : [])).toEqual([

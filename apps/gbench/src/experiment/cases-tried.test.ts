@@ -484,3 +484,32 @@ test("confirmed again on a rubric changed since: from its first replay the new f
 	expect(last?.confirming).toBeUndefined();
 	expect(last?.confirmation).toBeGreaterThan(first?.confirmation as number);
 });
+
+test("a case that confirmed a version, replayed more on it since: the final check lists the replays it was judged on, and no other", async () => {
+	const shop = shopWith({ conversations: 12 });
+	open.push(shop);
+	await shop.start();
+	const v1 = shop.worktree("a", "Monday it comes, thank you");
+	await shop.judged(shop.tryIt(v1, { cases: "3" }));
+	await shop.judged(shop.confirm(v1, "4"));
+	const confirmation = () =>
+		Overview.of(shop.records).experiments[0]?.comparisons.find(
+			({ isConfirming }) => isConfirming,
+		);
+	const read = async () =>
+		(await comparisonDetailResponse(
+			shop.records,
+			`${confirmation()?.n}`,
+		).json()) as ComparisonDetail;
+	const { pairs } = await read();
+	const [first, other] = new Set(pairs.map((row) => row.case));
+	await shop.judged(
+		shop.tryIt("v1", { cases: `${first},${other}`, replays: "6" }),
+	);
+	const now = await read();
+	expect(now.pairs.map(({ id }) => id)).toEqual(pairs.map(({ id }) => id));
+	expect(now.pairs).toHaveLength(now.comparison?.pairs ?? 0);
+	expect(
+		confirmation()?.stands?.filter((each) => each === "judged"),
+	).toHaveLength(4);
+});

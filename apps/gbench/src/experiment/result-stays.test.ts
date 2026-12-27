@@ -238,6 +238,15 @@ test("F40: a new wave judged on questions changed since: no case leaves the vers
 	expect([pairs.length, later.length, conversations]).toEqual([21, 18, 1]);
 	expect(later.every(({ readings }) => !readings.length)).toBe(true);
 	expect(comparison?.threads).toBe(1);
+	const stands =
+		Overview.of(shop.records).experiments[0]?.comparisons.find(
+			({ n }) => n === before,
+		)?.stands ?? [];
+	// a box filled for what this one judged alone
+	expect(stands.toSorted()).toEqual([
+		"judged",
+		...Array<string>(6).fill("replayed"),
+	] as typeof stands);
 	const [other] = pairs.filter((each) => !each.onLaterRubric);
 	expect(other?.readings.some(({ pending }) => pending)).toBe(false);
 });
