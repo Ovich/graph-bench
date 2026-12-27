@@ -54,32 +54,51 @@ interface Loaded {
 	nodes?: NodesWanted;
 }
 
-/** The host's answer to one call: what the script is, or its default export on every input. */
-async function scriptAnswer(loaded: unknown, given: unknown): Promise<unknown> {
+/** The host's answer to one call, as JSON: what the script is, or its default export on every input. */
+async function scriptAnswer(loaded: unknown, given: unknown): Promise<string> {
 	const script = loaded as Loaded;
 	if (!Array.isArray(given))
-		return {
+		return JSON.stringify({
 			answers: typeof script.default === "function",
 			nodes: script.nodes ?? null,
-		} satisfies ScriptProbe;
-	const answers: unknown[] = [];
+		} satisfies ScriptProbe);
+	const answers: string[] = [];
 	for (const { wanted, ...input } of given as ScriptInputAsked[]) {
 		const nodes = nodesIn(input.nodes, script.nodes ?? wanted);
 		answers.push(
 			await boundedAnswer(() => script.default({ ...input, nodes })),
 		);
 	}
-	return answers;
+	return `[${answers.join(",")}]`;
 }
 
 /** The script host's body, under the hidden verb. */
 export const serveScripts = (folder: string, bench: number): Promise<void> =>
 	serveHost(folder, bench, scriptAnswer);
 
-async function boundedAnswer(answer: () => unknown): Promise<unknown> {
+const noLostNumber = (_: string, value: unknown) => {
+	if (typeof value === "number" && !Number.isFinite(value))
+		throw new Error(`its json holds ${value}, which JSON has no way to say`);
+	return value;
+};
+
+/** An answer as JSON, or a throw where JSON would say something else: `{ json: NaN }` is no null, `{ json: undefined }` no `{}`. */
+function printed(answer: unknown): string {
+	const [only, ...more] =
+		typeof answer === "object" && answer ? Object.entries(answer) : [];
+	const [name, value] = only && !more.length ? only : [];
+	const text =
+		JSON.stringify(answer, name === "json" ? noLostNumber : undefined) ??
+		"null";
+	if (name && text === "{}") throw new Error(`its ${name} is ${typeof value}`);
+	return text;
+}
+
+/** One answer as JSON, printed within its own bounds: one that can't be is that input's error alone. */
+async function boundedAnswer(answer: () => unknown): Promise<string> {
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	try {
-		return await Promise.race([
+		const given = await Promise.race([
 			Promise.resolve().then(answer),
 			new Promise((_, reject) => {
 				timer = setTimeout(
@@ -88,8 +107,9 @@ async function boundedAnswer(answer: () => unknown): Promise<unknown> {
 				);
 			}),
 		]);
+		return printed(given);
 	} catch (error) {
-		return { error: String(error) };
+		return JSON.stringify({ error: String(error) });
 	} finally {
 		clearTimeout(timer);
 	}

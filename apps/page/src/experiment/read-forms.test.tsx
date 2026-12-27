@@ -1,5 +1,6 @@
 // A reader's text by its type: what draws it, and what its badge's tip says to who never saw the bench.
 import { expect, test } from "bun:test";
+import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { type ReadBy, ReaderTip, TextRead } from "./read-forms";
 
@@ -9,6 +10,7 @@ const drawn = (text: string, form?: "markdown" | "json") =>
 const by: ReadBy = {
 	reader: "./readers/delivery-note.mjs",
 	step: "send",
+	shown: "send",
 	isOverOutput: true,
 };
 const tipOf = (props: Parameters<typeof ReaderTip>[0]) =>
@@ -29,6 +31,59 @@ test("the tip says where the text comes from, what made it, as what, and where t
 	const elsewhere = tipOf({ by: { ...by, isOverOutput: false }, form: "text" });
 	expect(elsewhere).toContain("here, text. The judges");
 	expect(elsewhere).toEndWith("The full output is at the step send.");
+	// read of send, while another step's output is the one below
+	expect(tipOf({ by: { ...by, shown: "write" }, form: "text" })).toEndWith(
+		"The full output is at the step send.",
+	);
+});
+
+test("the tip names no step where the reader may have been given several, and says where the output of the step shown is", () => {
+	const { step: _, ...several } = by;
+	const below = tipOf({ by: several, form: "json" });
+	expect(below).toContain("This comes from what your workflow gave. delivery-");
+	expect(below).toEndWith(
+		"The full output of send is below, under send's output.",
+	);
+	expect(
+		tipOf({ by: { ...several, isOverOutput: false }, form: "json" }),
+	).toEndWith("The full output of send is above.");
+	// a replay that did not reach the step shown has none to point at
+	expect(
+		tipOf({ by: { ...several, shown: undefined }, form: "json" }),
+	).toEndWith("The judges read the same content.");
+});
+
+test("a text is formatted, or its tree made, once: the page read again with the same text draws nothing anew", () => {
+	for (const form of ["markdown", "json"] as const) {
+		const asDrawn = () =>
+			TextRead({ read: { text: "3", form } }) as ReactElement<object>;
+		const [once, again] = [asDrawn(), asDrawn()];
+		expect(once.type).toHaveProperty("$$typeof", Symbol.for("react.memo"));
+		expect(again.type).toBe(once.type);
+		for (const [name, value] of Object.entries(once.props))
+			expect(again.props).toHaveProperty(name, value);
+	}
+});
+
+test("Markdown nested as no text is, or too long to format while a page waits, stands as written", () => {
+	const plain = (text: string) =>
+		`<pre class="xd-output">${text.replaceAll(">", "&gt;")}</pre>`;
+	expect(drawn(`${"> ".repeat(20)}a`, "markdown")).toContain("<blockquote>");
+	for (const text of [
+		`${">".repeat(200)}a`,
+		`${">".repeat(4000)}a`,
+		`${"- ".repeat(500)}a`,
+		"*a _b ".repeat(500) + "c_ d*".repeat(500),
+		"**so** ".repeat(20_000),
+	])
+		expect(drawn(text, "markdown")).toBe(plain(text));
+});
+
+test("a footnote stands as written, where it was: no heading the judges never read", () => {
+	const html = drawn("Leave it at 16[^1].\n\n[^1]: The Hallorans.", "markdown");
+	expect(html.replace(/<[^>]*>/g, "")).toBe(
+		"Leave it at 16[^1].\n[^1]: The Hallorans.",
+	);
 });
 
 test("Markdown is formatted: headings, lists, a table", () => {

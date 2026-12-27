@@ -270,7 +270,6 @@ test("a reader's answer that is none of what a reader gives leaves the output ou
 		"{ html: '<b>hi</b>' }",
 		"{ markdown: 3 }",
 		"{ markdown: 'hi', json: 'hi' }",
-		"{ json: undefined }",
 	];
 	writeReaders(
 		home,
@@ -295,12 +294,58 @@ test("a reader's answer that is none of what a reader gives leaves the output ou
 			'{"html":"<b>hi</b>"}',
 			'{"markdown":3}',
 			'{"markdown":"hi","json":"hi"}',
-			"{}",
 		].map((answer, at) => ({
 			leftOut: `reader r${at} answered ${answer}, expected a text, { markdown: "…" }, { json: <value> } or { leftOut: "<why>" }`,
 		})),
 	);
 });
+
+test("an answer JSON can't hold leaves out its own case alone, with why, and the others are read at once; a check's too", () => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-unprinted-"));
+	const answers: Record<string, [answer: string, why: string]> = {
+		big: ["{ json: { n: 1n } }", "BigInt"],
+		around: ["{ json: around }", "cyclic"],
+		text: ["1n", "BigInt"],
+		share: ["{ json: { share: 0 / 0 } }", "its json holds NaN"],
+		most: ["{ json: [Infinity] }", "its json holds Infinity"],
+		none: ["{ json: output.nope }", "its json is undefined"],
+		unnoted: ["{ markdown: output.nope }", "its markdown is undefined"],
+	};
+	const fileOf = (answer: string, other: string) =>
+		`const around = {}; around.around = around;
+		export default ({ nodes: [{ output }] }) => output === "odd" ? (${answer}) : (${other});`;
+	writeReaders(
+		home,
+		Object.fromEntries(
+			Object.entries(answers).map(([name, [answer]]) => [
+				name,
+				fileOf(answer, "{ json: output }"),
+			]),
+		),
+	);
+	mkdirSync(join(home, "checks"));
+	writeFileSync(
+		join(home, "checks", "big.mjs"),
+		fileOf("{ pass: true, why: 1n }", "{ pass: true }"),
+	);
+	const [odd, fine] = [
+		sampleOf("s/c1/v/1", { draft: "odd" }),
+		sampleOf("s/c2/v/1", { draft: "fine" }),
+	];
+	const places = { recordsFolder: home, self: selfCommand() };
+	const started = performance.now();
+	for (const [name, [, why]] of Object.entries(answers)) {
+		const read = samplesRead([odd, fine], ["draft"], { ...places, name });
+		expect(read.get(fine.id)).toBe('"fine"');
+		const { leftOut } = read.get(odd.id) as { leftOut: string };
+		expect(leftOut).toStartWith(`reader ${name} throws: `);
+		expect(leftOut).toContain(why);
+	}
+	const { marks } = marksOf([odd, fine], "big", ["draft"], places);
+	expect(marks.get(fine.id)).toEqual({ value: 1 });
+	expect(marks.get(odd.id)).toMatch(/^big throws: .*BigInt/);
+	expect(performance.now() - started).toBeLessThan(10_000);
+}, 60_000);
 
 test("a check declares its nodes and gets them with the sources and the case's reference; it answers pass, fail or a share", () => {
 	const home = mkdtempSync(join(tmpdir(), "gbench-checks-"));
