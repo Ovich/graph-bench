@@ -7,6 +7,10 @@
 - A reader can say what it gives: `{ markdown: "…" }` or `{ json: <value> }`, beside a text. The judges read the Markdown as written and the JSON printed; on the page the pair shows the one formatted and the other as a tree. A reader written before gives what it gave.
 - Over a text a reader made, the pair names its type and the reader; pointed at, it says where the text comes from and where the full output is.
 
+### What is fixed
+
+- A reader or a check that answers what JSON can't hold (a BigInt, an object that holds itself) leaves out that case alone, with why. The bench waited for it, up to minutes, and lost every case.
+
 ## 0.4.0 (2026-12-25)
 
 Several experiments can be open at once, each on its own branch. A judge can be shown only the part its question is about, and a replay opens in the Runs page like any run.

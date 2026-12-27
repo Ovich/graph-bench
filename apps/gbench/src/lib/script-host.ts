@@ -204,11 +204,11 @@ function scriptAt(file: string): unknown {
 const CALL_POLL_MS = 3;
 const ALIVE_EVERY = 300;
 
-/** The host's body: each call, by its number in the folder, answered on stdout, one line each, by `answer`. */
+/** The host's body: each call, by its number in the folder, answered on stdout, one line each, by `answer`, which gives JSON. */
 export async function serveHost(
 	folder: string,
 	bench: number,
-	answer: (script: unknown, given: unknown) => Promise<unknown>,
+	answer: (script: unknown, given: unknown) => Promise<string>,
 ): Promise<void> {
 	// the bench's end closes its pipe at once (T104 M2): on macOS the polls below, a pid looked at every second or more,
 	// left the host running past the bench's tests
@@ -232,15 +232,14 @@ export async function serveHost(
 			file: string;
 			given: unknown;
 		};
-		let said: HostAnswer;
+		let said: string;
 		try {
-			said = { said: await answer(scriptAt(call.file), call.given) };
+			said = `"said":${await answer(scriptAt(call.file), call.given)}`;
 		} catch (error) {
-			said = {
-				failed: String((error as Error).message ?? error).split("\n")[0] ?? "",
-			};
+			const [failed] = String((error as Error).message ?? error).split("\n");
+			said = `"failed":${JSON.stringify(failed)}`;
 		}
 		// written whole at once: the bench reads it as the file grows
-		writeSync(1, `${JSON.stringify({ id, ...said })}\n`);
+		writeSync(1, `{"id":${id},${said}}\n`);
 	}
 }
