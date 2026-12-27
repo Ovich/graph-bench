@@ -12,8 +12,11 @@
 	"dependencies": {
 		"@graph-bench/contracts": "workspace:*",
 		"elkjs": "^0.12.2",
+		"mdast-util-gfm": "^3.1.0",
+		"micromark-extension-gfm": "^3.0.0",
 		"react": "^19",
-		"react-dom": "^19"
+		"react-dom": "^19",
+		"react-markdown": "^10.1.0"
 	},
 	"devDependencies": {
 		"@types/react": "^19",

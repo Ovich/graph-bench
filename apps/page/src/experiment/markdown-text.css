@@ -1,0 +1,61 @@
+/* A Markdown text formatted: as high as a plain one may be, no heading larger than the panel's own. No `:is()` where one rule
+   must win over another: the build writes it as `:-webkit-any()`, which counts as a class; `div` is there to win over
+   `.xp :is(p, h1, h2, h3)`. */
+.xd-markdown {
+	max-height: 420px;
+	overflow: auto;
+	font: var(--t3) / 1.55 var(--sans);
+	overflow-wrap: anywhere;
+}
+.xp div.xd-markdown > * {
+	margin: 0;
+}
+.xp div.xd-markdown > * + * {
+	margin-top: 8px;
+}
+.xp .xd-markdown h1,
+.xp .xd-markdown h2,
+.xp .xd-markdown h3,
+.xp .xd-markdown h4,
+.xp .xd-markdown h5,
+.xp .xd-markdown h6 {
+	font: 600 var(--t3) / 1.4 var(--sans);
+}
+.xp .xd-markdown h1 {
+	font-size: var(--t4);
+}
+.xp div.xd-markdown > * + h2,
+.xp div.xd-markdown > * + h3,
+.xp div.xd-markdown > * + h4 {
+	margin-top: 14px;
+}
+.xd-markdown ul,
+.xd-markdown ol {
+	padding-left: 18px;
+}
+.xp .xd-markdown > blockquote {
+	padding: 4px 10px;
+	border-radius: var(--r);
+	background: var(--bg);
+	color: var(--mute);
+}
+.xd-markdown th,
+.xd-markdown td {
+	padding: 2px 14px 2px 0;
+	text-align: left;
+}
+.xd-markdown th {
+	color: var(--faint);
+	font-weight: 500;
+}
+.xd-markdown .url {
+	color: var(--faint);
+	font: var(--t2) var(--mono);
+}
+/* a long line of code wraps, never cut; its margin wins over `.xp pre` */
+.xp .xd-markdown pre {
+	white-space: pre-wrap;
+}
+.xp div.xd-markdown > * + pre {
+	margin-top: 8px;
+}
