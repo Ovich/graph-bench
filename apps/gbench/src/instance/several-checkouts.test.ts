@@ -633,7 +633,10 @@ test("a line on a version's files is out before the command ends; a worktree is 
 			),
 	);
 	// its stand-in server runs nothing: the experiment is there, and the version is served beside the original
-	await gbench(here, "start", "experiment.yaml");
+	const opened = await gbench(here, "start", "experiment.yaml");
+	expect(opened.text).toContain(
+		`\n  open it for the person: http://localhost:${record(main).port}/#exp:1\n`,
+	);
 	const trying = start(
 		here,
 		"try",

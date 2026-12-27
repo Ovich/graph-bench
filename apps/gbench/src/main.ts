@@ -532,10 +532,12 @@ function withPage(
 					page.slice(page.indexOf("#") + 1),
 				)
 			: page;
+	const label =
+		answer.kind === "start" ? "open it for the person: " : "page".padEnd(14);
 	return {
 		...answer,
 		page: address,
-		text: `${answer.text}\n  ${"page".padEnd(14)}${address}`,
+		text: `${answer.text}\n  ${label}${address}`,
 	};
 }
 
