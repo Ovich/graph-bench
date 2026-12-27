@@ -181,19 +181,22 @@ function CallPath(props: {
 	);
 }
 
+/** The project's reader that made a text of a replay. */
+type ReadByOf = (
+	read: ReadableText,
+	sample: SampleView | undefined,
+) => ReadBy | undefined;
+
 /** What is read of this side, each text once with the criteria that read it (GUI-2), or why there is none. */
-const ReadLines = (props: {
-	read: readonly ReadableText[];
-	readBy: (read: ReadableText) => ReadBy | undefined;
-}) => (
+const ReadLines = (props: { side: Side; readBy: ReadByOf }) => (
 	<div data-testid="read-text">
-		{props.read.map((each) => (
+		{props.side.read.map((each) => (
 			<div key={each.readings.join(",")}>
-				{props.read.length > 1 && (
+				{props.side.read.length > 1 && (
 					<span className="xp-faint">{each.readings.join(", ")}</span>
 				)}
 				{"text" in each ? (
-					<TextRead read={each} by={props.readBy(each)} />
+					<TextRead read={each} by={props.readBy(each, props.side.sample)} />
 				) : (
 					<p className="xp-faint">{each.leftOut}</p>
 				)}
@@ -215,8 +218,7 @@ export function PairSide(props: {
 	node: string;
 	/** The project's reader made the text judged: that is shown, the node's output behind a fold. */
 	isReadFirst: boolean;
-	/** The project's reader that made a text of it. */
-	readBy: (read: ReadableText) => ReadBy | undefined;
+	readBy: ReadByOf;
 	/** Why it has no replay. */
 	noSample: string;
 	onSample?: (id: string) => void;
@@ -249,7 +251,7 @@ export function PairSide(props: {
 			)}
 			{props.isReadFirst && read.length > 0 && (
 				<div data-testid="read-first">
-					<ReadLines read={read} readBy={props.readBy} />
+					<ReadLines side={props.side} readBy={props.readBy} />
 				</div>
 			)}
 			{isRead ? null : output ? (
@@ -729,13 +731,19 @@ export function PairView(props: {
 		),
 	});
 	/** The project's reader that made a text, by the questions that read it; none: the output as it is. */
-	const readBy = ({ readings: names }: ReadableText): ReadBy | undefined => {
-		const { reader, nodes: [step] = [] } =
-			names
-				.map((name) => props.questions?.get(name))
-				.find((each) => each?.reader) ?? {};
-		return reader && step
-			? { reader, step, isOverOutput: isReadFirst }
+	const readBy = (
+		{ readings: names }: ReadableText,
+		sample: SampleView | undefined,
+	): ReadBy | undefined => {
+		const reader = names
+			.map((name) => props.questions?.get(name)?.reader)
+			.find(Boolean);
+		// its file may name the steps it reads, which no record holds: known where the replay ran one alone
+		const its = sample?.nodes.map((each) => each.node) ?? [];
+		const step = its.length === 1 ? its[0] : undefined;
+		const shown = its.find((each) => each === node);
+		return reader
+			? { reader, step, shown, isOverOutput: isReadFirst }
 			: undefined;
 	};
 	const outputOn = (at: 0 | 1) =>
@@ -838,7 +846,7 @@ export function PairView(props: {
 							isEmpty={!pair.read}
 						>
 							<Both sides={sides}>
-								{(at) => <ReadLines read={sides[at].read} readBy={readBy} />}
+								{(at) => <ReadLines side={sides[at]} readBy={readBy} />}
 							</Both>
 						</Fold>
 					)

@@ -1,6 +1,6 @@
 // The case panel: both outputs, the judges' words a line a question; under them, on demand, what the judges
 // read, the calls, what each was sent on one side and the other, the case's input.
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import type {
 	PairDetail,
 	PairJudgement,
@@ -10,6 +10,7 @@ import type {
 } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { fitted } from "../lib/data-grid/fitted";
+import * as Explained from "../lib/explained";
 import { pairAnswerOf } from "./pair-answer";
 import { answerColumnsOf, answersOf, PairView } from "./pair-view";
 
@@ -452,6 +453,54 @@ test("a text a reader made stands under its type's badge and the reader's name, 
 	// one that looks like Markdown and doesn't say so is the text it is
 	expect(tone).toContain(`<pre class="xd-output">${NOTE}</pre>`);
 	expect(own).toMatch(/^<pre class="xd-output">as it is<\/pre>/);
+});
+
+test("the badge's tip names the step its reader was given, over the output and in the fold of what the judges read; no step where the replay ran several", () => {
+	const explained = spyOn(Explained, "Explained");
+	const tipsIn = (pair: PairDetail, step: string) => {
+		explained.mockClear();
+		viewOf(pair, undefined, {
+			questions: new Map([readerOf("note", "delivery-note")]),
+			step,
+		});
+		return explained.mock.calls.flatMap(([{ says }]) => {
+			const tip = renderToStaticMarkup(says);
+			return tip.includes('data-component="ReaderTip"')
+				? [tip.replace(/<[^>]*>/g, "").replaceAll("&#x27;", "'")]
+				: [];
+		});
+	};
+	const read = readOn({ readings: ["note"], text: NOTE, form: "markdown" });
+	const ofReader = "delivery-note, a reader file in your project";
+	const [own = "", ...more] = tipsIn(
+		pairOf({ reader: "delivery-note", read }),
+		"write",
+	);
+	expect(more).toEqual([]);
+	expect(own).toContain(`This comes from what write gave. ${ofReader}`);
+	expect(own).toContain("here, Markdown. The judges read the same content.");
+	expect(own).toEndWith("The full output is below, under write's output.");
+
+	const ranOn = (version: string) => ({
+		...sampleOf(version),
+		nodes: ["write", "send"].map((node) => ({ node, output: "sent" })),
+	});
+	const longer = pairOf({
+		a: ranOn("original"),
+		b: ranOn("v4"),
+		reader: "delivery-note",
+		read,
+	});
+	const ofAny = `This comes from what your workflow gave. ${ofReader}`;
+	const [over = ""] = tipsIn(longer, "write");
+	expect(over).toContain(ofAny);
+	expect(over).toEndWith(
+		"The full output of write is below, under write's output.",
+	);
+	const [inFold = ""] = tipsIn(longer, "send");
+	expect(inFold).toContain(ofAny);
+	expect(inFold).toEndWith("The full output of send is above.");
+	explained.mockRestore();
 });
 
 test("one text two questions read, one of them through a reader, is that reader's; a side it leaves out has no badge", () => {
