@@ -31,14 +31,14 @@ export const criteriaOf = ({
 		({ rows }) => rows,
 	);
 
-/** The one the chart shows: as chosen, else the one that decides. */
+/** The one the chart shows: as chosen, else the one that decides, the rubric's first to improve wherever the table has it. */
 export const chartedOf = (
-	criteria: readonly RubricCriterion[],
-	chosen: string | undefined,
+	{ questions }: Pick<OverviewExperiment, "questions">,
+	chosen?: string,
 ): RubricCriterion | undefined =>
-	criteria.find(({ name }) => name === chosen) ??
-	decidingOf(criteria) ??
-	criteria[0];
+	questions.find(({ name }) => name === chosen) ??
+	decidingOf(questions) ??
+	questions[0];
 
 const HOW_READ = (
 	<FactsTip

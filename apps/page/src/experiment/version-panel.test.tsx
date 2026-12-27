@@ -43,6 +43,7 @@ import {
 	resultOf,
 	toldOf,
 } from "./verdict-figures";
+import { chartedOf } from "./version-chart";
 import {
 	openingPlaceOf,
 	placeOf,
@@ -1116,6 +1117,37 @@ test("what you finally see comes first, and then what is improved has its name t
 			({ reading }) => reading === "answers (first)",
 		).map(({ name }) => name),
 	).toEqual(["What you see", "To improve", "As first asked"]);
+});
+
+test("the one that decides is the rubric's first to improve, graded or not: number 1 of the table, the one the list is told by", () => {
+	const graded = {
+		...tone,
+		reading: "facts",
+		name: "facts",
+		grader: "single" as const,
+	};
+	const asked = [graded, tone, length].map((each) => ({
+		...each,
+		name: each.reading,
+	}));
+	expect(
+		groupsOf(asked, { workOn: "agent/write" }).map(({ name, rows }) => [
+			name,
+			rows.map(({ reading }) => reading),
+		]),
+	).toEqual([
+		["Graded 1 to 5", ["facts"]],
+		["To improve", ["tone"]],
+		["Must not get worse", ["length"]],
+	]);
+	const questions = asked as unknown as OverviewExperiment["questions"];
+	expect(chartedOf({ questions })?.name).toBe("facts");
+	expect(chartedOf({ questions }, "tone")?.name).toBe("tone");
+	expect(chartedOf({ questions }, "taken out")?.name).toBe("facts");
+	// not graded, it stays before the graded ones
+	expect(
+		groupsOf([tone, graded], { workOn: "agent/write" }).map(({ name }) => name),
+	).toEqual(["To improve", "Graded 1 to 5"]);
 });
 
 test("a number counts replays, at any number of cases, and opens the cases that have such a one; a zero opens nothing; the one shown is pressed", () => {

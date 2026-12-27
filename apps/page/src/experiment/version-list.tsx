@@ -301,7 +301,7 @@ export const versionColumnsOf = (
 	onChart: (name: string) => void = () => {},
 ): GridColumn<OverviewVersion>[] => {
 	const criteria = criteriaOf(experiment);
-	const charted = chartedOf(criteria, chosen);
+	const charted = chartedOf(experiment, chosen);
 	const saysOf = (version: OverviewVersion) => (
 		<VersionSays
 			experiment={experiment}
