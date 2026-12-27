@@ -197,6 +197,8 @@ export interface ComparisonDetail {
 	b: string;
 	/** What the judges were asked and said; absent while the version is replayed and not judged. */
 	comparison?: ComparisonState;
+	/** Its final check's, replayed and no judge asked yet. */
+	isConfirming?: true;
 	experiment: ExperimentState;
 	/** The two versions; absent when one is gone from the records. */
 	versions: { a?: ComparedVersion; b?: ComparedVersion };

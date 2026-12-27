@@ -23,6 +23,18 @@ async function shopStarted() {
 	return shop;
 }
 
+test("the best of two better on the goal: one that also gained on what must not get worse is never the lesser for it", async () => {
+	const shop = await shopStarted();
+	await shop.judged(shop.tryIt(shop.worktree("a", SOONER)));
+	await shop.judged(shop.tryIt(shop.worktree("b", `${SOONER}, sorry`, "a")));
+	const { best } = seen(shop);
+	expect(best?.version).toBe("v2");
+	expect(best?.results.map(({ standing }) => standing)).toEqual([
+		"better",
+		"better",
+	]);
+});
+
 test("what an experiment is, each version's result against the original, and its best: better on most, less what it is worse on", async () => {
 	const shop = await shopStarted();
 	expect(seen(shop)).toMatchObject({
@@ -426,6 +438,28 @@ test("a version confirmed is the best whatever else reads better; what was found
 	});
 	expect(versionIn(shop, "v2")?.decided?.kind).toBe("can't tell");
 	expect(seen(shop).best?.version).toBe("v1");
+});
+
+test("a version is read on its final check from the moment its judges are asked, one that does not confirm it too", async () => {
+	const shop = shopWith({ conversations: 24 });
+	await shop.start();
+	const made = shop.worktree("a", "it comes");
+	await shop.judged(shop.tryIt(made));
+	expect(versionIn(shop, "v1")?.confirmation).toBeUndefined();
+	const told = new Set<string>();
+	const watching = setInterval(() => {
+		const { confirmation, progress, decided } = versionIn(shop, "v1") ?? {};
+		if (progress && !decided)
+			told.add(`${progress.doing} ${confirmation === undefined}`);
+	}, 1);
+	await shop.judged(shop.confirm(made, "8"));
+	clearInterval(watching);
+	expect(told).toContain("judging false");
+	expect(told).not.toContain("replaying false");
+	const its = versionIn(shop, "v1");
+	expect(its?.decided?.kind).toBe("not confirmed");
+	const read = seen(shop).comparisons.find(({ n }) => n === its?.confirmation);
+	expect(read).toMatchObject({ b: "v1", isConfirming: true });
 });
 
 test("T51: a version better only on a question that must not get worse is never the best", async () => {

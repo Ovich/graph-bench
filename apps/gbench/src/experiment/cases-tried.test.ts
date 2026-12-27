@@ -1,6 +1,6 @@
 // Every case of the experiment is told of every version, tried or not (runs-cases-waves#D28).
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
-import type { ComparisonDetail } from "@graph-bench/contracts";
+import type { CaseStand, ComparisonDetail } from "@graph-bench/contracts";
 import {
 	comparisonDetailResponse,
 	versionReplaysResponse,
@@ -9,6 +9,7 @@ import { partlyJudged } from "./cases-tried";
 import { Overview } from "./overview";
 import { FILE, type Shop, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
+import { Work } from "./work";
 
 setDefaultTimeout(60_000);
 
@@ -279,4 +280,185 @@ test("judged on an earlier rubric is judged, never not judged nor not tried (#D3
 		"judged",
 		...Array(5).fill("not tried"),
 	]);
+});
+
+/** What the boxes say of each comparison of the experiment, and of each version, beside the cases its list has. */
+const lookOf = async (shop: Shop) => {
+	const [its] = Overview.of(shop.records).experiments;
+	const names = its?.everyCase.map((each) => each.case) ?? [];
+	const by = (stands: readonly CaseStand[] = []) =>
+		Object.fromEntries(names.map((name, at) => [name, stands[at]]));
+	const seenIn = async (
+		of: string,
+		answer: Response,
+		stands: readonly CaseStand[] | undefined,
+	) => {
+		const { cases, untried = [] } = (await answer.json()) as ComparisonDetail;
+		return {
+			of,
+			listed: cases.map((each) => each.case).sort(),
+			untried: untried.map((each) => each.case).sort(),
+			stands: by(stands),
+		};
+	};
+	const comparisons = await Promise.all([
+		...(its?.comparisons ?? []).map(({ n, a, b, isConfirming, stands }) =>
+			seenIn(
+				`${b} against ${a}${isConfirming ? " confirming" : ""}`,
+				comparisonDetailResponse(shop.records, `${n}`),
+				stands,
+			),
+		),
+		// its final check replayed, before its judges are asked
+		...(its?.versions ?? []).flatMap(({ name, confirming }) =>
+			confirming
+				? [
+						seenIn(
+							`${name} to be confirmed`,
+							versionReplaysResponse(shop.records, "1", name, true),
+							confirming.stands,
+						),
+					]
+				: [],
+		),
+	]);
+	return {
+		comparisons,
+		of: (version: string) =>
+			by(its?.versions.find(({ name }) => name === version)?.stands),
+	};
+};
+const isInList = (stand: CaseStand | undefined) =>
+	stand !== "not tried" && stand !== "in another comparison";
+const filledIn = (stands: Record<string, CaseStand | undefined>) =>
+	Object.keys(stands)
+		.filter((name) => isInList(stands[name]))
+		.sort();
+
+test("each against has its own cases: a box is filled only where the list under it has the case, at every moment of a try, of one against another version, and of a confirmation", async () => {
+	const shop = shopWith({ conversations: 12 });
+	open.push(shop);
+	await shop.start();
+	const seen = new Map<string, Set<CaseStand>>();
+	const before = new Set<string>();
+	const own = new Set<string>();
+	const onReplays: ReturnType<typeof lookOf>[] = [];
+	let isDone = false;
+	const check = (look: Awaited<ReturnType<typeof lookOf>>) => {
+		for (const { of, listed, untried, stands } of look.comparisons) {
+			expect([of, filledIn(stands)]).toEqual([of, listed]);
+			// a box for each case of the list, tried or not, and no other
+			const open = Object.keys(stands).filter(
+				(name) => stands[name] === "not tried",
+			);
+			expect([of, open.sort()]).toEqual([of, untried]);
+			const all = seen.get(of) ?? new Set();
+			for (const name of listed) if (stands[name]) all.add(stands[name]);
+			seen.set(of, all);
+		}
+	};
+	const watch = async () => {
+		while (!isDone) {
+			check(await lookOf(shop));
+			await Bun.sleep(1);
+		}
+	};
+	// until its judges are asked, the replays that confirm it show on the version, as they come in
+	shop.ways.onReplay = () => {
+		if (!Work.isConfirming(shop.records)) return;
+		const [its] = Overview.of(shop.records).experiments;
+		const v2 = its?.versions.find(({ name }) => name === "v2");
+		if (v2?.confirmation !== undefined) return;
+		onReplays.push(lookOf(shop));
+		for (const [at, { case: name }] of (its?.everyCase ?? []).entries()) {
+			before.add(`${name} ${v2?.confirming?.stands?.[at]}`);
+			own.add(`${name} ${v2?.stands?.[at]}`);
+		}
+	};
+	const watching = watch();
+	const v1 = shop.worktree("a", "Monday it comes, thank you");
+	await shop.judged(shop.tryIt(v1, { cases: "3" }));
+	await shop.judged(shop.tryIt("v1", { cases: "5" }));
+	const v2 = shop.worktree("b", "Monday it comes, thanks", "a");
+	await shop.judged(shop.tryIt(v2, { cases: "2" }));
+	await shop.judged(shop.tryIt("v2", { against: "v1", cases: "5" }));
+	await shop.judged(shop.confirm(v2, "4"));
+	isDone = true;
+	await watching;
+	for (const look of await Promise.all(onReplays)) check(look);
+
+	const last = await lookOf(shop);
+	const countIn = (of: string) => {
+		const its = last.comparisons.find((each) => each.of === of);
+		return Object.values(its?.stands ?? {}).reduce<Record<string, number>>(
+			(all, each) => ({ ...all, [`${each}`]: (all[`${each}`] ?? 0) + 1 }),
+			{},
+		);
+	};
+	expect(countIn("v2 against original confirming")).toMatchObject({
+		judged: 4,
+		"in another comparison": 5,
+		"not tried": 3,
+	});
+	expect(countIn("v2 against v1")).toMatchObject({
+		judged: 5,
+		"in another comparison": 4,
+	});
+	// the version's own are its result's, never those that confirm it added to them
+	expect(
+		Object.values(last.of("v2")).filter((each) => each === "judged"),
+	).toHaveLength(5);
+	// a case is not judged before its replays are in, one that confirms neither
+	const [first] = Object.entries(
+		last.comparisons.find(({ of }) => of.endsWith("confirming"))?.stands ?? {},
+	).flatMap(([name, stand]) => (stand === "judged" ? [name] : []));
+	expect(before).toContain(`${first} in this wave`);
+	expect(before).not.toContain(`${first} judged`);
+	// nor is it ever one of those the version is worked on
+	expect([...own].filter((each) => each.startsWith(`${first} `))).toEqual([
+		`${first} in another comparison`,
+	]);
+	expect(seen.get("v2 to be confirmed")).toContain("in this wave");
+	// its judgments show as they come in
+	expect(seen.get("v2 against original confirming")).toContain("replayed");
+	expect(seen.get("v2 against original confirming")).toContain("judged");
+});
+
+test("confirmed again on a rubric changed since: from its first replay the new final check is the one read, none of its cases judged yet; the earlier one stays beside it", async () => {
+	const shop = shopWith({ conversations: 12 });
+	open.push(shop);
+	await shop.start();
+	const v1 = shop.worktree("a", "Monday it comes, thank you");
+	await shop.judged(shop.tryIt(v1, { cases: "3" }));
+	await shop.judged(shop.confirm(v1, "4"));
+	const first = Overview.of(shop.records).experiments[0]?.versions.at(-1);
+	expect(first?.confirmation).toBeDefined();
+	shop.write(FILE.replace("says when: Which", "facts: Which"));
+	await shop.start();
+	const looks: ReturnType<typeof lookOf>[] = [];
+	const seen: string[] = [];
+	shop.ways.onReplay = () => {
+		if (!Work.isConfirming(shop.records)) return;
+		const [its] = Overview.of(shop.records).experiments;
+		const version = its?.versions.at(-1);
+		if (version?.confirmation === undefined) looks.push(lookOf(shop));
+		seen.push(
+			version?.confirming && version.confirmation === undefined
+				? "the new one"
+				: "the earlier one",
+		);
+		expect(version?.confirming?.stands ?? ["judged"]).not.toContain("judged");
+		expect(its?.comparisons.map(({ n }) => n)).toContain(
+			first?.confirmation as number,
+		);
+	};
+	await shop.judged(shop.confirm(v1, "6"));
+	expect(new Set(seen)).toEqual(new Set(["the new one"]));
+	for (const { comparisons } of await Promise.all(looks))
+		for (const { of, listed, stands } of comparisons)
+			if (of.endsWith("to be confirmed"))
+				expect(filledIn(stands)).toEqual(listed);
+	const last = Overview.of(shop.records).experiments[0]?.versions.at(-1);
+	expect(last?.confirming).toBeUndefined();
+	expect(last?.confirmation).toBeGreaterThan(first?.confirmation as number);
 });

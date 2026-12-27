@@ -548,10 +548,10 @@ test("its cases: counted as they get their run, not replayed yet, in and not jud
 	const casesAt = (moment: Moment) =>
 		/ Cases (.*)$/.exec(wordsOf(htmlAt(moment)))?.[1];
 	expect(casesAt("goal")).toBe(
-		"3 with no run yet late-order when an order on its way arrives no run yet charged-twice two charges for one order no run yet new-address a change once the order left no run yet",
+		"3 with no run yet 1 late-order when an order on its way arrives no run yet 2 charged-twice two charges for one order no run yet 3 new-address a change once the order left no run yet",
 	);
 	expect(casesAt("runs")).toStartWith(
-		"2 cases · 1 with no run yet late-order not replayed yet run r4 when an order on its way arrives · “Where is my order?” charged-twice",
+		"2 cases · 1 with no run yet 1 late-order not replayed yet run r4 when an order on its way arrives · “Where is my order?” 2 charged-twice",
 	);
 	expect(casesAt("runs")).toEndWith(
 		" new-address a change once the order left no run yet",
@@ -567,7 +567,7 @@ test("its cases: counted as they get their run, not replayed yet, in and not jud
 	expect(isAgainstItself.indexOf(true)).toBe(MOMENTS.indexOf("replay"));
 	// each replay in its place before it is asked for, so that none moves as they begin; none while a case has no run
 	expect(casesAt("budget")).toContain(
-		"late-order run r4 when an order on its way arrives · “Where is my order?” 1 · 2 not replayed yet 3 not replayed yet charged-twice run r5 two charges",
+		"1 late-order run r4 when an order on its way arrives · “Where is my order?” 1 · 2 not replayed yet 3 not replayed yet 2 charged-twice run r5 two charges",
 	);
 	expect(casesAt("budget")?.match(/not replayed yet/g)).toHaveLength(6);
 	expect(casesAt("runs")?.match(/not replayed yet/g)).toHaveLength(2);

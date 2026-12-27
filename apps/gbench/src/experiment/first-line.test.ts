@@ -91,7 +91,7 @@ test("opened, its cases filled, replayed, the rubric written, judged, v1 tried a
 	await page.during(
 		shop.judged(shop.tryIt(shop.worktree("a", SOONER), { cases: "3" })),
 	);
-	expect(page.pause()).toStartWith("Done: v1 on 3 of 12 cases");
+	expect(page.pause()).toStartWith("v1 ~ +100 3 of 12 cases");
 	expect(page.lines).not.toContain("nothing");
 });
 
@@ -164,7 +164,7 @@ test("after a first result too: the rubric changed, a line stopped, the experime
 	shop.record(4);
 	const v1 = shop.worktree("a", SOONER);
 	await page.during(shop.judged(shop.tryIt(v1, { cases: "3" })));
-	expect(page.pause()).toStartWith("Done: v1 on 3 of 4 cases");
+	expect(page.pause()).toStartWith("v1 ~ +100 3 of 4 cases");
 	shop.write(FILE.replace("customer sooner", "customer first"));
 	await page.during(shop.start());
 	expect(page.pause()).toBe(

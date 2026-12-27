@@ -657,6 +657,22 @@
 .xp .pid code {
 	overflow-wrap: anywhere;
 }
+/* the case's number, then all of the case after it: its replays' own numbers never read as one */
+.xp .case-nth {
+	flex: none;
+	box-sizing: border-box;
+	width: 26px;
+	margin-right: -8px;
+	color: var(--mute);
+	font: var(--t2) var(--sans);
+	font-variant-numeric: tabular-nums;
+}
+.xp .untried .case-nth {
+	margin-right: 0;
+}
+.xp .xp-case:not(.untried) .prow .pid {
+	padding-left: 36px;
+}
 .xp .xp-case-head .pid code {
 	font-weight: 500;
 }
@@ -1048,8 +1064,13 @@
 	color: var(--mute);
 	font: var(--t2) var(--sans);
 }
+/* a long name's run gives way, never written over the difference */
 .xp .xp-case-head .case-run {
+	flex: 0 1 auto;
+	min-width: 0;
 	margin-left: auto;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 .xp .xp-case-head .case-went {
 	flex: none;

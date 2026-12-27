@@ -43,7 +43,7 @@ export interface OverviewVerdict {
 }
 
 /** Two versions compared; a version's own comparisons are those it is `b` of. */
-export interface OverviewComparison {
+export interface OverviewComparison extends CasesCovered {
 	n: number;
 	at: string;
 	a: string;
@@ -184,13 +184,23 @@ export interface WaveCase {
 }
 
 /** Where a version stands on a case: judged by the questions in force; run by the line at work; replayed, its judge to come;
- * asked of it, no replay in; or never tried (runs-cases-waves#D37). */
+ * asked of it, no replay in; never tried (runs-cases-waves#D37); or of another comparison of it, which has its result. */
 export type CaseStand =
 	| "judged"
 	| "in this wave"
 	| "replayed"
 	| "not judged"
-	| "not tried";
+	| "not tried"
+	| "in another comparison";
+
+/** Where a version stands on every case, by the place of each in the experiment's `everyCase`. */
+export interface CasesCovered {
+	stands?: CaseStand[];
+	/** By the same places, the replays in of those asked of each; absent at rest. */
+	replaysIn?: { in: number; of: number }[];
+	/** The cases the line at work runs, by name (runs-cases-waves#D33); absent at rest. */
+	inRound?: string[];
+}
 
 /** What a version's replays took so far, a case of it: the time some of them were out, whatever ran at once, and their cost. */
 export interface PerCase {
@@ -199,7 +209,7 @@ export interface PerCase {
 	dollars?: number;
 }
 
-export interface OverviewVersion {
+export interface OverviewVersion extends CasesCovered {
 	name: string;
 	original: boolean;
 	commit: string;
@@ -211,8 +221,11 @@ export interface OverviewVersion {
 	/** The comparison its judges are at, or were left at, on the rubric changed since: opened, the version is read there; its
 	 * `result` stands in the list until this one is judged. */
 	judgedAnew?: number;
-	/** The comparison that confirmed it, against the original. */
+	/** The comparison of its last final check, against the original, from the moment its judges are asked, whatever it comes to;
+	 * none while another is replayed, on a rubric changed since. */
 	confirmation?: number;
+	/** Its final check is replayed, or was, and no judge asked yet: no comparison to name, its cases can be read. */
+	confirming?: CasesCovered;
 	against?: string;
 	/** Judged, and not by the questions in force: it can't be the best. */
 	earlierQuestions?: true;
@@ -231,12 +244,6 @@ export interface OverviewVersion {
 	stage?: ExperimentStage;
 	/** What each line that added cases or replays added, once there are several. */
 	waves?: WaveCase[][];
-	/** The cases the line at work on it runs, by name (runs-cases-waves#D33); absent at rest. */
-	inRound?: string[];
-	/** By the place of each in the experiment's `everyCase`; absent while the version has no replay and none is sent. */
-	stands?: CaseStand[];
-	/** By the same places, the replays in of those asked of each; absent at rest. */
-	replaysIn?: { in: number; of: number }[];
 	perCase?: PerCase;
 }
 

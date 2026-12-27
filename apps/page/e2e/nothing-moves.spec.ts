@@ -1034,7 +1034,7 @@ test("a second line on a version: its cases are marked where they stand; no case
 		// read, not pressed
 		await expect(rest.locator("button")).toHaveCount(0);
 		const nowLine = page.getByTestId("now-line");
-		await expect(nowLine).toContainText("on 6 of 12 cases");
+		await expect(nowLine).toContainText("6 of 12 cases");
 		// a pair of the first wave open on a page of its own, all through the second (D43)
 		const reading = await page.context().newPage();
 		await reading.setViewportSize({ width: 1536, height: 730 });
@@ -1089,7 +1089,7 @@ test("a second line on a version: its cases are marked where they stand; no case
 		expect(cases.filter(([, at]) => at.length > 1)).toEqual([]);
 		await shop.until("more done");
 		await expect(inRound).toHaveCount(0);
-		await expect(nowLine).toContainText("on 10 of 12 cases");
+		await expect(nowLine).toContainText("10 of 12 cases");
 		await expect(rest).toHaveCount(2);
 		await expect(offer).toHaveCount(1);
 		expect(await inOrder()).toEqual(order);

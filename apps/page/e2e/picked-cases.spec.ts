@@ -61,7 +61,7 @@ for (const { count, result, head } of PICKED)
 					await expect(page.getByTestId("now-line")).toContainText(
 						count < 2
 							? `Judging v1: ${count * 3} of 6 replays`
-							: `on ${count} of 16 cases`,
+							: `${count} of 16 cases`,
 					);
 					expect(await page.locator(".xp-panels").textContent()).not.toMatch(
 						/too few|first look|needs \d/i,

@@ -432,6 +432,7 @@ const STANDS = {
 	"in this wave": 1,
 	replayed: 1,
 	judged: 2,
+	"in another comparison": 2,
 };
 
 test("over a whole first experiment each case's square goes from no replay to in work to judged, never back: with no rubric yet, with no judge there, through a second wave (D37)", async () => {

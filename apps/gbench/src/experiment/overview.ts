@@ -2,6 +2,8 @@
 // the one under way is, and its best version so far. Worked out from the records alone: no reader, judge or git runs here.
 import { dirname } from "node:path";
 import {
+	type CaseStand,
+	type CasesCovered,
 	type Decision,
 	type ExperimentLine,
 	type ExperimentStage,
@@ -27,12 +29,14 @@ import {
 } from "../records";
 import { casesShown } from "./cases-listed";
 import {
+	caseStandsIn,
 	caseStandsOf,
 	partialMarkOf,
 	perCaseOf,
 	replaysInOf,
 } from "./cases-tried";
 import { originalIn, referenceOf, stateOf } from "./experiment-state";
+import { confirmingOf } from "./finished";
 import { Halts } from "./halts";
 import { heldReplays } from "./held-replays";
 import { ASKED_LATELY_MS, nowDoing } from "./now-doing";
@@ -63,7 +67,7 @@ import {
 	type Standing,
 	standingOf,
 } from "./version-standing";
-import { addedByWave, wantedOf, wavesOf } from "./waves";
+import { addedByWave, confirmingOn, wantedOf, wavesOf } from "./waves";
 import { Work } from "./work";
 import { yourTurnOf } from "./your-turn";
 
@@ -317,14 +321,19 @@ export function judgeFilesWaitingWords(
 const isJudgingLeft = ({ unit, done = 0, of = 0 }: ExperimentStage) =>
 	unit === "replays judged" && done < of;
 
-/** The comparison that confirmed a version, while that is what was last found of it. */
-function confirmationIn(
-	{ decisions }: ExperimentState,
+/** The comparison a version's last final check is read on, from the moment its judges are asked, whatever it comes to: confirmed,
+ * not, or can't tell; none on an earlier rubric than its result's. */
+const confirmationIn = (
+	drawn: readonly ComparisonRecord[],
 	version: string,
-): number | undefined {
-	const last = decisions.findLast((each) => each.version === version);
-	return last?.kind === "confirmed" ? last.comparison : undefined;
-}
+	result: ComparisonRecord | undefined,
+): number | undefined =>
+	drawn.findLast(
+		({ setup }) =>
+			setup.b === version &&
+			setup.isConfirming &&
+			setup.rubric >= (result?.setup.rubric ?? 0),
+	)?.n;
 
 /** What `finish` last found of a version. */
 function decidedOn(
@@ -408,7 +417,9 @@ function bestOf(
 						version: name,
 						results,
 						decided: decided?.kind,
-						score: 2 * better - results.length,
+						score:
+							better -
+							results.filter((each) => each.standing === "worse").length,
 					},
 				]
 			: [];
@@ -663,7 +674,7 @@ function experimentShown(
 						? {}
 						: { startedAt: new Date(lineBegan).toISOString() }),
 				};
-			const confirmation = confirmationIn(state, name);
+			const confirmation = confirmationIn(drawn, name, result);
 			const isNotStarted =
 				stopped?.kind === "not started" && !standing?.done && !isWorkedOn;
 			// D3-4: one past its replays, its judges not yet answering, still stands at judging
@@ -878,6 +889,88 @@ function nextToComeOf(
 	return isReady ? versionNumbersOf(records, record).next : undefined;
 }
 
+/** Where a version stands on every case, its own and in each comparison of it, by the name the records keep it by. */
+function casesCovered(
+	records: Records,
+	record: ExperimentRecord,
+	kept: string,
+	version: OverviewVersion,
+	comparisons: readonly OverviewComparison[],
+): {
+	own: CasesCovered & Pick<OverviewVersion, "confirming">;
+	its: ReadonlyMap<number, CasesCovered>;
+} {
+	const isAtConfirming = version.stage?.at === 4;
+	const isConfirming = version.progress !== undefined && isAtConfirming;
+	const coveredBy = (
+		stands: CaseStand[] | undefined,
+		inRound?: string[],
+	): CasesCovered => ({
+		...(stands ? { stands } : {}),
+		...(stands?.includes("in this wave")
+			? { replaysIn: replaysInOf(records, record, kept) }
+			: {}),
+		...(inRound ? { inRound } : {}),
+	});
+	const { progress, inRound, judgedAnew, result } = version;
+	const atWork = {
+		...(progress ? { progress } : {}),
+		...(inRound ? { inRound } : {}),
+		isConfirming,
+	};
+	const own = coveredBy(caseStandsOf(records, record, kept, atWork), inRound);
+	const against = referenceOf(records, record, kept);
+	const roundConfirming = isConfirming
+		? [...confirmingOn(record.setup, kept).keys()]
+		: undefined;
+	// under way on a rubric changed since, the earlier one is not it
+	const isDrawn = isConfirming
+		? confirmingOf(records, record, kept) !== undefined
+		: comparisons.some(
+				({ b, isConfirming }) => b === version.name && isConfirming,
+			);
+	const confirming =
+		isAtConfirming && !isDrawn && !version.original
+			? coveredBy(
+					caseStandsIn(
+						records,
+						record,
+						{
+							a: originalIn(records, record),
+							b: kept,
+							isConfirming: true,
+						},
+						atWork,
+					),
+					roundConfirming,
+				)
+			: undefined;
+	return {
+		own: { ...own, ...(confirming ? { confirming } : {}) },
+		its: new Map(
+			comparisons.flatMap(({ n }) => {
+				const comparison = records.comparisons.get(n);
+				if (comparison?.setup.b !== kept) return [];
+				if (n === (judgedAnew ?? result)) return [[n, own] as const];
+				const { setup } = comparison;
+				return [
+					[
+						n,
+						coveredBy(
+							caseStandsIn(records, record, setup, atWork),
+							setup.isConfirming
+								? roundConfirming
+								: setup.a === against
+									? inRound
+									: undefined,
+						),
+					] as const,
+				];
+			}),
+		),
+	};
+}
+
 /** An experiment with its cases and what goes on on it now. */
 function withItsCases(
 	records: Records,
@@ -888,8 +981,21 @@ function withItsCases(
 	const yourTurn = yourTurnOf(records, record);
 	const unnamed = threadsUnnamed(records, record);
 	const now = nowDoing(records, record, each);
+	const covered = each.versions.map((version, at) => {
+		const kept = record.setup.versions[at];
+		return (
+			kept && casesCovered(records, record, kept, version, each.comparisons)
+		);
+	});
+	const inComparisons = new Map(
+		covered.flatMap((its) => (its ? [...its.its] : [])),
+	);
 	return {
 		...each,
+		comparisons: each.comparisons.map((comparison) => ({
+			...comparison,
+			...inComparisons.get(comparison.n),
+		})),
 		checkout: sameFolderIn(
 			dirname(record.setup.file.path),
 			records.project.folder,
@@ -900,14 +1006,16 @@ function withItsCases(
 		versions: each.versions.map((version, at) => {
 			const kept = record.setup.versions[at];
 			if (!kept) return version;
-			const stands = caseStandsOf(records, record, kept, version);
 			const perCase = perCaseOf(records, record, kept);
+			const { confirmation, ...rest } = version;
+			const its = covered[at];
+			const own = its ? its.own : undefined;
 			return {
-				...version,
-				...(stands ? { stands } : {}),
-				...(stands?.includes("in this wave")
-					? { replaysIn: replaysInOf(records, record, kept) }
-					: {}),
+				...rest,
+				...(confirmation === undefined || own?.confirming
+					? {}
+					: { confirmation }),
+				...own,
 				...(perCase ? { perCase } : {}),
 			};
 		}),

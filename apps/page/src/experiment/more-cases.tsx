@@ -56,6 +56,8 @@ export function moreCasesOf(
 	const judged = casesIn(stands, "judged");
 	const left = casesUnjudged(stands);
 	const open = casesIn(stands, "not tried");
+	// those that confirm it are in another list: it ran on them too
+	const all = stands.length + casesIn(every ?? [], "in another comparison");
 	if (original || phase !== "running" || workIn(experiment) || !judged)
 		return undefined;
 	if (!open)
@@ -76,7 +78,7 @@ export function moreCasesOf(
 		head: isSix
 			? `Run ${name} on more cases`
 			: `Run ${name} on ${more} ${count === 1 ? "case" : "cases"}`,
-		why: `${name} has run on ${judged} of your ${stands.length} cases.${takes ? ` ${capital(more)} ${count === 1 ? "takes" : "take"} ${takes}.` : ""}`,
+		why: `${name} has run on ${all - open - left} of your ${all} cases.${takes ? ` ${capital(more)} ${count === 1 ? "takes" : "take"} ${takes}.` : ""}`,
 		sentence: `Run ${name} on ${more} ${count === 1 ? "case" : "cases"} and judge ${count === 1 ? "it" : "them"}`,
 	};
 }

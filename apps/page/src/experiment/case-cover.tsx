@@ -1,5 +1,5 @@
-// The experiment's cases as squares, one each, always at the same place, so that versions are compared at a glance: which a
-// version was judged on, which the wave at work runs, which it was never tried on (runs-cases-waves#D37),
+// The cases of a list as squares, one each, in the experiment's order, so that how far it is shows at a glance: as many as the
+// list has, those of another comparison in that one's; which a version was judged on, which the wave at work runs, which it was never tried on (runs-cases-waves#D37),
 // which have no run yet.
 import type {
 	CaseStand,
@@ -8,7 +8,7 @@ import type {
 } from "@graph-bench/contracts";
 import type { CSSProperties } from "react";
 import { countOf } from "../lib/amount-words";
-import { NO_RUN, shownByCase } from "./listed-cases";
+import { NO_RUN, shownByCase, standsOnRuns } from "./listed-cases";
 import "./case-cover.css";
 
 /** A version's standing on every case, as the overview gives it. */
@@ -47,7 +47,7 @@ export function standWords(stand: CaseStand, version: string): string {
 	return stand === "in this wave" ? "running" : stand;
 }
 
-const CLASSES: Record<CaseStand, string> = {
+const CLASSES: Record<Exclude<CaseStand, "in another comparison">, string> = {
 	judged: "done",
 	"in this wave": "now",
 	replayed: "replayed",
@@ -81,8 +81,8 @@ export function CaseCover(props: {
 }) {
 	const { version, stands, cases } = props;
 	const isOpen = (at: number) => cases[at] !== undefined && !cases[at].run;
-	const withRun = stands.filter((_, at) => !isOpen(at));
-	const noRun = stands.length - withRun.length;
+	const withRun = standsOnRuns(stands, cases);
+	const noRun = stands.filter((_, at) => isOpen(at)).length;
 	return (
 		<span
 			className={[
@@ -100,6 +100,7 @@ export function CaseCover(props: {
 			].join(", ")}
 		>
 			{stands.map((stand, at) => {
+				if (stand === "in another comparison") return null;
 				const its = cases[at];
 				const whose = its && [its.case, shownByCase(its)];
 				// one that runs fills as its replays come in

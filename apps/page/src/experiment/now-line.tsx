@@ -22,13 +22,15 @@ import {
 import { standsOnRuns } from "./listed-cases";
 import { useAskFor } from "./more-cases";
 import { leftForJudgeIn, workIn } from "./now-doing";
-import { waveDone } from "./wave-done";
+import { type WaveFigure, waveDone } from "./wave-done";
 import "./now-line.css";
 
 export interface GoingOn {
 	/** The version it is about. */
 	version?: string;
 	what: string;
+	/** A result's: its figures, shown in place of `what`. */
+	figures?: WaveFigure[];
 	/** The same where another version is open. */
 	fromAnother?: string;
 	/** Beside it: how far. */
@@ -132,10 +134,11 @@ function leftForJudge(experiment: OverviewExperiment): GoingOn | undefined {
 function doneIn(experiment: OverviewExperiment): GoingOn | undefined {
 	const done = waveDone(experiment);
 	if (!done) return undefined;
-	const { what, rest, sentence, version } = done;
+	const { what, figures, rest, sentence, version } = done;
 	return {
 		version,
 		what,
+		figures,
 		far: rest,
 		...(sentence ? { ask: { sentence, version } } : {}),
 	};
@@ -199,7 +202,13 @@ function GoingOnWords(props: NowLineProps & { now: number }) {
 		>
 			{isYourTurn && <YourTurn />}
 			{since && <Live />}
-			<b>{what}</b>
+			{goingOn.figures ? (
+				<Figures ended={props.experiment.phase !== "running"}>
+					{goingOn.figures}
+				</Figures>
+			) : (
+				<b>{what}</b>
+			)}
 			<span className="far">
 				{[far, since && `for ${lastedWords(props.now - Date.parse(since))}`]
 					.filter(Boolean)
@@ -229,6 +238,22 @@ function GoingOnWords(props: NowLineProps & { now: number }) {
 		</p>
 	);
 }
+
+/** `v4 ▲ +61 16 cases   confirmation ~ +20 10 cases`. */
+const Figures = (props: { ended: boolean; children: WaveFigure[] }) => (
+	<>
+		{props.ended && <b>Ended</b>}
+		{props.children.map(({ of, mark, tone, score, on }) => (
+			<span key={`${of} ${on}`} className="now-figure">
+				<b>{of}</b>{" "}
+				<span className={`xp-result ${tone}`}>
+					{[mark, score].filter(Boolean).join(" ")}
+				</span>{" "}
+				{on}
+			</span>
+		))}
+	</>
+);
 
 const Ask = (props: { n: number; sentence: string; version?: string }) => (
 	<CopyForAgent sentence={useAskFor(props, props.version)(props.sentence)} />

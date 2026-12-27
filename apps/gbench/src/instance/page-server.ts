@@ -336,6 +336,30 @@ export function servePage(options: PageServerOptions) {
 						),
 					),
 			),
+			// its final check, before its judges are asked
+			"/api/experiments/:n/versions/:version/confirmation": forPage(
+				({ params }: Bun.BunRequest<string>) =>
+					ownNumbers(params.n, (kept, records) =>
+						versionReplaysResponse(
+							records,
+							params.n,
+							kept(params.version),
+							true,
+						),
+					),
+			),
+			"/api/experiments/:n/versions/:version/confirmation/pairs/:pair": forPage(
+				({ params }: Bun.BunRequest<string>) =>
+					ownNumbers(params.n, (kept, records) =>
+						replayPairResponse(
+							records,
+							params.n,
+							kept(params.version),
+							params.pair,
+							true,
+						),
+					),
+			),
 			"/api/experiments/:n/versions/:version/diff": forPage(
 				({ params }: Bun.BunRequest<string>) =>
 					ownNumbers(params.n, (kept, records) =>

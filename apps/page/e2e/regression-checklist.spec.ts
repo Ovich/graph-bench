@@ -176,8 +176,6 @@ test("15: each criterion's standing and the cases counted equal the CLI's; at 19
 	await goTo(page, "exp:1/compare:1");
 	const grid = page.locator('[data-component="CriterionGrid"]');
 	await expect(grid).toBeVisible({ timeout: 30_000 });
-	// biome-ignore lint/performance/useDomNodeTextContent: the page's text as the person sees it: what is hidden is no part of it
-	const shownText = oneSpace(await page.locator("body").innerText());
 	// the CLI's line a criterion counts its replays, "better <name> (judge): worse 1 · same 0 · better 8 · 9 replays"
 	// (runs-cases-waves#D38); the page has the same counts in its row, after who answers and its result
 	const criteria = gbench("show", "exp:1/v1")
@@ -211,7 +209,13 @@ test("15: each criterion's standing and the cases counted equal the CLI's; at 19
 	const cases = /(\d+) cases from/.exec(
 		gbench("show", "exp:1/compare:1").out,
 	)?.[1];
-	expect(shownText).toContain(`Cases ${cases} judged`);
+	// each has its box, filled, and its place in the list
+	await expect(
+		page.locator('.cases-h [data-component="CaseCover"]'),
+	).toHaveAttribute("aria-label", `${cases} judged`);
+	await expect(
+		page.getByTestId("panel-version").locator("[data-case]"),
+	).toHaveCount(Number(cases));
 	const inView = async (selector: string) => {
 		const box = await page.locator(selector).first().boundingBox();
 		return (

@@ -250,6 +250,12 @@ export function VersionPanel(props: {
 	const shown = experiment.versions.find((each) => each.name === name);
 	/** The comparison open, as the experiment's own reading times it. */
 	const timed = experiment.comparisons.find(({ n }) => n === comparison?.n);
+	/** Each against has cases of its own; before one there is the version alone. */
+	const covered = timed?.stands
+		? timed
+		: detail.isConfirming
+			? shown?.confirming
+			: shown;
 	const at = readable.findIndex((each) => each.name === name);
 	const sides = sidesOf(experiment, name, comparison?.n);
 	const restsOn = comparisonDetailsOf(detail).join("\n") || undefined;
@@ -292,7 +298,7 @@ export function VersionPanel(props: {
 					<span className="xp-against">
 						against
 						<span className="xp-seg">
-							{sides.length ? (
+							{sides.length || shown?.confirming ? (
 								sides.map((each) => (
 									<button
 										type="button"
@@ -304,7 +310,7 @@ export function VersionPanel(props: {
 										].join("\n")}
 										onClick={() => openComparison(each.n)}
 									>
-										{sideWordsOf(sides, each)}
+										{sideWordsOf(sides, each, shown?.confirming !== undefined)}
 									</button>
 								))
 							) : (
@@ -318,6 +324,23 @@ export function VersionPanel(props: {
 									].join("\n")}
 								>
 									{a}
+								</button>
+							)}
+							{/* from its first replay on, before its judges: its place among the sides already */}
+							{shown?.confirming && (
+								<button
+									type="button"
+									aria-pressed={detail.isConfirming === true}
+									title={CONFIRMING_TOLD}
+									onClick={() =>
+										props.onTurn({
+											experiment: experiment.n,
+											version: name,
+											isConfirming: true,
+										})
+									}
+								>
+									{[a, CONFIRMING_WORD].join(" · ")}
 								</button>
 							)}
 						</span>
@@ -419,9 +442,9 @@ export function VersionPanel(props: {
 					pairs={detail.pairs}
 					cases={detail.cases}
 					threads={detail.conversations}
-					inRound={shown?.inRound}
-					stands={shown?.stands}
-					replaysIn={shown?.replaysIn}
+					inRound={covered?.inRound}
+					stands={covered?.stands}
+					replaysIn={covered?.replaysIn}
 					everyCase={experiment.everyCase}
 					numbers={numbersOf(detail)}
 					offer={shown && <MoreCases experiment={experiment} version={shown} />}
@@ -441,6 +464,9 @@ export function VersionPanel(props: {
 	);
 }
 
+const CONFIRMING_TOLD =
+	"Compared with the original, on cases it had not run on.";
+
 /** What a side is, in one sentence. */
 function sideToldOf(
 	{ versions }: OverviewExperiment,
@@ -450,18 +476,21 @@ function sideToldOf(
 		({ name, original }) => original && name === a,
 	);
 	if (!isOriginal) return `Compared with ${a}.`;
-	return isConfirming
-		? "Compared with the original, on cases it had not run on."
-		: "Compared with the original.";
+	return isConfirming ? CONFIRMING_TOLD : "Compared with the original.";
 }
 
 /** `original`, `original · confirmation`; one that isn't the newest of its kind says when it was judged. */
 const sideWordsOf = (
 	sides: readonly OverviewComparison[],
 	{ n, a, isConfirming, at }: OverviewComparison,
+	/** Another final check is under way: this one is the earlier. */
+	isConfirmedAgain: boolean,
 ): string =>
 	[
 		a,
 		...(isConfirming ? [CONFIRMING_WORD] : []),
-		...(isEarlierOf(sides, { n, a, isConfirming }) ? [dayTimeOf(at)] : []),
+		...(isEarlierOf(sides, { n, a, isConfirming }) ||
+		(isConfirming && isConfirmedAgain)
+			? [dayTimeOf(at)]
+			: []),
 	].join(" · ");
