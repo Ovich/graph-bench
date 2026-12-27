@@ -105,6 +105,14 @@ export const readingsOf = (pairs: readonly PairRow[]): PairReadingSummary[] =>
 const casesOf = (pairs: readonly PairRow[]): number =>
 	new Set(pairs.map((row) => row.case)).size;
 
+/** `all · 8 cases · 16 pairs`: the boxes' count, and the rows'; not a product, a case may have more pairs than another, or none. */
+const allWords = (inAll: number, pairs: readonly PairRow[]): string =>
+	[
+		"all",
+		countOf(inAll, "case"),
+		...(pairs.length ? [countOf(pairs.length, "pair")] : []),
+	].join(" · ");
+
 /** What can be shown of these cases, each with how many cases the list then has: all, and only what has any, or is shown now. */
 export function choicesOf(
 	shown: CaseFilter,
@@ -124,7 +132,7 @@ export function choicesOf(
 		{ filter: { unstable: true }, words: "unstable" },
 	];
 	return [
-		{ filter: EVERY_PAIR, words: `all · ${inAll}` },
+		{ filter: EVERY_PAIR, words: allWords(inAll, pairs) },
 		// a number pressed in the results stands here while it is what is shown
 		...("replayWent" in shown
 			? [

@@ -132,7 +132,7 @@ test("what can be shown, each with how many there are: what has none is not offe
 	const words = (shown: Parameters<typeof choicesOf>[0], of = pairs) =>
 		choicesOf(shown, of, cases).map((each) => each.words);
 	expect(words({ all: true })).toEqual([
-		"all · 4",
+		"all · 4 cases · 4 pairs",
 		"tone differs · 1",
 		"pick differs · 1",
 		"length differs · 1",
@@ -142,12 +142,19 @@ test("what can be shown, each with how many there are: what has none is not offe
 	]);
 	// two replays of one case are one case in the list
 	const twice = pairs.flatMap((row) => [row, { ...row, id: `${row.id}b` }]);
-	expect(words({ all: true }, twice)).toEqual(words({ all: true }));
-	expect(choicesOf({ all: true }, pairs, cases, 9)[0]?.words).toBe("all · 9");
+	expect(words({ all: true }, twice)).toEqual([
+		"all · 4 cases · 8 pairs",
+		...words({ all: true }).slice(1),
+	]);
+	expect(choicesOf({ all: true }, pairs, cases, 9)[0]?.words).toBe(
+		"all · 9 cases · 4 pairs",
+	);
 	const [even] = pairs;
-	expect(words({ all: true }, even ? [even] : [])).toEqual(["all · 1"]);
+	expect(words({ all: true }, even ? [even] : [])).toEqual([
+		"all · 1 case · 1 pair",
+	]);
 	expect(words({ checkFails: true }, even ? [even] : [])).toEqual([
-		"all · 1",
+		"all · 1 case · 1 pair",
 		"a check fails · 0",
 	]);
 	// a number pressed in the results, in its words
