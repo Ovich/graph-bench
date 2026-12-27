@@ -21,6 +21,7 @@ import { Halts, stopTextOf } from "./halts";
 import { comparisonOf } from "./standing-comparison";
 import { askedText, headOnCases, unreadTogether } from "./verdict";
 import { casesAskedOf, wantedOf } from "./waves";
+import { TAKES_TWO } from "./yes-answers";
 
 /** The original against itself, under the questions in force or those last asked. */
 export function itselfOf(
@@ -126,7 +127,7 @@ export function unjudgedLines(
 		? `on ${plural(wanted.length, "case")}, ${plural(Math.max(...wanted), "replay")}, `
 		: "";
 	return [
-		`exp:${experiment.n} · ${version} · ${on}nothing judged: ${isAsked ? "itself against itself takes 2 replays of a case" : "no rubric yet"}`,
+		`exp:${experiment.n} · ${version} · ${on}nothing judged: ${isAsked ? TAKES_TWO : "no rubric yet"}`,
 		...stoppedLines(records, experiment, version),
 		...openingLines(records, experiment, version),
 	];

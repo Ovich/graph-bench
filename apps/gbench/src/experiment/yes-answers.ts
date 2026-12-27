@@ -24,6 +24,7 @@ import { originalIn, referenceOf } from "./experiment-state";
 import { shortList } from "./short-list";
 import { replaysOn } from "./show-case";
 import { comparisonOf, filesLeftOf, stillToJudge } from "./standing-comparison";
+import { wantedOf } from "./waves";
 import { Work } from "./work";
 
 const SIDES = ["a", "b"] as const;
@@ -104,35 +105,57 @@ const isBehindNo = (
 export const hasNo = ({ of }: YesAnswers): boolean =>
 	[...of.b.values()].some(isNo);
 
+/** Why the original is not judged on a case. */
+export const TAKES_TWO = "itself against itself takes 2 replays of a case";
+
+/** Whether the original was asked one replay alone, of the case named or of each: no judge is asked of it. */
+function isOnOneReplay(
+	{ setup }: ExperimentRecord,
+	original: string,
+	name?: string,
+): boolean {
+	const wanted = wantedOf(setup, original);
+	const most = name ? (wanted.get(name) ?? 1) : Math.max(...wanted.values());
+	return setup.rubric.criteria.length > 0 && most < 2;
+}
+
 /**
- * Where the original's answers and their reasons are read: a pair of its comparison against itself, the first with a no,
- * else the first answered; a case with no two replays, the case. Of these `questions` and of the case named, where said;
- * undefined before an answer.
+ * Where the original's answers and their reasons are read: the first with a no, else the first answered, of its pairs
+ * against itself, then of the replays left without one. Of these `questions` and of the case named, where said; undefined
+ * before an answer.
  */
 export function reasonsAddressOf(
-	records: Pick<Records, "comparisons">,
+	records: Records,
 	itself: ComparisonRecord,
 	{ questions, name }: { questions?: readonly string[]; name?: string } = {},
 ): string | undefined {
 	const { n, setup } = itself;
-	const isAsked = (each: string) => !questions || questions.includes(each);
-	const its = yesAnswersOf(records, itself).filter(({ question }) =>
-		isAsked(question),
-	);
+	const { pairs, alone = [] } = setup;
 	const byPair = answersByPair(records, itself);
-	const isAnswered = (id: string) =>
-		byPair.get(id)?.some((each) => !each.failed && isAsked(each.reading));
-	const isOfCase = (each: { case: string }) =>
-		name === undefined || each.case === name;
-	const pairs = setup.pairs.filter(isOfCase);
-	const pair =
-		pairs.find((each) => its.some(({ of }) => isBehindNo(of, each))) ??
-		pairs.find(({ id }) => isAnswered(id));
-	if (pair) return `compare:${n}/${pair.id}`;
-	const alone = setup.alone?.find(
-		(each) => isOfCase(each) && isAnswered(each.sample),
+	const answered = [
+		...pairs,
+		...alone.map((each) => ({ ...each, id: each.sample })),
+	].flatMap((each) => {
+		const answers = (byPair.get(each.id) ?? []).filter(
+			({ failed, reading }) =>
+				!failed && (!questions || questions.includes(reading)),
+		);
+		return answers.length && (!name || each.case === name)
+			? [{ ...each, answers }]
+			: [];
+	});
+	const read =
+		answered.find(({ answers }) =>
+			answers.some((each) => each.grader === "yes or no" && each.value !== 1),
+		) ?? answered[0];
+	if (!read || !("sample" in read)) return read && `compare:${n}/${read.id}`;
+	const replays = replaysOn(
+		records,
+		{ n: setup.experiment },
+		setup.a,
+		read.case,
 	);
-	return alone && `${setup.a}/${alone.case}`;
+	return `${setup.a}/${read.case}/${replays.findIndex(({ id }) => id === read.sample) + 1}`;
 }
 
 /** The line its judges go on by: a later line's are asked of its own files alone, so this version's come with its line. */
@@ -174,10 +197,17 @@ export function noAnswer(
 	const isRunning = experiment.state === "running";
 	const reference = referenceOf(records, experiment, version);
 	const comparison = comparisonOf(records, experiment, reference, version);
-	if (!comparison)
-		return refused(context, "show", `${version} is not judged yet`, [
-			gbenchLine("show", version),
+	const singleRefused = () =>
+		refused(context, "show", `${asked} is not judged: ${TAKES_TWO}`, [
+			gbenchLine("show", asked),
 		]);
+	const isSingle = isOriginal && isOnOneReplay(experiment, version, name);
+	if (!comparison)
+		return isSingle
+			? singleRefused()
+			: refused(context, "show", `${version} is not judged yet`, [
+					gbenchLine("show", version),
+				]);
 	const every = yesAnswersOf(records, comparison);
 	const its = every.filter(
 		(each) => question === true || each.question === question,
@@ -205,18 +235,17 @@ export function noAnswer(
 		const files = filesLeftOf(records, comparison);
 		const goesOn = files && isRunning ? [goesOnLine(records, comparison)] : [];
 		const { pairs: drawn, alone = [] } = comparison.setup;
-		const isGivenUp =
-			!files &&
-			[...drawn, ...alone].some(
-				(each) => name === undefined || each.case === name,
-			);
+		const isDrawn = [...drawn, ...alone].some(
+			(each) => name === undefined || each.case === name,
+		);
+		if (isSingle && !isDrawn) return singleRefused();
 		return refused(
 			context,
 			"show",
 			[
 				address
 					? `the original is judged against itself, its reasons in ${address}: --no reads a version`
-					: `${asked} is not ${isGivenUp ? "answered" : "judged yet"}`,
+					: `${asked} is not ${isDrawn && !files ? "answered" : "judged yet"}`,
 				...goesOn.map(
 					(line) => `${plural(files, "judge file")} waiting: ${line}`,
 				),
