@@ -193,6 +193,10 @@ test("a judging cut short is not judged yet, its next the line that goes on; not
 	);
 	expect(cut.text).not.toContain("not answered");
 	expect(cut.next[0]).toBe("gbench judge");
+	// its case says the same words
+	expect(show(shop, "v1/r1").text).toContain(
+		"\n  facts: original no (by rule) · v1 not judged yet\n",
+	);
 	const [comparison] = shop.records.comparisons.newest(1);
 	const handed = Work.handed(shop.records);
 	for (const { path } of comparison?.setup.files ?? [])
@@ -200,6 +204,9 @@ test("a judging cut short is not judged yet, its next the line that goes on; not
 	const givenUp = show(shop, "v1", { no: true });
 	expect(givenUp.text).toContain("  v1/r1/1 not answered  |  original/r1/1 no");
 	expect(givenUp.next).toEqual(["gbench show v1"]);
+	expect(show(shop, "v1/r1").text).toContain(
+		"\n  facts: original no (by rule) · v1 not answered\n",
+	);
 });
 
 test("the pair named of the original is one with a no, else its first answered one; of the case asked alone; none before an answer", () => {

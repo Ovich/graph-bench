@@ -24,7 +24,7 @@ import {
 	samplesOf,
 } from "./experiment-state";
 import { finalStepOf } from "./final-step";
-import { comparisonOf } from "./standing-comparison";
+import { comparisonOf, stillToJudge } from "./standing-comparison";
 import { confirmingOn, wantedOf } from "./waves";
 
 /** A model call's raw answer printed up to here among a case's lines; the call alone shows it whole. */
@@ -82,8 +82,9 @@ export interface CaseShown {
 	answers: PairJudgement[];
 	comparison?: ComparisonRecord;
 	pair?: DrawnPair;
-	/** Of the original, judged against itself: the two replays its answers are of, by their numbers; one it left alone. */
-	itself?: { a: string; b?: string };
+	/** Of the original, judged against itself: the two replays its answers are of, by their numbers; one it left alone; and
+	 * the comparison they are in, by the pair's id or the replay's. */
+	itself?: { a: string; b?: string; in: ComparisonRecord; id: string };
 }
 
 /** A version's replays of a case, in the order `show` numbers them. */
@@ -182,9 +183,12 @@ function itselfAnswers(
 	const nameOf = (sample: string) =>
 		`replay ${samples.findIndex((each) => each.id === sample) + 1}`;
 	const pair = judged.setup.pairs.find(({ a, b }) => a === id || b === id);
+	const of = { in: judged, id: pair?.id ?? id };
 	return {
-		answers: answersByPair(records, judged).get(pair?.id ?? id) ?? [],
-		itself: pair ? { a: nameOf(pair.a), b: nameOf(pair.b) } : { a: nameOf(id) },
+		answers: answersByPair(records, judged).get(of.id) ?? [],
+		itself: pair
+			? { a: nameOf(pair.a), b: nameOf(pair.b), ...of }
+			: { a: nameOf(id), ...of },
 	};
 }
 
@@ -287,9 +291,18 @@ export function outputsOf(
 
 /** Each question's answer on this pair, in the versions' names, the original's own two in their replays', each with the
  * reason given for it. */
-function answerLines({ answers, itself, ...shown }: CaseShown) {
+function answerLines(
+	records: Records,
+	{ answers, itself, ...shown }: CaseShown,
+) {
 	const reference = itself?.a ?? shown.reference;
 	const version = itself?.b ?? shown.version;
+	const judgedIn = itself?.in ?? shown.comparison;
+	const toJudge = judgedIn && stillToJudge(records, judgedIn);
+	const noneOf = (reading: string) =>
+		toJudge?.has(`${itself?.id ?? shown.pair?.id}\n${reading}`)
+			? "not judged yet"
+			: "not answered";
 	const whyOf = (its: readonly PairJudgement[]) =>
 		[
 			...new Set(
@@ -319,18 +332,17 @@ function answerLines({ answers, itself, ...shown }: CaseShown) {
 					(each) => each.side === side || each.side === "both",
 				);
 				const why = whyOf(own);
-				return `${side === "a" ? reference : version} ${answerWords(own[0], own[0]?.value)}${why ? ` (${why})` : ""}`;
+				return `${side === "a" ? reference : version} ${own[0] ? answerWords(own[0]) : noneOf(reading)}${why ? ` (${why})` : ""}`;
 			});
 			return `  ${reading}: ${sides.join(" · ")}`;
 		},
 	);
 }
 
-function answerWords(of: PairJudgement | undefined, value?: number): string {
-	if (value === undefined) return "not answered";
-	if (of?.grader === "single") return String(value);
+function answerWords({ grader, value }: PairJudgement): string {
+	if (grader === "single") return String(value);
 	const [yes, no] =
-		of?.grader === "yes or no" ? ["yes", "no"] : ["passes", "fails"];
+		grader === "yes or no" ? ["yes", "no"] : ["passes", "fails"];
 	if (value === 1) return yes ?? "";
 	return value === 0 ? (no ?? "") : `${Math.round(100 * value)} % right`;
 }
@@ -427,7 +439,7 @@ export function shownLines(
 	return [
 		`${version}/${shown.case} · replay ${replay} of ${of} · ${shown.made}`,
 		...(reference === version ? [] : [`  ${version} against ${reference}`]),
-		...answerLines(shown),
+		...answerLines(records, shown),
 		...(against ? [`  ${reference}`, ...read(against)] : []),
 		`  ${version}`,
 		...read(sample),
