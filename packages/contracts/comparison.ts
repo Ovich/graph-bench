@@ -364,9 +364,31 @@ interface Sides {
 	b: number;
 }
 
-/** The change between two mean grades as they are read: two that look the same gap apart are. */
-export const gradeChangeOf = ({ a, b }: Sides): number =>
-	Math.round(Number(b.toFixed(1)) * 10 - Number(a.toFixed(1)) * 10) / 10;
+/** To the nearest 0.05 of a grade, a half away from none; never cut down. */
+const toGradeStep = (grade: number): number =>
+	(Math.sign(grade) * Math.round(Math.abs(grade) * 20 + 1e-9)) / 20;
+
+/** `3.35`: a mean grade as it is read. */
+export const gradeWords = (grade: number): string =>
+	toGradeStep(grade).toFixed(2);
+
+/** How far one mean grade is from another: their own difference, never that of the two as they are read. */
+export const gradeChangeOf = ({ a, b }: Sides): number => toGradeStep(b - a);
+
+/** `+0.20`, `−0.35`, `0.00`: a change between grades, on their scale from 1 to 5. */
+export const signedGrade = (change: number): string => {
+	const step = toGradeStep(change);
+	return `${step > 0 ? "+" : step < 0 ? "−" : ""}${Math.abs(step).toFixed(2)}`;
+};
+
+/** A case's difference in the unit its criterion's result is read in: `+17`, −100 to +100; of a graded one, `+0.35` grades. */
+export const caseDeltaWordsOf = (
+	grader: CriterionGrader,
+	delta: number,
+): string =>
+	grader === "single"
+		? signedGrade(delta)
+		: scoreWordOf({ grader }, grader === "pairwise" ? (delta + 1) / 2 : delta);
 
 /** `clearly better`, `slightly worse`: by how far apart the grades are, once `word` says the result is settled. */
 export const gradedWordOf = (sides: Sides, word: string): string =>
@@ -374,8 +396,8 @@ export const gradedWordOf = (sides: Sides, word: string): string =>
 		? `${Math.abs(gradeChangeOf(sides)) >= CLEARLY_FROM ? "clearly" : "slightly"} ${word}`
 		: word;
 
-/** `2.3 → 3.1 of 5, clearly better`: how good each version is by its own grades, and how far apart they are, once settled. */
+/** `2.30 → 3.10 of 5, clearly better`: how good each version is by its own grades, and how far apart they are, once settled. */
 export function gradesTextOf(sides: Sides, word: string): string {
 	const said = gradedWordOf(sides, word);
-	return `${sides.a.toFixed(1)} → ${sides.b.toFixed(1)} of 5${said === word ? "" : `, ${said}`}`;
+	return `${gradeWords(sides.a)} → ${gradeWords(sides.b)} of 5${said === word ? "" : `, ${said}`}`;
 }

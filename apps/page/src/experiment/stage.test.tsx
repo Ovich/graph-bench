@@ -367,6 +367,27 @@ test("V1-44: no time under a box that isn't under way or done; the original's re
 	]);
 });
 
+test("a version no line is at work on, some of its replays never come: stopped, never since when", () => {
+	const said = renderToStaticMarkup(
+		<StageSteps
+			version="v1"
+			isStopped
+			stage={{
+				at: 2,
+				done: 9,
+				of: 18,
+				unit: "replays",
+				words: "replaying v1 · 9 of 18 replays, stopped",
+				times: [{ ...replays(2, 9, 18), startedAt: began }],
+			}}
+		/>,
+	);
+	expect(said).toMatch(
+		/<b>v1 replays<\/b><span class="count">9 of 18 replays<span[^>]*><span class="long">stopped</,
+	);
+	expect(said).not.toMatch(/class="(long|short)">since/);
+});
+
 test("V1-48: each box's bar is drawn at its own count", () => {
 	const sharesOf = (stage: Partial<ExperimentStage>) =>
 		[

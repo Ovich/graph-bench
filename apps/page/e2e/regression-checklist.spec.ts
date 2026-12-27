@@ -267,7 +267,7 @@ test("21: the cases' marks have no legend line, in the cases nor in a pair; Δ, 
 
 	await focusByKeyboard(page, ".xp-case-head .delta .term");
 	await expect(tip).toHaveText(
-		/^Δ how much better v1 is than original on \S+, in that case: −1 to \+1, above 0 better$/,
+		/^Δ how much better v1 is than original on \S+, in that case: −100 to \+100, above 0 better$/,
 	);
 	await focusByKeyboard(page, ".xp-unstable");
 	await expect(tip).toHaveText(UNSTABLE_TIP);

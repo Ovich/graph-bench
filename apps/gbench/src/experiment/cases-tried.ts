@@ -117,7 +117,8 @@ const replayedAndJudged = (
 		"experiments",
 	);
 
-/** The cases answered in every comparison like this one: the same two, on those worked on or on those that confirm. */
+/** The cases answered in every comparison like this one: the same two, on those worked on or on those that confirm; with a
+ * rubric, by that one alone. */
 const judgedOn = (
 	records: Records,
 	{ n }: ExperimentRecord,
@@ -125,10 +126,12 @@ const judgedOn = (
 		a,
 		b,
 		isConfirming,
-	}: Pick<ComparisonRecord["setup"], "a" | "b" | "isConfirming">,
+		rubric,
+	}: Pick<ComparisonRecord["setup"], "a" | "b" | "isConfirming"> &
+		Partial<Pick<ComparisonRecord["setup"], "rubric">>,
 ): ReadonlySet<string> =>
 	records.keptUntilChanged(
-		`cases judged of exp:${n}/${b} against ${a}${isConfirming ? ", confirming" : ""}`,
+		`cases judged of exp:${n}/${b} against ${a}${isConfirming ? ", confirming" : ""}${rubric === undefined ? "" : `, rubric ${rubric}`}`,
 		() =>
 			new Set(
 				records.comparisons
@@ -137,7 +140,8 @@ const judgedOn = (
 						({ setup }) =>
 							setup.a === a &&
 							setup.b === b &&
-							setup.isConfirming === isConfirming,
+							setup.isConfirming === isConfirming &&
+							(rubric === undefined || setup.rubric === rubric),
 					)
 					.flatMap((comparison) => casesAnswered(records, comparison)),
 			),
@@ -272,7 +276,9 @@ const standWhileAsked = (
 	return (name: string): CaseStand => {
 		if ((inRound.includes(name) || progress) && isRunning(name))
 			return "in this wave";
-		return replayed.has(name) ? "replayed" : "not judged";
+		const count = replayed.get(name) ?? 0;
+		if (!count) return "not judged";
+		return count < askedOf(name) ? "partly replayed" : "replayed";
 	};
 };
 
@@ -283,7 +289,7 @@ export function caseStandsIn(
 	experiment: ExperimentRecord,
 	/** Without pairs: not drawn yet, and nothing judged in it. */
 	of: Pick<ComparisonRecord["setup"], "a" | "b" | "isConfirming"> &
-		Partial<Pick<ComparisonRecord["setup"], "pairs">>,
+		Partial<Pick<ComparisonRecord["setup"], "pairs" | "rubric">>,
 	atWork: AtWork,
 ): CaseStand[] {
 	const { a, b: version, isConfirming, pairs } = of;
@@ -330,8 +336,14 @@ export function caseStandsOf(
 		experiment,
 		version,
 	);
-	if (!every.length || !(replayed.size || inRound.length)) return undefined;
 	const isOriginal = version === originalIn(records, experiment);
+	// left before its first replay came in, a version has its cases still, none of them replayed
+	const isLeftEmpty =
+		!isOriginal &&
+		atWork.progress === undefined &&
+		casesAskedOf(experiment.setup, version).length > 0;
+	if (!every.length || !(replayed.size || inRound.length || isLeftEmpty))
+		return undefined;
 	const casesJudged =
 		judgedAnew ??
 		(isOriginal

@@ -2,6 +2,7 @@
 // case a grid of its own under one band of the criteria's names (prototype cases-band); which are shown and in what order,
 // on one line. While replays and answers come in nothing moves.
 import type {
+	CaseStand,
 	CaseSummary,
 	OverviewExperiment,
 	OverviewVersion,
@@ -103,7 +104,7 @@ function ShowPick(props: {
 		<span data-component="CaseFilters">
 			<Pick
 				label="show"
-				says="which replays are shown"
+				says="which pairs are shown"
 				testId="cases-shown"
 				isOn={isOn}
 				choices={choices.map(({ filter: choice, words }) => ({
@@ -427,6 +428,14 @@ function criteriaJudgedWords(pairs: readonly PairRow[]): string | undefined {
 }
 
 /** Every case of this list is judged: nothing of it to come, nor to try. */
+/** A case of the original with no replay in this list and a stand of its own: it was asked for by a version's final check. */
+const elsewhereWordsOf = (stand: CaseStand | undefined) =>
+	stand === "judged"
+		? { says: "judged in a final check" }
+		: stand === "replayed"
+			? { says: "replayed for a final check, not judged" }
+			: {};
+
 const isAllJudged = (stands: Stands) =>
 	stands.includes("judged") && stands.every((each) => each === "judged");
 
@@ -449,6 +458,7 @@ function CountWords(props: {
 	const words = inWork
 		? [
 				inWork.replayed,
+				...(inWork.partly ? [inWork.partly] : []),
 				// no case has every answer yet: what is in is said by criterion, never as nothing judged
 				(!judged && criteriaJudgedWords(pairs)) || inWork.judged,
 			]
@@ -594,6 +604,9 @@ export function CaseList(props: {
 				: undefined;
 	const counted = pairs.filter((row) => !row.onLaterRubric);
 	const onRuns = stands ? standsOnRuns(stands, everyCase) : [];
+	const standOf = new Map(
+		everyCase.map((each, at) => [each.case, stands?.[at]]),
+	);
 	const caseCount = pairs.length
 		? new Set(counted.map((row) => row.case)).size
 		: cases.length;
@@ -683,7 +696,8 @@ export function CaseList(props: {
 						/>
 					)}
 					{noRun > 0 && `${hasRuns ? " · " : ""}${noRun} with ${NO_RUN}`}
-					{laterCount > 0 && ` · ${laterCount} more ${ON_LATER_RUBRIC}`}
+					{laterCount > 0 &&
+						` · ${laterCount} ${stands ? "" : "more "}${ON_LATER_RUBRIC}`}
 				</span>
 				{props.isOnEarlierRubric && <EarlierRubricTag />}
 				{hasCriteria && (
@@ -724,7 +738,9 @@ export function CaseList(props: {
 								shows={showsOf.get(name)}
 								run={runOf.get(name)}
 								recorded={untried?.recorded}
-								{...(hasNoRun ? { says: NO_RUN } : {})}
+								{...(hasNoRun
+									? { says: NO_RUN }
+									: elsewhereWordsOf(standOf.get(name)))}
 							/>
 						) : (
 							<CaseGrid
@@ -736,6 +752,11 @@ export function CaseList(props: {
 								rows={rows}
 								summary={summaryOf.get(name)}
 								deltaOn={deltaOn}
+								deltaGrader={
+									deltaOn === undefined
+										? undefined
+										: props.questions.get(deltaOn)?.grader
+								}
 								a={a}
 								b={b}
 								standings={standings}
@@ -876,7 +897,14 @@ function CasesBand(props: {
 					))}
 					<span className="delta">
 						{deltaOn !== undefined && (
-							<Explained says={deltaTipOf(props.a, props.b, deltaOn)}>
+							<Explained
+								says={deltaTipOf(
+									props.a,
+									props.b,
+									deltaOn,
+									props.questions.get(deltaOn)?.grader,
+								)}
+							>
 								Δ
 							</Explained>
 						)}

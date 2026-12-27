@@ -23,6 +23,7 @@ import {
 	originalWordsOf,
 } from "./before-first-version";
 import { CaseCover, casesIn, inWorkWords, standsWords } from "./case-cover";
+import { everyVersionOf } from "./every-version";
 import type { ExperimentPlace } from "./experiment-places";
 import { listedWordsOf, standsOnRuns } from "./listed-cases";
 import { workIn } from "./now-doing";
@@ -74,6 +75,7 @@ export function placeOf(
 		confirming,
 		result,
 		unjudged,
+		isStoppedEarly,
 		progress,
 	}: OverviewVersion,
 ): ExperimentPlace | undefined {
@@ -88,7 +90,7 @@ export function placeOf(
 		result ??
 		comparisons.find(({ b }) => b === name)?.n;
 	if (comparison !== undefined) return { experiment, comparison };
-	return unjudged ? { experiment, version: name } : undefined;
+	return unjudged || isStoppedEarly ? { experiment, version: name } : undefined;
 }
 
 /** Where an experiment opens from the list: at its newest version there is something to read of, the original before any. */
@@ -140,6 +142,11 @@ function wordOf(
 ): Word | undefined {
 	if (version.original) return undefined;
 	const plain = (words: string): Word => ({ words, tone: "plain" });
+	if (version.isStoppedEarly)
+		return {
+			...plain("stopped"),
+			title: "Stopped before it had a result: it counts in nothing",
+		};
 	const verdicts = resultVerdictsOf(experiment, version);
 	const verdict = charted
 		? verdicts.find(({ reading }) => reading === charted.name)
@@ -209,18 +216,18 @@ function VersionSays(
 	const { experiment, version, criteria, charted } = props;
 	const word = wordOf(props, charted);
 	const verdicts =
-		version.original || isNoReplayJudged(version)
+		version.original || (isNoReplayJudged(version) && !version.isStoppedEarly)
 			? []
 			: resultVerdictsOf(experiment, version).filter(isAnswered);
 	return (
 		<span
-			className={`version-says${version.earlierQuestions ? " earlier" : ""}`}
+			className={`version-says${version.earlierQuestions ? " earlier" : ""}${version.isStoppedEarly ? " stopped-early" : ""}`}
 		>
 			<span className="version-line">
 				<code title={`Commit ${version.commit.slice(0, 7)}`}>
 					{version.name}
 				</code>
-				{isHalted(version) ? (
+				{isHalted(version) && !version.isStoppedEarly ? (
 					atWork(version)
 				) : (
 					<>
@@ -294,19 +301,30 @@ export const versionColumnsOf = (
 	chosen?: string,
 	onChart: (name: string) => void = () => {},
 ): GridColumn<OverviewVersion>[] => {
+	const criteria = criteriaOf(experiment);
+	const charted = chartedOf(experiment, chosen);
+	const saysOf = (version: OverviewVersion) => (
+		<VersionSays
+			experiment={experiment}
+			version={version}
+			criteria={criteria}
+			charted={charted}
+		/>
+	);
 	// with nothing to compare, no result is waited for
 	if (isBeforeFirstVersion(experiment))
 		return [
 			{
 				key: "says",
 				fills: true,
-				cell: (version) => (
-					<OriginalSays experiment={experiment} version={version} />
-				),
+				cell: (version) =>
+					version.isStoppedEarly ? (
+						saysOf(version)
+					) : (
+						<OriginalSays experiment={experiment} version={version} />
+					),
 			},
 		];
-	const criteria = criteriaOf(experiment);
-	const charted = chartedOf(criteria, chosen);
 	const shownIn = (verdicts: readonly OverviewVerdict[]) =>
 		verdicts.find(({ reading }) => reading === charted?.name);
 	return [
@@ -318,14 +336,7 @@ export const versionColumnsOf = (
 				</span>
 			),
 			...SAYS,
-			cell: (version) => (
-				<VersionSays
-					experiment={experiment}
-					version={version}
-					criteria={criteria}
-					charted={charted}
-				/>
-			),
+			cell: saysOf,
 		},
 		{
 			key: "chart",
@@ -414,13 +425,18 @@ const versionToCome = (name: string): OverviewVersion => ({
 function groupedOf(
 	versions: readonly OverviewVersion[],
 ): GridGroup<OverviewVersion>[] {
-	const earlier = versions.filter((each) => each.earlierQuestions);
-	if (!earlier.length) return [{ rows: versions }];
-	const isNow = (each: OverviewVersion) =>
-		!each.earlierQuestions && !each.original;
+	const newest = versions.findIndex((each) => each.earlierQuestions);
+	if (newest < 0) return [{ rows: versions }];
+	// one stopped was judged on none: it keeps its place in the order
+	const isEarlier = (each: OverviewVersion, at: number) =>
+		each.earlierQuestions === true ||
+		(each.isStoppedEarly === true && at > newest);
+	const earlier = versions.filter(isEarlier);
+	const isNow = (each: OverviewVersion, at: number) =>
+		!isEarlier(each, at) && !each.original;
 	return [
 		{ rows: versions.filter(isNow) },
-		{ name: "Judged on an earlier rubric", rows: earlier },
+		{ name: "On an earlier rubric", rows: earlier },
 		{
 			name: "Compared with",
 			rows: versions.filter(({ original }) => original),
@@ -442,8 +458,9 @@ export function VersionList(props: {
 	const nextToCome = experiment.questions.length
 		? experiment.nextToCome
 		: undefined;
-	const { listed, earlier } = versionsListed(experiment.versions, props.shown);
-	const rows = isAll ? [...experiment.versions].reverse() : listed;
+	const every = everyVersionOf(experiment);
+	const { listed, earlier } = versionsListed(every, props.shown);
+	const rows = isAll ? [...every].reverse() : listed;
 	return (
 		<div className="version-list">
 			<DataGrid
@@ -475,7 +492,7 @@ export function VersionList(props: {
 					return {
 						testId: `version-${version.name}`,
 						isShown: version.name === props.shown,
-						...(isBeforeFirstVersion(experiment)
+						...(isBeforeFirstVersion(experiment) && !version.isStoppedEarly
 							? { over: <VersionName version={version} /> }
 							: {}),
 						...(place
@@ -521,6 +538,7 @@ export function VersionsPanel(props: {
 	const [isAsking, setAsking] = useState(false);
 	const { step, final } = experiment;
 	const tried = experiment.versions.filter((each) => !each.original).length;
+	const stopped = experiment.stoppedEarly?.length ?? 0;
 	const isFirst = isBeforeFirstVersion(experiment);
 	return (
 		<>
@@ -555,7 +573,10 @@ export function VersionsPanel(props: {
 					)
 				) : (
 					<>
-						<span>{countOf(tried, "version")}</span>
+						<span>
+							{countOf(tried, "version")}
+							{stopped > 0 && `, ${stopped} stopped`}
+						</span>
 						<span>{casesWordsOf(experiment)}</span>
 						<span title="What all replays of this experiment cost, those before the project had a budget too">
 							{dollarsOf(experiment.spent)}

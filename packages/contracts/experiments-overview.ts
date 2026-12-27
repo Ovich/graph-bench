@@ -184,11 +184,12 @@ export interface WaveCase {
 }
 
 /** Where a version stands on a case: judged by the questions in force; run by the line at work; replayed, its judge to come;
- * asked of it, no replay in; never tried (runs-cases-waves#D37); or of another comparison of it, which has its result. */
+ * with replays that never came in, its line at work no more; asked of it, no replay in; never tried (runs-cases-waves#D37); or of another comparison of it, which has its result. */
 export type CaseStand =
 	| "judged"
 	| "in this wave"
 	| "replayed"
+	| "partly replayed"
 	| "not judged"
 	| "not tried"
 	| "in another comparison";
@@ -235,6 +236,8 @@ export interface OverviewVersion extends CasesCovered {
 	itself?: OverviewVerdict[];
 	/** It is being replayed, or was, and no judge said anything of it yet: its cases can be read. */
 	unjudged?: true;
+	/** Stopped before it had a result: read as it was left, counted in nothing. */
+	isStoppedEarly?: true;
 	/** What `finish` last found of it. */
 	decided?: Pick<Decision, "kind" | "reason">;
 	progress?: VersionProgress;
@@ -344,6 +347,8 @@ export const REPLAYS = 3;
 
 /** An experiment with its versions and comparisons, every result on it. */
 export interface OverviewExperiment extends ExperimentLine {
+	/** Its versions stopped too early (`try --stop`), each under its number: in none of `versions`, nor in any count. */
+	stoppedEarly?: OverviewVersion[];
 	/** The project's folder in the checkout its file is in. */
 	checkout?: string;
 	/** The step it works on, and the one finally seen. */

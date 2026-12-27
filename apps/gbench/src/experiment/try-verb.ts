@@ -37,7 +37,9 @@ import {
 import { crashedText, replaysText } from "./replays-text";
 import { judgesLines, judgingAgentBeside, unreadTexts } from "./scored";
 import { caseData, caseOf, shownLines } from "./show-case";
+import { stepBackText } from "./step-back";
 import { Stopped } from "./stopped";
+import { leftBehind, versionStopped } from "./stopping";
 import {
 	besideIt,
 	type CasesAsked,
@@ -80,6 +82,12 @@ export const tryVerbOf =
 				"try",
 				"try takes the folder a version is committed in, or a version by its name",
 				["gbench try --help"],
+			);
+		if (flags.stop === true)
+			return versionStopped(
+				context,
+				typed,
+				readNow(context.records, typed, resolve(context.folder, path ?? typed)),
 			);
 		const only = typeof flags.only === "string" ? flags.only : undefined;
 		const replays =
@@ -166,7 +174,12 @@ async function tried(
 	if (only) casesChecked(context, running, [only]);
 	const against = referenceAsked(records, running, name, asked.against);
 	const { cases, replays } = asked;
-	const experiment = joined(context, running, name, {
+	// stopped while its version was made: it joins nothing
+	Work.goesOn();
+	const before = only
+		? running
+		: leftBehind(records, running, { name, against });
+	const experiment = joined(context, before, name, {
 		isLook: only !== undefined,
 		...(cases === undefined ? {} : { cases }),
 		...(replays ? { replays } : {}),
@@ -194,7 +207,7 @@ async function tried(
 		beside,
 		await measured(context, ways, asked, version, {
 			experiment,
-			before: running,
+			before,
 			...(only ? { only } : {}),
 		}),
 	);
@@ -366,6 +379,7 @@ async function measured(
 	const verdict = verdictOf(records, experiment, name) as VersionVerdict;
 	const next = nextOfPartial(context, experiment, verdict);
 	const partial = partialText(records, experiment, name);
+	const stepBack = stepBackText(records, experiment, verdict);
 	const judgedOn = records.comparisons.get(
 		verdict.comparison,
 	) as ComparisonRecord;
@@ -377,6 +391,7 @@ async function measured(
 				...verdictLines(records, verdict),
 				...selfCheckLines,
 				...(next.how ? [`  ${next.how}`] : []),
+				...(stepBack ? [`  ${stepBack}`] : []),
 				// last, where an agent decides what to do
 				...(partial ? [`  ${partial}`] : []),
 			].join("\n"),

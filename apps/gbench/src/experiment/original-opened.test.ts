@@ -431,6 +431,7 @@ const STANDS = {
 	"not judged": 0,
 	"in this wave": 1,
 	replayed: 1,
+	"partly replayed": 1,
 	judged: 2,
 	"in another comparison": 2,
 };

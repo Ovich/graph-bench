@@ -776,9 +776,9 @@ test("F2: beside a guard at the final step, a version's cases open on the questi
 				),
 			).toEqual(["tone", "length"]);
 			const deltas = await panel.locator(".xp-case .delta").allTextContents();
-			expect(deltas).toContain("Δ +1.00");
+			expect(deltas).toContain("Δ +100");
 			// the guard's, on every case
-			expect(deltas).not.toContain("Δ −0.33");
+			expect(deltas).not.toContain("Δ −33");
 		},
 		guardAtFinalStep,
 	);

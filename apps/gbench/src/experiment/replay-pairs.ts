@@ -2,7 +2,7 @@
 // replayed too, so that nothing moves from the first replay to the last answer.
 import { Cases } from "../cases";
 import { pairNamesOf } from "../compare";
-import type { ComparisonRecord, Records } from "../records";
+import { type ComparisonRecord, type Records, withStopped } from "../records";
 import { originalIn, referenceOf } from "./experiment-state";
 import { heldReplays } from "./held-replays";
 import { isJudged } from "./standing-comparison";
@@ -41,8 +41,9 @@ export function replaysOf(
 			picked: string[];
 	  }
 	| undefined {
-	const experiment = records.experiments.get(n);
-	if (!experiment) return undefined;
+	const record = records.experiments.get(n);
+	if (!record) return undefined;
+	const experiment = withStopped(record);
 	const { setup } = experiment;
 	const held = heldReplays(records, experiment);
 	const against = isConfirming
@@ -68,10 +69,11 @@ export function replaysOf(
 	const pairs = cases
 		.flatMap(({ name }) => {
 			const sides = [on(name, against), on(name, version)] as const;
-			const most = Math.max(
-				wanted.get(name) ?? 0,
-				Math.min(sides[0].length, sides[1].length),
-			);
+			const asked = wanted.get(name) ?? 0;
+			// what was replayed of it for another list since is none of a final check's
+			const most = isConfirming
+				? asked
+				: Math.max(asked, Math.min(sides[0].length, sides[1].length));
 			const [a, b] = sides.map((its) => (at: number) => {
 				// sent several at once: until all are in, each stands at its own number
 				const found =

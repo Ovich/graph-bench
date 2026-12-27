@@ -533,6 +533,15 @@ function standsAnswer(
 					.filter(Boolean)
 					.join(" · "),
 			),
+			...Object.keys(experiment.setup.stopped ?? {}).map((name) =>
+				[
+					`  ${name}`,
+					records.versions.get(name)?.why,
+					"stopped, counts in nothing",
+				]
+					.filter(Boolean)
+					.join(" · "),
+			),
 			...(goodEnough ? [`  good enough: ${goodEnough}`] : []),
 			...confirmingLines(records, experiment, original),
 			`  ${plural(samples.own, "replay")}${samples.reused ? `, ${samples.reused} reused` : ""} · ${moneyText(state.spent)} · ${leftText(records)}`,

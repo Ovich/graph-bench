@@ -1,4 +1,5 @@
 // Every case of the experiment is told of every version, tried or not (runs-cases-waves#D28).
+import { Database } from "bun:sqlite";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import type { CaseStand, ComparisonDetail } from "@graph-bench/contracts";
 import {
@@ -424,6 +425,27 @@ test("each against has its own cases: a box is filled only where the list under 
 	expect(seen.get("v2 against original confirming")).toContain("judged");
 });
 
+test("a line that stopped with a replay of a case to come: that case is partly replayed, never told as replayed", async () => {
+	const shop = shopWith();
+	open.push(shop);
+	await shop.start();
+	const { wait } = shop.ways;
+	shop.ways.wait = { pollMs: 5, takenMs: 100, answerMs: 200 };
+	await shop.tryIt(shop.worktree("a", "Monday it comes"), { cases: "2" });
+	shop.ways.wait = wait;
+	shop.reopened((file) => {
+		const db = new Database(file);
+		db.run(
+			"DELETE FROM experiment_samples WHERE version = (SELECT name FROM versions WHERE original = 0) AND k = 3 AND case_name = (SELECT min(case_name) FROM experiment_samples WHERE version = (SELECT name FROM versions WHERE original = 0))",
+		);
+		db.close();
+	});
+	const v1 = Overview.of(shop.records).experiments[0]?.versions.at(-1);
+	expect(
+		(v1?.stands ?? []).filter((each) => each !== "not tried").sort(),
+	).toEqual(["partly replayed", "replayed"]);
+});
+
 test("confirmed again on a rubric changed since: from its first replay the new final check is the one read, none of its cases judged yet; the earlier one stays beside it", async () => {
 	const shop = shopWith({ conversations: 12 });
 	open.push(shop);
@@ -461,4 +483,33 @@ test("confirmed again on a rubric changed since: from its first replay the new f
 	const last = Overview.of(shop.records).experiments[0]?.versions.at(-1);
 	expect(last?.confirming).toBeUndefined();
 	expect(last?.confirmation).toBeGreaterThan(first?.confirmation as number);
+});
+
+test("a case that confirmed a version, replayed more on it since: the final check lists the replays it was judged on, and no other", async () => {
+	const shop = shopWith({ conversations: 12 });
+	open.push(shop);
+	await shop.start();
+	const v1 = shop.worktree("a", "Monday it comes, thank you");
+	await shop.judged(shop.tryIt(v1, { cases: "3" }));
+	await shop.judged(shop.confirm(v1, "4"));
+	const confirmation = () =>
+		Overview.of(shop.records).experiments[0]?.comparisons.find(
+			({ isConfirming }) => isConfirming,
+		);
+	const read = async () =>
+		(await comparisonDetailResponse(
+			shop.records,
+			`${confirmation()?.n}`,
+		).json()) as ComparisonDetail;
+	const { pairs } = await read();
+	const [first, other] = new Set(pairs.map((row) => row.case));
+	await shop.judged(
+		shop.tryIt("v1", { cases: `${first},${other}`, replays: "6" }),
+	);
+	const now = await read();
+	expect(now.pairs.map(({ id }) => id)).toEqual(pairs.map(({ id }) => id));
+	expect(now.pairs).toHaveLength(now.comparison?.pairs ?? 0);
+	expect(
+		confirmation()?.stands?.filter((each) => each === "judged"),
+	).toHaveLength(4);
 });

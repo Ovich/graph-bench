@@ -571,7 +571,14 @@ test("its cases: counted as they get their run, not replayed yet, in and not jud
 	);
 	expect(casesAt("budget")?.match(/not replayed yet/g)).toHaveLength(6);
 	expect(casesAt("runs")?.match(/not replayed yet/g)).toHaveLength(2);
-	expect(casesAt("replay")).toStartWith("3 cases ");
+	expect(casesAt("replay")).toStartWith("0 replayed · 0 judged ");
+	// a box each, as the list has them, from its first replay on
+	for (const moment of ["replay", "ask", "ready"] as const)
+		expect(
+			/data-component="CaseCover".*?<\/span>/
+				.exec(htmlAt(moment))?.[0]
+				.match(/<i /g),
+		).toHaveLength(3);
 	expect(casesAt("ask")?.match(/in, not judged/g)).toHaveLength(6);
 	expect(casesAt("ready")).toContain("1 · 2 N, Y");
 	expect(wordsOf(htmlAt("judge"))).toContain(

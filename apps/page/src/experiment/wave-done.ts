@@ -16,7 +16,7 @@ import {
 	type ResultTone,
 	resultOf,
 } from "./verdict-figures";
-import { chartedOf, criteriaOf } from "./version-chart";
+import { chartedOf } from "./version-chart";
 
 /** The version judged last. */
 const judgedLast = ({ versions, comparisons }: OverviewExperiment) =>
@@ -68,7 +68,7 @@ function figuresOf(
 	of: string,
 	on: string,
 ): WaveFigure[] {
-	const decides = chartedOf(criteriaOf(experiment), undefined)?.name;
+	const decides = chartedOf(experiment)?.name;
 	const main =
 		verdicts.find(({ reading }) => reading === decides) ?? verdicts[0];
 	if (!main) return [];

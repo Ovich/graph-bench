@@ -185,12 +185,12 @@ test("a graded criterion added to an experiment already judged: it alone is aske
 	);
 	// how good it is by itself, before any version
 	expect(show(shop, "original")).toMatch(
-		/^ {2}facts \(judge\): 5\.0 of 5 · the original against itself /m,
+		/^ {2}facts \(judge\): 5\.00 of 5 · the original against itself /m,
 	);
 	const { text, asked } = await tried("v1");
 	expect(asked).toContain(`read: ${COLD}`);
 	expect(asked).not.toContain("read: thank you");
-	expect(text).toContain("5.0 → 5.0 of 5");
+	expect(text).toContain("5.00 → 5.00 of 5");
 	expect(shop.sent.length).toBe(sent);
 	shop.records.close();
 });

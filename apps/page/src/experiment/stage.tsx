@@ -213,6 +213,8 @@ function StageBox(props: {
 	version: string;
 	/** No line is at work on it: what is left of a count is under way no more. */
 	isAtRest?: boolean | undefined;
+	/** Its line stopped before the last of them. */
+	isStopped?: boolean | undefined;
 	confirmation?: ConfirmationOpen | undefined;
 	/** Its replays are in, and nobody asks for its judge files. */
 	isJudgeAwaited?: boolean | undefined;
@@ -254,10 +256,10 @@ function StageBox(props: {
 			<span className="count">
 				{count ?? "—"}
 				{/* not begun, or left by a stop: no time goes on */}
-				{place && !props.waitsFor && (
+				{(place || (isLeft && props.isStopped)) && !props.waitsFor && (
 					<StageTime
 						times={at ? times : stage.start}
-						isStopped={place === "halt"}
+						isStopped={!place || place === "halt"}
 					/>
 				)}
 				{props.waitsFor && <span className="stage-time">{props.waitsFor}</span>}
@@ -321,6 +323,8 @@ export function StageSteps(props: {
 	/** The version it is judged against, where that isn't the original. */
 	against?: string | undefined;
 	isJudgeAwaited?: boolean;
+	/** No line is at work on it, and some of its replays never came. */
+	isStopped?: boolean;
 	/** What confirmed it is what is open. */
 	confirmation?: ConfirmationOpen | undefined;
 	/** A wave's segment pressed. */
@@ -342,6 +346,8 @@ export function StageSteps(props: {
 					key={name}
 					{...{ stage, at, names, version, confirmation, shared }}
 					isJudgeAwaited={props.isJudgeAwaited}
+					isAtRest={props.isStopped}
+					isStopped={props.isStopped}
 					onWave={props.onWave}
 				/>
 			))}

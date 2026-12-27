@@ -177,7 +177,7 @@ const verbTable: VerbEntry[] = [
 		],
 		usage: [
 			"gbench try <folder> | <version> | original [--cases <n>] [--replays <n>] [--against <version>] [--only <case>]   the folder's last commit as the next version (v1, v2, named by its subject), or a version there is: replayed on the cases asked, judged against the original on them: better, worse or can't tell by its interval, on however few, with how its replays went. Beside it, the judging agent: gbench judge",
-			"  the same line again goes on, nothing sent twice; after another commit it is the next version, so one folder is enough; a line typed while another is at work begins at once, the other is left as it is, and gbench try <its version> picks it up",
+			"  the same line again goes on, nothing sent twice; after another commit it is the next version, so one folder is enough; a line typed while another is at work begins at once and stops the other: nothing more of it is sent, and gbench try <its version> picks it up",
 			"  the bench replays the commit from a copy of its own: go on editing meanwhile; files not committed are named in the answer, not measured",
 			'  its packages: the lockfile\'s install, or gbench.json { "versions": { "install": "<command>" } }; "none" installs nothing',
 			"  to go on from an older version, git switch -c <branch> <its commit> in the same folder",
@@ -186,6 +186,7 @@ const verbTable: VerbEntry[] = [
 			"  --against <version>   judged against that version, whatever its result, on the cases both ran on, instead of the original",
 			"  the original is replayed on a case once, for every version; from the first case on it is judged against itself too, two replays of a case against each other, which says how far it moves by chance and decides nothing. gbench try original replays it alone, the judging agent beside it once criteria are written: its outputs read before any change",
 			"  --only <case>   one replay of one case, and one of the original where it has none, no judge: a cheap try before it",
+			"  --stop   gbench try <folder> | <version> --stop: that version stops, at work or not, and counts in nothing, as if never tried; the next one tried has the next number and starts at 0 replays. For one started too soon: the person says wait, or the change is not agreed. The experiment goes on, the original's replays stay; its own are kept, and gbench try <version> takes it up again. One already judged stops and keeps its result. (gbench --stop is another thing: this checkout's use of the bench)",
 			WAIT_HELP,
 		].join("\n"),
 		flags: {
@@ -193,6 +194,7 @@ const verbTable: VerbEntry[] = [
 			against: "text",
 			only: "text",
 			replays: "text",
+			stop: "switch",
 			wait: "text",
 			exp: "text",
 		},
@@ -337,7 +339,7 @@ const verbTable: VerbEntry[] = [
 		verb: "",
 		exits: [EXIT.done, EXIT.failed, EXIT.serverUnreachable],
 		usage:
-			"gbench [<url>] [--stop] [--version|-v]    start or join this project's instance, one for every checkout of its repository; print the page's address (http://localhost:<port>/); attach <url>, brief; --stop ends this checkout's use, and the instance once no other checkout uses it; --version prints gbench's version",
+			"gbench [<url>] [--stop] [--version|-v]    start or join this project's instance, one for every checkout of its repository; print the page's address (http://localhost:<port>/); attach <url>, brief; --stop ends this checkout's use (a version alone: gbench try <version> --stop), and the instance once no other checkout uses it; --version prints gbench's version",
 		flags: { stop: "switch", version: "switch" },
 	},
 	{

@@ -29,7 +29,9 @@ export function nowDoing(
 	if (experiment.ended) return undefined;
 	/** A version by the name it is shown by. */
 	const nameOf = (kept: string): string =>
-		shown.versions[experiment.setup.versions.indexOf(kept)]?.name ?? kept;
+		shown.versions[experiment.setup.versions.indexOf(kept)]?.name ??
+		// only looked at, it has no number: its commit
+		versionNumbersOf(records, experiment).shown(kept);
 	const began = Work.began(records);
 	const line = began && {
 		line: { typed: began.line, at: iso(began.at) },
@@ -143,7 +145,7 @@ function namedNow(
 	nameOf: (kept: string) => string,
 ): string {
 	const named = Work.namedNow(records).filter((name) =>
-		experiment.setup.versions.includes(name),
+		records.versions.get(name),
 	);
 	return besideOriginal(records, experiment, named, nameOf);
 }

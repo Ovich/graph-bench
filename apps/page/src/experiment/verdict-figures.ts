@@ -5,10 +5,12 @@ import {
 	type CriterionVerdict,
 	gradeChangeOf,
 	gradedWordOf,
+	gradeWords,
 	type OverviewVerdict,
 	type StandingWord,
 	scoreSpanWordsOf,
 	scoreWordOf,
+	signedGrade,
 	standingWordOf,
 	valueReachOf,
 } from "@graph-bench/contracts";
@@ -85,7 +87,7 @@ export function scoreToldOf(
 		pairwise: "",
 		programmatic: `Passed: ${share(sides.a)} in ${a}, ${share(sides.b)} in ${b}.`,
 		"yes or no": `Yes: ${share(sides.a)} in ${a}, ${share(sides.b)} in ${b}.`,
-		single: `Graded ${sides.a.toFixed(1)} of 5 in ${a}, ${sides.b.toFixed(1)} in ${b}.`,
+		single: `Graded ${gradeWords(sides.a)} of 5 in ${a}, ${gradeWords(sides.b)} in ${b}.`,
 	};
 	return SIDES[grader];
 }
@@ -93,11 +95,11 @@ export function scoreToldOf(
 interface Grades {
 	a: string;
 	b: string;
-	/** `+0.6`, `−0.1`, `0.0`. */
+	/** `+0.60`, `−0.10`, `0.00`. */
 	change: string;
 	/** `clearly better`; the result's own word where nothing is settled. */
 	word: string;
-	/** `3.8 to 4.3`: where more cases would likely put the version's grade. */
+	/** `3.80 to 4.30`: where more cases would likely put the version's grade. */
 	interval: string;
 	/** On the scale from 1 to 5, 0 to 100. */
 	places: {
@@ -110,17 +112,9 @@ interface Grades {
 	};
 }
 
-const signed = (grade: number): string =>
-	`${grade > 0 ? "+" : grade < 0 ? "−" : ""}${Math.abs(grade).toFixed(1)}`;
-
-/** `−0.3 to +0.2`. */
+/** `−0.30 to +0.25`. */
 export const gradeSpanWordsOf = (span: { low: number; high: number }): string =>
-	[span.low, span.high]
-		// both ends alike: a half goes away from none, whichever its side
-		.map((each) =>
-			signed((Math.sign(each) * Math.round(Math.abs(each) * 10)) / 10),
-		)
-		.join(" to ");
+	[span.low, span.high].map(signedGrade).join(" to ");
 
 /** Both versions' grades as the results show them; none for a question that grades nothing, or before a result. */
 export function gradesOf(verdict: OverviewVerdict): Grades | undefined {
@@ -133,11 +127,11 @@ export function gradesOf(verdict: OverviewVerdict): Grades | undefined {
 		held(sides.a + each),
 	) as [number, number];
 	return {
-		a: sides.a.toFixed(1),
-		b: sides.b.toFixed(1),
-		change: signed(gradeChangeOf(sides)),
+		a: gradeWords(sides.a),
+		b: gradeWords(sides.b),
+		change: signedGrade(gradeChangeOf(sides)),
 		word: gradedWordOf(sides, resultOf(verdict).word),
-		interval: `${low.toFixed(1)} to ${high.toFixed(1)}`,
+		interval: `${gradeWords(low)} to ${gradeWords(high)}`,
 		places: {
 			a: placeOf(sides.a),
 			b: placeOf(sides.b),

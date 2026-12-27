@@ -119,7 +119,7 @@ export function choicesOf(
 		{ filter: { unstable: true }, words: "unstable" },
 	];
 	return [
-		{ filter: EVERY_PAIR, words: `all · ${pairs.length}` },
+		{ filter: EVERY_PAIR, words: `all · ${countOf(pairs.length, "pair")}` },
 		// a number pressed in the results stands here while it is what is shown
 		...("replayWent" in shown
 			? [
@@ -132,7 +132,7 @@ export function choicesOf(
 		...offered.flatMap(({ filter, words }) => {
 			const count = pairsKept(filter, pairs, cases).length;
 			return count || sameFilter(filter, shown)
-				? [{ filter, words: `${words} · ${count}` }]
+				? [{ filter, words: `${words} · ${countOf(count, "pair")}` }]
 				: [];
 		}),
 	];
@@ -185,7 +185,3 @@ export function casesInOrder(
 		return (a - b) * turn;
 	});
 }
-
-/** `+1.50`, `−0.25`, `0.00`: a paired difference signed, as wide for all, one under the other. */
-export const deltaWords = (delta: number): string =>
-	`${delta > 0 ? "+" : delta < 0 ? "−" : ""}${Math.abs(delta).toFixed(2)}`;

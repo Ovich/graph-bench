@@ -3,7 +3,7 @@
 // truth instead of forbidding. compare/ judges what it hands it; lab/ never imports it (node-replay#D8).
 import type { ComparisonState, ExperimentState } from "@graph-bench/contracts";
 import { Compare } from "../compare";
-import { Records, versionNumbersOf } from "../records";
+import { Records, versionNumbersOf, withStopped } from "../records";
 import { casesSoFar } from "./cases-listed";
 import { untriedOf } from "./cases-tried";
 import { experimentOfVersion, ownPrefix, stateOf } from "./experiment-state";
@@ -13,6 +13,7 @@ import { itselfOf } from "./original-alone";
 import { originalAnswersOf, originalReplaysOf } from "./original-replays";
 import { purgeExperiment } from "./purge-experiment";
 import { pairsSince, replaysOf } from "./replay-pairs";
+import { leftBehind } from "./stopping";
 import { asListed, casesUsed } from "./waves";
 import { Work } from "./work";
 
@@ -54,9 +55,15 @@ export const Experiment = {
 		return record ? casesSoFar(records, record) : [];
 	},
 	/** Those a version was not tried on, with what the original has on each. */
+	/** Those of the running experiment left for another version before they were kept apart: once, as the instance starts. */
+	leftBehind: (records: Records): void => {
+		const running = records.experiments.running();
+		// one whose setup holds nothing yet has none, and the bench starts whatever it holds
+		if (running?.setup.versions?.length) leftBehind(records, running);
+	},
 	untriedOf: (records: Records, n: number, version: string) => {
 		const record = records.experiments.get(n);
-		return record ? untriedOf(records, record, version) : [];
+		return record ? untriedOf(records, withStopped(record), version) : [];
 	},
 	/** Those asked since its newest comparison was drawn, a later wave under way. */
 	pairsSince,

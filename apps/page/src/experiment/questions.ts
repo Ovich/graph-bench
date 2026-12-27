@@ -62,18 +62,13 @@ export const decidingOf = <Row extends { guardrail?: unknown }>(
 export const mainQuestionOf = (detail: ComparisonDetail): string | undefined =>
 	decidingOf(verdictsOf(detail))?.reading;
 
-/** Its cases read on what is to improve first, the deciding question before all, then on what must not get worse, wherever
- * each is asked (F2). */
+/** Its cases read in the order of the table of results, by the questions' numbers (F2). */
 export function decidingFirst(detail: ComparisonDetail): ComparisonDetail {
-	const guards = new Set(
-		verdictsOf(detail).flatMap(({ guardrail, reading }) =>
-			guardrail ? [reading] : [],
-		),
-	);
-	const inOrder = <Read extends { reading: string }>(all: Read[]): Read[] => [
-		...all.filter(({ reading }) => !guards.has(reading)),
-		...all.filter(({ reading }) => guards.has(reading)),
-	];
+	const numbers = numbersOf(detail);
+	const numberOf = ({ reading }: { reading: string }) =>
+		numbers.get(reading) ?? numbers.size + 1;
+	const inOrder = <Read extends { reading: string }>(all: Read[]): Read[] =>
+		[...all].sort((one, other) => numberOf(one) - numberOf(other));
 	return {
 		...detail,
 		pairs: detail.pairs.map((each) => ({
@@ -101,6 +96,7 @@ export const isGradedBand = ({ name }: { name?: unknown }): boolean =>
 /**
  * Questions in their groups, each named: what must not get worse apart, always; the others, to improve, by step where they
  * are asked at two, what one finally sees first; the graded ones after them, on a scale of their own; those first asked last.
+ * Graded, the one that decides has its group first: all asked at one step, it is number 1 wherever they are numbered.
  * Questions all to improve need no group's name.
  */
 export function groupsOf<
@@ -146,7 +142,12 @@ export function groupsOf<
 		},
 		{ name: "As first asked", rows: questions.filter(isFirst) },
 	];
-	const held = groups.filter(({ rows }) => rows.length);
+	const decides = decidingOf(inForce);
+	const leads = ({ rows }: GridGroup<Row>) =>
+		!isAtTwo && decides !== undefined && rows.includes(decides);
+	const held = groups
+		.filter(({ rows }) => rows.length)
+		.sort((one, other) => Number(leads(other)) - Number(leads(one)));
 	return held.length === 1 && held[0]?.rows === toWin
 		? [{ rows: toWin }]
 		: held;

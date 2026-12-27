@@ -43,6 +43,7 @@ import {
 	resultOf,
 	toldOf,
 } from "./verdict-figures";
+import { chartedOf, ResultMarks } from "./version-chart";
 import {
 	openingPlaceOf,
 	placeOf,
@@ -258,7 +259,7 @@ const onEarlier = (
 test("versions judged before the rubric changed stand apart, said once over them; one read against another says which", () => {
 	expect(onEarlier([tone])).toEqual([
 		"v3 · not judged shorter",
-		"Judged on an earlier rubric",
+		"On an earlier rubric",
 		"v2 ▲ better warmer words",
 		"Compared with",
 		"original your app when this started · origina",
@@ -314,14 +315,14 @@ test("the chart shows the criterion chosen, a graded one on its scale from 1 to 
 	expect(textOf(head ?? "")).toBe(
 		"1 tone 2 how-well 3 length worse same better",
 	);
-	expect(textOf(says ?? "")).toBe("v2 ▼ worse ▼ ▲ warmer words");
+	expect(textOf(says ?? "")).toBe("v2 ▼ worse ▼ ▲ · warmer words");
 	expect(chart).toContain("IntervalPlot");
 	const [scale, better, grades] = drawn("how well");
 	expect(textOf(scale ?? "")).toBe("1 tone 2 how-well 3 length 1 2 3 4 5");
-	expect(textOf(better ?? "")).toBe("v2 ▲ better ▼ ▲ warmer words");
+	expect(textOf(better ?? "")).toBe("v2 ▲ better ▼ ▲ · warmer words");
 	expect(grades).toContain("GradePlot");
 	expect(grades).toContain(
-		'title="how-well: 3.4 → 4.0 of 5, clearly better. Confidence interval 3.7 to 4.3."',
+		'title="how-well: 3.40 → 4.00 of 5, clearly better. Confidence interval 3.70 to 4.30."',
 	);
 	// one no longer in the rubric leaves the one that decides
 	expect(drawn("gone")).toEqual(drawn());
@@ -495,7 +496,7 @@ function Opened({
 test("its panel has every question and every case from the start, its replays to open; its result in the CLI's words, not judged (SH3-10, V6-1)", () => {
 	const html = renderToStaticMarkup(<Opened />);
 	expect(textOf(html)).toBe(
-		"v4 · not judged ‹ 3 of 3 › × against original 1 comparison ▾ 30 pairs to label not judged Criterion in replays By Result Worse Same Better Score Confidence interval on 0 of 2 cases 1 tone judge · not judged – – – – Must not get worse 2 length check · not judged – – – – No criterion is graded. Grades from 1 to 5 also show how good each version is, and by how much. copy for your agent Cases 2 cases show all · 3 by list name ↑ case · replay original → v4 1 2 Δ 1 c1 1 in, not judged 2 in, not judged 2 c2 1 not replayed yet",
+		"v4 · not judged ‹ 3 of 3 › × against original 1 comparison ▾ 30 pairs to label not judged Criterion By Result Worse Same Better Score Confidence interval on 0 of 2 cases 1 tone judge · not judged – – – – Must not get worse 2 length check · not judged – – – – No criterion is graded. Grades from 1 to 5 also show how good each version is, and by how much. copy for your agent Cases 2 cases show all · 3 pairs by list name ↑ case · replay original → v4 1 2 Δ 1 c1 1 in, not judged 2 in, not judged 2 c2 1 not replayed yet",
 	);
 	expect(html.match(/class="ab out to-come"/g)).toHaveLength(3);
 	expect(
@@ -539,6 +540,55 @@ test("a long run: the newest ten, any confirmed and the one open wherever they s
 	const html = listOf({ ...experiment, versions }, "v9");
 	expect(html).toMatch(/aria-expanded="false"[^>]*>\+18 earlier</);
 	expect(listOf(experiment)).not.toContain("earlier");
+});
+
+test("one stopped too early stands under its number, crossed out, and opens on what it had; the newest tried is still where the experiment opens", () => {
+	const stopped = versionNamed("v3", {
+		why: "the day last",
+		unjudged: true,
+		isStoppedEarly: true,
+	});
+	const tried = {
+		...experiment,
+		versions: ["original", "v2", "v4"].map((name) => versionNamed(name)),
+		stoppedEarly: [stopped],
+	};
+	const html = listOf(tried);
+	expect(
+		[...html.matchAll(/data-testid="version-([^"]+)"/g)].map(
+			([, name]) => name,
+		),
+	).toEqual(["v4", "v3", "v2", "original"]);
+	expect(html.match(/version-says stopped-early/g)).toHaveLength(1);
+	expect(textOf(html)).toMatch(/v3 stopped .*the day last/);
+	expect(placeOf(tried, stopped)).toEqual({
+		experiment: tried.n,
+		version: "v3",
+	});
+	expect(openingPlaceOf(tried)).not.toMatchObject({ version: "v3" });
+	// with no replay in either
+	const { unjudged: _, ...empty } = stopped;
+	expect(placeOf({ ...tried, comparisons: [] }, empty)).toMatchObject({
+		version: "v3",
+	});
+	// in the order, whichever rubric those around it were judged on
+	const onEarlierRubric = listOf({
+		...tried,
+		versions: tried.versions.map((each) =>
+			each.original ? each : { ...each, earlierQuestions: true as const },
+		),
+	});
+	expect(textOf(onEarlierRubric)).toMatch(
+		/On an earlier rubric.*v4.*v3 stopped.*v2.*Compared with/,
+	);
+	// the first one stopped: the original alone, and it
+	const first = listOf({
+		...tried,
+		versions: [versionNamed("original")],
+		stoppedEarly: [{ ...stopped, name: "v1" }],
+		nextToCome: "v2",
+	});
+	expect(textOf(first)).toMatch(/v2 one change.*v1 stopped.*original/);
 });
 
 test("what confirming a version came to, in three words; can't tell says that it is the confirmation's, beside the result", () => {
@@ -817,35 +867,28 @@ const gridOf = (verdicts: CriterionVerdict[], filter?: CaseFilter) =>
 		/>,
 	);
 
-test("while one criterion is answered before another each row says of how many replays and cases it is; the heads once all agree (D38)", () => {
+test("while one criterion is answered before another no head and no row says a count, but the result pointed at; the heads once all agree (D38)", () => {
 	const rowsAt = (
 		first: [replays: number, cases: number],
 		second: [replays: number, cases: number],
 	) =>
-		textOf(
-			gridOf(
-				[tone, length].map((each, at) => {
-					const [count, cases] = at ? second : first;
-					return {
-						...each,
-						cases,
-						went: count ? { better: count, same: 0, worse: 0 } : undefined,
-						...(count < 6 ? { replaysAsked: 6 } : {}),
-					};
-				}),
-			),
+		gridOf(
+			[tone, length].map((each, at) => {
+				const [count, cases] = at ? second : first;
+				return {
+					...each,
+					cases,
+					went: count ? { better: count, same: 0, worse: 0 } : undefined,
+					...(count < 6 ? { replaysAsked: 6 } : {}),
+					...(count ? {} : { standing: "not judged yet" as const }),
+				};
+			}),
 		);
-	const apart = rowsAt([6, 2], [2, 1]);
-	expect(apart).toStartWith("Criterion in replays By");
-	expect(apart).toContain("Confidence interval 1 tone 6 replays judge");
-	expect(apart).toContain("on 2 of 3 cases Must not get worse");
-	expect(apart).toContain("length 2 of 6 replays check");
-	expect(apart).toEndWith("on 1 of 3 cases");
-	expect(rowsAt([3, 1], [0, 0])).toContain("length 0 of 6 replays check");
-	// as far as each other, and neither through
-	expect(rowsAt([3, 1], [3, 1])).toContain("tone 3 of 6 replays judge");
-	expect(rowsAt([0, 0], [0, 0])).not.toContain("of 6 replays");
-	const whole = rowsAt([6, 2], [6, 2]);
+	const apart = rowsAt([6, 2], [0, 0]);
+	expect(textOf(apart)).toStartWith("Criterion By Result");
+	expect(textOf(apart)).not.toMatch(/\d (replays|cases)/);
+	expect(apart).toContain('title="0 of 6 replays, on 0 of 3 cases"');
+	const whole = textOf(rowsAt([6, 2], [6, 2]));
 	expect(whole).toStartWith("Criterion 6 replays By");
 	expect(whole).toContain("Confidence interval on 2 of 3 cases 1 tone judge");
 	expect(whole).not.toContain("of 6 replays");
@@ -1091,6 +1134,67 @@ test("what you finally see comes first, and then what is improved has its name t
 	).toEqual(["What you see", "To improve", "As first asked"]);
 });
 
+test("the one that decides is the rubric's first to improve, graded or not: number 1 of the table, the one the list is told by", () => {
+	const graded = {
+		...tone,
+		reading: "facts",
+		name: "facts",
+		grader: "single" as const,
+	};
+	const asked = [graded, tone, length].map((each) => ({
+		...each,
+		name: each.reading,
+	}));
+	expect(
+		groupsOf(asked, { workOn: "agent/write" }).map(({ name, rows }) => [
+			name,
+			rows.map(({ reading }) => reading),
+		]),
+	).toEqual([
+		["Graded 1 to 5", ["facts"]],
+		["To improve", ["tone"]],
+		["Must not get worse", ["length"]],
+	]);
+	const questions = asked as unknown as OverviewExperiment["questions"];
+	expect(chartedOf({ questions })?.name).toBe("facts");
+	expect(chartedOf({ questions }, "tone")?.name).toBe("tone");
+	expect(chartedOf({ questions }, "taken out")?.name).toBe("facts");
+	// not graded, it stays before the graded ones
+	expect(
+		groupsOf([tone, graded], { workOn: "agent/write" }).map(({ name }) => name),
+	).toEqual(["To improve", "Graded 1 to 5"]);
+});
+
+test("a mark's place is the same criterion down the list: one never asked of a version keeps it, one asked no more comes last", () => {
+	const named = (reading: string, standing: string) => ({
+		...tone,
+		reading,
+		standing,
+	});
+	const marksOf = (verdicts: unknown) =>
+		[
+			...renderToStaticMarkup(
+				<ResultMarks
+					criteria={
+						["facts", "doubts", "harm"].map((name) => ({
+							...tone,
+							name,
+						})) as unknown as OverviewExperiment["questions"]
+					}
+					charted={undefined}
+					verdicts={verdicts as OverviewVerdict[]}
+				/>,
+			).matchAll(/title="([a-z]+)[^"]*">([^<]+)</g),
+		].map(([, name, mark]) => `${name} ${mark}`);
+	expect(
+		marksOf([
+			named("facts", "better"),
+			named("harm", "worse"),
+			named("gone", "better"),
+		]),
+	).toEqual(["facts ▲", "doubts ·", "harm ▼", "gone ▲"]);
+});
+
 test("a number counts replays, at any number of cases, and opens the cases that have such a one; a zero opens nothing; the one shown is pressed", () => {
 	const html = gridOf([few, { ...length, went: undefined }]);
 	expect(html).toContain('aria-label="tone: 8 better"');
@@ -1156,10 +1260,17 @@ test("a graded criterion says each version's own grade, and slightly or clearly 
 		return [a, b, change, word];
 	};
 	expect(read(graded(2.3, 3.1))).toEqual([
-		"2.3",
-		"3.1",
-		"+0.8",
+		"2.30",
+		"3.10",
+		"+0.80",
 		"clearly better",
+	]);
+	// a gain of 0.19 is never told as 0.1
+	expect(read(graded(3.1538, 3.3462))).toEqual([
+		"3.15",
+		"3.35",
+		"+0.20",
+		"slightly better",
 	]);
 	expect(read(graded(4.04, 4.33))[3]).toBe("slightly better");
 	expect(read(graded(3.1, 2.6, { standing: "worse" }))[3]).toBe(
@@ -1181,7 +1292,7 @@ test("a graded criterion says each version's own grade, and slightly or clearly 
 	expect(textOf(grid)).toMatch(
 		/Graded 1 to 5 1 2 3 4 5 2 warmth (8 replays )?judge ▲ clearly better 1 2 5 \+0\.8/,
 	);
-	expect(grid).toContain('title="Graded 2.3 of 5 in ');
+	expect(grid).toContain('title="Graded 2.30 of 5 in ');
 	expect(grid).toContain('data-component="GradePlot"');
 	expect(textOf(gridOf([tone]))).not.toContain("Graded");
 });

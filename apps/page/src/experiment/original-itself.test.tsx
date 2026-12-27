@@ -200,7 +200,7 @@ test("a graded criterion of the original: its average of 5, never of its replays
 	});
 	const text = textOf(html);
 	expect(text).toContain("Graded 1 to 5 1 2 3 4 5");
-	expect(text).toContain("3.4 of 5");
+	expect(text).toContain("3.40 of 5");
 	expect(text).not.toContain("of 48");
 	const plot = html.split('data-component="GradePlot"')[1] ?? "";
 	expect(plot).toContain('<em style="left:60%"></em>');

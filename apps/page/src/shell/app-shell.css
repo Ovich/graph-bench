@@ -105,6 +105,10 @@ body:has(.app) {
 .rail-project .menu-name {
 	display: block;
 }
+/* over two lines at its hyphens rather than under the icon beside it */
+.rail-project .whole-word {
+	white-space: normal;
+}
 .rail-project b {
 	flex: 1;
 	min-width: 0;

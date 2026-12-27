@@ -124,7 +124,7 @@ test("judged on an earlier rubric, the table keeps who answers, its head on one 
 	);
 });
 
-test("while one criterion is answered before another each row says of how many replays and cases it is, in its own foot: once all are through nothing has moved", async ({
+test("while one criterion is answered before another no head and no row says a count: once all are through nothing has moved", async ({
 	page,
 }) => {
 	await opened(page, async (url) => {
@@ -148,52 +148,15 @@ test("while one criterion is answered before another each row says of how many r
 					});
 				});
 			await page.goto(`${url}#exp:${numberOf("apart")}/v1`);
-			const feet = grid.locator(".row-foot");
-			await expect(feet, at).toHaveText([
-				"3 of 6 replays",
-				"on 1 of 12 cases",
-				"6 replays",
-				"on 2 of 12 cases",
-				"0 of 6 replays",
-				"on 0 of 12 cases",
-				"6 replays",
-				"on 2 of 12 cases",
-			]);
-			const outside = await feet.evaluateAll((all) =>
-				all.flatMap((foot) => {
-					const its = foot.getBoundingClientRect();
-					const row = foot.closest("[data-line]")?.getBoundingClientRect();
-					const cell = foot.closest(".dg-row > *")?.getBoundingClientRect();
-					return row &&
-						cell &&
-						its.bottom <= row.bottom + 0.5 &&
-						its.right <= cell.right + 0.5
-						? []
-						: [foot.textContent];
-				}),
+			await expect(grid.locator(".dg-head"), at).not.toContainText(
+				/replay|\d of \d/,
 			);
-			expect(outside, at).toEqual([]);
-			const onWords = await feet.evaluateAll((all) =>
-				all.flatMap((foot) => {
-					const words = foot.parentElement?.querySelector(".criterion");
-					if (!words?.textContent) return [];
-					const { top, height } = words.getBoundingClientRect();
-					const letters =
-						top +
-						height / 2 +
-						Number.parseFloat(getComputedStyle(words).fontSize) / 2;
-					return foot.getBoundingClientRect().top >= letters
-						? []
-						: [`${foot.textContent} on ${words.textContent}`];
-				}),
-			);
-			expect(onWords, at).toEqual([]);
+			await expect(grid, at).not.toContainText(/of \d+ (replays|cases)/);
 			const apart = await placesOf();
 			await page.goto(`${url}#exp:${numberOf("first")}/v1`);
 			await expect(grid.locator(".dg-head"), at).toContainText(
 				"Criterion 6 replays",
 			);
-			await expect(feet, at).toHaveCount(0);
 			expect(await placesOf(), at).toEqual(apart);
 		}
 	});

@@ -41,6 +41,18 @@
 	color: var(--ink);
 	font-weight: 600;
 }
+/* stopped too early: crossed out and grey, what it had still read */
+.version-says.stopped-early :is(code, .version-why) {
+	color: var(--mute);
+	text-decoration: line-through;
+}
+.version-says.stopped-early .result-marks > *,
+.version-says.stopped-early .version-line > .plain {
+	color: var(--mute);
+}
+.dg-row:has(.stopped-early) .interval-graph {
+	opacity: 0.45;
+}
 .version-line > .ok,
 .result-marks > .ok {
 	color: var(--ok);

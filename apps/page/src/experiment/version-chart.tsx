@@ -31,14 +31,14 @@ export const criteriaOf = ({
 		({ rows }) => rows,
 	);
 
-/** The one the chart shows: as chosen, else the one that decides. */
+/** The one the chart shows: as chosen, else the one that decides, the rubric's first to improve wherever the table has it. */
 export const chartedOf = (
-	criteria: readonly RubricCriterion[],
-	chosen: string | undefined,
+	{ questions }: Pick<OverviewExperiment, "questions">,
+	chosen?: string,
 ): RubricCriterion | undefined =>
-	criteria.find(({ name }) => name === chosen) ??
-	decidingOf(criteria) ??
-	criteria[0];
+	questions.find(({ name }) => name === chosen) ??
+	decidingOf(questions) ??
+	questions[0];
 
 const HOW_READ = (
 	<FactsTip
@@ -144,33 +144,47 @@ export function OnChart(props: {
 	);
 }
 
-/** Every criterion's result, a mark each in the rubric's order, the one charted underlined; those asked no more after them. */
+/** Every criterion's result, a mark each in the rubric's order, the one charted underlined; those asked no more after them.
+ * One it was never asked keeps its place, a dot: a place is the same criterion down the list. */
 export function ResultMarks(props: {
 	criteria: readonly RubricCriterion[];
 	charted: RubricCriterion | undefined;
 	verdicts: readonly OverviewVerdict[];
 }) {
-	const placeOf = ({ reading }: OverviewVerdict) => {
-		const at = props.criteria.findIndex(({ name }) => name === reading);
-		return at < 0 ? props.criteria.length : at;
-	};
-	if (props.verdicts.length < 2) return null;
+	const { criteria, verdicts } = props;
+	if (verdicts.length < 2) return null;
+	const inPlace = [
+		...criteria.map(
+			({ name }) => verdicts.find(({ reading }) => reading === name) ?? name,
+		),
+		...verdicts.filter(
+			({ reading }) => !criteria.some(({ name }) => name === reading),
+		),
+	];
 	return (
 		<span className="result-marks">
-			{props.verdicts
-				.toSorted((one, other) => placeOf(one) - placeOf(other))
-				.map((each) => {
-					const { mark, tone } = resultOf(each);
+			{inPlace.map((each) => {
+				if (typeof each === "string")
 					return (
 						<span
-							key={each.reading}
-							className={`${tone}${each.reading === props.charted?.name ? " charted" : ""}`}
-							title={`${toldOf(each)}${each.guardrail ? " It must not get worse." : ""}`}
+							key={each}
+							className="plain"
+							title={`${identifierOf(each)}: not asked of it`}
 						>
-							{mark}
+							·
 						</span>
 					);
-				})}
+				const { mark, tone } = resultOf(each);
+				return (
+					<span
+						key={each.reading}
+						className={`${tone}${each.reading === props.charted?.name ? " charted" : ""}`}
+						title={`${toldOf(each)}${each.guardrail ? " It must not get worse." : ""}`}
+					>
+						{mark}
+					</span>
+				);
+			})}
 		</span>
 	);
 }

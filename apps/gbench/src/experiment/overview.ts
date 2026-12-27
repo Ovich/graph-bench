@@ -26,6 +26,7 @@ import {
 	Records,
 	type RecordsReader,
 	versionNumbersOf,
+	withStopped,
 } from "../records";
 import { casesShown } from "./cases-listed";
 import {
@@ -971,6 +972,33 @@ function casesCovered(
 	};
 }
 
+/** Those stopped, each as it was left, and what of its comparisons is told by their cases: beside the list, in no count. */
+function stoppedShown(
+	records: Records,
+	record: ExperimentRecord,
+): Pick<OverviewExperiment, "comparisons"> & {
+	stoppedEarly: OverviewVersion[];
+} {
+	const { stopped } = record.setup;
+	if (!stopped) return { comparisons: [], stoppedEarly: [] };
+	const whole = withStopped(record);
+	const { versions, comparisons } = withItsCases(
+		records,
+		whole,
+		experimentShown(records, whole),
+	);
+	const isStopped = (name: string) => name in stopped;
+	return {
+		comparisons: comparisons.filter(({ b }) => isStopped(b)),
+		stoppedEarly: versions
+			.filter((_, at) => isStopped(whole.setup.versions[at] ?? ""))
+			.map(({ progress: _, ...each }) => ({
+				...each,
+				isStoppedEarly: true as const,
+			})),
+	};
+}
+
 /** An experiment with its cases and what goes on on it now. */
 function withItsCases(
 	records: Records,
@@ -990,12 +1018,18 @@ function withItsCases(
 	const inComparisons = new Map(
 		covered.flatMap((its) => (its ? [...its.its] : [])),
 	);
+	const { stoppedEarly, comparisons: ofStopped } = stoppedShown(
+		records,
+		record,
+	);
 	return {
 		...each,
 		comparisons: each.comparisons.map((comparison) => ({
 			...comparison,
-			...inComparisons.get(comparison.n),
+			...(ofStopped.find(({ n }) => n === comparison.n) ??
+				inComparisons.get(comparison.n)),
 		})),
+		...(stoppedEarly.length ? { stoppedEarly } : {}),
 		checkout: sameFolderIn(
 			dirname(record.setup.file.path),
 			records.project.folder,

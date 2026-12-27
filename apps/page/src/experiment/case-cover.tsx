@@ -16,7 +16,9 @@ export type Stands = readonly CaseStand[];
 
 /** Asked of a version and not judged, its replays in or not. */
 export const casesUnjudged = (stands: Stands): number =>
-	casesIn(stands, "replayed") + casesIn(stands, "not judged");
+	casesIn(stands, "replayed") +
+	casesIn(stands, "partly replayed") +
+	casesIn(stands, "not judged");
 
 export const casesIn = (stands: Stands, stand: CaseStand): number =>
 	stands.filter((each) => each === stand).length;
@@ -25,13 +27,17 @@ export const casesIn = (stands: Stands, stand: CaseStand): number =>
  * them is in work. Of how many, the squares show. */
 export function inWorkWords(
 	stands: Stands,
-): { replayed: string; judged: string; isReplaying: boolean } | undefined {
+):
+	| { replayed: string; partly?: string; judged: string; isReplaying: boolean }
+	| undefined {
 	const running = casesIn(stands, "in this wave");
 	const waiting = casesIn(stands, "replayed");
-	if (!running && !waiting) return undefined;
+	const partly = casesIn(stands, "partly replayed");
+	if (!running && !waiting && !partly) return undefined;
 	const judged = casesIn(stands, "judged");
 	return {
 		replayed: `${judged + waiting} replayed`,
+		...(partly ? { partly: `${partly} partly` } : {}),
 		judged: `${judged} judged`,
 		isReplaying: running > 0,
 	};
@@ -43,7 +49,8 @@ const nameOf = (version: string) =>
 /** `not tried by v1`: a stand as it is said of a version; one of the wave at work with replays to come runs. */
 export function standWords(stand: CaseStand, version: string): string {
 	if (stand === "not tried") return `not tried by ${nameOf(version)}`;
-	if (stand === "replayed") return "replayed, not judged";
+	if (stand === "replayed" || stand === "partly replayed")
+		return `${stand}, not judged`;
 	return stand === "in this wave" ? "running" : stand;
 }
 
@@ -51,6 +58,7 @@ const CLASSES: Record<Exclude<CaseStand, "in another comparison">, string> = {
 	judged: "done",
 	"in this wave": "now",
 	replayed: "replayed",
+	"partly replayed": "replayed",
 	"not judged": "left",
 	"not tried": "open",
 };
@@ -58,6 +66,7 @@ const ORDER: CaseStand[] = [
 	"judged",
 	"in this wave",
 	"replayed",
+	"partly replayed",
 	"not judged",
 	"not tried",
 ];

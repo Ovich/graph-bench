@@ -3,16 +3,18 @@
 // the criterion's name in the one band over all the cases (`CasesBand`). Every case is on the same tracks, so they line up
 // down the page. A cell says how
 // far it is: an outline, not replayed; plain, not judged; then its answer. A row opens its pair.
-import type {
-	CaseRecorded,
-	CaseSummary,
-	PairReadingSummary,
-	PairRow,
+import {
+	type CaseRecorded,
+	type CaseSummary,
+	type CriterionGrader,
+	caseDeltaWordsOf,
+	type PairReadingSummary,
+	type PairRow,
 } from "@graph-bench/contracts";
 import { memo, type ReactNode } from "react";
 import { Explained } from "../lib/explained";
 import { UnderscoreBreaks } from "../lib/underscore-breaks";
-import { deltaOf, deltaWords } from "./case-filters";
+import { deltaOf } from "./case-filters";
 import { CaseRun, CaseTold } from "./case-recorded";
 import {
 	DISAGREED_TIP,
@@ -34,20 +36,22 @@ const Unstable = () => (
 function Delta({
 	summary,
 	on,
+	grader = "pairwise",
 	a,
 	b,
 }: {
 	summary?: CaseSummary;
 	on?: string;
+	grader?: CriterionGrader | undefined;
 	a: string;
 	b: string;
 }) {
 	const delta = on === undefined ? undefined : deltaOf(summary, on);
 	if (on === undefined || delta === undefined) return null;
 	return (
-		<Explained says={deltaTipOf(a, b, on)}>
+		<Explained says={deltaTipOf(a, b, on, grader)}>
 			<span className={delta > 0 ? "xp-ok" : delta < 0 ? "xp-err" : "xp-mute"}>
-				Δ {deltaWords(delta)}
+				Δ {caseDeltaWordsOf(grader, delta)}
 			</span>
 		</Explained>
 	);
@@ -182,6 +186,7 @@ export const CaseGrid = memo(function CaseGrid(props: {
 	summary?: CaseSummary;
 	/** The criterion its paired difference is on. */
 	deltaOn?: string;
+	deltaGrader?: CriterionGrader | undefined;
 	a: string;
 	b: string;
 	/** How far each pair is until it is answered, by its id. */
@@ -231,14 +236,21 @@ export const CaseGrid = memo(function CaseGrid(props: {
 							disputed
 						</Tag>
 					)}
-					{summary?.goal && (
+					{/* two replays of the same code: neither is an improvement on the other */}
+					{summary?.goal && a !== b && (
 						<span className={`case-went ${summary.goal}`}>{summary.goal}</span>
 					)}
 					{isToReplay && <span className="case-went">not replayed yet</span>}
 					{props.run && <CaseRun run={props.run} />}
 				</span>
 				<span className="delta">
-					<Delta summary={summary} on={props.deltaOn} a={a} b={b} />
+					<Delta
+						summary={summary}
+						on={props.deltaOn}
+						grader={props.deltaGrader}
+						a={a}
+						b={b}
+					/>
 				</span>
 			</div>
 			<CaseTold

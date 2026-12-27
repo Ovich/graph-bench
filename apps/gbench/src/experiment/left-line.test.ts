@@ -71,7 +71,7 @@ test("left mid-judging: its caller is answered, its answers read as they are, it
 	expect(performance.now() - began).toBeLessThan(1_500);
 	expect(left.exit).toBe(0);
 	expect(left.text).toMatch(
-		/^left as it is, another line was typed: judging v1 · 0 of 18 replays judged.*; gbench try v1 --cases 6 picks it up$/,
+		/^stopped, another line was typed, and nothing more of it is sent: judging v1 · 0 of 18 replays judged.*; gbench try v1 --cases 6 picks it up$/,
 	);
 	expect(left.next).toEqual(["gbench try v1 --cases 6"]);
 	// what is in reads as a result, beside its count, stopped and never at work
