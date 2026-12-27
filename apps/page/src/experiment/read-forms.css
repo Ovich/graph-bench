@@ -1,0 +1,33 @@
+/* A reader's text: its type and the reader's name over it. */
+.read-by {
+	display: flex;
+	gap: 6px;
+	align-items: center;
+	margin-bottom: 4px;
+	min-width: 0;
+}
+/* a tag that is a button: the look of any other (verdict-parts.css) */
+.xp .read-by > .xp-tag {
+	flex: none;
+	padding: 0 8px;
+	border-radius: 10px;
+	background: var(--plain);
+	color: var(--mute);
+	font: 500 var(--t1) / 18px var(--sans);
+	text-decoration: none;
+	cursor: help;
+}
+.read-by > .xp-faint {
+	min-width: 0;
+	overflow: hidden;
+	font-size: var(--t2);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+[data-component="ReaderTip"] > p {
+	margin: 6px 0 0;
+}
+/* read for what it says: no type, no size beside a value */
+[data-testid="read-text"] .jv-type {
+	display: none;
+}

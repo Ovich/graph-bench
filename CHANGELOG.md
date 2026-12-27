@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.4.1 (2026-12-27)
+
+A reader can give Markdown or JSON, which the page draws as such, and six faults of a first use are repaired. It was not tried on a real project before it went out.
+
+### What is new
+
+- A reader can say what it gives: `{ markdown: "…" }` or `{ json: <value> }`, beside a text. The judges read the Markdown as written and the JSON printed; on the page the pair shows the one formatted and the other as a tree. A reader written before gives what it gave.
+- Over a text a reader made, the pair names its type and the reader; pointed at, it says where the text comes from and where the full output is.
 
 ### What is fixed
 

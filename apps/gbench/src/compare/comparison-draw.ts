@@ -4,7 +4,7 @@
 // the caller records the setup and writes the files.
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
-import type { RubricCriterion } from "@graph-bench/contracts";
+import type { ReadText, RubricCriterion } from "@graph-bench/contracts";
 import { plural } from "../lib/plural";
 import type {
 	ComparisonSetup,
@@ -37,7 +37,7 @@ import {
 	EMPTY_SHOWN,
 	heldIn,
 	isEmptyText,
-	samplesRead,
+	samplesReadInForm,
 } from "./sample-reading";
 import { storeReadText } from "./store-view";
 import type { verdictBarOf } from "./verdict-bar";
@@ -157,8 +157,8 @@ interface DrawState {
 	byId: Map<string, SampleRecord>;
 	files: JudgeFileRecord[];
 	texts: Map<string, string>;
-	/** Each sample's texts as read, the readings that read each (GUI-2: the page shows what the judges read). */
-	readTexts: Map<string, Map<string, string[]>>;
+	/** Each sample's texts as read, by what they are and what they say, the readings that read each (GUI-2: the page shows what the judges read). */
+	readTexts: Map<string, Map<string, ReadText>>;
 	/** Each pair's store read as shown, by pair id. */
 	storeReads: Map<string, string>;
 	judgements: JudgementRecord[];
@@ -173,13 +173,18 @@ function keepReadText(
 	state: DrawState,
 	sample: string,
 	reading: string,
-	text: string,
+	{ text, form }: Pick<ReadText, "text" | "form">,
 ) {
-	const bySample = state.readTexts.get(sample) ?? new Map<string, string[]>();
+	const bySample = state.readTexts.get(sample) ?? new Map<string, ReadText>();
 	state.readTexts.set(sample, bySample);
-	const readings = bySample.get(text) ?? [];
-	if (!readings.includes(reading)) readings.push(reading);
-	bySample.set(text, readings);
+	const as = `${form ?? ""}\n${text}`;
+	const read = bySample.get(as) ?? {
+		readings: [],
+		text,
+		...(form ? { form } : {}),
+	};
+	if (!read.readings.includes(reading)) read.readings.push(reading);
+	bySample.set(as, read);
 }
 
 /** What a sample gives a reading, and how its output is empty where it is, or why it gives nothing a judge or a check can read. */
@@ -312,7 +317,7 @@ function readablePairs(
 	pairs: readonly DrawnPair[],
 	alone: readonly DrawnPair[] = [],
 ) {
-	const read = samplesRead(
+	const read = samplesReadInForm(
 		[
 			...new Set([...pairs, ...alone].flatMap((pair) => [pair.a, pair.b])),
 		].flatMap((id) => {
@@ -323,12 +328,13 @@ function readablePairs(
 		{ ...state.asked.scripts, name: question.reader },
 	);
 	const givenOf = (id: string): Given<string> => {
-		const text = read.get(id) ?? { leftOut: "no replay" };
-		if (typeof text !== "string")
+		const its = read.get(id) ?? { leftOut: "no replay" };
+		if ("leftOut" in its)
 			// with no reader, a step that gave no output on this case
 			return question.reader
-				? { nothing: text.leftOut }
-				: { is: EMPTY_SHOWN, empty: text.leftOut };
+				? { nothing: its.leftOut }
+				: { is: EMPTY_SHOWN, empty: its.leftOut };
+		const { text } = its;
 		return {
 			is: text.trim() ? text : EMPTY_SHOWN,
 			...(isEmptyText(text) ? { empty: "an empty output" } : {}),
@@ -342,9 +348,13 @@ function readablePairs(
 	const given = givenPairs(state, question, [...pairs, ...alone], ({ id }) =>
 		givenOf(id),
 	);
+	const keep = (sample: string, text: string | undefined) => {
+		if (text !== undefined)
+			keepReadText(state, sample, question.name, { ...read.get(sample), text });
+	};
 	for (const { pair, a, b } of given) {
-		if (a !== undefined) keepReadText(state, pair.a, question.name, a);
-		if (b !== undefined) keepReadText(state, pair.b, question.name, b);
+		keep(pair.a, a);
+		keep(pair.b, b);
 	}
 	return given;
 }
@@ -766,7 +776,7 @@ export function drawComparison(asked: DrawAsked): Drawn {
 			checksFailed: state.checksFailed,
 			...(state.silent.length ? { silent: state.silent } : {}),
 			readTexts: [...state.readTexts].flatMap(([sample, byText]) =>
-				[...byText].map(([text, readings]) => ({ sample, readings, text })),
+				[...byText.values()].map((read) => ({ sample, ...read })),
 			),
 			...(state.storeReads.size
 				? {

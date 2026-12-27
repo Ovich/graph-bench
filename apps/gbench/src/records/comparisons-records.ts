@@ -2,7 +2,7 @@
 // read back, one row per judged item and criterion. What they mean is `compare/`'s; this is only their rows. A judgement is
 // never replaced: the first answer for an item stands.
 import type { Database } from "bun:sqlite";
-import type { RubricCriterion } from "@graph-bench/contracts";
+import type { ReadText, RubricCriterion } from "@graph-bench/contracts";
 import { parsesKept } from "../lib/parses-kept";
 import { keptUntilChangedOf, tablesMarkOf } from "./change-topics";
 import { isListedOf } from "./experiments-records";
@@ -122,7 +122,7 @@ export interface ComparisonSetup {
 	unreadWhole?: { reading: string; case: string; item: string }[];
 	checksFailed: string[];
 	/** Each sample's text as its judges read it, per readings that read it alike, kept at the draw (GUI-2). */
-	readTexts: { sample: string; readings: string[]; text: string }[];
+	readTexts: ({ sample: string } & ReadText)[];
 	/** Each pair's `### store read` as shown before its outputs (T55), kept for a smaller hand-out to show it too (T97 #6). */
 	storeReads?: { pair: string; text: string }[];
 }

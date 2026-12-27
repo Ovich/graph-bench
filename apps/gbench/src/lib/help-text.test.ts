@@ -48,6 +48,7 @@ test("what a file's questions, checks, readers and references look like is in st
 		"gbench case then names the run that fills it",
 		"check: ./checks/day-first.mjs",
 		"read: ./readers/reply.mjs",
+		'({ markdown: "…" }) or ({ json: <value> })',
 		"reference: the case's own entry",
 		"<case>: <anything the check reads>",
 	])

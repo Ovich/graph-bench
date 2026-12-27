@@ -200,6 +200,108 @@ test("a sample reads as its node's output, several nodes each under its name, a 
 	expect(none.get(two.id)).toEqual({ leftOut: "nothing to read" });
 });
 
+/** The project's readers, each its file's text. */
+function writeReaders(recordsFolder: string, readers: Record<string, string>) {
+	mkdirSync(join(recordsFolder, "readers"));
+	for (const [name, text] of Object.entries(readers))
+		writeFileSync(join(recordsFolder, "readers", `${name}.mjs`), text);
+}
+
+test("a reader says its text is Markdown or JSON: its judges read the Markdown as written and the JSON printed, each kept with what it is; one that says nothing is plain, whatever it looks like", () => {
+	const looks = '"# To " + sources.question + "\\n\\n- **" + output + "**"';
+	const given = "({ nodes: [{ output }], sources })";
+	const criteria = ["plain", "noted", "field"].map((reader) => ({
+		...yesOrNo,
+		name: `warm ${reader}`,
+		reader,
+	}));
+	const bench = benchWith(criteria, ["c1"]);
+	withEveryCase(bench);
+	writeReaders(bench.records.project.recordsFolder, {
+		plain: `export default ${given} => ${looks};`,
+		noted: `export default ${given} => ({ markdown: ${looks} });`,
+		field: `export default ${given} => ({ json: { said: output, days: [1, 2] } });`,
+	});
+	const { setup } = bench.draw();
+	const written = "# To how many?\n\n- **plain c1**";
+	const printed = JSON.stringify({ said: "plain c1", days: [1, 2] }, null, 2);
+	expect(readTextsOf(setup, "exp:1/c1/original/1")).toEqual([
+		{ readings: ["warm plain"], text: written },
+		{ readings: ["warm noted"], text: written, form: "markdown" },
+		{ readings: ["warm field"], text: printed, form: "json" },
+	]);
+	const shownTo = (reader: string) => {
+		const file = setup.files.find(
+			({ reading }) => reading === `warm ${reader}`,
+		);
+		return readFileSync(file?.path ?? "", "utf8").replaceAll("\n    ", "\n");
+	};
+	for (const reader of ["plain", "noted"])
+		expect(shownTo(reader)).toContain(`output:\n${written}\n`);
+	expect(shownTo("field")).toContain(`output:\n${printed}\n`);
+	expect(shownTo("noted")).not.toContain("markdown");
+});
+
+test("the same text, plain and as JSON, stays two", () => {
+	const bench = benchWith(
+		["plain", "field"].map((reader) => ({
+			...yesOrNo,
+			name: `warm ${reader}`,
+			reader,
+		})),
+		["c1"],
+	);
+	withEveryCase(bench);
+	writeReaders(bench.records.project.recordsFolder, {
+		plain:
+			"export default ({ nodes: [{ output }] }) => JSON.stringify(output);",
+		field: "export default ({ nodes: [{ output }] }) => ({ json: output });",
+	});
+	expect(readTextsOf(bench.draw().setup, "exp:1/c1/original/1")).toEqual([
+		{ readings: ["warm plain"], text: '"plain c1"' },
+		{ readings: ["warm field"], text: '"plain c1"', form: "json" },
+	]);
+});
+
+test("a reader's answer that is none of what a reader gives leaves the output out, and says what one gives", () => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-readers-"));
+	const answers = [
+		"3",
+		"{ html: '<b>hi</b>' }",
+		"{ markdown: 3 }",
+		"{ markdown: 'hi', json: 'hi' }",
+		"{ json: undefined }",
+	];
+	writeReaders(
+		home,
+		Object.fromEntries(
+			answers.map((answer, at) => [
+				`r${at}`,
+				`export default () => (${answer});`,
+			]),
+		),
+	);
+	const one = sampleOf("s/c/v/1", { draft: "hi" });
+	const said = answers.map((_, at) =>
+		samplesRead([one], ["draft"], {
+			recordsFolder: home,
+			self: selfCommand(),
+			name: `r${at}`,
+		}).get(one.id),
+	);
+	expect(said).toEqual(
+		[
+			"3",
+			'{"html":"<b>hi</b>"}',
+			'{"markdown":3}',
+			'{"markdown":"hi","json":"hi"}',
+			"{}",
+		].map((answer, at) => ({
+			leftOut: `reader r${at} answered ${answer}, expected a text, { markdown: "…" }, { json: <value> } or { leftOut: "<why>" }`,
+		})),
+	);
+});
+
 test("a check declares its nodes and gets them with the sources and the case's reference; it answers pass, fail or a share", () => {
 	const home = mkdtempSync(join(tmpdir(), "gbench-checks-"));
 	mkdirSync(join(home, "checks"));
