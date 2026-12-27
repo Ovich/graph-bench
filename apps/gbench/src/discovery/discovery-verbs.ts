@@ -51,7 +51,11 @@ import {
 	LAST_BRIEF_SEQ,
 } from "./consts";
 import { firstRunLine } from "./graph-input";
-import { sharedFolderLines, startPort } from "./running-servers";
+import {
+	isUsualPortUnexplained,
+	sharedFolderLines,
+	startPort,
+} from "./running-servers";
 import { appProjectLine, serverStatusOf } from "./status-words";
 import { notAgentServerNext, unreachableWords } from "./unreachable-words";
 
@@ -372,7 +376,18 @@ export const briefVerb: VerbHandler = async (context, request) => {
 		if (attached.exit !== 0) return attached;
 		attachedText = attached.text;
 	} else if (discovery.isEmpty()) {
-		const found = await discovery.attachFound(!context.checkouts?.several());
+		const look = () => discovery.attachFound(!context.checkouts?.several());
+		let found = await look();
+		if (
+			discovery.isEmpty() &&
+			!found.own.length &&
+			found.known &&
+			(await isUsualPortUnexplained(
+				[...found.known, ...context.records.servers.elsewhere()],
+				context.listening?.(),
+			))
+		)
+			found = await look();
 		if (discovery.isEmpty()) return notAttachedAnswer(context, found);
 	}
 	// asked now: the watch's states are up to its grace old, and an instance just started has only the last one's
@@ -462,7 +477,7 @@ const CONNECT_GUIDE_URL =
 /** Nothing attached by itself: this checkout's servers when it runs several, and any that could be its own, by name. */
 async function notAttachedAnswer(
 	context: InstanceContext,
-	{ own, unknown }: FoundServers,
+	{ own, unknown, isUnread }: FoundServers,
 ): Promise<VerbAnswer> {
 	const attach = ({ urls }: FoundServers["own"][number]) =>
 		gbenchLine("attach", urls[0] ?? "");
@@ -484,9 +499,20 @@ async function notAttachedAnswer(
 			EXIT.done,
 			{ servers: [], running: own },
 		);
+	// an app runs its graphs itself: no server is missing
+	if (isUnread && !Project.isApp(context.folder))
+		return answerOf(
+			context,
+			"brief",
+			"nothing attached; this machine's process list could not be read, so a server may be running",
+			// a list that can never be read here would say the same for ever
+			["gbench", "gbench attach <url>"],
+			EXIT.done,
+			{ servers: [] },
+		);
 	const answer = notServedAnswer(
 		context,
-		await startPort(context.records.servers),
+		await startPort(context.records.servers, context.listening?.()),
 	);
 	const ownerOf = ({ urls }: FoundServers["own"][number]) =>
 		urls.map((url) => context.checkouts?.ownerOf(url)).find(Boolean);

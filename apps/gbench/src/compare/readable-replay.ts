@@ -7,7 +7,11 @@ import type {
 } from "@graph-bench/contracts";
 import type { Records, SampleRecord } from "../records";
 import { scriptsOf } from "./comparison-for";
-import { EMPTY_SHOWN, sampleReadAside, samplesRead } from "./sample-reading";
+import {
+	EMPTY_SHOWN,
+	sampleReadAside,
+	samplesReadInForm,
+} from "./sample-reading";
 
 /** The questions read alike: through one reader, at the same steps; the output as it is only beside one that is read. */
 const readAlike = (criteria: readonly RubricCriterion[]) => {
@@ -41,12 +45,16 @@ export async function readableReplayOf(
 		if (!nodes?.some(ran) || alike.some(isJudged)) continue;
 		const read = name
 			? await sampleReadAside(sample, nodes, { ...scripts, name })
-			: samplesRead([sample], nodes, scripts).get(sample.id);
+			: samplesReadInForm([sample], nodes, scripts).get(sample.id);
 		if (read === undefined) continue;
 		const readings = alike.map((each) => each.name);
 		texts.push(
-			typeof read === "string"
-				? { readings, text: read.trim() ? read : EMPTY_SHOWN }
+			"text" in read
+				? {
+						...read,
+						readings,
+						text: read.text.trim() ? read.text : EMPTY_SHOWN,
+					}
 				: { readings, leftOut: read.leftOut },
 		);
 	}

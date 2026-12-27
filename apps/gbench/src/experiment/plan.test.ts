@@ -214,7 +214,7 @@ test("each step has its own reader; each reader and check is tried on what its c
 	// the final step read by the reader of the other one: told before a replay is paid for
 	expect((await checked(AT_FINAL.replace("last", "own"))).exit).toBe(0);
 	expect(said()).toContain(
-		"reader own gives nothing on 12 of 12 as recorded: r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12 (reader own answered null, expected a text or { leftOut })",
+		'reader own gives nothing on 12 of 12 as recorded: r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12 (reader own answered null, expected a text, { markdown: "…" }, { json: <value> } or { leftOut: "<why>" })',
 	);
 	// its file does not load, or is no function; what is wrong elsewhere is told with it
 	script("readers", "own", "export default 3;");

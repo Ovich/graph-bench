@@ -298,3 +298,22 @@ test("W-11: a running bench with an experiment under way lands on it, a link's o
 		redirect: "http://localhost:47203/",
 	});
 });
+
+test("a stopped bench with an experiment under way lands on it too, once started; with none, its page", async () => {
+	forgetSizes();
+	const home = testHome();
+	const startedAt = async (runningExperiment: () => number | undefined) => {
+		const { key } = home.project(`p${Math.random()}`.slice(0, 8), {
+			pid: null,
+		});
+		startOpening(home.benchHome, key, deps({ runningExperiment }));
+		await Bun.sleep(0);
+		return openState(key);
+	};
+	expect(await startedAt(() => 3)).toEqual({
+		url: "http://localhost:47999/?at=exp%3A3",
+	});
+	expect(await startedAt(() => undefined)).toEqual({
+		url: "http://localhost:47999/",
+	});
+});

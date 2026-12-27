@@ -1,13 +1,16 @@
 // The case panel: both outputs, the judges' words a line a question; under them, on demand, what the judges
 // read, the calls, what each was sent on one side and the other, the case's input.
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import type {
 	PairDetail,
 	PairJudgement,
 	PairReadingSummary,
+	ReadableText,
+	RubricCriterion,
 } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { fitted } from "../lib/data-grid/fitted";
+import * as Explained from "../lib/explained";
 import { pairAnswerOf } from "./pair-answer";
 import { answerColumnsOf, answersOf, PairView } from "./pair-view";
 
@@ -398,6 +401,123 @@ test("F19: a replay no judge read stands through the project's reader too; one t
 	expect(shownIn(unjudged)).not.toContain("original said");
 	expect(shownIn(unjudged)).toContain("reader threads throws: no such field");
 	expect(shownIn(unjudged)).toContain("v4 said");
+});
+
+const NOTE = "# Parcel 4471\n\nOut until **18:00**.";
+const readerOf = (name: string, reader?: string): [string, RubricCriterion] => [
+	name,
+	{
+		name,
+		asks: "Which?",
+		grader: "pairwise",
+		nodes: ["write"],
+		...(reader ? { reader } : {}),
+	},
+];
+const readOn = (...a: ReadableText[]) => ({ a, b: [] });
+
+test("a text a reader made stands under its type's badge and the reader's name, drawn by its type; the output as it is has none", () => {
+	const questions = new Map([
+		readerOf("note", "./readers/delivery-note.mjs"),
+		readerOf("status", "./readers/parcel-status.mjs"),
+		readerOf("tone", "message"),
+		readerOf("own"),
+	]);
+	const html = viewOf(
+		pairOf({
+			reader: "./readers/delivery-note.mjs",
+			read: readOn(
+				{ readings: ["note"], text: NOTE, form: "markdown" },
+				{ readings: ["status"], text: '{\n  "at": "depot"\n}', form: "json" },
+				{ readings: ["tone"], text: NOTE },
+				{ readings: ["own"], text: "as it is" },
+			),
+		}),
+		undefined,
+		{ questions },
+	);
+	const [, note = "", status = "", tone = "", own = ""] = html.split(
+		/<span class="xp-faint">(?:note|status|tone|own)<\/span>/,
+	);
+	const badgeOf = (part: string) =>
+		/<button class="term xp-tag"[^>]*>(\w+)<\/button><span[^>]*>([^<]+)</
+			.exec(part)
+			?.slice(1);
+	expect([note, status, tone].map(badgeOf)).toEqual([
+		["Markdown", "delivery-note"],
+		["JSON", "parcel-status"],
+		["Text", "message"],
+	]);
+	expect(note).toContain("<h1>Parcel 4471</h1>");
+	expect(status).toContain('data-testid="json-viewer"');
+	// one that looks like Markdown and doesn't say so is the text it is
+	expect(tone).toContain(`<pre class="xd-output">${NOTE}</pre>`);
+	expect(own).toMatch(/^<pre class="xd-output">as it is<\/pre>/);
+});
+
+test("the badge's tip names the step its reader was given, over the output and in the fold of what the judges read; no step where the replay ran several", () => {
+	const explained = spyOn(Explained, "Explained");
+	const tipsIn = (pair: PairDetail, step: string) => {
+		explained.mockClear();
+		viewOf(pair, undefined, {
+			questions: new Map([readerOf("note", "delivery-note")]),
+			step,
+		});
+		return explained.mock.calls.flatMap(([{ says }]) => {
+			const tip = renderToStaticMarkup(says);
+			return tip.includes('data-component="ReaderTip"')
+				? [tip.replace(/<[^>]*>/g, "").replaceAll("&#x27;", "'")]
+				: [];
+		});
+	};
+	const read = readOn({ readings: ["note"], text: NOTE, form: "markdown" });
+	const ofReader = "delivery-note, a reader file in your project";
+	const [own = "", ...more] = tipsIn(
+		pairOf({ reader: "delivery-note", read }),
+		"write",
+	);
+	expect(more).toEqual([]);
+	expect(own).toContain(`This comes from what write gave. ${ofReader}`);
+	expect(own).toContain("here, Markdown. The judges read the same content.");
+	expect(own).toEndWith("The full output is below, under write's output.");
+
+	const ranOn = (version: string) => ({
+		...sampleOf(version),
+		nodes: ["write", "send"].map((node) => ({ node, output: "sent" })),
+	});
+	const longer = pairOf({
+		a: ranOn("original"),
+		b: ranOn("v4"),
+		reader: "delivery-note",
+		read,
+	});
+	const ofAny = `This comes from what your workflow gave. ${ofReader}`;
+	const [over = ""] = tipsIn(longer, "write");
+	expect(over).toContain(ofAny);
+	expect(over).toEndWith(
+		"The full output of write is below, under write's output.",
+	);
+	const [inFold = ""] = tipsIn(longer, "send");
+	expect(inFold).toContain(ofAny);
+	expect(inFold).toEndWith("The full output of send is above.");
+	explained.mockRestore();
+});
+
+test("one text two questions read, one of them through a reader, is that reader's; a side it leaves out has no badge", () => {
+	const questions = new Map([readerOf("own"), readerOf("tone", "message")]);
+	const html = viewOf(
+		pairOf({
+			reader: "message",
+			read: {
+				a: [{ readings: ["own", "tone"], text: "as read" }],
+				b: [{ readings: ["tone"], leftOut: "nothing to read" }],
+			},
+		}),
+		undefined,
+		{ questions },
+	);
+	expect(html.match(/data-component="ReadBy"/g)).toHaveLength(1);
+	expect(shownIn(html)).toContain("nothing to read");
 });
 
 test("a fold's two columns are named over them, the original's and the version's: no order to know by heart (F43)", () => {

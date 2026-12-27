@@ -75,15 +75,31 @@ function failureOf(error: unknown): { failed: string; next?: string } {
 	return { failed };
 }
 
+/** W-11: an experiment under way is where the page lands; it reads it only where the link has no place of its own. */
+function landingOf(benchHome: string, key: string, deps: ActionDeps): string {
+	const running = (
+		deps.runningExperiment ??
+		((each: string) => runningExperimentOf(benchHome, each))
+	)(key);
+	return running === undefined
+		? ""
+		: `?${OPEN_AT_PARAM}=${encodeURIComponent(`exp:${running}`)}`;
+}
+
 /** The bench's start, begun now or joined; never waited for here. */
-function startOnce(key: string, folder: string, deps: ActionDeps): string {
+function startOnce(
+	benchHome: string,
+	key: string,
+	folder: string,
+	deps: ActionDeps,
+): string {
 	const held = openings.get(key);
 	if (held && !held.outcome) return held.since;
 	const opening: NonNullable<typeof held> = { since: new Date().toISOString() };
 	openings.set(key, opening);
 	deps.start(folder).then(
 		(url) => {
-			opening.outcome = { url };
+			opening.outcome = { url: `${url}${landingOf(benchHome, key, deps)}` };
 		},
 		(error: unknown) => {
 			opening.outcome = failureOf(error);
@@ -106,18 +122,10 @@ export async function openProject(
 		return { redirect: `/?note=folder-gone:${encodeURIComponent(key)}` };
 	const answers =
 		record.pid !== null && (await deps.answers(record).catch(() => false));
-	if (answers) {
-		// W-11: an experiment under way is where it lands; the page reads it only where the link has no place of its own
-		const running = (
-			deps.runningExperiment ??
-			((each: string) => runningExperimentOf(benchHome, each))
-		)(key);
-		const at =
-			running === undefined
-				? ""
-				: `?${OPEN_AT_PARAM}=${encodeURIComponent(`exp:${running}`)}`;
-		return { redirect: `http://localhost:${record.port}/${at}` };
-	}
+	if (answers)
+		return {
+			redirect: `http://localhost:${record.port}/${landingOf(benchHome, key, deps)}`,
+		};
 	const underWay = openings.get(key);
 	return {
 		opening: {
@@ -143,7 +151,7 @@ export function startOpening(
 		: null;
 	if (record === null || isGone(record))
 		return { notFound: `no project ${key} to start` };
-	startOnce(key, record.folder, deps);
+	startOnce(benchHome, key, record.folder, deps);
 	return openState(key);
 }
 

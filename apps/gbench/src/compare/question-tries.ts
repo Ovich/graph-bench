@@ -44,8 +44,9 @@ export function givesOn(
 }
 
 /**
- * T49: about how large an output of these samples is as its judges read it, `~12 kB`; over half a hand-out file (a pair
- * would be split into parts), with the `read:` to name. Undefined for a check, or nothing read.
+ * T49: about how much of an output of these samples its judges read, `~12 kB`, and through which reader: an amount, never
+ * a word on whether it is right; over half a hand-out file (a pair would be split into parts), with the `read:` to name.
+ * Undefined for a check, or nothing read.
  */
 export function readSizeText(
 	{ name, nodes, check, reader }: RubricCriterion,
@@ -61,9 +62,9 @@ export function readSizeText(
 	].flatMap((text) => (typeof text === "string" ? [shownBytesOf(text)] : []));
 	if (!bytes.length) return undefined;
 	const mean = bytes.reduce((sum, each) => sum + each, 0) / bytes.length;
-	const size = `each output is ~${Math.max(1, Math.round(mean / 1000))} kB as recorded`;
-	// C3-2-9: the size says what it means for the judges, who read a pair of outputs in one file
+	const size = `~${Math.max(1, Math.round(mean / 1000))} kB`;
+	// C3-2-9: over it, the size says what it means for the judges, who read a pair of outputs in one file
 	return 2 * mean > JUDGE_FILE_MOST_BYTES
-		? `"${name}": ${size}, too large for a judge to read two of them whole: name a read: for this criterion`
-		: `"${name}": ${size}, small enough for a judge to read two of them whole`;
+		? `"${name}": each output is ${size} as recorded, too large for a judge to read two of them whole: name a read: for this criterion`
+		: `"${name}": its judges read ${size} of each output, ${reader ? `through ${reader}` : "no reader of its own"}`;
 }

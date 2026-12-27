@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.4.1 (2026-12-27)
+
+A reader can give Markdown or JSON, which the page draws as such, and six faults of a first use are repaired. It was not tried on a real project before it went out.
+
+### What is new
+
+- A reader can say what it gives: `{ markdown: "…" }` or `{ json: <value> }`, beside a text. The judges read the Markdown as written and the JSON printed; on the page the pair shows the one formatted (as written past 100,000 characters) and the other as a tree. A reader written before gives what it gave.
+- Over a text a reader made, the pair names its type and the reader; pointed at, it says where the text comes from and where the full output is.
+
+### What is fixed
+
+- A command typed from a subfolder is given back, in an `ask:` line too, with its input file where it is, not under the repository's root.
+- On a busy machine, bare `gbench` no longer says that no server runs when the system was too slow to list the processes, nor proposes a second server on the next port: it says so, and gives `gbench` again, or `gbench attach <url>`. A server started with `gbench record` is found without that list.
+- The judges' reasons for the original can be found: `gbench try original` and `gbench show original --no` name where they are, at a no where there is one, with what still waits for its judges, and `gbench show original/<case>` prints them.
+- On a whole graph, `gbench try` says how much of each output a criterion's judges read, and through which reader, without calling it small enough: whether they read the right part is not the bench's to say.
+- `gbench show <version> --no` and `gbench show <version>/<case>` say "not judged yet" of replays whose judging was cut short, `--no` with the line that goes on, and "not answered" only where the judges gave none.
+- `gbench start <file>` answers with the experiment's address, to open for the person. The page's link lands on a running experiment when its bench had stopped too: it opened on the runs.
+- A reader or a check that answers what JSON can't hold (a BigInt, an object that holds itself) leaves out that case alone, with why. The bench waited for it, up to minutes, and lost every case.
+
 ## 0.4.0 (2026-12-25)
 
 Several experiments can be open at once, each on its own branch. A judge can be shown only the part its question is about, and a replay opens in the Runs page like any run.

@@ -32,7 +32,10 @@ afterAll(() => {
 /** An instance's checkouts over a project's records, started again as often as asked. */
 function bench(
 	folder: string,
-	looks: Pick<VerbContext<Records>, "defaultServers" | "runningServers"> = {},
+	looks: Pick<
+		VerbContext<Records>,
+		"defaultServers" | "listening" | "runningServers"
+	> = {},
 ) {
 	const home = mkdtempSync(join(tmpdir(), "gbench-first-"));
 	const clock = () => new Date();
@@ -350,6 +353,55 @@ test("several servers of one checkout are named, none attached; one whose folder
 	expect(unknown.text).toContain(`${one.url} runs too, its folder not known`);
 	expect(unknown.next.at(-1)).toBe(`gbench attach ${one.url}`);
 }, 60_000);
+
+test("a process list that could not be read is not known, never none: no server to start is proposed; read again, the server is attached", async () => {
+	const { main } = served();
+	const server = await devServer(main);
+	stops.push(server.stop);
+	let isLate = true;
+	const { brief, records } = bench(main, {
+		runningServers: async () => {
+			if (isLate) throw new Error("powershell.exe: no answer in time");
+			return [{ urls: [server.url], folder: main }];
+		},
+		listening: async () => [{ port: 2024 }],
+	}).start();
+	const told = await brief();
+	expect(told.text).toContain(
+		"nothing attached; this machine's process list could not be read, so a server may be running",
+	);
+	expect(told.text).not.toContain("no Agent Server found");
+	// where the list can never be read, its server is attached by its address
+	expect(told.next).toEqual(["gbench", "gbench attach <url>"]);
+	expect(records.servers.list()).toEqual([]);
+	isLate = false;
+	expect((await brief()).text).toContain(`${server.url}  js  up`);
+}, 30_000);
+
+test("the usual port held by no server found: looked for once more, and attached; another program's there, the next port is proposed", async () => {
+	const { main } = served();
+	const server = await devServer(main);
+	stops.push(server.stop);
+	let looksLeft = Number.POSITIVE_INFINITY;
+	const { brief } = bench(main, {
+		runningServers: async () =>
+			looksLeft-- > 0 ? [] : [{ urls: [server.url], folder: main }],
+		listening: async () => [{ port: 2024 }],
+	}).start();
+	expect((await brief()).text).toContain("no Agent Server found");
+	// it began to listen just after a brief's first look
+	looksLeft = 1;
+	expect((await brief()).text).toContain(`${server.url}  js  up`);
+	const { main: other } = served();
+	const none = await bench(other, {
+		runningServers: async () => [],
+		listening: async () => [{ port: 2024 }],
+	})
+		.start()
+		.brief();
+	expect(none.text).toContain("no Agent Server found for this checkout");
+	expect(none.next.join()).toContain("--port 2025");
+}, 30_000);
 
 test("a version's server run from this checkout, and any while GBENCH_NO_DISCOVER is set, is not attached", async () => {
 	const { scratch, main } = served();

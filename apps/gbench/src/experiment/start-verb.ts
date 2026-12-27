@@ -164,7 +164,7 @@ async function started(
 	);
 	keepProposedFolder(context);
 	const first = beforeFirstVersion(context, experiment);
-	return answerOf(
+	const answer = answerOf(
 		context,
 		"start",
 		[
@@ -212,6 +212,13 @@ async function started(
 		EXIT.done,
 		{ experiment: experiment.n },
 	);
+	const { pageUrl } = context;
+	return pageUrl
+		? {
+				...answer,
+				page: `${pageUrl}#${experimentAddress(experiment.n)}`,
+			}
+		: answer;
 }
 
 /** `measured from 9b81f20, 12 commits ago`; the commit alone where this folder's branch doesn't hold it. */

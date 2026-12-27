@@ -280,10 +280,16 @@ export interface PairJudgement {
 	failed?: true;
 }
 
+/** What a reader can say its text is; a type is a name here, its row in `apps/gbench/src/compare/read-forms.ts` (what a
+ * judge reads of it) and its row in `apps/page/src/experiment/read-forms.tsx` (how the pair draws it). */
+export type ReadForm = "markdown" | "json";
+
 /** A sample's text as its judges read it on some readings (GUI-2): the reader's, else the default reader's. */
 export interface ReadText {
 	readings: string[];
 	text: string;
+	/** What its reader said it is; none: plain text. */
+	form?: ReadForm;
 }
 
 /** A sample through the project's reader some questions name, or why the reader gives nothing of it. */

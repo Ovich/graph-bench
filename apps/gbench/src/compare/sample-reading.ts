@@ -1,10 +1,11 @@
 // How a sample is read by its judges and checks (node-replay §3 compare): the nodes a criterion reads, as text. A reader of
-// the project's (`readers/<name>.mjs`, `export default ({ nodes, sources }) => text`) reads them itself, or leaves the
-// sample out (`{ leftOut: '<why>' }`); without one, the default reader (node-replay#D18): a node whose output holds messages
-// reads as its last AI message's text, any other as its output pretty-printed; several nodes each under `### <node>`. A
-// whole graph's sample is also given its store (`store`, a StoreView), and its default reading ends on the store's changes
-// (store-capture §5).
+// the project's (`readers/<name>.mjs`, `export default ({ nodes, sources }) => text`) reads them itself, may say what its
+// text is (`read-forms.ts`), or leaves the sample out (`{ leftOut: '<why>' }`); without one, the default reader
+// (node-replay#D18): a node whose output holds messages reads as its last AI message's text, any other as its output
+// pretty-printed; several nodes each under `### <node>`. A whole graph's sample is also given its store (`store`, a
+// StoreView), and its default reading ends on the store's changes (store-capture §5).
 import { existsSync } from "node:fs";
+import type { ReadText } from "@graph-bench/contracts";
 import { ChatMessages, type Part } from "@graph-bench/langgraph";
 import {
 	nodesIn,
@@ -19,10 +20,14 @@ import {
 	type ScriptPlaces,
 	scriptFileOf,
 } from "../records";
+import { READER_GIVES, textInForm } from "./read-forms";
 import { storeChangesText } from "./store-view";
 
 /** What a judge reads of a sample, or why it reads nothing. */
 export type SampleText = string | { leftOut: string };
+
+/** The same, with what a reader said its text is. */
+export type SampleRead = Pick<ReadText, "text" | "form"> | { leftOut: string };
 
 /** What a judge reads where an output holds no character at all. */
 export const EMPTY_SHOWN = "(empty)";
@@ -45,7 +50,7 @@ export function readerError(
 	if ("failed" in probed) return `reader ${name}: ${probed.failed}`;
 	return probed.answers
 		? undefined
-		: `reader ${name}: its default export is not a function ({ nodes, sources }) => text or ({ leftOut: "<why>" })`;
+		: `reader ${name}: its default export is not a function ({ nodes, sources }) => ${READER_GIVES}`;
 }
 
 /** An output as text: a string as it is, anything else as pretty JSON. */
@@ -139,17 +144,19 @@ export function heldIn(sample: SampleRecord, wanted: string[]): string {
 		: read;
 }
 
-const readerAnswer = (answer: unknown, name: string): SampleText => {
-	if (typeof answer === "string") return answer;
+const readerAnswer = (answer: unknown, name: string): SampleRead => {
+	if (typeof answer === "string") return { text: answer };
 	if (answer && typeof answer === "object" && "leftOut" in answer)
 		return { leftOut: String((answer as { leftOut: unknown }).leftOut) };
 	if (answer && typeof answer === "object" && "error" in answer)
 		return {
 			leftOut: `reader ${name} throws: ${String((answer as { error: unknown }).error)}`,
 		};
-	return {
-		leftOut: `reader ${name} answered ${JSON.stringify(answer) ?? String(answer)}, expected a text or { leftOut }`,
-	};
+	return (
+		textInForm(answer) ?? {
+			leftOut: `reader ${name} answered ${JSON.stringify(answer) ?? String(answer)}, expected ${READER_GIVES}`,
+		}
+	);
 };
 
 const readerInputsOf = (
@@ -168,7 +175,7 @@ const readerTextsOf = (
 	samples: readonly SampleRecord[],
 	name: string,
 	ran: ReturnType<typeof runScript>,
-): Map<string, SampleText> =>
+): Map<string, SampleRead> =>
 	new Map(
 		samples.map((sample, at) => [
 			sample.id,
@@ -186,7 +193,7 @@ export async function sampleReadAside(
 	sample: SampleRecord,
 	wanted: string[],
 	reader: ScriptPlaces & { name: string; self: readonly string[] },
-): Promise<SampleText> {
+): Promise<SampleRead> {
 	const { name } = reader;
 	const file = readerFileOf(reader, name);
 	if (!existsSync(file)) return { leftOut: `reader ${name}: no file ${file}` };
@@ -196,22 +203,22 @@ export async function sampleReadAside(
 		reader.self,
 		PAGE_READER_LIMIT_MS,
 	);
-	return readerTextsOf([sample], name, ran).get(sample.id) as SampleText;
+	return readerTextsOf([sample], name, ran).get(sample.id) as SampleRead;
 }
 
-/** Each sample as its judges read the nodes `wanted`, by sample id. */
-export function samplesRead(
+/** Each sample as its judges read the nodes `wanted`, by sample id, with what its reader said the text is. */
+export function samplesReadInForm(
 	samples: readonly SampleRecord[],
 	wanted: string[],
 	reader: ScriptPlaces & { name?: string; self: readonly string[] },
-): Map<string, SampleText> {
+): Map<string, SampleRead> {
 	const { name } = reader;
 	if (!name)
 		return new Map(
 			samples.map((sample) => [
 				sample.id,
 				nodesIn(sample.nodes, wanted).length
-					? heldIn(sample, wanted)
+					? { text: heldIn(sample, wanted) }
 					: { leftOut: `no output of ${wanted.join(", ")}` },
 			]),
 		);
@@ -225,3 +232,14 @@ export function samplesRead(
 		),
 	);
 }
+
+/** The texts alone: what is judged, measured, compared and labelled goes by them, whatever they are. */
+export const samplesRead = (
+	...asked: Parameters<typeof samplesReadInForm>
+): Map<string, SampleText> =>
+	new Map(
+		[...samplesReadInForm(...asked)].map(([id, read]) => [
+			id,
+			"text" in read ? read.text : read,
+		]),
+	);

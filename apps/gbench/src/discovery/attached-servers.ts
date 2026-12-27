@@ -120,6 +120,10 @@ export interface FoundServers {
 	own: RunningServer[];
 	/** Those whose process does not tell which folder it serves. */
 	unknown: RunningServer[];
+	/** The addresses of every server found, whoever's; absent where none was looked for. */
+	known?: string[];
+	/** The machine's process list could not be read: whether a server runs is not known. */
+	isUnread?: true;
 }
 
 /** How Activity ends the line of a server attached by itself, because this checkout runs it. */
@@ -914,11 +918,10 @@ export class AttachedServers {
 	 * Returns those it could only name.
 	 */
 	async attachFound(withDefaults: boolean): Promise<FoundServers> {
+		if (discoveryOff()) return { own: [], unknown: [] };
 		// the process list without an answer: whose a server is is not known now
-		const running = discoveryOff()
-			? undefined
-			: await this.running().catch(() => undefined);
-		if (!running) return { own: [], unknown: [] };
+		const running = await this.running().catch(() => undefined);
+		if (!running) return { own: [], unknown: [], isUnread: true };
 		const own = ownServers(this.folder, running);
 		const others = running.flatMap((each) => (each.folder ? each.urls : []));
 		// named first, then held against the others: `[::1]:2024` named `localhost` reaches another folder's server on
@@ -940,7 +943,11 @@ export class AttachedServers {
 					this.attach(address, "probe", own.length ? FOUND_HERE : undefined),
 				),
 			);
-		return { own, unknown: running.filter((each) => !each.folder) };
+		return {
+			own,
+			unknown: running.filter((each) => !each.folder),
+			known: running.flatMap(({ urls }) => urls),
+		};
 	}
 
 	/** At the instance's start, and by every bare `gbench` while nothing is attached: the default servers (D40 (4)). */
@@ -973,12 +980,19 @@ export function changeText(
 	}
 }
 
-/** The servers a `gbench record` of this folder runs, beside those the command lines tell, each port once (T84). */
-async function withRecordServed(
-	running: RunningServer[],
+/**
+ * The servers a `gbench record` of this folder runs, beside those the command lines tell, each port once (T84). They are
+ * found without the process list: where it can't be read, they alone are known.
+ */
+export async function withRecordServed(
+	read: () => Promise<RunningServer[]>,
 	folder: string | undefined,
 ): Promise<RunningServer[]> {
 	const recorded = folder ? await recordServedServers(folder) : [];
+	const running = await read().catch((error) => {
+		if (recorded.length) return [];
+		throw error;
+	});
 	const portOf = ({ urls }: RunningServer) => urls[0]?.replace(/.*:/, "");
 	const ports = new Set(recorded.map(portOf));
 	return [...running.filter((each) => !ports.has(portOf(each))), ...recorded];
@@ -1016,7 +1030,7 @@ export function openDiscovery(
 				.map(({ port }) => `:${port}`);
 			const running = opts.runningServers
 				? await opts.runningServers()
-				: await withRecordServed(await runningServers(), opts.folder);
+				: await withRecordServed(runningServers, opts.folder);
 			return running.filter(
 				({ urls }) => !ports.some((port) => urls[0]?.endsWith(port)),
 			);

@@ -394,8 +394,8 @@ async function instanceAnswer(
 				process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude");
 			request.agentCommand = invokedCommand();
 		}
-		// fixes#D16 (v2-F2): Activity echoes the line as typed, a file by its real path
-		const typedLine = typedCommandLine(typed, folder);
+		// fixes#D16 (v2-F2): Activity echoes the line as typed, a file by its real path, from the folder it was typed in
+		const typedLine = typedCommandLine(typed, process.cwd());
 		if (typedLine) request.command = typedLine;
 		// key-per-send#1251: a send carries this shell's key, for that act only
 		if (verb === "resend") request.send = sendKeyOf(process.env);
@@ -532,10 +532,12 @@ function withPage(
 					page.slice(page.indexOf("#") + 1),
 				)
 			: page;
+	const label =
+		answer.kind === "start" ? "open it for the person: " : "page".padEnd(14);
 	return {
 		...answer,
 		page: address,
-		text: `${answer.text}\n  ${"page".padEnd(14)}${address}`,
+		text: `${answer.text}\n  ${label}${address}`,
 	};
 }
 

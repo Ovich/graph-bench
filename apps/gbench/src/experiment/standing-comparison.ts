@@ -1,7 +1,7 @@
 // Which comparison says what a version came to: the newest on the questions in force. A further wave's holds every answer of
 // those before it, so it takes their place from the start and fills as its own come in; one on changed questions begins
 // from nothing, so the last one judged stands until it is judged too (runs-cases-waves#D4). Read from the records alone: no judge file is read here.
-import { Compare } from "../compare";
+import { aloneRowsOf, Compare, pairRowsOf } from "../compare";
 import type {
 	ComparisonRecord,
 	ExperimentRecord,
@@ -12,15 +12,40 @@ import { judgingTimedOf, replaysTimedOf } from "./stage-times";
 import { wavesOf } from "./waves";
 import { Work } from "./work";
 
+/** How many of its judge files answers are still to come of: not answered whole, nor given up. */
+export const filesLeftOf = (
+	records: RecordsReader,
+	comparison: ComparisonRecord,
+): number =>
+	Compare.judgeFilesOf(records, comparison).filter(
+		({ path, items, answered }) =>
+			answered < items &&
+			!Compare.isGivenUp(path, Work.handed(records), Date.now()),
+	).length;
+
 /** Whether nothing more is coming in: each of its judge files answered, or given up, read then on the answers there are. */
 export const isJudged = (
 	records: RecordsReader,
 	comparison: ComparisonRecord,
-): boolean =>
-	Compare.judgeFilesOf(records, comparison).every(
-		({ path, items, answered }) =>
-			answered >= items ||
-			Compare.isGivenUp(path, Work.handed(records), Date.now()),
+): boolean => filesLeftOf(records, comparison) === 0;
+
+/** The questions its judges are still to answer, by pair, or by the replay left alone, `<pair>\n<question>`; none once each
+ * file is answered or given up. */
+export const stillToJudge = (
+	records: RecordsReader,
+	comparison: ComparisonRecord,
+): ReadonlySet<string> =>
+	new Set(
+		isJudged(records, comparison)
+			? []
+			: [
+					...pairRowsOf(records, comparison),
+					...aloneRowsOf(records, comparison),
+				].flatMap(({ id, readings }) =>
+					readings.flatMap((each) =>
+						each.pending ? [`${id}\n${each.reading}`] : [],
+					),
+				),
 	);
 
 /** Those that say something of the two: the judged ones, and one being judged that carries on the last of them. */

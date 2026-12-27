@@ -24,7 +24,7 @@ import {
 	samplesOf,
 } from "./experiment-state";
 import { finalStepOf } from "./final-step";
-import { comparisonOf } from "./standing-comparison";
+import { comparisonOf, stillToJudge } from "./standing-comparison";
 import { confirmingOn, wantedOf } from "./waves";
 
 /** A model call's raw answer printed up to here among a case's lines; the call alone shows it whole. */
@@ -82,6 +82,9 @@ export interface CaseShown {
 	answers: PairJudgement[];
 	comparison?: ComparisonRecord;
 	pair?: DrawnPair;
+	/** Of the original, judged against itself: the two replays its answers are of, by their numbers; one it left alone; and
+	 * the comparison they are in, by the pair's id or the replay's. */
+	itself?: { a: string; b?: string; in: ComparisonRecord; id: string };
 }
 
 /** A version's replays of a case, in the order `show` numbers them. */
@@ -136,6 +139,10 @@ export function caseOf(
 			);
 	const sample = samples[index];
 	if (!sample) return undefined;
+	const own =
+		version === original && against === undefined
+			? itselfAnswers(records, experiment, samples, sample)
+			: undefined;
 	const found = pairs.find(({ pair }) => pair.b === sample.id);
 	const beside = found
 		? records.samples.get(found.pair.a)
@@ -157,9 +164,31 @@ export function caseOf(
 						on(reference).findIndex(({ id }) => id === beside.id) + 1,
 				}
 			: {}),
-		answers: found?.answers ?? [],
+		answers: found?.answers ?? own?.answers ?? [],
+		...(own ? { itself: own.itself } : {}),
 		...(comparison ? { comparison } : {}),
 		...(found ? { pair: found.pair } : {}),
+	};
+}
+
+/** What a replay of the original was answered, against another of its own; or alone, where the case left it none. */
+function itselfAnswers(
+	records: Records,
+	experiment: ExperimentRecord,
+	samples: readonly SampleRecord[],
+	{ id, version, caseName }: SampleRecord,
+): Required<Pick<CaseShown, "answers" | "itself">> | undefined {
+	const judged = holding(records, experiment, version, version, caseName);
+	if (!judged) return undefined;
+	const nameOf = (sample: string) =>
+		`replay ${samples.findIndex((each) => each.id === sample) + 1}`;
+	const pair = judged.setup.pairs.find(({ a, b }) => a === id || b === id);
+	const of = { in: judged, id: pair?.id ?? id };
+	return {
+		answers: answersByPair(records, judged).get(of.id) ?? [],
+		itself: pair
+			? { a: nameOf(pair.a), b: nameOf(pair.b), ...of }
+			: { a: nameOf(id), ...of },
 	};
 }
 
@@ -260,8 +289,20 @@ export function outputsOf(
 	);
 }
 
-/** Each question's answer on this pair, in the versions' names, each with the reason given for it. */
-function answerLines({ answers, version, reference }: CaseShown) {
+/** Each question's answer on this pair, in the versions' names, the original's own two in their replays', each with the
+ * reason given for it. */
+function answerLines(
+	records: Records,
+	{ answers, itself, ...shown }: CaseShown,
+) {
+	const reference = itself?.a ?? shown.reference;
+	const version = itself?.b ?? shown.version;
+	const judgedIn = itself?.in ?? shown.comparison;
+	const toJudge = judgedIn && stillToJudge(records, judgedIn);
+	const noneOf = (reading: string) =>
+		toJudge?.has(`${itself?.id ?? shown.pair?.id}\n${reading}`)
+			? "not judged yet"
+			: "not answered";
 	const whyOf = (its: readonly PairJudgement[]) =>
 		[
 			...new Set(
@@ -284,23 +325,24 @@ function answerLines({ answers, version, reference }: CaseShown) {
 					[...new Set(chosen)].join(", then ");
 				return `  ${reading}: ${picked}${why ? ` · ${why}` : ""}`;
 			}
-			const sides = (["a", "b"] as const).map((side) => {
+			const read =
+				itself && !itself.b ? (["a"] as const) : (["a", "b"] as const);
+			const sides = read.map((side) => {
 				const own = its.filter(
 					(each) => each.side === side || each.side === "both",
 				);
 				const why = whyOf(own);
-				return `${side === "a" ? reference : version} ${answerWords(own[0], own[0]?.value)}${why ? ` (${why})` : ""}`;
+				return `${side === "a" ? reference : version} ${own[0] ? answerWords(own[0]) : noneOf(reading)}${why ? ` (${why})` : ""}`;
 			});
 			return `  ${reading}: ${sides.join(" · ")}`;
 		},
 	);
 }
 
-function answerWords(of: PairJudgement | undefined, value?: number): string {
-	if (value === undefined) return "not answered";
-	if (of?.grader === "single") return String(value);
+function answerWords({ grader, value }: PairJudgement): string {
+	if (grader === "single") return String(value);
 	const [yes, no] =
-		of?.grader === "yes or no" ? ["yes", "no"] : ["passes", "fails"];
+		grader === "yes or no" ? ["yes", "no"] : ["passes", "fails"];
 	if (value === 1) return yes ?? "";
 	return value === 0 ? (no ?? "") : `${Math.round(100 * value)} % right`;
 }
@@ -397,7 +439,7 @@ export function shownLines(
 	return [
 		`${version}/${shown.case} · replay ${replay} of ${of} · ${shown.made}`,
 		...(reference === version ? [] : [`  ${version} against ${reference}`]),
-		...answerLines(shown),
+		...answerLines(records, shown),
 		...(against ? [`  ${reference}`, ...read(against)] : []),
 		`  ${version}`,
 		...read(sample),

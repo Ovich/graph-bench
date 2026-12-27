@@ -30,6 +30,8 @@ export interface VerbContext<R> {
 	defaultServers?: readonly string[];
 	/** The dev servers running on the machine, in a test; the process list's own otherwise. */
 	runningServers?: () => Promise<{ urls: string[]; folder?: string }[]>;
+	/** What listens on the machine, in a test; the system's own list otherwise. */
+	listening?: () => Promise<{ port: number }[]>;
 	/** The checkouts using the bench, when an instance serves them. */
 	checkouts?: {
 		several(): boolean;
