@@ -505,7 +505,8 @@ async function notAttachedAnswer(
 			context,
 			"brief",
 			"nothing attached; this machine's process list could not be read, so a server may be running",
-			["gbench"],
+			// a list that can never be read here would say the same for ever
+			["gbench", "gbench attach <url>"],
 			EXIT.done,
 			{ servers: [] },
 		);

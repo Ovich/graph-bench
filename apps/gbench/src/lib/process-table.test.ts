@@ -59,3 +59,47 @@ test.skipIf(process.platform !== "win32")(
 		]);
 	},
 );
+
+test("on a Mac in French, `ps` is asked for its dates in English, by both readings, its letters and the rest as they were", () => {
+	// a Mac's `ps`, stood in for: it words its dates in the language it is given, LC_ALL over LC_TIME over LANG
+	const script = `
+		Object.defineProperty(process, "platform", { value: "darwin" });
+		const asked = [];
+		const listing = ([program], env) => {
+			const words = env.LC_ALL || env.LC_TIME || env.LANG;
+			const letters = env.LC_ALL || env.LC_CTYPE || env.LANG;
+			asked.push({ program, letters, kept: env.KEPT });
+			const start = words === "C" ? "Sun Dec 27 10:00:00 2026" : "Dim 27 déc 10:00:00 2026";
+			return process.pid + " 1 " + start + " bun /été\\n";
+		};
+		// node's spawnSync is Bun's underneath
+		Bun.spawnSync = ({ cmd, env }) =>
+			({ success: true, exitCode: 0, stdout: Buffer.from(listing(cmd, env)), stderr: Buffer.alloc(0) });
+		Bun.which = (program) => program;
+		Bun.spawn = (command, { env = process.env }) =>
+			({ stdout: listing(command, env), kill() {} });
+		const { processTable, processTableSoon } = await import("./process-table.ts");
+		const soon = await processTableSoon().catch(({ message }) => message);
+		console.log(JSON.stringify({ now: processTable(), soon, asked }));`;
+	const saidIn = (locale: Record<string, string>) => {
+		const { LC_ALL: _, LC_TIME: __, LC_CTYPE: ___, ...env } = process.env;
+		const { stdout, stderr } = Bun.spawnSync(
+			[process.execPath, "--no-env-file", "-e", script],
+			{
+				cwd: import.meta.dir,
+				env: { ...env, ...locale, KEPT: "1" },
+				windowsHide: true,
+			},
+		);
+		if (!stdout.length) throw new Error(stderr.toString());
+		return JSON.parse(stdout.toString());
+	};
+	const row = { ppid: 1, command: "bun /été" };
+	const asked = { program: "ps", letters: "fr_FR.UTF-8", kept: "1" };
+	for (const variable of ["LANG", "LC_ALL"])
+		expect(saidIn({ LANG: "", [variable]: "fr_FR.UTF-8" })).toMatchObject({
+			now: [row],
+			soon: [row],
+			asked: [asked, asked],
+		});
+});

@@ -371,7 +371,8 @@ test("a process list that could not be read is not known, never none: no server 
 		"nothing attached; this machine's process list could not be read, so a server may be running",
 	);
 	expect(told.text).not.toContain("no Agent Server found");
-	expect(told.next).toEqual(["gbench"]);
+	// where the list can never be read, its server is attached by its address
+	expect(told.next).toEqual(["gbench", "gbench attach <url>"]);
 	expect(records.servers.list()).toEqual([]);
 	isLate = false;
 	expect((await brief()).text).toContain(`${server.url}  js  up`);

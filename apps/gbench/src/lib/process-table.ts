@@ -47,6 +47,16 @@ function tableCommand(pids?: readonly number[]): Command {
 	];
 }
 
+/**
+ * `ps` words a start in the shell's language on a Mac (`Dim 27 déc …`), which no date is read from: asked in English,
+ * its letters as they were, so a folder's accents still read. LC_ALL would settle both, so it is given up for them.
+ */
+function envFor([program]: Command): NodeJS.ProcessEnv {
+	if (program !== "ps") return process.env;
+	const { LC_ALL, ...env } = process.env;
+	return { ...env, ...(LC_ALL ? { LC_CTYPE: LC_ALL } : {}), LC_TIME: "C" };
+}
+
 /** `ps`'s start is five words, `Mon Dec 22 10:00:00 2026`; PowerShell's, epoch ms. */
 const TABLE_LINE =
 	/^\s*(\d+)\s+(\d+)\s+(\d+|\w+\s+\w+\s+\d+\s+[\d:]+\s+\d+)\s*(.*?)\s*$/;
@@ -168,6 +178,7 @@ function procListeners(): Listener[] {
 function outputNow(command: Command): string {
 	const ran = spawnSync(command[0], command.slice(1), {
 		encoding: "utf8",
+		env: envFor(command),
 		windowsHide: true,
 		timeout: PROCESS_TABLE_LIMIT_MS,
 		maxBuffer: 1e8,
@@ -178,7 +189,11 @@ function outputNow(command: Command): string {
 /** A command's output, whatever it exits with; refused past `limitMs`, so a slow answer is never read as "none". */
 async function outputSoon(command: Command, limitMs: number): Promise<string> {
 	if (!Bun.which(command[0])) return "";
-	const child = Bun.spawn(command, { stderr: "ignore", windowsHide: true });
+	const child = Bun.spawn(command, {
+		env: envFor(command),
+		stderr: "ignore",
+		windowsHide: true,
+	});
 	let isLate = false;
 	const limit = setTimeout(() => {
 		isLate = true;

@@ -5,7 +5,7 @@
 ### What is fixed
 
 - A command typed from a subfolder is given back, in an `ask:` line too, with its input file where it is, not under the repository's root.
-- On a busy machine, bare `gbench` no longer says that no server runs when the system was too slow to list the processes, nor proposes a second server on the next port: it says so, and `next:` is `gbench` again. A server started with `gbench record` is found without that list.
+- On a busy machine, bare `gbench` no longer says that no server runs when the system was too slow to list the processes, nor proposes a second server on the next port: it says so, and gives `gbench` again, or `gbench attach <url>`. A server started with `gbench record` is found without that list.
 - The judges' reasons for the original can be found: `gbench try original` and `gbench show original --no` name the comparison they are in, at a pair with a no where there is one, and `gbench show original/<case>` prints them.
 - `gbench start` says how much of each output a criterion's judges read, and through which reader, without calling it small enough: whether they read the right part is not the bench's to say.
 - `gbench show <version> --no` says "not judged yet" of replays whose judging was cut short, with the line that goes on, and "not answered" only where the judges gave none.
