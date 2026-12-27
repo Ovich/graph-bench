@@ -1,17 +1,18 @@
 // `gbench try <version> --stop`: a version started too soon stops, and the experiment stands as if it had never been tried.
-// Out of the experiment's versions it is what a look is (`try --only`): its replays kept and read by its commit, counted in
-// nothing but what was spent, its number free for the next. One a judge's result stands on stays: a result is not undone.
+// Out of the experiment's versions it is what a look is (`try --only`): its replays kept, counted in nothing but what was
+// spent. Its number stays its own: what was said of v3 is never read of another. One a judge's result stands on stays: a result is not undone.
 import { EXIT, REPLAYS, type VerbAnswer } from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
-import type {
-	ExperimentRecord,
-	ExperimentSetup,
-	Records,
-	VersionRecord,
+import {
+	type ExperimentRecord,
+	type ExperimentSetup,
+	numberedIn,
+	type Records,
+	type VersionRecord,
 } from "../records";
 import { VersionRefused, Versions } from "../versions";
 import { originalIn } from "./experiment-state";
@@ -73,8 +74,9 @@ export function versionStopped(
 	const out = Work.outNow(records).filter(
 		(each) => each.n === experiment.n && each.version === name,
 	).length;
+	// of the cases on the list, as the page counts them
 	const kept = records.experiments
-		.heldEver(experiment.n)
+		.held(experiment.n)
 		.filter((each) => each.version === name).length;
 	if (isAtWork) Work.stop(records);
 	if (isTried && !stays)
@@ -82,7 +84,6 @@ export function versionStopped(
 			experiment.n,
 			withoutIt(records, experiment, name),
 		);
-	const commit = version.commit.slice(0, 7);
 	return answerOf(
 		context,
 		"try",
@@ -95,7 +96,7 @@ export function versionStopped(
 				: []),
 			stays
 				? `  ${stays}; ${gbenchLine("try", name)} goes on`
-				: `  it counts in nothing, as if never tried: the next version tried starts at 0 replays and takes its number; ${gbenchLine("try", commit)} takes this one up again`,
+				: `  it counts in nothing, as if never tried: the next version tried has the next number and starts at 0 replays; ${gbenchLine("try", name)} takes this one up again`,
 		].join("\n"),
 		[STANDS],
 		EXIT.done,
@@ -129,10 +130,7 @@ function whyItStays(
 	if (isJudged) return "it is judged: its result stays";
 	if (Object.values(setup.asked ?? {}).some(({ against }) => against === name))
 		return "another version is judged against it: it stays";
-	// its number would pass to the one after it
-	return setup.versions.at(-1) === name
-		? undefined
-		: "a version was tried after it: it stays, with its number";
+	return undefined;
 }
 
 /** The setup as if it had never been tried; the original keeps as its own the replays it was sent for it. */
@@ -141,10 +139,12 @@ function withoutIt(
 	{ n, setup }: ExperimentRecord,
 	version: string,
 ): ExperimentSetup {
-	const { [version]: _, ...asked } = setup.asked ?? {};
+	const { [version]: its = { waves: [] }, ...asked } = setup.asked ?? {};
 	const without: ExperimentSetup = {
 		...setup,
 		versions: setup.versions.filter((name) => name !== version),
+		numbered: numberedIn({ setup }),
+		stopped: { ...setup.stopped, [version]: its },
 		asked,
 	};
 	const original = originalIn(records, { setup });

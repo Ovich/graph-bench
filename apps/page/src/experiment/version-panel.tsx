@@ -21,6 +21,7 @@ import {
 	isEarlierOf,
 } from "./comparisons-run";
 import { CriterionGrid } from "./criterion-grid";
+import { everyVersionOf } from "./every-version";
 import type { ExperimentPlace } from "./experiment-places";
 import { GradeHint } from "./grade-hint";
 import { MoreCases } from "./more-cases";
@@ -243,11 +244,11 @@ export function VersionPanel(props: {
 	const version = detail.versions.b;
 	const openComparison = (n: number) =>
 		props.onTurn({ experiment: experiment.n, comparison: n });
-	const readable = experiment.versions.flatMap((each) => {
+	const readable = everyVersionOf(experiment).flatMap((each) => {
 		const place = each.original ? undefined : placeOf(experiment, each);
 		return place ? [{ ...each, place }] : [];
 	});
-	const shown = experiment.versions.find((each) => each.name === name);
+	const shown = everyVersionOf(experiment).find((each) => each.name === name);
 	/** The comparison open, as the experiment's own reading times it. */
 	const timed = experiment.comparisons.find(({ n }) => n === comparison?.n);
 	/** Each against has cases of its own; before one there is the version alone. */

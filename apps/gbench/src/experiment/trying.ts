@@ -318,19 +318,36 @@ function askedOfIt(
 	};
 }
 
+/** One stopped, taken up again as it was asked. */
+function takenUp(experiment: ExperimentRecord, name: string): ExperimentRecord {
+	const { stopped = {}, ...setup } = experiment.setup;
+	const { [name]: its, ...others } = stopped;
+	return its
+		? {
+				...experiment,
+				setup: {
+					...setup,
+					asked: { ...setup.asked, [name]: its },
+					...(Object.keys(others).length ? { stopped: others } : {}),
+				},
+			}
+		: experiment;
+}
+
 /** The experiment with the version in it, and what is asked of it; as it was asked before when the line says nothing. */
 export function joined(
 	context: VerbContext<Records>,
-	experiment: ExperimentRecord,
+	running: ExperimentRecord,
 	name: string,
 	{ isLook, ...asked }: CasesAsked & { isLook?: boolean } = {
-		...(experiment.setup.asked?.[name]?.against
-			? { against: experiment.setup.asked[name].against }
+		...(running.setup.asked?.[name]?.against
+			? { against: running.setup.asked[name].against }
 			: {}),
 	},
 ): ExperimentRecord {
 	const { records } = context;
-	const { n } = experiment;
+	const { n } = running;
+	const experiment = isLook ? running : takenUp(running, name);
 	const setup = isLook
 		? experiment.setup
 		: askedOfIt(context, experiment, name, asked);
@@ -368,6 +385,7 @@ export function undoneIfNoneHeld(
 					(name) => name !== version || before.versions.includes(name),
 				),
 				...(before.asked ? { asked: before.asked } : {}),
+				...(before.stopped ? { stopped: before.stopped } : {}),
 			});
 		}
 		throw error;

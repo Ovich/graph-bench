@@ -2,10 +2,12 @@
 // stands as if it had never been tried; one already judged keeps its result.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
+import { git } from "../lib/git-fixture";
 import { versionNumbersOf } from "../records";
 import { judgeVerbOf } from "./judge-verb";
 import { Overview } from "./overview";
 import { answerJudgeFile, shopWith } from "./shop.fixture";
+import { showExperiment } from "./show-verb";
 import { tryVerbOf } from "./try-verb";
 import { inOwnNumbers } from "./version-numbers";
 import { casesOfVersions, wantedOf } from "./waves";
@@ -76,7 +78,7 @@ const shownOf = (shop: Shop) => {
 	};
 };
 
-test("started too soon, stopped mid-replay: its caller is answered, nothing more is sent, it counts in nothing; the next one tried is v1, from its first replay", async () => {
+test("started too soon, stopped mid-replay: its caller is answered, nothing more is sent, it counts in nothing; the next one tried is v2, from its first replay", async () => {
 	const shop = shopWith();
 	await shop.start();
 	await shop.judged(typed(shop, "original", { cases: "6" }));
@@ -110,17 +112,19 @@ test("started too soon, stopped mid-replay: its caller is answered, nothing more
 	shop.commit(folder, "your order comes Tuesday, thank you");
 	const next = await shop.judged(typed(shop, folder, { cases: "6" }));
 	expect(next.exit).toBe(EXIT.done);
-	expect(next.text).toStartWith("exp:1 · v1 · ");
+	expect(next.text).toStartWith("exp:1 · v2 · ");
 	expect(shownOf(shop).versions?.map(({ name }) => name)).toEqual([
 		"original",
-		"v1",
+		"v2",
 	]);
 });
 
 test("stopped while its judges read, it goes, and tried again by its commit it has the replays it had, none sent twice", async () => {
 	const shop = shopWith();
 	await shop.start();
-	const running = typed(shop, shop.worktree("a", SOON), { cases: "6" });
+	const folder = shop.worktree("a", SOON);
+	const commit = git(folder, "rev-parse", "HEAD").trim();
+	const running = typed(shop, folder, { cases: "6" });
 	const files = async () =>
 		(
 			(await judgeVerbOf({ answerMs: 3_000, startMs: 100 })(shop.context))
@@ -132,6 +136,23 @@ test("stopped while its judges read, it goes, and tried again by its commit it h
 	const stopped = await typed(shop, "v1", { stop: true });
 	expect((await running).exit).toBe(EXIT.done);
 	expect(shownOf(shop).versions?.map(({ name }) => name)).toEqual(["original"]);
+	// beside the list, under its number, with the replays it has: in no count
+	const [each] = Overview.of(shop.records).experiments;
+	expect(each?.stoppedEarly).toMatchObject([
+		{ name: "v1", isStoppedEarly: true },
+	]);
+	expect(each?.stoppedEarly?.[0]?.progress).toBeUndefined();
+	expect(
+		each?.stoppedEarly?.[0]?.stands?.filter((its) => its !== "not tried"),
+	).toHaveLength(6);
+	expect(
+		showExperiment(shop.context, {
+			verb: "show",
+			args: [],
+			flags: {},
+			folder: shop.folder,
+		}).text,
+	).toMatch(/v1 · .* · stopped, counts in nothing/);
 	// the original keeps the replays it was sent for it, on the six cases asked
 	const setup = shop.records.experiments.get(1)?.setup;
 	expect(setup && [...wantedOf(setup, "original").values()]).toEqual(
@@ -141,11 +162,15 @@ test("stopped while its judges read, it goes, and tried again by its commit it h
 	expect(stands.filter((each) => each !== "not tried")).toHaveLength(6);
 	// its judges, at work still, answer after
 	for (const file of given) answerJudgeFile(file);
-	const commit = /gbench try ([0-9a-f]{7}) takes/.exec(stopped.text)?.[1] ?? "";
-	expect(commit).not.toBe("");
-	const again = await shop.judged(typed(shop, commit, { cases: "6" }));
+	expect(stopped.text).toContain("gbench try v1 takes this one up again");
+	const again = await shop.judged(
+		typed(shop, commit.slice(0, 9), { cases: "6" }),
+	);
 	expect(again.exit).toBe(EXIT.done);
 	expect(again.text).toStartWith("exp:1 · v1 · ");
+	expect(Overview.of(shop.records).experiments[0]?.stoppedEarly).toBe(
+		undefined,
+	);
 	expect(shop.sent).toHaveLength(sent);
 });
 
@@ -180,4 +205,18 @@ test("one judged keeps its result; nothing at work is refused, and says so", asy
 	expect(
 		versionNumbersOf(shop.records, shop.records.experiments.get(1)).next,
 	).toBe("v2");
+});
+
+test("the second version judged, and it alone, its answer says to check the questions, and with which reasons", async () => {
+	const shop = shopWith();
+	await shop.start();
+	const said = async (name: string, reply: string) =>
+		(await shop.judged(typed(shop, shop.worktree(name, reply), { cases: "4" })))
+			.text;
+	const check = "before the next one, check the questions";
+	expect(await said("a", SOON)).not.toContain(check);
+	expect(await said("b", "late")).toMatch(
+		/check the questions\..*\(gbench show v2\/r\d+\)/,
+	);
+	expect(await said("c", "it comes Monday")).not.toContain(check);
 });

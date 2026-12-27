@@ -37,6 +37,7 @@ import {
 import { crashedText, replaysText } from "./replays-text";
 import { judgesLines, judgingAgentBeside, unreadTexts } from "./scored";
 import { caseData, caseOf, shownLines } from "./show-case";
+import { stepBackText } from "./step-back";
 import { Stopped } from "./stopped";
 import { versionStopped } from "./stopping";
 import {
@@ -375,6 +376,7 @@ async function measured(
 	const verdict = verdictOf(records, experiment, name) as VersionVerdict;
 	const next = nextOfPartial(context, experiment, verdict);
 	const partial = partialText(records, experiment, name);
+	const stepBack = stepBackText(records, experiment, verdict);
 	const judgedOn = records.comparisons.get(
 		verdict.comparison,
 	) as ComparisonRecord;
@@ -386,6 +388,7 @@ async function measured(
 				...verdictLines(records, verdict),
 				...selfCheckLines,
 				...(next.how ? [`  ${next.how}`] : []),
+				...(stepBack ? [`  ${stepBack}`] : []),
 				// last, where an agent decides what to do
 				...(partial ? [`  ${partial}`] : []),
 			].join("\n"),

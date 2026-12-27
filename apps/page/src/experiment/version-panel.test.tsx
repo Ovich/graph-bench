@@ -541,6 +541,40 @@ test("a long run: the newest ten, any confirmed and the one open wherever they s
 	expect(listOf(experiment)).not.toContain("earlier");
 });
 
+test("one stopped too early stands under its number, crossed out, and opens on what it had; the newest tried is still where the experiment opens", () => {
+	const stopped = versionNamed("v3", {
+		why: "the day last",
+		unjudged: true,
+		isStoppedEarly: true,
+	});
+	const tried = {
+		...experiment,
+		versions: ["original", "v2", "v4"].map((name) => versionNamed(name)),
+		stoppedEarly: [stopped],
+	};
+	const html = listOf(tried);
+	expect(
+		[...html.matchAll(/data-testid="version-([^"]+)"/g)].map(
+			([, name]) => name,
+		),
+	).toEqual(["v4", "v3", "v2", "original"]);
+	expect(html.match(/version-says stopped-early/g)).toHaveLength(1);
+	expect(textOf(html)).toMatch(/v3 stopped .*the day last/);
+	expect(placeOf(tried, stopped)).toEqual({
+		experiment: tried.n,
+		version: "v3",
+	});
+	expect(openingPlaceOf(tried)).not.toMatchObject({ version: "v3" });
+	// the first one stopped: the original alone, and it
+	const first = listOf({
+		...tried,
+		versions: [versionNamed("original")],
+		stoppedEarly: [{ ...stopped, name: "v1" }],
+		nextToCome: "v2",
+	});
+	expect(textOf(first)).toMatch(/v2 one change.*v1 stopped.*original/);
+});
+
 test("what confirming a version came to, in three words; can't tell says that it is the confirmation's, beside the result", () => {
 	const rowOf = (kind: "confirmed" | "not confirmed" | "can't tell") =>
 		textOf(

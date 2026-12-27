@@ -12,6 +12,7 @@ import { refused } from "../lib/verb-answers";
 import type { VerbHandler } from "../lib/verb-handler";
 import {
 	type ExperimentRecord,
+	numberedIn,
 	type Records,
 	versionNumbersOf,
 } from "../records";
@@ -57,6 +58,9 @@ function missingVersionOf(
 		typed && experimentOfWords(records, within ? [word] : args);
 	if (!experiment) return undefined;
 	const { shown } = versionNumbersOf(records, experiment);
+	// one stopped has its number still: it is read, and taken up again, by it
+	if (numberedIn(experiment).some((name) => shown(name) === typed))
+		return undefined;
 	const versions = experiment.setup.versions.map((name) => ({
 		name: shown(name),
 		original: records.versions.get(name)?.original === true,
@@ -79,15 +83,17 @@ function missingVersionOf(
 /** The newest version only looked at (`try --only`) that has the case asked for, else the newest: by its commit, no number. */
 function lookMeant(
 	records: Records,
-	{ n, setup }: ExperimentRecord,
+	experiment: ExperimentRecord,
 	within = "",
 ): { commit: string; rest: string } | undefined {
+	const { n } = experiment;
+	const numbered = numberedIn(experiment);
 	const held = new Set(records.experiments.heldVersions(n));
 	const looks = records.versions
 		.list()
 		.filter(
 			({ name, original }) =>
-				!original && held.has(name) && !setup.versions.includes(name),
+				!original && held.has(name) && !numbered.includes(name),
 		);
 	const [caseName = ""] = within.split("/");
 	const having = looks.findLast(

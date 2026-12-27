@@ -32,6 +32,10 @@ export interface ExperimentSetup {
 	file: { path: string; read: ExperimentFile };
 	/** Version names, the original first. */
 	versions: string[];
+	/** Once one was stopped (`try --stop`): every version that ever had a number here, in order. A number names one version for good. */
+	numbered?: string[];
+	/** Those stopped, counted in nothing, each with what was asked of it: shown apart, and taken up again as it was. */
+	stopped?: Record<string, AskedOfVersion>;
 	/** What was asked of each version: the cases it has are those. The original aside, which runs on the cases of whatever is judged against it. */
 	asked?: Record<string, AskedOfVersion>;
 	/** The commit the original was when it started: what it is measured from, whatever was pinned since. */

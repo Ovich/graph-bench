@@ -6,6 +6,7 @@ import type {
 } from "@graph-bench/contracts";
 import { type KeyboardEvent, type ReactNode, useId } from "react";
 import { Tip, type TipPlace, useTip } from "../lib/explained";
+import { everyVersionOf } from "./every-version";
 import type { ExperimentPlace } from "./experiment-places";
 import { placeOf, VersionTags, versionsListed } from "./version-list";
 import "./version-menu.css";
@@ -34,7 +35,7 @@ export function VersionMenu(props: {
 	onList: () => void;
 }) {
 	const { experiment, shown } = props;
-	const { listed, earlier } = versionsListed(experiment.versions, shown);
+	const { listed, earlier } = versionsListed(everyVersionOf(experiment), shown);
 	const tip = useTip<TipPlace & { of: string }>();
 	const tipId = useId();
 	const told = listed.find(({ name }) => name === tip.at?.of);

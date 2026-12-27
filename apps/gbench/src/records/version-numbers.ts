@@ -18,25 +18,45 @@ interface VersionNumbers {
 
 /** `v2`, `exp:2/v2/r3`, `8016cab/r1`, and a page's address of one, `gbench://shop/exp:2/v2` (V6-5). */
 const TYPED =
-	/^((?:gbench:\/\/[^/]+\/)?(?:exp:\d+\/)?)(v\d+|[0-9a-f]{7})(?=\/|$)/;
+	/^((?:gbench:\/\/[^/]+\/)?(?:exp:\d+\/)?)(v\d+|[0-9a-f]{7,40})(?=\/|$)/;
 const SHORT_COMMIT = 7;
 /** `C:\\…`, `C:/…`, or `/…` at the start or after a space or a quote: up to the next space or quote. */
 const ABSOLUTE_PATH = /((?:\b[A-Za-z]:[\\/]|(?<=^|[\s"'(])\/)[^\s"']*)/;
+
+/** Every version that has a number in an experiment, in order: one stopped (`try --stop`) keeps its own. */
+export const numberedIn = ({
+	setup,
+}: Pick<ExperimentRecord, "setup">): string[] => [
+	...new Set([...(setup.numbered ?? []), ...setup.versions]),
+];
+
+/** The experiment as if those stopped were still in it: what they came to is read in it, never counted. */
+export function withStopped(record: ExperimentRecord): ExperimentRecord {
+	const { stopped, ...setup } = record.setup;
+	return stopped
+		? {
+				...record,
+				setup: {
+					...setup,
+					versions: numberedIn(record),
+					asked: { ...setup.asked, ...stopped },
+				},
+			}
+		: record;
+}
 
 /** The numbering of one experiment; none, the names as they are. */
 export function versionNumbersOf(
 	records: Records,
 	experiment: ExperimentRecord | undefined,
 ): VersionNumbers {
-	const isTried = (name: string) =>
-		experiment?.setup.versions.includes(name) === true;
 	const isOriginal = (name: string) =>
 		records.versions.get(name)?.original === true;
-	const tried = (experiment?.setup.versions ?? []).filter(
-		(name) => !isOriginal(name),
-	);
+	const tried = experiment
+		? numberedIn(experiment).filter((name) => !isOriginal(name))
+		: [];
 	const triedSomewhere = new Set(
-		records.experiments.list().flatMap(({ setup }) => setup.versions),
+		records.experiments.list().flatMap(numberedIn),
 	);
 	const lookedAt = experiment
 		? [
@@ -47,7 +67,7 @@ export function versionNumbersOf(
 						.map(({ name }) => name)
 						.filter((name) => !triedSomewhere.has(name)),
 				]),
-			].filter((name) => !isTried(name) && !isOriginal(name))
+			].filter((name) => !tried.includes(name) && !isOriginal(name))
 		: [];
 	const byCommit = (names: readonly string[]) =>
 		names.flatMap((kept): [string, string][] => {
@@ -64,6 +84,15 @@ export function versionNumbersOf(
 		[...byCommit(tried), ...shownOf].map(([kept, shown]) => [shown, kept]),
 	);
 	const names = new RegExp(`\\b(${[...shownOf.keys()].join("|")})\\b`, "g");
+	/** A name typed, or a commit by as much of it as was typed. */
+	const keptAs = (typed: string): string | undefined => {
+		const kept = keptOf.get(typed);
+		if (kept || typed.length <= SHORT_COMMIT) return kept;
+		const its = keptOf.get(typed.slice(0, SHORT_COMMIT));
+		return its && records.versions.get(its)?.commit.startsWith(typed)
+			? its
+			: undefined;
+	};
 	return {
 		next,
 		// a path names a file as it is on disk, kept names and all (`…\logs\v13.log`): left as it is
@@ -81,8 +110,7 @@ export function versionNumbersOf(
 		kept: (typed) =>
 			typed.replace(
 				TYPED,
-				(_whole, at: string, shown: string) =>
-					`${at}${keptOf.get(shown) ?? shown}`,
+				(_whole, at: string, shown: string) => `${at}${keptAs(shown) ?? shown}`,
 			),
 	};
 }

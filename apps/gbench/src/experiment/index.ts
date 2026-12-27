@@ -3,7 +3,7 @@
 // truth instead of forbidding. compare/ judges what it hands it; lab/ never imports it (node-replay#D8).
 import type { ComparisonState, ExperimentState } from "@graph-bench/contracts";
 import { Compare } from "../compare";
-import { Records, versionNumbersOf } from "../records";
+import { Records, versionNumbersOf, withStopped } from "../records";
 import { casesSoFar } from "./cases-listed";
 import { untriedOf } from "./cases-tried";
 import { experimentOfVersion, ownPrefix, stateOf } from "./experiment-state";
@@ -56,7 +56,7 @@ export const Experiment = {
 	/** Those a version was not tried on, with what the original has on each. */
 	untriedOf: (records: Records, n: number, version: string) => {
 		const record = records.experiments.get(n);
-		return record ? untriedOf(records, record, version) : [];
+		return record ? untriedOf(records, withStopped(record), version) : [];
 	},
 	/** Those asked since its newest comparison was drawn, a later wave under way. */
 	pairsSince,

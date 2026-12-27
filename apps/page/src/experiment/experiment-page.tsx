@@ -29,6 +29,7 @@ import { useRetriedRead } from "../lib/use-read-json";
 import { useVersionedRead } from "../lib/versioned-read";
 import { useCaseChoice } from "./case-list";
 import { CaseAsked } from "./case-recorded";
+import { everyVersionOf } from "./every-version";
 import {
 	caseOpenIn,
 	type ExperimentPlace,
@@ -79,7 +80,7 @@ function PairHead(props: {
 	const { experiment, detail } = props;
 	const stage =
 		experiment.phase === "running"
-			? experiment.versions.find((each) => each.name === detail.b)?.stage
+			? everyVersionOf(experiment).find((each) => each.name === detail.b)?.stage
 			: undefined;
 	const halt = stage?.halt;
 	return (
@@ -106,7 +107,7 @@ export function placeRead(
 		tookOn?.includes(place.comparison ?? 0),
 	);
 	if (later) return { ...place, comparison: later.n };
-	const version = experiment.versions.find(
+	const version = everyVersionOf(experiment).find(
 		({ name }) => name === place.version,
 	);
 	const { pair, caseName, isConfirming } = place;
@@ -198,13 +199,14 @@ export function placeFollowed(
 				resultOf:
 					comparison === undefined
 						? undefined
-						: experiment.versions.find((each) => readOn(each) === comparison)
-								?.name,
+						: everyVersionOf(experiment).find(
+								(each) => readOn(each) === comparison,
+							)?.name,
 			};
 	const its =
 		comparison === undefined
 			? undefined
-			: experiment.versions.find(({ name }) => name === soFar.resultOf);
+			: everyVersionOf(experiment).find(({ name }) => name === soFar.resultOf);
 	const now = its && readOn(its);
 	const newest = placeRead(
 		experiment,
@@ -350,7 +352,10 @@ export function ExperimentPage(props: {
 	const versionMiss =
 		version.version === undefined
 			? undefined
-			: versionMissOf(experiment, version.version);
+			: versionMissOf(
+					{ ...experiment, versions: everyVersionOf(experiment) },
+					version.version,
+				);
 	const soFar = useRef<ReadSoFar>(undefined);
 	const [, readAgain] = useReducer((times: number) => times + 1, 0);
 	const followed = placeFollowed(experiment, place, soFar.current);
@@ -395,7 +400,7 @@ export function ExperimentPage(props: {
 	);
 	const detail = problem ? undefined : inOrder;
 	/** The comparison open, or the version before one: what the line at work runs of it. */
-	const versionRead = experiment.versions.find(
+	const versionRead = everyVersionOf(experiment).find(
 		({ name }) => name === detail?.b,
 	);
 	const lineOn =
@@ -529,7 +534,9 @@ export function ExperimentPage(props: {
 	};
 	const onPair = useCallback((id: string) => pairPressed.current(id), []);
 
-	const shown = experiment.versions.find((each) => each.name === detail?.b);
+	const shown = everyVersionOf(experiment).find(
+		(each) => each.name === detail?.b,
+	);
 	const versionPanel = () =>
 		versionMiss ? (
 			<MissingVersion

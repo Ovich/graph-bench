@@ -2,7 +2,7 @@
 // replayed too, so that nothing moves from the first replay to the last answer.
 import { Cases } from "../cases";
 import { pairNamesOf } from "../compare";
-import type { ComparisonRecord, Records } from "../records";
+import { type ComparisonRecord, type Records, withStopped } from "../records";
 import { originalIn, referenceOf } from "./experiment-state";
 import { heldReplays } from "./held-replays";
 import { isJudged } from "./standing-comparison";
@@ -41,8 +41,9 @@ export function replaysOf(
 			picked: string[];
 	  }
 	| undefined {
-	const experiment = records.experiments.get(n);
-	if (!experiment) return undefined;
+	const record = records.experiments.get(n);
+	if (!record) return undefined;
+	const experiment = withStopped(record);
 	const { setup } = experiment;
 	const held = heldReplays(records, experiment);
 	const against = isConfirming
