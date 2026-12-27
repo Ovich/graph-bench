@@ -42,6 +42,8 @@
 .xd-markdown th,
 .xd-markdown td {
 	padding: 2px 14px 2px 0;
+	/* a word or a figure stays whole: a table too wide for the panel scrolls */
+	overflow-wrap: break-word;
 	text-align: left;
 }
 .xd-markdown th {
