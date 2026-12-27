@@ -7,9 +7,11 @@
 - Pointed at, a graded criterion shows what each grade means, 1 to 5.
 - A graded criterion is told to the nearest 0.05, with two decimals: `3.15 → 3.35 of 5`, `+0.20`. A gain of 0.19 was told as +0.1.
 - A case's difference, Δ, is in the unit of its criterion's own score: −100 to +100, and grades for a graded one. It was −1 to +1 beside a score out of 100.
+- `gbench try <version> --stop` stops a version started too soon: nothing more of it is sent, it counts in nothing, as if never tried, and the next one tried starts at 0 replays and takes its number. The experiment goes on, the original's replays stay; one already judged keeps its result.
 
 ### What is fixed
 
+- While judges answer, no small line stands under each criterion any more: how many replays and cases a result is of, pointed at.
 - A case with some of its replays missing, its line stopped, is "partly replayed". It was counted as replayed.
 - The original opened has its boxes too, as many as the cases of its list. A case only a final check asked of it says so; it was told as neither replayed nor judged.
 - "show" says what it counts: "all · 16 pairs". It said "all · 16" over 8 cases.

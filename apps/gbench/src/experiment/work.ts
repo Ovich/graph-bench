@@ -3,7 +3,7 @@
 // comes back, and typed again it goes on from the records. Work goes on though its caller was cut off. The judge files
 // handed out are stored: a bench started again never hands one out again before its judge had its time.
 import { AsyncLocalStorage } from "node:async_hooks";
-import type { VerbAnswer } from "@graph-bench/contracts";
+import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import type { HandedOut } from "../compare";
 import type { VerbContext } from "../lib/verb-handler";
 import {
@@ -36,14 +36,16 @@ export interface LineStep {
 interface Line {
 	/** What it asks, the line and its key. */
 	asked: string;
+	/** The commit or the version it was typed for. */
+	key: string;
 	answer: Promise<VerbAnswer>;
 	isLeft: boolean;
 	/** What picks it up, once it knows its version's name: its folder may hold another commit by then. */
 	again?: string;
 	/** The version it works on, once it knows it: its own from then on, while the original's server starts too. */
 	version?: string;
-	/** Another line was typed: this one's caller is answered now. */
-	leave: () => void;
+	/** Another line was typed, or this one is stopped: its caller is answered now. */
+	leave: (isStopped?: boolean) => void;
 	/** Resolved when it is left. */
 	left: Promise<void>;
 }
@@ -182,7 +184,7 @@ export const Work = {
 		line: string,
 		work: () => Promise<VerbAnswer>,
 		key = "",
-		leftAnswer?: (again: string) => VerbAnswer,
+		leftAnswer?: (again: string, isStopped: boolean) => VerbAnswer,
 	): Promise<VerbAnswer> {
 		const now = underwayIn(records);
 		const asked = `${line} ${key}`;
@@ -193,12 +195,14 @@ export const Work = {
 		const left = Promise.withResolvers<void>();
 		const own: Line = {
 			asked,
+			key,
 			answer: answer.promise,
 			isLeft: false,
 			left: left.promise,
-			leave: () => {
+			leave: (isStopped = false) => {
 				// read before anything of the next line moves it
-				if (leftAnswer) answer.resolve(leftAnswer(own.again ?? typed));
+				if (leftAnswer)
+					answer.resolve(leftAnswer(own.again ?? typed, isStopped));
 				own.isLeft = true;
 				left.resolve();
 			},
@@ -250,6 +254,37 @@ export const Work = {
 		// a stop waits for the replays it has out alone, never for its judges
 		holdFor?.(ended, false);
 		return answer.promise;
+	},
+	/** Whether the line at work is on this version, by its name, or by its commit while it has none. */
+	isLineOf: (
+		records: Records,
+		{ name, commit }: { name?: string; commit?: string },
+	): boolean => {
+		const { line } = underwayIn(records);
+		if (!line) return false;
+		const its = line.version ? [line.version] : [line.key];
+		return its.some((each) => each !== "" && [name, commit].includes(each));
+	},
+	/** The line at work ended where it is: it sends and asks for nothing more, and its judging agent has nothing left. */
+	stop: (records: Records): void => {
+		const now = underwayIn(records);
+		if (!now.line) return;
+		now.line.leave(true);
+		now.ended = {
+			line: now.began?.line ?? "",
+			exit: EXIT.done,
+			why: "stopped",
+			at: performance.now(),
+			next: [],
+		};
+		now.line = undefined;
+		now.began = undefined;
+		now.step = undefined;
+		now.next = undefined;
+		now.nextTry = undefined;
+		now.doing = "";
+		records.meta.set(LINE_MARKS.underWay, "");
+		records.meta.set(LINE_MARKS.judgedFor, "[]");
 	},
 	/** Inside a line's work: throws once another line was typed, so that one left does nothing more. */
 	goesOn: (): void => {

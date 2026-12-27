@@ -495,7 +495,7 @@ function Opened({
 test("its panel has every question and every case from the start, its replays to open; its result in the CLI's words, not judged (SH3-10, V6-1)", () => {
 	const html = renderToStaticMarkup(<Opened />);
 	expect(textOf(html)).toBe(
-		"v4 · not judged ‹ 3 of 3 › × against original 1 comparison ▾ 30 pairs to label not judged Criterion in replays By Result Worse Same Better Score Confidence interval on 0 of 2 cases 1 tone judge · not judged – – – – Must not get worse 2 length check · not judged – – – – No criterion is graded. Grades from 1 to 5 also show how good each version is, and by how much. copy for your agent Cases 2 cases show all · 3 pairs by list name ↑ case · replay original → v4 1 2 Δ 1 c1 1 in, not judged 2 in, not judged 2 c2 1 not replayed yet",
+		"v4 · not judged ‹ 3 of 3 › × against original 1 comparison ▾ 30 pairs to label not judged Criterion By Result Worse Same Better Score Confidence interval on 0 of 2 cases 1 tone judge · not judged – – – – Must not get worse 2 length check · not judged – – – – No criterion is graded. Grades from 1 to 5 also show how good each version is, and by how much. copy for your agent Cases 2 cases show all · 3 pairs by list name ↑ case · replay original → v4 1 2 Δ 1 c1 1 in, not judged 2 in, not judged 2 c2 1 not replayed yet",
 	);
 	expect(html.match(/class="ab out to-come"/g)).toHaveLength(3);
 	expect(
@@ -817,35 +817,28 @@ const gridOf = (verdicts: CriterionVerdict[], filter?: CaseFilter) =>
 		/>,
 	);
 
-test("while one criterion is answered before another each row says of how many replays and cases it is; the heads once all agree (D38)", () => {
+test("while one criterion is answered before another no head and no row says a count, but the result pointed at; the heads once all agree (D38)", () => {
 	const rowsAt = (
 		first: [replays: number, cases: number],
 		second: [replays: number, cases: number],
 	) =>
-		textOf(
-			gridOf(
-				[tone, length].map((each, at) => {
-					const [count, cases] = at ? second : first;
-					return {
-						...each,
-						cases,
-						went: count ? { better: count, same: 0, worse: 0 } : undefined,
-						...(count < 6 ? { replaysAsked: 6 } : {}),
-					};
-				}),
-			),
+		gridOf(
+			[tone, length].map((each, at) => {
+				const [count, cases] = at ? second : first;
+				return {
+					...each,
+					cases,
+					went: count ? { better: count, same: 0, worse: 0 } : undefined,
+					...(count < 6 ? { replaysAsked: 6 } : {}),
+					...(count ? {} : { standing: "not judged yet" as const }),
+				};
+			}),
 		);
-	const apart = rowsAt([6, 2], [2, 1]);
-	expect(apart).toStartWith("Criterion in replays By");
-	expect(apart).toContain("Confidence interval 1 tone 6 replays judge");
-	expect(apart).toContain("on 2 of 3 cases Must not get worse");
-	expect(apart).toContain("length 2 of 6 replays check");
-	expect(apart).toEndWith("on 1 of 3 cases");
-	expect(rowsAt([3, 1], [0, 0])).toContain("length 0 of 6 replays check");
-	// as far as each other, and neither through
-	expect(rowsAt([3, 1], [3, 1])).toContain("tone 3 of 6 replays judge");
-	expect(rowsAt([0, 0], [0, 0])).not.toContain("of 6 replays");
-	const whole = rowsAt([6, 2], [6, 2]);
+	const apart = rowsAt([6, 2], [0, 0]);
+	expect(textOf(apart)).toStartWith("Criterion By Result");
+	expect(textOf(apart)).not.toMatch(/\d (replays|cases)/);
+	expect(apart).toContain('title="0 of 6 replays, on 0 of 3 cases"');
+	const whole = textOf(rowsAt([6, 2], [6, 2]));
 	expect(whole).toStartWith("Criterion 6 replays By");
 	expect(whole).toContain("Confidence interval on 2 of 3 cases 1 tone judge");
 	expect(whole).not.toContain("of 6 replays");

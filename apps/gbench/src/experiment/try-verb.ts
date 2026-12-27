@@ -38,6 +38,7 @@ import { crashedText, replaysText } from "./replays-text";
 import { judgesLines, judgingAgentBeside, unreadTexts } from "./scored";
 import { caseData, caseOf, shownLines } from "./show-case";
 import { Stopped } from "./stopped";
+import { versionStopped } from "./stopping";
 import {
 	besideIt,
 	type CasesAsked,
@@ -80,6 +81,12 @@ export const tryVerbOf =
 				"try",
 				"try takes the folder a version is committed in, or a version by its name",
 				["gbench try --help"],
+			);
+		if (flags.stop === true)
+			return versionStopped(
+				context,
+				typed,
+				readNow(context.records, typed, resolve(context.folder, path ?? typed)),
 			);
 		const only = typeof flags.only === "string" ? flags.only : undefined;
 		const replays =
@@ -166,6 +173,8 @@ async function tried(
 	if (only) casesChecked(context, running, [only]);
 	const against = referenceAsked(records, running, name, asked.against);
 	const { cases, replays } = asked;
+	// stopped while its version was made: it joins nothing
+	Work.goesOn();
 	const experiment = joined(context, running, name, {
 		isLook: only !== undefined,
 		...(cases === undefined ? {} : { cases }),

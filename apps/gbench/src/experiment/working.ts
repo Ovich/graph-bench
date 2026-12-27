@@ -177,12 +177,14 @@ const done = (
 		},
 		key,
 		// another line was typed: this one's work stays as it is, however far
-		(again) =>
+		(again, isStopped) =>
 			answerOf(
 				context,
 				kind,
-				`left as it is, another line was typed: ${stageWords(context.records)}; ${again} picks it up`,
-				[again],
+				isStopped
+					? "stopped, as gbench try --stop asked: nothing more is sent"
+					: `left as it is, another line was typed: ${stageWords(context.records)}; ${again} picks it up`,
+				isStopped ? ["gbench show"] : [again],
 				EXIT.done,
 				{ left: true },
 			),

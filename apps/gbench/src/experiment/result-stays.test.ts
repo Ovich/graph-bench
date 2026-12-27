@@ -697,3 +697,34 @@ test("D38, D39: at every moment of the judging a row adds up to the replays it s
 		undefined,
 	]);
 });
+
+test("the step back on the rubric at v2: the deciding question reworded, a guard taken out, one added; the original and both versions are judged on it, and nothing is replayed again", async () => {
+	const shop = shopWith();
+	open.push(shop);
+	await shop.start();
+	await shop.judged(
+		shop.tryIt(shop.worktree("a", "Monday it comes, thank you"), {
+			cases: "6",
+		}),
+	);
+	await shop.judged(shop.tryIt(shop.worktree("b", "it comes Monday")));
+	const sent = shop.sent.length;
+	shop.write(
+		FILE.replace("customer sooner", "customer first")
+			.replace("    length: { check: words 2-12 }\n", "")
+			.replace("    kind:", "    facts: Which reply is surer?\n    kind:"),
+	);
+	for (const version of ["original", "v1", "v2"])
+		expect((await shop.judged(shop.tryIt(version))).exit).toBe(0);
+	expect(shop.sent).toHaveLength(sent);
+	const [each] = Overview.of(shop.records).experiments;
+	expect(
+		each?.versions.map(({ earlierQuestions }) => earlierQuestions),
+	).toEqual([undefined, undefined, undefined]);
+	const result = each?.versions.at(-1)?.result;
+	expect(
+		each?.comparisons
+			.find(({ n }) => n === result)
+			?.verdicts.map(({ reading }) => reading),
+	).toEqual(["says when", "facts", "kind"]);
+});
