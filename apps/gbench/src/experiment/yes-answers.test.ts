@@ -4,7 +4,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import type { ComparisonRecord, Records } from "../records";
 import { FILE, type Shop, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
-import { yesAnswersOf, yesWordsOf } from "./yes-answers";
+import { reasonsAddressOf, yesAnswersOf, yesWordsOf } from "./yes-answers";
 
 // git runs several times a version
 setDefaultTimeout(30_000);
@@ -72,7 +72,6 @@ test("--no of a question that isn't one of yes or no, or where none is asked: re
 	expect(other.text).toContain(
 		'"kind" is no yes or no criterion of v1: they are facts',
 	);
-	expect(show(shop, "original", { no: true }).exit).toBe(2);
 	const none = shopWith({ conversations: 8 });
 	await none.start();
 	await none.judged(none.tryIt(none.worktree("a", "it comes")));
@@ -80,6 +79,74 @@ test("--no of a question that isn't one of yes or no, or where none is asked: re
 	const refused = show(none, "v1", { no: true });
 	expect(refused.exit).toBe(2);
 	expect(refused.text).toContain("v1 has no yes or no criterion");
+});
+
+test("the original's reasons are named, its comparison against itself at a pair with a no; not judged yet, that is said; a case of it prints its own", async () => {
+	const shop = shopWith({ conversations: 8 });
+	shop.write(
+		FILE.replace(
+			"    kind:",
+			"    facts: { yes or no: Does it promise only what it can keep? }\n    kind:",
+		),
+	);
+	shop.commit(shop.folder, "Monday, and 10 % off");
+	await shop.start();
+	// its replays are in, its judge files wait
+	shop.ways.wait = { pollMs: 5, takenMs: 100, answerMs: 60_000 };
+	await shop.tryIt("original");
+	const before = show(shop, "original", { no: true });
+	expect(before.text).toBe("original is not judged yet");
+	expect(before.next).toEqual(["gbench show original"]);
+	const tried = await shop.judged(shop.tryIt("original"));
+	const [itself] = shop.records.comparisons.newest(1);
+	const pair = `compare:${itself?.n}/p1`;
+	expect(tried.text).toContain(
+		`\n  each answer and its reason: gbench show ${pair}\n`,
+	);
+	const named = show(shop, "original", { no: true });
+	expect(named.exit).toBe(2);
+	expect(named.text).toBe(
+		`the original is judged against itself, its reasons in ${pair}: --no reads a version`,
+	);
+	expect(named.next).toEqual([`gbench show ${pair}`]);
+	// two replays read beside each other, then the third, left alone
+	expect(show(shop, "original/r1/2").text).toContain(
+		"\n  facts: replay 1 no (by rule) · replay 2 no (by rule)\n",
+	);
+	expect(show(shop, "original/r1").text).toContain(
+		"\n  kind: neither · by rule\n",
+	);
+	expect(show(shop, "original/r1/3").text).toContain(
+		"\n  facts: replay 3 no (by rule)\n",
+	);
+});
+
+test("the pair named of the original is one with a no; none has one, its comparison", () => {
+	const comparison = {
+		n: 4,
+		setup: {
+			criteria: [{ name: "facts", grader: "yes or no" }],
+			pairs: [
+				{ id: "p1", case: "r1", a: "a1", b: "a2" },
+				{ id: "p2", case: "r2", a: "a3", b: "a4" },
+			],
+			files: [],
+		},
+	} as unknown as ComparisonRecord;
+	const answered = (last: number) =>
+		({
+			comparisons: {
+				judgements: () =>
+					[1, 1, 1, last].map((value, at) => ({
+						reading: "facts",
+						item: `a${at + 1}`,
+						value,
+						from: "checks",
+					})),
+			},
+		}) as unknown as Records;
+	expect(reasonsAddressOf(answered(0), comparison)).toBe("compare:4/p2");
+	expect(reasonsAddressOf(answered(1), comparison)).toBe("compare:4");
 });
 
 test("a replay in two pairs counts once; judged twice with two answers, it is said and counted on neither side; a crash is no answer", () => {

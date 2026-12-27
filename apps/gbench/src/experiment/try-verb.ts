@@ -30,6 +30,7 @@ import { originalIn, referenceOf } from "./experiment-state";
 import {
 	firstReadLine,
 	isForJudges,
+	itselfOf,
 	originalLines,
 	unjudgedLines,
 } from "./original-alone";
@@ -62,6 +63,7 @@ import {
 import { casesAskedOf, pickedOf, wantedOf } from "./waves";
 import { Work } from "./work";
 import { type Ways, working } from "./working";
+import { reasonsAddressOf } from "./yes-answers";
 
 export const tryVerbOf =
 	(ways: Ways = {}) =>
@@ -343,15 +345,25 @@ async function measured(
 					...judgesLines(records, selfCheck.n),
 				]
 			: [];
-	if (of.a === of.b)
+	if (of.a === of.b) {
+		const itself = itselfOf(records, experiment);
 		return answerOf(
 			context,
 			"try",
-			[...originalLines(records, experiment), ...selfCheckLines].join("\n"),
+			[
+				...originalLines(records, experiment),
+				...(itself
+					? [
+							`  each answer and its reason: ${gbenchLine("show", reasonsAddressOf(records, itself))}`,
+						]
+					: []),
+				...selfCheckLines,
+			].join("\n"),
 			[firstReadLine(records, experiment, name)],
 			EXIT.done,
 			{ version: name },
 		);
+	}
 	const verdict = verdictOf(records, experiment, name) as VersionVerdict;
 	const next = nextOfPartial(context, experiment, verdict);
 	const partial = partialText(records, experiment, name);

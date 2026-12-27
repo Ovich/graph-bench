@@ -22,7 +22,7 @@ import {
 import { originalIn, referenceOf } from "./experiment-state";
 import { shortList } from "./short-list";
 import { replaysOn } from "./show-case";
-import { comparisonOf } from "./standing-comparison";
+import { comparisonOf, isJudged } from "./standing-comparison";
 
 const SIDES = ["a", "b"] as const;
 type Side = (typeof SIDES)[number];
@@ -102,6 +102,21 @@ const isBehindNo = (
 export const hasNo = ({ of }: YesAnswers): boolean =>
 	[...of.b.values()].some(isNo);
 
+/** Where the original's answers and their reasons are read: its comparison against itself, at the first pair with a no. */
+export function reasonsAddressOf(
+	records: Pick<Records, "comparisons">,
+	itself: ComparisonRecord,
+	question: string | true = true,
+): string {
+	const its = yesAnswersOf(records, itself).filter(
+		(each) => question === true || each.question === question,
+	);
+	const pair = itself.setup.pairs.find((each) =>
+		its.some(({ of }) => isBehindNo(of, each)),
+	);
+	return `compare:${itself.n}${pair ? `/${pair.id}` : ""}`;
+}
+
 /** `show <version>[/<case>] --no [<question>]`. */
 export function noAnswer(
 	context: VerbContext<Records>,
@@ -128,16 +143,10 @@ export function noAnswer(
 	];
 	const chars = charsAsked(max);
 	if (chars === undefined) return maxRefused(context, max, words);
-	if (version === originalIn(records, experiment))
-		return refused(
-			context,
-			"show",
-			"the original is what the others are set beside: --no reads a version",
-			[gbenchLine("show", asked)],
-		);
+	const isOriginal = version === originalIn(records, experiment);
 	const reference = referenceOf(records, experiment, version);
 	const comparison = comparisonOf(records, experiment, reference, version);
-	if (!comparison)
+	if (!comparison || (isOriginal && !isJudged(records, comparison)))
 		return refused(context, "show", `${version} is not judged yet`, [
 			gbenchLine("show", version),
 		]);
@@ -160,6 +169,15 @@ export function noAnswer(
 			`"${question}" is no yes or no criterion of ${version}: they are ${every.map((each) => each.question).join(", ")}`,
 			[gbenchLine("show", asked, "--no", first.question)],
 		);
+	if (isOriginal) {
+		const address = reasonsAddressOf(records, comparison, question);
+		return refused(
+			context,
+			"show",
+			`the original is judged against itself, its reasons in ${address}: --no reads a version`,
+			[gbenchLine("show", address)],
+		);
+	}
 	const pairs = comparison.setup.pairs.filter(
 		(pair) => name === undefined || pair.case === name,
 	);
