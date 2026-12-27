@@ -347,15 +347,14 @@ async function measured(
 			: [];
 	if (of.a === of.b) {
 		const itself = itselfOf(records, experiment);
+		const reasons = itself && reasonsAddressOf(records, itself);
 		return answerOf(
 			context,
 			"try",
 			[
 				...originalLines(records, experiment),
-				...(itself
-					? [
-							`  each answer and its reason: ${gbenchLine("show", reasonsAddressOf(records, itself))}`,
-						]
+				...(reasons
+					? [`  each answer and its reason: ${gbenchLine("show", reasons)}`]
 					: []),
 				...selfCheckLines,
 			].join("\n"),

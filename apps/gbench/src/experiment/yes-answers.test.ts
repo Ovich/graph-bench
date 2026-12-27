@@ -1,6 +1,7 @@
 // A yes or no question by its answers (runs-cases-waves#D30): how many of each side's replays are a yes, under its result;
 // `show <version> --no`, the cases behind each no, beside the other side's answer there.
 import { expect, setDefaultTimeout, test } from "bun:test";
+import { showComparisonAnswer } from "../compare";
 import type { ComparisonRecord, Records } from "../records";
 import { FILE, type Shop, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
@@ -93,11 +94,13 @@ test("the original's reasons are named, its comparison against itself at a pair 
 	shop.commit(shop.folder, "Monday, and 10 % off");
 	await shop.start();
 	// its replays are in, its judge files wait
-	shop.ways.wait = { pollMs: 5, takenMs: 100, answerMs: 60_000 };
+	shop.ways.wait = { pollMs: 5, takenMs: 100, answerMs: 200 };
 	await shop.tryIt("original");
 	const before = show(shop, "original", { no: true });
-	expect(before.text).toBe("original is not judged yet");
-	expect(before.next).toEqual(["gbench show original"]);
+	expect(before.text).toBe(
+		"original is not judged yet\n6 judge files waiting: gbench judge",
+	);
+	expect(before.next).toEqual(["gbench show original", "gbench judge"]);
 	const tried = await shop.judged(shop.tryIt("original"));
 	const [itself] = shop.records.comparisons.newest(1);
 	const pair = `compare:${itself?.n}/p1`;
@@ -122,6 +125,54 @@ test("the original's reasons are named, its comparison against itself at a pair 
 	);
 });
 
+/** The original alone, asked whether it promises only what it can keep: `waves` of its cases judged, the last one's files waiting. */
+async function originalWaiting(waves: string[]): Promise<Shop> {
+	const shop = shopWith({ conversations: 8 });
+	shop.write(
+		FILE.replace(
+			"    kind:",
+			"    facts: { yes or no: Does it promise only what it can keep? }\n    kind:",
+		),
+	);
+	await shop.start();
+	for (const cases of waves)
+		await shop.judged(shop.tryIt("original", { cases }));
+	shop.ways.wait = { pollMs: 5, takenMs: 100, answerMs: 200 };
+	await shop.tryIt("original", { cases: "all" });
+	return shop;
+}
+
+test("while more of the original's cases are judged, --no names what is judged, of the case asked, and says what still waits", async () => {
+	const shop = await originalWaiting(["6"]);
+	const [itself] = shop.records.comparisons.newest(1);
+	const pairOf = (name: string) =>
+		`compare:${itself?.n}/${itself?.setup.pairs.find((each) => each.case === name)?.id}`;
+	const [first = "", second = "", , , , , last = ""] = shop.cases();
+	// it has no no: its first pair, whose reasons are there
+	expect(showComparisonAnswer(shop.context, pairOf(first)).text).toContain(
+		"by rule",
+	);
+	const all = show(shop, "original", { no: true });
+	expect(all.text).toBe(
+		`the original is judged against itself, its reasons in ${pairOf(first)}: --no reads a version\n6 judge files waiting: gbench judge`,
+	);
+	expect(all.next).toEqual([`gbench show ${pairOf(first)}`, "gbench judge"]);
+	expect(show(shop, `original/${second}`, { no: true }).next).toContain(
+		`gbench show ${pairOf(second)}`,
+	);
+	const waiting = show(shop, `original/${last}`, { no: true });
+	expect(waiting.text).toBe(
+		`original/${last} is not judged yet\n6 judge files waiting: gbench judge`,
+	);
+	const [asked] = shop.records.comparisons.newest(1);
+	const handed = Work.handed(shop.records);
+	for (const { path } of asked?.setup.files ?? [])
+		handed.set(path, { at: 0, times: 3 });
+	expect(show(shop, `original/${last}`, { no: true }).text).toBe(
+		`original/${last} is not answered`,
+	);
+});
+
 test("a judging cut short is not judged yet, its next the line that goes on; not answered once its file is given up", async () => {
 	const shop = shopWith({ conversations: 8 });
 	shop.write(
@@ -134,7 +185,7 @@ test("a judging cut short is not judged yet, its next the line that goes on; not
 	await shop.start();
 	await shop.judged(shop.tryIt("original"));
 	// v1's replays are in, its judge files wait
-	shop.ways.wait = { pollMs: 5, takenMs: 100, answerMs: 60_000 };
+	shop.ways.wait = { pollMs: 5, takenMs: 100, answerMs: 200 };
 	await shop.tryIt(shop.worktree("a", "it comes, 10 % off"));
 	const cut = show(shop, "v1", { no: true });
 	expect(cut.text).toContain(
@@ -151,10 +202,11 @@ test("a judging cut short is not judged yet, its next the line that goes on; not
 	expect(givenUp.next).toEqual(["gbench show v1"]);
 });
 
-test("the pair named of the original is one with a no; none has one, its comparison", () => {
+test("the pair named of the original is one with a no, else its first answered one; of the case asked alone; none before an answer", () => {
 	const comparison = {
 		n: 4,
 		setup: {
+			a: "original",
 			criteria: [{ name: "facts", grader: "yes or no" }],
 			pairs: [
 				{ id: "p1", case: "r1", a: "a1", b: "a2" },
@@ -176,7 +228,15 @@ test("the pair named of the original is one with a no; none has one, its compari
 			},
 		}) as unknown as Records;
 	expect(reasonsAddressOf(answered(0), comparison)).toBe("compare:4/p2");
-	expect(reasonsAddressOf(answered(1), comparison)).toBe("compare:4");
+	expect(reasonsAddressOf(answered(1), comparison)).toBe("compare:4/p1");
+	// p1 has no no, and is the one of the case asked
+	const of = (name: string) =>
+		reasonsAddressOf(answered(0), comparison, { name });
+	expect([of("r1"), of("r2"), of("r3")]).toEqual([
+		"compare:4/p1",
+		"compare:4/p2",
+		undefined,
+	]);
 });
 
 test("a replay in two pairs counts once; judged twice with two answers, it is said and counted on neither side; a crash is no answer", () => {

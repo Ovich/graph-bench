@@ -1,8 +1,9 @@
 // A yes or no question by its answers (runs-cases-waves#D30): how many of each side's replays are a yes, each counted
 // once, and `gbench show <version> --no`: the cases behind each no, a replay beside the other side's.
 import { EXIT, reasonInNames, type VerbAnswer } from "@graph-bench/contracts";
-import { answersByPair, pairRowsOf } from "../compare";
+import { answersByPair } from "../compare";
 import { gbenchLine } from "../lib/command-lines";
+import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type {
@@ -22,7 +23,7 @@ import {
 import { originalIn, referenceOf } from "./experiment-state";
 import { shortList } from "./short-list";
 import { replaysOn } from "./show-case";
-import { comparisonOf, isJudged } from "./standing-comparison";
+import { comparisonOf, filesLeftOf, stillToJudge } from "./standing-comparison";
 import { Work } from "./work";
 
 const SIDES = ["a", "b"] as const;
@@ -103,35 +104,45 @@ const isBehindNo = (
 export const hasNo = ({ of }: YesAnswers): boolean =>
 	[...of.b.values()].some(isNo);
 
-/** The questions its judges are still to answer, by pair, `<pair>\n<question>`; none once each file is answered or given up. */
-const stillToJudge = (
-	records: Records,
-	comparison: ComparisonRecord,
-): ReadonlySet<string> =>
-	new Set(
-		isJudged(records, comparison)
-			? []
-			: pairRowsOf(records, comparison).flatMap(({ id, readings }) =>
-					readings.flatMap((each) =>
-						each.pending ? [`${id}\n${each.reading}`] : [],
-					),
-				),
-	);
-
-/** Where the original's answers and their reasons are read: its comparison against itself, at the first pair with a no. */
+/**
+ * Where the original's answers and their reasons are read: a pair of its comparison against itself, the first with a no,
+ * else the first answered; a case with no two replays, the case. Of these `questions` and of the case named, where said;
+ * undefined before an answer.
+ */
 export function reasonsAddressOf(
 	records: Pick<Records, "comparisons">,
 	itself: ComparisonRecord,
-	question: string | true = true,
-): string {
-	const its = yesAnswersOf(records, itself).filter(
-		(each) => question === true || each.question === question,
+	{ questions, name }: { questions?: readonly string[]; name?: string } = {},
+): string | undefined {
+	const { n, setup } = itself;
+	const isAsked = (each: string) => !questions || questions.includes(each);
+	const its = yesAnswersOf(records, itself).filter(({ question }) =>
+		isAsked(question),
 	);
-	const pair = itself.setup.pairs.find((each) =>
-		its.some(({ of }) => isBehindNo(of, each)),
+	const byPair = answersByPair(records, itself);
+	const isAnswered = (id: string) =>
+		byPair.get(id)?.some((each) => !each.failed && isAsked(each.reading));
+	const isOfCase = (each: { case: string }) =>
+		name === undefined || each.case === name;
+	const pairs = setup.pairs.filter(isOfCase);
+	const pair =
+		pairs.find((each) => its.some(({ of }) => isBehindNo(of, each))) ??
+		pairs.find(({ id }) => isAnswered(id));
+	if (pair) return `compare:${n}/${pair.id}`;
+	const alone = setup.alone?.find(
+		(each) => isOfCase(each) && isAnswered(each.sample),
 	);
-	return `compare:${itself.n}${pair ? `/${pair.id}` : ""}`;
+	return alone && `${setup.a}/${alone.case}`;
 }
+
+/** The line its judges go on by: a later line's are asked of its own files alone, so this version's come with its line. */
+const goesOnLine = (
+	records: Records,
+	{ n, setup }: ComparisonRecord,
+): string =>
+	(Work.judgedFor(records)?.includes(n) ?? true)
+		? "gbench judge"
+		: gbenchLine("try", setup.b);
 
 /** `show <version>[/<case>] --no [<question>]`. */
 export function noAnswer(
@@ -160,9 +171,10 @@ export function noAnswer(
 	const chars = charsAsked(max);
 	if (chars === undefined) return maxRefused(context, max, words);
 	const isOriginal = version === originalIn(records, experiment);
+	const isRunning = experiment.state === "running";
 	const reference = referenceOf(records, experiment, version);
 	const comparison = comparisonOf(records, experiment, reference, version);
-	if (!comparison || (isOriginal && !isJudged(records, comparison)))
+	if (!comparison)
 		return refused(context, "show", `${version} is not judged yet`, [
 			gbenchLine("show", version),
 		]);
@@ -186,12 +198,30 @@ export function noAnswer(
 			[gbenchLine("show", asked, "--no", first.question)],
 		);
 	if (isOriginal) {
-		const address = reasonsAddressOf(records, comparison, question);
+		const address = reasonsAddressOf(records, comparison, {
+			questions: its.map((each) => each.question),
+			...(name ? { name } : {}),
+		});
+		const files = filesLeftOf(records, comparison);
+		const goesOn = files && isRunning ? [goesOnLine(records, comparison)] : [];
+		const { pairs: drawn, alone = [] } = comparison.setup;
+		const isGivenUp =
+			!files &&
+			[...drawn, ...alone].some(
+				(each) => name === undefined || each.case === name,
+			);
 		return refused(
 			context,
 			"show",
-			`the original is judged against itself, its reasons in ${address}: --no reads a version`,
-			[gbenchLine("show", address)],
+			[
+				address
+					? `the original is judged against itself, its reasons in ${address}: --no reads a version`
+					: `${asked} is not ${isGivenUp ? "answered" : "judged yet"}`,
+				...goesOn.map(
+					(line) => `${plural(files, "judge file")} waiting: ${line}`,
+				),
+			].join("\n"),
+			[gbenchLine("show", address ?? asked), ...goesOn],
 		);
 	}
 	const pairs = comparison.setup.pairs.filter(
@@ -210,7 +240,7 @@ export function noAnswer(
 				addresses.set(id, `${its}/${each}/${at + 1}`);
 	const toJudge = stillToJudge(records, comparison);
 	const isGoingOn =
-		experiment.state === "running" &&
+		isRunning &&
 		pairs.some(({ id }) =>
 			its.some(({ question: asks }) => toJudge.has(`${id}\n${asks}`)),
 		);
@@ -265,14 +295,7 @@ export function noAnswer(
 				...(left.length ? [`… not whole here: ${shortList(left)}`] : []),
 			].join("\n"),
 			[
-				...(isGoingOn
-					? [
-							// a later line's judges are asked of its own files alone: this version's come with its line
-							(Work.judgedFor(records)?.includes(comparison.n) ?? true)
-								? "gbench judge"
-								: gbenchLine("try", version),
-						]
-					: []),
+				...(isGoingOn ? [goesOnLine(records, comparison)] : []),
 				...(left.length ? [widerLine(words, chars)] : []),
 				firstNo
 					? gbenchLine("show", firstNo, "--calls")
