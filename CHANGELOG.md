@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### What is fixed
+
+- A command typed from a subfolder is given back, in an `ask:` line too, with its input file where it is, not under the repository's root.
+
 ## 0.4.0 (2026-12-25)
 
 Several experiments can be open at once, each on its own branch. A judge can be shown only the part its question is about, and a replay opens in the Runs page like any run.

@@ -692,3 +692,20 @@ function serverPidsIn(projects: string): number[] {
 	records.close();
 	return rows.map(({ pid }) => pid);
 }
+
+test("a line typed from a subfolder is given back with its input file where it is, never under the project's root", async () => {
+	const { scratch, folders, servers } = checkouts("one");
+	const [one] = folders as [string];
+	const [server] = servers as [ReturnType<typeof serveAgent>];
+	const { gbench } = bench(scratch);
+	await gbench(one, "attach", server.url);
+	const below = join(one, "docs");
+	mkdirSync(below, { recursive: true });
+	const input = join(below, "in.json");
+	writeFileSync(input, "{}");
+	const asked = await gbench(below, "run", "agent", "--input-file", "in.json");
+	expect(asked.exit).toBe(2);
+	expect(asked.text).toContain("ask: ");
+	expect(asked.text).toContain(input);
+	expect(asked.text).not.toContain(join(one, "in.json"));
+}, 60_000);
