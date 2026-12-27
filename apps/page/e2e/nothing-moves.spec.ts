@@ -1089,7 +1089,7 @@ test("a second line on a version: its cases are marked where they stand; no case
 		expect(cases.filter(([, at]) => at.length > 1)).toEqual([]);
 		await shop.until("more done");
 		await expect(inRound).toHaveCount(0);
-		await expect(nowLine).toContainText("on 10 of 12 cases");
+		await expect(nowLine).toContainText("10 of 12 cases");
 		await expect(rest).toHaveCount(2);
 		await expect(offer).toHaveCount(1);
 		expect(await inOrder()).toEqual(order);
