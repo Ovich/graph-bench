@@ -283,11 +283,13 @@ const standWhileAsked = (
 export function caseStandsIn(
 	records: Records,
 	experiment: ExperimentRecord,
-	of: Pick<ComparisonRecord["setup"], "a" | "b" | "isConfirming" | "pairs">,
+	/** Without pairs: not drawn yet, and nothing judged in it. */
+	of: Pick<ComparisonRecord["setup"], "a" | "b" | "isConfirming"> &
+		Partial<Pick<ComparisonRecord["setup"], "pairs">>,
 	atWork: AtWork,
 ): CaseStand[] {
-	const { a, b: version, isConfirming } = of;
-	const judged = judgedOn(records, experiment, of);
+	const { a, b: version, isConfirming, pairs } = of;
+	const judged = pairs ? judgedOn(records, experiment, of) : new Set<string>();
 	const isResults = a === referenceOf(records, experiment, version);
 	const { replayed } = replayedAndJudged(records, experiment, version);
 	const isOn =
@@ -303,7 +305,7 @@ export function caseStandsIn(
 			? confirmingOn(experiment.setup, version).keys()
 			: isResults
 				? casesAskedOf(experiment.setup, version)
-				: of.pairs.map((pair) => pair.case),
+				: pairs?.map((pair) => pair.case),
 	);
 	const untried = new Set(
 		untriedOf(records, experiment, version).map((each) => each.case),

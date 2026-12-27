@@ -733,6 +733,15 @@ test("one version: what it changed, what it is read against, its code; nothing o
 	);
 });
 
+test("confirmed again: the new final check is the last side, the earlier one says when it was judged", () => {
+	const versions = experiment.versions.map((each) =>
+		each.name === "v3" ? { ...each, confirming: {} } : each,
+	);
+	expect(textOf(panelOf({}, { versions }))).toMatch(
+		/against original v2 original · confirmation · \d[^·]* original · confirmation Code/,
+	);
+});
+
 test("judges still at work, replays that failed and a check that broke are said beside it", () => {
 	const said = textOf(
 		panelOf(

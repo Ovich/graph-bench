@@ -445,3 +445,42 @@ test("a line that stopped with a replay of a case to come: that case is partly r
 		(v1?.stands ?? []).filter((each) => each !== "not tried").sort(),
 	).toEqual(["partly replayed", "replayed"]);
 });
+
+test("confirmed again on a rubric changed since: from its first replay the new final check is the one read, none of its cases judged yet; the earlier one stays beside it", async () => {
+	const shop = shopWith({ conversations: 12 });
+	open.push(shop);
+	await shop.start();
+	const v1 = shop.worktree("a", "Monday it comes, thank you");
+	await shop.judged(shop.tryIt(v1, { cases: "3" }));
+	await shop.judged(shop.confirm(v1, "4"));
+	const first = Overview.of(shop.records).experiments[0]?.versions.at(-1);
+	expect(first?.confirmation).toBeDefined();
+	shop.write(FILE.replace("says when: Which", "facts: Which"));
+	await shop.start();
+	const looks: ReturnType<typeof lookOf>[] = [];
+	const seen: string[] = [];
+	shop.ways.onReplay = () => {
+		if (!Work.isConfirming(shop.records)) return;
+		const [its] = Overview.of(shop.records).experiments;
+		const version = its?.versions.at(-1);
+		if (version?.confirmation === undefined) looks.push(lookOf(shop));
+		seen.push(
+			version?.confirming && version.confirmation === undefined
+				? "the new one"
+				: "the earlier one",
+		);
+		expect(version?.confirming?.stands ?? ["judged"]).not.toContain("judged");
+		expect(its?.comparisons.map(({ n }) => n)).toContain(
+			first?.confirmation as number,
+		);
+	};
+	await shop.judged(shop.confirm(v1, "6"));
+	expect(new Set(seen)).toEqual(new Set(["the new one"]));
+	for (const { comparisons } of await Promise.all(looks))
+		for (const { of, listed, stands } of comparisons)
+			if (of.endsWith("to be confirmed"))
+				expect(filledIn(stands)).toEqual(listed);
+	const last = Overview.of(shop.records).experiments[0]?.versions.at(-1);
+	expect(last?.confirming).toBeUndefined();
+	expect(last?.confirmation).toBeGreaterThan(first?.confirmation as number);
+});

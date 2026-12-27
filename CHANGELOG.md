@@ -24,6 +24,7 @@ The figures of an experiment's page agree with the list under them, checked on t
 ### What is fixed
 
 - There are as many boxes as cases in the list under them, tried or not. The boxes were those of the whole experiment, and the cases of a final check stood as judged from the moment they were asked for: "50 judged" over 26 cases. The list of versions counts as the boxes do.
+- Confirmed again on a rubric changed since, a version shows its new final check from the first replay, the earlier one beside it with when it was judged.
 - A version opens on its final check, whatever it comes to. One that could not be told, or was not confirmed, opened on the cases it was worked on.
 - The line at the top gives a version's score on the cases it was worked on, and its final check's own beside it. It said "better, on all 26 cases" where 10 of them could not tell.
 - In the list of experiments, a version that also gained on what must not get worse is no longer passed over, as the best so far, for one that did not.

@@ -222,7 +222,8 @@ export interface OverviewVersion extends CasesCovered {
 	/** The comparison its judges are at, or were left at, on the rubric changed since: opened, the version is read there; its
 	 * `result` stands in the list until this one is judged. */
 	judgedAnew?: number;
-	/** The comparison of its last final check, against the original, from the moment its judges are asked, whatever it comes to. */
+	/** The comparison of its last final check, against the original, from the moment its judges are asked, whatever it comes to;
+	 * none while another is replayed, on a rubric changed since. */
 	confirmation?: number;
 	/** Its final check is replayed, or was, and no judge asked yet: no comparison to name, its cases can be read. */
 	confirming?: CasesCovered;
