@@ -36,6 +36,7 @@ import {
 	replaysInOf,
 } from "./cases-tried";
 import { originalIn, referenceOf, stateOf } from "./experiment-state";
+import { confirmingOf } from "./finished";
 import { Halts } from "./halts";
 import { heldReplays } from "./held-replays";
 import { ASKED_LATELY_MS, nowDoing } from "./now-doing";
@@ -922,9 +923,12 @@ function casesCovered(
 	const roundConfirming = isConfirming
 		? [...confirmingOn(record.setup, kept).keys()]
 		: undefined;
-	const isDrawn = comparisons.some(
-		({ b, isConfirming }) => b === version.name && isConfirming,
-	);
+	// under way on a rubric changed since, the earlier one is not it
+	const isDrawn = isConfirming
+		? confirmingOf(records, record, kept) !== undefined
+		: comparisons.some(
+				({ b, isConfirming }) => b === version.name && isConfirming,
+			);
 	const confirming =
 		isAtConfirming && !isDrawn && !version.original
 			? coveredBy(
@@ -935,7 +939,6 @@ function casesCovered(
 							a: originalIn(records, record),
 							b: kept,
 							isConfirming: true,
-							pairs: [],
 						},
 						atWork,
 					),
@@ -1004,9 +1007,15 @@ function withItsCases(
 			const kept = record.setup.versions[at];
 			if (!kept) return version;
 			const perCase = perCaseOf(records, record, kept);
+			const { confirmation, ...rest } = version;
+			const its = covered[at];
+			const own = its ? its.own : undefined;
 			return {
-				...version,
-				...(covered[at] ? covered[at].own : {}),
+				...rest,
+				...(confirmation === undefined || own?.confirming
+					? {}
+					: { confirmation }),
+				...own,
 				...(perCase ? { perCase } : {}),
 			};
 		}),

@@ -310,7 +310,7 @@ export function VersionPanel(props: {
 										].join("\n")}
 										onClick={() => openComparison(each.n)}
 									>
-										{sideWordsOf(sides, each)}
+										{sideWordsOf(sides, each, shown?.confirming !== undefined)}
 									</button>
 								))
 							) : (
@@ -483,9 +483,14 @@ function sideToldOf(
 const sideWordsOf = (
 	sides: readonly OverviewComparison[],
 	{ n, a, isConfirming, at }: OverviewComparison,
+	/** Another final check is under way: this one is the earlier. */
+	isConfirmedAgain: boolean,
 ): string =>
 	[
 		a,
 		...(isConfirming ? [CONFIRMING_WORD] : []),
-		...(isEarlierOf(sides, { n, a, isConfirming }) ? [dayTimeOf(at)] : []),
+		...(isEarlierOf(sides, { n, a, isConfirming }) ||
+		(isConfirming && isConfirmedAgain)
+			? [dayTimeOf(at)]
+			: []),
 	].join(" · ");
