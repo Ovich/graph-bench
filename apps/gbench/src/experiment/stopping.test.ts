@@ -223,6 +223,12 @@ test("the second version judged, and it alone, its answer says to check the ques
 	expect(await said("c", "it comes Monday")).not.toContain(check);
 });
 
+test("an experiment whose setup holds nothing yet leaves the start as it is", () => {
+	const { records } = shopWith();
+	records.experiments.add("Which plan is shorter?", {} as never);
+	expect(() => Experiment.leftBehind(records)).not.toThrow();
+});
+
 test("left for another before any judge, it is as one stopped: beside the list under its number, opened on what it had; one left before is put so as the instance starts", async () => {
 	const shop = shopWith();
 	await shop.start();

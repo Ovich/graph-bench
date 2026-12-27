@@ -58,7 +58,8 @@ export const Experiment = {
 	/** Those of the running experiment left for another version before they were kept apart: once, as the instance starts. */
 	leftBehind: (records: Records): void => {
 		const running = records.experiments.running();
-		if (running) leftBehind(records, running);
+		// one whose setup holds nothing yet has none, and the bench starts whatever it holds
+		if (running?.setup.versions?.length) leftBehind(records, running);
 	},
 	untriedOf: (records: Records, n: number, version: string) => {
 		const record = records.experiments.get(n);
