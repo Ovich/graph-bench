@@ -1,7 +1,7 @@
 // A yes or no question by its answers (runs-cases-waves#D30): how many of each side's replays are a yes, each counted
 // once, and `gbench show <version> --no`: the cases behind each no, a replay beside the other side's.
 import { EXIT, reasonInNames, type VerbAnswer } from "@graph-bench/contracts";
-import { answersByPair } from "../compare";
+import { answersByPair, pairRowsOf } from "../compare";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
@@ -23,6 +23,7 @@ import { originalIn, referenceOf } from "./experiment-state";
 import { shortList } from "./short-list";
 import { replaysOn } from "./show-case";
 import { comparisonOf, isJudged } from "./standing-comparison";
+import { Work } from "./work";
 
 const SIDES = ["a", "b"] as const;
 type Side = (typeof SIDES)[number];
@@ -101,6 +102,21 @@ const isBehindNo = (
 /** Whether the version has one. */
 export const hasNo = ({ of }: YesAnswers): boolean =>
 	[...of.b.values()].some(isNo);
+
+/** The questions its judges are still to answer, by pair, `<pair>\n<question>`; none once each file is answered or given up. */
+const stillToJudge = (
+	records: Records,
+	comparison: ComparisonRecord,
+): ReadonlySet<string> =>
+	new Set(
+		isJudged(records, comparison)
+			? []
+			: pairRowsOf(records, comparison).flatMap(({ id, readings }) =>
+					readings.flatMap((each) =>
+						each.pending ? [`${id}\n${each.reading}`] : [],
+					),
+				),
+	);
 
 /** Where the original's answers and their reasons are read: its comparison against itself, at the first pair with a no. */
 export function reasonsAddressOf(
@@ -192,6 +208,12 @@ export function noAnswer(
 				each,
 			).entries())
 				addresses.set(id, `${its}/${each}/${at + 1}`);
+	const toJudge = stillToJudge(records, comparison);
+	const isGoingOn =
+		experiment.state === "running" &&
+		pairs.some(({ id }) =>
+			its.some(({ question: asks }) => toJudge.has(`${id}\n${asks}`)),
+		);
 	const noes: string[] = [];
 	const parts = its.flatMap(({ question: asks, of }): Part[] => {
 		const here = (side: Side) =>
@@ -202,8 +224,12 @@ export function noAnswer(
 				}),
 			);
 		const head = `${asks}: no on ${version} ${countWords(here("b"), "no")}, ${reference} ${countWords(here("a"), "no")}`;
-		const sideWords = (side: Side, id: string) => {
-			const { is = "not answered", why = "" } = of[side].get(id) ?? {};
+		const sideWords = (side: Side, pair: DrawnPair) => {
+			const id = pair[side];
+			const none = toJudge.has(`${pair.id}\n${asks}`)
+				? "not judged yet"
+				: "not answered";
+			const { is = none, why = "" } = of[side].get(id) ?? {};
 			return `${addresses.get(id) ?? versionOf[side]} ${is}${is === "no" && why ? `: "${why}"` : ""}`;
 		};
 		const behind = pairs.filter((pair) => isBehindNo(of, pair));
@@ -217,7 +243,7 @@ export function noAnswer(
 				address: `${version}/${of}`,
 				head: `${of}${openingWordsOf(records, comparison.setup.experiment, of)}`,
 				lines: held.map(
-					(pair) => `  ${sideWords("b", pair.b)}  |  ${sideWords("a", pair.a)}`,
+					(pair) => `  ${sideWords("b", pair)}  |  ${sideWords("a", pair)}`,
 				),
 			}),
 		);
@@ -239,6 +265,14 @@ export function noAnswer(
 				...(left.length ? [`… not whole here: ${shortList(left)}`] : []),
 			].join("\n"),
 			[
+				...(isGoingOn
+					? [
+							// a later line's judges are asked of its own files alone: this version's come with its line
+							(Work.judgedFor(records)?.includes(comparison.n) ?? true)
+								? "gbench judge"
+								: gbenchLine("try", version),
+						]
+					: []),
 				...(left.length ? [widerLine(words, chars)] : []),
 				firstNo
 					? gbenchLine("show", firstNo, "--calls")

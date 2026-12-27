@@ -4,6 +4,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import type { ComparisonRecord, Records } from "../records";
 import { FILE, type Shop, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
+import { Work } from "./work";
 import { reasonsAddressOf, yesAnswersOf, yesWordsOf } from "./yes-answers";
 
 // git runs several times a version
@@ -119,6 +120,35 @@ test("the original's reasons are named, its comparison against itself at a pair 
 	expect(show(shop, "original/r1/3").text).toContain(
 		"\n  facts: replay 3 no (by rule)\n",
 	);
+});
+
+test("a judging cut short is not judged yet, its next the line that goes on; not answered once its file is given up", async () => {
+	const shop = shopWith({ conversations: 8 });
+	shop.write(
+		FILE.replace(
+			"    kind:",
+			"    facts: { yes or no: Does it promise only what it can keep? }\n    kind:",
+		),
+	);
+	shop.commit(shop.folder, "Monday, and 10 % off");
+	await shop.start();
+	await shop.judged(shop.tryIt("original"));
+	// v1's replays are in, its judge files wait
+	shop.ways.wait = { pollMs: 5, takenMs: 100, answerMs: 60_000 };
+	await shop.tryIt(shop.worktree("a", "it comes, 10 % off"));
+	const cut = show(shop, "v1", { no: true });
+	expect(cut.text).toContain(
+		'  v1/r1/1 not judged yet  |  original/r1/1 no: "by rule"',
+	);
+	expect(cut.text).not.toContain("not answered");
+	expect(cut.next[0]).toBe("gbench judge");
+	const [comparison] = shop.records.comparisons.newest(1);
+	const handed = Work.handed(shop.records);
+	for (const { path } of comparison?.setup.files ?? [])
+		handed.set(path, { at: 0, times: 3 });
+	const givenUp = show(shop, "v1", { no: true });
+	expect(givenUp.text).toContain("  v1/r1/1 not answered  |  original/r1/1 no");
+	expect(givenUp.next).toEqual(["gbench show v1"]);
 });
 
 test("the pair named of the original is one with a no; none has one, its comparison", () => {
