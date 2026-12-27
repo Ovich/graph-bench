@@ -23,6 +23,7 @@
 - A version whose replays stopped short says "stopped", not since when they run.
 - A long project name goes over two lines, not under the icon beside it.
 - The list of versions, the line over the page and a version's panel speak for the same criterion, the first one to improve in the rubric. With that one graded and another judged side by side, the list told the other: "can't tell" beside a version its panel called worse.
+- The small marks beside a version stand each in its criterion's place down the whole list. A criterion added since left no gap, and the marks after it slipped one place.
 
 ## 0.4.2 (2026-12-27)
 

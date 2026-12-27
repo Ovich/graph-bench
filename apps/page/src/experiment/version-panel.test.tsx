@@ -43,7 +43,7 @@ import {
 	resultOf,
 	toldOf,
 } from "./verdict-figures";
-import { chartedOf } from "./version-chart";
+import { chartedOf, ResultMarks } from "./version-chart";
 import {
 	openingPlaceOf,
 	placeOf,
@@ -315,11 +315,11 @@ test("the chart shows the criterion chosen, a graded one on its scale from 1 to 
 	expect(textOf(head ?? "")).toBe(
 		"1 tone 2 how-well 3 length worse same better",
 	);
-	expect(textOf(says ?? "")).toBe("v2 ▼ worse ▼ ▲ warmer words");
+	expect(textOf(says ?? "")).toBe("v2 ▼ worse ▼ ▲ · warmer words");
 	expect(chart).toContain("IntervalPlot");
 	const [scale, better, grades] = drawn("how well");
 	expect(textOf(scale ?? "")).toBe("1 tone 2 how-well 3 length 1 2 3 4 5");
-	expect(textOf(better ?? "")).toBe("v2 ▲ better ▼ ▲ warmer words");
+	expect(textOf(better ?? "")).toBe("v2 ▲ better ▼ ▲ · warmer words");
 	expect(grades).toContain("GradePlot");
 	expect(grades).toContain(
 		'title="how-well: 3.40 → 4.00 of 5, clearly better. Confidence interval 3.70 to 4.30."',
@@ -1148,6 +1148,36 @@ test("the one that decides is the rubric's first to improve, graded or not: numb
 	expect(
 		groupsOf([tone, graded], { workOn: "agent/write" }).map(({ name }) => name),
 	).toEqual(["To improve", "Graded 1 to 5"]);
+});
+
+test("a mark's place is the same criterion down the list: one never asked of a version keeps it, one asked no more comes last", () => {
+	const named = (reading: string, standing: string) => ({
+		...tone,
+		reading,
+		standing,
+	});
+	const marksOf = (verdicts: unknown) =>
+		[
+			...renderToStaticMarkup(
+				<ResultMarks
+					criteria={
+						["facts", "doubts", "harm"].map((name) => ({
+							...tone,
+							name,
+						})) as unknown as OverviewExperiment["questions"]
+					}
+					charted={undefined}
+					verdicts={verdicts as OverviewVerdict[]}
+				/>,
+			).matchAll(/title="([a-z]+)[^"]*">([^<]+)</g),
+		].map(([, name, mark]) => `${name} ${mark}`);
+	expect(
+		marksOf([
+			named("facts", "better"),
+			named("harm", "worse"),
+			named("gone", "better"),
+		]),
+	).toEqual(["facts ▲", "doubts ·", "harm ▼", "gone ▲"]);
 });
 
 test("a number counts replays, at any number of cases, and opens the cases that have such a one; a zero opens nothing; the one shown is pressed", () => {
