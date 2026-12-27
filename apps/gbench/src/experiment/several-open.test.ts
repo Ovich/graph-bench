@@ -115,7 +115,7 @@ test("two tries at once, each judged by its own judging agent: both go to their 
 		judging(shop, 2),
 	]);
 	for (const { exit, text } of answers) {
-		expect(text).not.toContain("left as it is");
+		expect(text).not.toContain("another line was typed");
 		expect(exit).toBe(EXIT.done);
 	}
 	// no judge file is given to the other's agent

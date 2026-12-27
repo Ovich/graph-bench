@@ -75,6 +75,7 @@ export function placeOf(
 		confirming,
 		result,
 		unjudged,
+		isStoppedEarly,
 		progress,
 	}: OverviewVersion,
 ): ExperimentPlace | undefined {
@@ -89,7 +90,7 @@ export function placeOf(
 		result ??
 		comparisons.find(({ b }) => b === name)?.n;
 	if (comparison !== undefined) return { experiment, comparison };
-	return unjudged ? { experiment, version: name } : undefined;
+	return unjudged || isStoppedEarly ? { experiment, version: name } : undefined;
 }
 
 /** Where an experiment opens from the list: at its newest version there is something to read of, the original before any. */
@@ -424,13 +425,18 @@ const versionToCome = (name: string): OverviewVersion => ({
 function groupedOf(
 	versions: readonly OverviewVersion[],
 ): GridGroup<OverviewVersion>[] {
-	const earlier = versions.filter((each) => each.earlierQuestions);
-	if (!earlier.length) return [{ rows: versions }];
-	const isNow = (each: OverviewVersion) =>
-		!each.earlierQuestions && !each.original;
+	const newest = versions.findIndex((each) => each.earlierQuestions);
+	if (newest < 0) return [{ rows: versions }];
+	// one stopped was judged on none: it keeps its place in the order
+	const isEarlier = (each: OverviewVersion, at: number) =>
+		each.earlierQuestions === true ||
+		(each.isStoppedEarly === true && at > newest);
+	const earlier = versions.filter(isEarlier);
+	const isNow = (each: OverviewVersion, at: number) =>
+		!isEarlier(each, at) && !each.original;
 	return [
 		{ rows: versions.filter(isNow) },
-		{ name: "Judged on an earlier rubric", rows: earlier },
+		{ name: "On an earlier rubric", rows: earlier },
 		{
 			name: "Compared with",
 			rows: versions.filter(({ original }) => original),

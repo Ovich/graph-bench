@@ -973,7 +973,7 @@ test("judged again on a changed rubric: the version left open goes on to the cri
 		expect(await criteria()).not.toContain(EARLIER);
 		await expect(panel).not.toContainText("earlier rubric");
 		const list = page.locator('[data-component="VersionList"]');
-		await expect(list).toContainText("Judged on an earlier rubricv1");
+		await expect(list).toContainText("On an earlier rubricv1");
 		for (const colorScheme of ["light", "dark"] as const) {
 			await page.emulateMedia({ colorScheme });
 			await pictured(page, `rubric-${colorScheme}`);

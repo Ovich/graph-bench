@@ -16,6 +16,7 @@ import {
 } from "../records";
 import { VersionRefused, Versions } from "../versions";
 import { originalIn } from "./experiment-state";
+import { Halts } from "./halts";
 import { headOf, type VersionAsked } from "./trying";
 import { wantedOf } from "./waves";
 import { Work } from "./work";
@@ -113,6 +114,36 @@ const recordOf = (
 		: records.versions
 				.list()
 				.find((each) => Versions.isSameCommit(each.commit, asked.commit));
+
+/**
+ * The experiment with those left for another as `--stop` leaves them: no judge was asked of them, and a line went on to
+ * another version, `next`, or, none given, to one tried after them. One whose server or line failed says why in its row.
+ */
+export function leftBehind(
+	records: Records,
+	experiment: ExperimentRecord,
+	next?: { name: string; against?: string | undefined },
+): ExperimentRecord {
+	const { n } = experiment;
+	const drawn = new Set(records.comparisons.of(n).map(({ setup }) => setup.b));
+	const left = experiment.setup.versions.filter((name, at, all) => {
+		const version = records.versions.get(name);
+		return (
+			version &&
+			(next
+				? name !== next.name && name !== next.against
+				: at < all.length - 1) &&
+			!drawn.has(name) &&
+			!Halts.stopOf(records, n, name) &&
+			!Work.isOn(records, name) &&
+			whyItStays(records, experiment, version) === undefined
+		);
+	});
+	return left.reduce((now, name) => {
+		records.experiments.setup(n, withoutIt(records, now, name));
+		return records.experiments.get(n) as ExperimentRecord;
+	}, experiment);
+}
 
 /** Why a version stopped still counts; undefined for one started too soon, which counts no more. */
 function whyItStays(

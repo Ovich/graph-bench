@@ -13,6 +13,7 @@ import { itselfOf } from "./original-alone";
 import { originalAnswersOf, originalReplaysOf } from "./original-replays";
 import { purgeExperiment } from "./purge-experiment";
 import { pairsSince, replaysOf } from "./replay-pairs";
+import { leftBehind } from "./stopping";
 import { asListed, casesUsed } from "./waves";
 import { Work } from "./work";
 
@@ -54,6 +55,11 @@ export const Experiment = {
 		return record ? casesSoFar(records, record) : [];
 	},
 	/** Those a version was not tried on, with what the original has on each. */
+	/** Those of the running experiment left for another version before they were kept apart: once, as the instance starts. */
+	leftBehind: (records: Records): void => {
+		const running = records.experiments.running();
+		if (running) leftBehind(records, running);
+	},
 	untriedOf: (records: Records, n: number, version: string) => {
 		const record = records.experiments.get(n);
 		return record ? untriedOf(records, withStopped(record), version) : [];

@@ -336,8 +336,14 @@ export function caseStandsOf(
 		experiment,
 		version,
 	);
-	if (!every.length || !(replayed.size || inRound.length)) return undefined;
 	const isOriginal = version === originalIn(records, experiment);
+	// left before its first replay came in, a version has its cases still, none of them replayed
+	const isLeftEmpty =
+		!isOriginal &&
+		atWork.progress === undefined &&
+		casesAskedOf(experiment.setup, version).length > 0;
+	if (!every.length || !(replayed.size || inRound.length || isLeftEmpty))
+		return undefined;
 	const casesJudged =
 		judgedAnew ??
 		(isOriginal

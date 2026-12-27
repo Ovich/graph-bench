@@ -1102,6 +1102,7 @@ function startProjectIntake(context: InstanceContext) {
 	const { records } = context;
 	// a capture folder an earlier owner-only cut left unreadable: repaired once, before the intake reads it
 	repairUnreadableFolder(records.project.captureFolder);
+	Experiment.leftBehind(records);
 	let hookSettingsAt = Number.NEGATIVE_INFINITY;
 	return Calls.captured.startIntake(records, {
 		...intakeOf(context),

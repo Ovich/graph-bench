@@ -359,3 +359,15 @@ test("D43: the line about another version than the one open ends in the way to i
 			"Replaying v3: 1 of 6 replays for 1:15",
 		);
 });
+
+test("a look at a commit on one case is said by its commit, with no count of replays", () => {
+	const look = (what: NowDoing["what"], on?: string): OverviewExperiment => ({
+		...withNew,
+		now: { what, since: agoIso(41), ...(on ? { on } : {}) },
+	});
+	expect(textOf(look("replaying", "abc1234"))).toStartWith(
+		"Looking at abc1234 on one case",
+	);
+	expect(textOf(look("replaying"))).toStartWith("Replaying on one case");
+	expect(textOf(look("replaying"))).not.toContain("undefined");
+});

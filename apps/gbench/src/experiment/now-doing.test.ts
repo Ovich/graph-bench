@@ -88,6 +88,22 @@ test("from the typed line on: getting ready, then each replay out with the one t
 	expect(nowOf(shop)).toBeUndefined();
 });
 
+test("a look at one case is said by its commit: it has no number, nor a count", async () => {
+	const shop = await startedWith(2);
+	const seen: NowDoing[] = [];
+	shop.ways.onReplay = () => {
+		const now = nowOf(shop);
+		if (now) seen.push(now);
+	};
+	await shop.tryIt(shop.worktree("a", SOONER), { only: "r1" });
+	const commit = shop.records.versions.get("v1")?.commit.slice(0, 7);
+	expect(seen.length).toBeGreaterThan(0);
+	for (const now of seen) {
+		expect(now).toMatchObject({ what: "replaying", on: commit });
+		expect(now.of).toBeUndefined();
+	}
+});
+
 test("its judges: nobody asks, it waits for a judge; asked, it is judging, each replay to judge named until its last criterion is in", async () => {
 	const shop = await startedWith(2);
 	const line = shop.tryIt(shop.worktree("a", SOONER), { cases: "2" });

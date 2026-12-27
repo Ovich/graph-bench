@@ -330,7 +330,7 @@ test("a wave left by another line is picked up where it was", async () => {
 	};
 	const left = await shop.tryIt(v1, { cases: "4" });
 	await second;
-	expect(left.text).toContain("left as it is");
+	expect(left.text).toContain("another line was typed");
 	const [again = ""] = left.next ?? [];
 	expect(again).toContain("gbench try v1 --cases 4");
 	await shop.judged(shop.tryIt("v1"));

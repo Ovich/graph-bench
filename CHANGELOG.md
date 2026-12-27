@@ -8,6 +8,7 @@
 - A graded criterion is told to the nearest 0.05, with two decimals: `3.15 → 3.35 of 5`, `+0.20`. A gain of 0.19 was told as +0.1.
 - A case's difference, Δ, is in the unit of its criterion's own score: −100 to +100, and grades for a graded one. It was −1 to +1 beside a score out of 100.
 - `gbench try <version> --stop` stops a version started too soon: nothing more of it is sent, it counts in nothing, as if never tried, and the next one tried starts at 0 replays, under the next number. The list keeps it, crossed out, with the replays and answers it had. The experiment goes on, the original's replays stay; one already judged keeps its result.
+- A version left for another before any judge was asked, by typing the next `gbench try`, is kept the same way: crossed out in its place in the list, opened on what it had, `gbench try <version>` to go on with it. It stood as an empty row that opened nothing, over versions tried after it.
 - When its second version is judged, an experiment says once to check its questions before the next one, and where to read the judges' reasons.
 
 ### What is fixed
@@ -19,6 +20,7 @@
 - "show" says what it counts: "all · 16 pairs". It said "all · 16" over 8 cases.
 - A comparison on an earlier rubric fills a box for each case it judged itself, as its table counts them, not for those judged since.
 - A final check lists the replays it was judged on. One whose cases were replayed more since listed those too.
+- While a commit is only looked at (`gbench try --only`), the line over the page names it. It said "Replaying undefined: 0 of 0 replays".
 - Two replays of the original are no more told as "better" or "worse": they are of the same code.
 - A version whose replays stopped short says "stopped", not since when they run.
 - A long project name goes over two lines, not under the icon beside it.

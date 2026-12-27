@@ -3,9 +3,11 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { git } from "../lib/git-fixture";
-import { versionNumbersOf } from "../records";
+import { type ExperimentRecord, versionNumbersOf } from "../records";
+import { Experiment } from ".";
 import { judgeVerbOf } from "./judge-verb";
 import { Overview } from "./overview";
+import { replaysOf } from "./replay-pairs";
 import { answerJudgeFile, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 import { tryVerbOf } from "./try-verb";
@@ -219,4 +221,48 @@ test("the second version judged, and it alone, its answer says to check the ques
 		/check the questions\..*\(gbench show v2\/r\d+\)/,
 	);
 	expect(await said("c", "it comes Monday")).not.toContain(check);
+});
+
+test("left for another before any judge, it is as one stopped: beside the list under its number, opened on what it had; one left before is put so as the instance starts", async () => {
+	const shop = shopWith();
+	await shop.start();
+	const gate = held(shop);
+	const first = typed(shop, shop.worktree("a", SOON), { cases: "6" });
+	while (!gate.out) await Bun.sleep(5);
+	const second = typed(shop, shop.worktree("b", "late"), { cases: "6" });
+	expect((await first).text).toStartWith("stopped, another line was typed");
+	gate.release();
+	expect((await shop.judged(second)).text).toStartWith("exp:1 · v2 · ");
+	const namesOf = () => {
+		const [each] = Overview.of(shop.records).experiments;
+		return [each?.versions, each?.stoppedEarly].map((all) =>
+			all?.map(({ name }) => name),
+		);
+	};
+	expect(namesOf()).toEqual([["original", "v2"], ["v1"]]);
+	// its cases, each as it was left
+	expect(replaysOf(shop.records, 1, "v1")?.pairs).toHaveLength(18);
+	expect(
+		Overview.of(shop.records).experiments[0]?.stoppedEarly?.[0]?.stands,
+	).toHaveLength(
+		Overview.of(shop.records).experiments[0]?.everyCase.length ?? 0,
+	);
+	// as an older bench left it
+	const { setup } = shop.records.experiments.get(1) as ExperimentRecord;
+	const { stopped = {}, numbered: _, ...older } = setup;
+	shop.records.experiments.setup(1, {
+		...older,
+		versions: ["original", "v1", "v2"],
+		asked: { ...older.asked, ...stopped },
+	});
+	expect(namesOf()).toEqual([["original", "v1", "v2"], undefined]);
+	Experiment.leftBehind(shop.records);
+	expect(namesOf()).toEqual([["original", "v2"], ["v1"]]);
+	// the newest one waits to be picked up
+	Experiment.leftBehind(shop.records);
+	expect(namesOf()).toEqual([["original", "v2"], ["v1"]]);
+	// picked up again, under its number
+	const again = await shop.judged(typed(shop, "v1", { cases: "6" }));
+	expect(again.text).toStartWith("exp:1 · v1 · ");
+	expect(namesOf()[1]).toBeUndefined();
 });

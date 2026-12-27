@@ -259,7 +259,7 @@ const onEarlier = (
 test("versions judged before the rubric changed stand apart, said once over them; one read against another says which", () => {
 	expect(onEarlier([tone])).toEqual([
 		"v3 · not judged shorter",
-		"Judged on an earlier rubric",
+		"On an earlier rubric",
 		"v2 ▲ better warmer words",
 		"Compared with",
 		"original your app when this started · origina",
@@ -566,6 +566,21 @@ test("one stopped too early stands under its number, crossed out, and opens on w
 		version: "v3",
 	});
 	expect(openingPlaceOf(tried)).not.toMatchObject({ version: "v3" });
+	// with no replay in either
+	const { unjudged: _, ...empty } = stopped;
+	expect(placeOf({ ...tried, comparisons: [] }, empty)).toMatchObject({
+		version: "v3",
+	});
+	// in the order, whichever rubric those around it were judged on
+	const onEarlierRubric = listOf({
+		...tried,
+		versions: tried.versions.map((each) =>
+			each.original ? each : { ...each, earlierQuestions: true as const },
+		),
+	});
+	expect(textOf(onEarlierRubric)).toMatch(
+		/On an earlier rubric.*v4.*v3 stopped.*v2.*Compared with/,
+	);
 	// the first one stopped: the original alone, and it
 	const first = listOf({
 		...tried,

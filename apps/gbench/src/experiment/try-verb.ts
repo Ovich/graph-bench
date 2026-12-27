@@ -39,7 +39,7 @@ import { judgesLines, judgingAgentBeside, unreadTexts } from "./scored";
 import { caseData, caseOf, shownLines } from "./show-case";
 import { stepBackText } from "./step-back";
 import { Stopped } from "./stopped";
-import { versionStopped } from "./stopping";
+import { leftBehind, versionStopped } from "./stopping";
 import {
 	besideIt,
 	type CasesAsked,
@@ -176,7 +176,10 @@ async function tried(
 	const { cases, replays } = asked;
 	// stopped while its version was made: it joins nothing
 	Work.goesOn();
-	const experiment = joined(context, running, name, {
+	const before = only
+		? running
+		: leftBehind(records, running, { name, against });
+	const experiment = joined(context, before, name, {
 		isLook: only !== undefined,
 		...(cases === undefined ? {} : { cases }),
 		...(replays ? { replays } : {}),
@@ -204,7 +207,7 @@ async function tried(
 		beside,
 		await measured(context, ways, asked, version, {
 			experiment,
-			before: running,
+			before,
 			...(only ? { only } : {}),
 		}),
 	);

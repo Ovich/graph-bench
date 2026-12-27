@@ -183,7 +183,7 @@ const done = (
 				kind,
 				isStopped
 					? "stopped, as gbench try --stop asked: nothing more is sent"
-					: `left as it is, another line was typed: ${stageWords(context.records)}; ${again} picks it up`,
+					: `stopped, another line was typed, and nothing more of it is sent: ${stageWords(context.records)}; ${again} picks it up`,
 				isStopped ? ["gbench show"] : [again],
 				EXIT.done,
 				{ left: true },

@@ -102,7 +102,17 @@ function atWork(experiment: OverviewExperiment): GoingOn | undefined {
 			row: `${what}: ${judgedOf(now)}`,
 			since,
 		};
-	const { at, times = [] } = version?.stage ?? {};
+	// a look at a commit on one case (`try --only`): no wave, nothing counted
+	if (!version || now.of === undefined) {
+		const its = name ? `Looking at ${name}` : "Replaying";
+		return {
+			what: `${its} on one case`,
+			far: what === "replaying" ? "" : what,
+			row: name ? `looking at ${name}` : what,
+			since,
+		};
+	}
+	const { at, times = [] } = version.stage ?? {};
 	// of several waves, how far the last is
 	const far = replaysOf(
 		times.findLast((each) => each.at === at)?.waves?.at(-1) ?? now,
