@@ -872,12 +872,22 @@ export interface CachedPrefixEnd {
 export interface Block {
 	/** `system[0]`, `messages[2].content[0]`, `response.content[1]`. */
 	address: string;
-	role: "system" | "user" | "assistant";
+	/** `tool`, one tool of the request (`tools[0]`, its text its JSON); `answer format`, `output_config.format`. */
+	role: "system" | "user" | "assistant" | "tool" | "answer format";
 	type: "text" | "thinking" | "tool_use" | "tool_result" | "json";
 	chars: number;
-	/** Whether the part carries a `cache_control`. */
-	cacheControl: boolean;
+	/** The part's `cache_control`, when it carries one. */
+	cacheMarker?: CacheMarker;
+	/** The tool's name: of a tool, of a `tool_use` and of its `tool_result`. */
+	toolName?: string;
 	text: string;
+}
+
+/** A block's `cache_control`, shown only. */
+export interface CacheMarker {
+	ttl: "5m" | "1h";
+	/** The request's own top-level `cache_control`: it marks the last message block, one with no marker of its own. */
+	isAutomatic?: true;
 }
 
 /** The parameters the stream carries, and what it does not (calls#D14). */
@@ -1351,6 +1361,8 @@ export type LabSource = (
 	| { from: "new" }
 	// from-request#1255: a Messages body captured elsewhere, its file's basename
 	| { from: "request"; file: string }
+	// call-lab#D1: a call of an experiment's replay, `exp:<n>/<version>/<case>/<replay>/<call>`
+	| { from: "replay"; address: string; node: string; label?: string }
 ) & {
 	/** `--case`: the case it is, when each version has labs of its own; else its own name. */
 	case?: string;
@@ -1453,10 +1465,83 @@ export interface LabDetail extends LabSummary {
 	reads: LabRead[];
 }
 
+/** One row of `GET /api/labs`, newest first. A lab that is beside another is not a row of its own. */
+export interface LabRow {
+	name: string;
+	/** Its calls' node names, distinct. */
+	calls: string[];
+	/** The first call's address. */
+	from: string;
+	/** The samples sent, of either lab of the pair. */
+	runs: number;
+	/** Dollars spent by every send of either lab. */
+	spent: number;
+	/** Its last sample's time (ISO), else when it was made. */
+	lastUsed: string;
+}
+
 /** `GET /api/labs`. */
 export interface LabList {
-	labs: LabSummary[];
+	labs: LabRow[];
 }
+
+/** `GET /api/labs/:name`: what the page draws of a lab, one column or two. */
+export interface LabPage {
+	name: string;
+	columns: LabColumn[];
+}
+
+/** What a Run and a copy are asked for: the call as recorded, or the files as they stand. */
+export type LabColumnOf = "recorded" | "files";
+
+export interface LabColumn {
+	lab: string;
+	of: LabColumnOf;
+	node: string;
+	/** The call's, or `v:<name>` of an edit. */
+	address: string;
+	isEdited: boolean;
+	/** The page address of the call in Runs, or of the replay; absent when there is none. */
+	href?: string;
+	/** The request is not exact: why, in the page's words. */
+	note?: string;
+	/** The body as it would be sent, for raw. */
+	request: unknown;
+	/** What the model does not read. */
+	parameters: Record<string, unknown>;
+	/** Everything the model reads: the tools, the system prompt, the answer format, the messages. */
+	blocks: Block[];
+	answers: LabAnswer[];
+	/** What one sample costs: the mean of this column's priced answers; absent when none is priced. */
+	costEach?: number;
+	/** Why Run cannot go now, in the page's words; absent when it can. */
+	stop?: string;
+}
+
+/** A part of an answer, as the page draws it. */
+export type LabAnswerPart =
+	| { type: "text" | "thinking"; text: string }
+	| { type: "tool_use"; name: string; input: unknown };
+
+export interface LabAnswer {
+	/** `recorded in the replay`, `recorded in the run`, `run 3`. */
+	name: string;
+	status: TryStatus;
+	parts: LabAnswerPart[];
+	tookMs?: number;
+	cost?: number;
+	tokensOut?: number;
+	error?: string;
+}
+
+/** `POST /api/labs/:name/run`: `n` samples, 1 to 50, of that column's context alone. */
+export interface LabRunAsk {
+	of: LabColumnOf;
+	n: number;
+}
+
+/** What the POST answers: under way, or why not, in the words `LabColumn.stop` uses. */
+export type LabRunAnswer = { started: number } | { stop: string };
 
 /** A block of a variant's context with its change against the parent (call-labs#D26). */
 export interface LabBlock extends Block {
