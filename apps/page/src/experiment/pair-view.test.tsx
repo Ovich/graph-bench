@@ -602,7 +602,7 @@ test("copy all gives every call's change whole, the lines the page folds too; of
 		),
 	).toBe(
 		[
-			"Changes in what the model was sent, original (-) to v4 (+)",
+			"Sent: original (-) vs v4 (+)",
 			"## write · draft · +1 -1\n- one\n+ two\n  k1\n  k2\n  k3\n  k4\n  k5",
 			"## write · call 2 · unchanged",
 			"## write · call 3 · only in v4",
@@ -656,7 +656,7 @@ test("F44: calls stand beside their own step's, the nth beside the nth: a step t
 			],
 		),
 	).toBe(
-		"Changes in what the model was sent 0 of 2 calls · 1 only in the original read 1 unchanged check call 2 only in the original write 1 unchanged",
+		"Sent: original vs v4 0 of 2 calls · 1 only in the original read 1 unchanged check call 2 only in the original write 1 unchanged",
 	);
 	expect(
 		foldOf(
@@ -671,7 +671,7 @@ test("F44: calls stand beside their own step's, the nth beside the nth: a step t
 			],
 		),
 	).toBe(
-		"Changes in what the model was sent 0 of 2 calls · 1 only in v4 read call 2 only in v4 1 unchanged write 1 unchanged",
+		"Sent: original vs v4 0 of 2 calls · 1 only in v4 read call 2 only in v4 1 unchanged write 1 unchanged",
 	);
 });
 

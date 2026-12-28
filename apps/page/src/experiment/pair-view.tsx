@@ -566,7 +566,7 @@ export const copiedChanges = (
 	}[],
 ): string =>
 	[
-		`Changes in what the model was sent, ${names[0]} (-) to ${names[1]} (+)`,
+		`Sent: ${names[0]} (-) vs ${names[1]} (+)`,
 		...steps.flatMap(({ step, both, lone }) => [
 			...both.map(({ call, at, change, isRecorded }) => {
 				const head = `## ${step} · ${ctxNameOf(call, at)}`;
@@ -631,7 +631,7 @@ function ContextDiffs(props: {
 	);
 	return (
 		<Fold
-			name="Changes in what the model was sent"
+			name={`Sent: ${props.names[0]} vs ${props.names[1]}`}
 			component="ContextDiff"
 			fact={[
 				`${changed.length} of ${countOf(both.length, "call")}`,
