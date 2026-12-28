@@ -549,6 +549,9 @@ export class FolderRuns {
 				: this.newRunName(graphId);
 		const startedBy = adopted ? BENCH_STARTER : startedByOf(run);
 		const ended = terminal.includes(run.status as RunStatus);
+		// several checkouts may hold the server: the run is of the one that attached it, whichever watch sees it
+		const folder =
+			this.context.checkouts?.attacherOf(url) ?? this.context.folder;
 		this.records.runs.create({
 			graphId,
 			name,
@@ -562,9 +565,9 @@ export class FolderRuns {
 			input: (run.kwargs as { input?: unknown } | undefined)?.input,
 			// the checkout its server is attached from, as it was when the run came in: what the app is taken to run on
 			// (runs-cases-waves, rule 11)
-			worktree: this.context.folder,
-			commit: commitNowOf(this.context.folder),
-			branch: branchOf(this.context.folder),
+			worktree: folder,
+			commit: commitNowOf(folder),
+			branch: branchOf(folder),
 			status: ended ? (run.status as RunStatus) : "running",
 		});
 		this.records.activity.add({

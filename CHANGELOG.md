@@ -12,6 +12,12 @@
 - `gbench show` of a case, of one of its calls, with `--calls` or with `--against`, of a comparison's pair (`compare:<n>/p<k>`), and `try --only`, says what changed in what each model call was sent, the other side against the version: "Sent: original vs v6 · 2 of 5 calls changed", then the changed lines. No option is needed. Lines that came from an earlier call's answer are under its number, and said once. `--json` carries the same.
 - `gbench show <version>/<case> --against <version>` reads the two side by side whether or not one was judged against the other. It was refused.
 - On the page, "Prompt changes" is now named by its two sides, "Sent: original vs v6", says how many calls changed, has "copy all" for every changed call's diff, and compares what was sent by its real lines: a word changed in a long prompt is that line alone.
+- Two runs started together on the bench's own server (`run --seed`, or one beside an experiment's line) wait for one start. Both could fail.
+- A version's server that ends before it answers says why, or the end of its log; a seeded run then offers the run again, not `gbench doctor`.
+- A seeded run says as it starts that it runs on the bench's own server of the original commit, not on an attached server.
+- `gbench case`, once a version is tried, says that its `next:` line replays the original on the new cases too.
+- While cases are added, progress says what is waited for: "0 of 6 new replays (36 kept)".
+- A run made on a server several checkouts hold is recorded with the commit of the one that attached it, not of whichever saw it first.
 
 ## 0.4.4
 
