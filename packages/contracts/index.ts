@@ -1444,6 +1444,8 @@ export interface LabAnswer {
 	cost?: number;
 	tokensOut?: number;
 	error?: string;
+	/** The samples of its Run that were not sent because this one, the first, failed. */
+	notSent?: number;
 }
 
 /** `POST /api/labs/:name/run`: `n` samples, 1 to 50, of that column's context alone. */
