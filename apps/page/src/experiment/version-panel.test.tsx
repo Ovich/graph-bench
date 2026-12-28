@@ -7,6 +7,7 @@ import {
 	type CriterionAsked,
 	type CriterionVerdict,
 	type HeldRubric,
+	type OverviewComparison,
 	type OverviewExperiment,
 	type OverviewVerdict,
 	type OverviewVersion,
@@ -272,14 +273,63 @@ test("versions judged before the rubric changed stand apart, said once over them
 	);
 });
 
-test("judged again on a changed rubric: its row says how many are being judged, its result kept among those of the earlier one", () => {
-	expect(
-		onEarlier([tone], {
-			progress: { doing: "judging", done: 3, of: 9 },
-			inRound: ["r1", "r2", "r3"],
-			stands: ["judged", "replayed", "replayed", "not tried"],
-		})[2],
-	).toBe("v2 ▲ better than original 1 of 4 judged warmer words");
+test("judged again on a changed rubric, a version stands among those of the new one from the start, told by what its judges answer now", () => {
+	const rowsAt = (
+		done: number,
+		anew: OverviewVerdict[] | undefined,
+		isAtWork = true,
+	) =>
+		rowsOf(
+			listOf({
+				...experiment,
+				versions: [
+					versionNamed("original"),
+					versionNamed("v2", {
+						why: "warmer words",
+						result: 6,
+						...(anew ? { judgedAnew: 7 } : {}),
+						earlierQuestions: true,
+						...(isAtWork
+							? { progress: { doing: "judging" as const, done, of: 6 } }
+							: {}),
+						stage: { at: 3, done, of: 6, words: "" },
+					}),
+					versionNamed("v3", {
+						why: "shorter",
+						result: 6,
+						earlierQuestions: true,
+					}),
+				],
+				comparisons: [6, 7].map((n) => ({
+					...(experiment.comparisons[0] as OverviewComparison),
+					n,
+					verdicts: n === 7 && anew ? anew : [tone],
+				})),
+			}),
+		)
+			.slice(1)
+			.map(textOf);
+	const earlier = [
+		"On an earlier rubric",
+		"v3 ▲ better than original shorter",
+		"Compared with",
+		"original your app when this started · origina",
+	];
+	const level = { ...tone, reading: "level", standing: "worse" as const };
+	// from its line's start, its judges' files not drawn yet: it goes up once, never back down
+	expect(rowsAt(0, undefined)).toEqual([
+		"v2 · judging warmer words",
+		...earlier,
+	]);
+	expect(rowsAt(0, [level])).toEqual(["v2 · judging warmer words", ...earlier]);
+	expect(rowsAt(2, [level])).toEqual([
+		"v2 ▼ worse than original warmer words",
+		...earlier,
+	]);
+	// its line stopped before the end: what it came to on the earlier one is its result still
+	expect(rowsAt(2, [level], false)[2]).toBe(
+		"v2 ▲ better than original warmer words",
+	);
 });
 
 test("figures of an earlier rubric are said to be that at the head of the table and of the cases, the original's too; of the one in force nothing is said", () => {

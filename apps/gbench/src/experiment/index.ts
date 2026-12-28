@@ -9,7 +9,7 @@ import { untriedOf } from "./cases-tried";
 import { experimentOfVersion, ownPrefix, stateOf } from "./experiment-state";
 import { isFirstAsked } from "./first-asked";
 import { calibratedOf } from "./labels";
-import { itselfOf } from "./original-alone";
+import { itselfReadOf } from "./original-alone";
 import { originalAnswersOf, originalReplaysOf } from "./original-replays";
 import { purgeExperiment } from "./purge-experiment";
 import { pairsSince, replaysOf } from "./replay-pairs";
@@ -41,7 +41,7 @@ export const Experiment = {
 	/** The original against itself: how far chance alone moves it; none before it was judged so. */
 	itself: (records: Records, n: number): ComparisonState | undefined => {
 		const record = records.experiments.get(n);
-		const judged = record && itselfOf(records, record);
+		const judged = record && itselfReadOf(records, record);
 		return judged && Compare.stateOf(records, judged.n);
 	},
 	/** A version's replays beside those of what it is judged against, case by case, those to come too, before any judge; the original's alone. */

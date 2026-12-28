@@ -943,7 +943,7 @@ for (const [width, height] of [
 		}
 	});
 
-test("judged again on a changed rubric: the version left open goes on to the criteria being asked, as they are answered, the earlier results one press away; the list keeps what it came to", async ({
+test("judged again on a changed rubric: the version left open goes on to the criteria being asked, as they are answered, the earlier results one press away; the list has it among those of the new rubric from the start", async ({
 	page,
 }) => {
 	test.setTimeout(120_000);
@@ -973,7 +973,8 @@ test("judged again on a changed rubric: the version left open goes on to the cri
 		expect(await criteria()).not.toContain(EARLIER);
 		await expect(panel).not.toContainText("earlier rubric");
 		const list = page.locator('[data-component="VersionList"]');
-		await expect(list).toContainText("On an earlier rubricv1");
+		await expect(list).toContainText("v1");
+		await expect(list).not.toContainText("earlier rubric");
 		for (const colorScheme of ["light", "dark"] as const) {
 			await page.emulateMedia({ colorScheme });
 			await pictured(page, `rubric-${colorScheme}`);

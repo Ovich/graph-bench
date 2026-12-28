@@ -19,7 +19,7 @@ import type {
 } from "../records";
 import { originalIn } from "./experiment-state";
 import { Halts, stopTextOf } from "./halts";
-import { comparisonOf } from "./standing-comparison";
+import { comparisonOf, judgedAnewIn } from "./standing-comparison";
 import { askedText, headOnCases, unreadTogether } from "./verdict";
 import { casesAskedOf, wantedOf } from "./waves";
 import { TAKES_TWO } from "./yes-answers";
@@ -31,6 +31,18 @@ export function itselfOf(
 ): ComparisonRecord | undefined {
 	const original = originalIn(records, experiment);
 	return comparisonOf(records, experiment, original, original);
+}
+
+/** The one its page reads: what its judges are at again on a changed rubric as they answer, as a version's page does. */
+export function itselfReadOf(
+	records: RecordsReader,
+	experiment: ExperimentRecord,
+): ComparisonRecord | undefined {
+	const original = originalIn(records, experiment);
+	return (
+		judgedAnewIn(records, experiment, original, original) ??
+		itselfOf(records, experiment)
+	);
 }
 
 /** Whether what a version is asked to run on is for judges too: there is a question, and, of the original, a case with two replays (runs-cases-waves#D26). */
