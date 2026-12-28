@@ -4,20 +4,20 @@
 import {
 	type Block,
 	type CachedPrefixEnd,
+	type CacheMarker,
 	type CallDetail,
 	type CallLab,
 	type CallTools,
 	type CapturedCallFacts,
 	type ContextCopy,
 	isLiveRow,
-	type LabChangeKind,
 	matchWordsOf,
 	TOOLS_FROM_TOOL_USE,
 } from "@graph-bench/contracts";
 import { Fragment, useState } from "react";
 import { dollarsOf, MISSING, tokensOf } from "../lib/amount-words";
 import { JsonViewer } from "../lib/json-viewer";
-import { jsonInText, readJson } from "../lib/read-json";
+import { piecesOf, readJson } from "../lib/read-json";
 import { callOfAddress, runPathOf } from "../lib/run-address";
 import { foldedText, foldsText, sameAsOf } from "./block-reading";
 import { CaptureTag } from "./capture-tag";
@@ -53,6 +53,8 @@ export function CallView(props: {
 }) {
 	const { call } = props;
 	const { row } = call;
+	// the tools are the line over the context here
+	const context = call.context.filter((block) => block.role !== "tool");
 	const fromState = row.source === "state";
 	const [parametersOpen, setParametersOpen] = useState(false);
 	return (
@@ -130,8 +132,7 @@ export function CallView(props: {
 								<summary className="xch">
 									<span className="xcl">Context</span>
 									<span className="xcn">
-										{blocksCountOf(call.context)} · in{" "}
-										{countOf(row.inputTokens)}
+										{blocksCountOf(context)} · in {countOf(row.inputTokens)}
 									</span>
 								</summary>
 								<ToolsLine
@@ -139,10 +140,14 @@ export function CallView(props: {
 									captured={call.captured !== undefined}
 								/>
 								<ContextBlocks
-									blocks={call.context}
+									blocks={context}
 									folded
 									prefixEnd={call.cachedPrefixEnd}
-									copyFrom={row.address}
+									copyFrom={
+										row.address
+											? (block) => copyPathOf(row.address as string, block)
+											: undefined
+									}
 									labsOfCall={(call.labs ?? []).map((lab) => lab.name)}
 								/>
 							</details>
@@ -307,14 +312,6 @@ function CallLabLink(props: { lab: CallLab; onOpen?: (name: string) => void }) {
 	);
 }
 
-/** A block, with its change against a parent when a lab's round draws it (call-labs#D26). */
-export type ContextBlock = Block & {
-	change?: LabChangeKind;
-	parentText?: string;
-	/** A lab's own file drawn as a block (`tools.json`): named by it, never by a role. */
-	file?: string;
-};
-
 /** What Copy ↑ said: copied, with its why when the context is not sendable, or why it could not copy (call-labs#D6, D35 (6)). */
 const copyWordsOf = (copy: ContextCopy, labsOfCall: string[]): string => {
 	const added = copy.added.length ? ` · added: ${copy.added.join(", ")}` : "";
@@ -333,68 +330,52 @@ const copyPathOf = (callAddress: string, block: string): string => {
 };
 
 /**
- * The context component (G3-D21): one card per block; Copy ↑ on each when `copyFrom` names the call (D27);
- * a lab's change marks and the text diff against its parent when the blocks carry them (D26).
+ * The context component (G3-D21): one card per block; Copy ↑ on each when `copyFrom` says where it is copied from (D27).
  */
 export function ContextBlocks(props: {
-	blocks: ContextBlock[];
-	/** The call's address; absent, no Copy ↑. */
-	copyFrom?: string;
+	blocks: Block[];
+	/** The read that copies the context up to a block; absent, no Copy ↑. */
+	copyFrom?: (block: string) => string;
 	/** The call's labs: a copy that is not sendable points at them, where its tools can be filled (experience-fixes#D16, v2-X16). */
 	labsOfCall?: string[];
-	/** A changed block shows its diff against the parent. */
-	diff?: (block: ContextBlock) => React.ReactNode;
-	/** Blocks an ask added to the context (call-labs#D21): each tagged `added`. */
-	added?: boolean;
-	/** Long texts read whole, never folded: a lab round's context. */
+	/** Every text whole, never folded nor told by a repeat's path: a lab's context. */
 	whole?: boolean;
 	/** Where the cached prefix ends (large-state#D8), marked after its block. */
 	prefixEnd?: CachedPrefixEnd;
-	/** Each block starts folded, opened one by one: a request card (context, diff). */
+	/** Each block starts folded, opened one by one: a request card. */
 	folded?: boolean;
+	/** Folded but for the last one: what the model was asked at the end. */
+	opensLast?: boolean;
 }) {
-	const sameAs = sameAsOf(props.blocks);
-	return props.blocks.map((block) => (
+	const sameAs = props.whole ? undefined : sameAsOf(props.blocks);
+	return props.blocks.map((block, at) => (
 		<Fragment key={block.address}>
-			<details
-				className={block.change || props.added ? "xb changed" : "xb"}
-				open={!props.folded}
-				data-component="call-block"
-				data-testid="call-block"
-				data-change={block.change}
+			<BlockCard
+				startsOpen={
+					!props.folded ||
+					(props.opensLast === true && at === props.blocks.length - 1)
+				}
 			>
 				<summary className="xbh">
-					<b>{block.file ? block.file.replace(/\.json$/, "") : block.role}</b>
+					<b>{block.role}</b>
 					<span className="mono">{block.address}</span>
-					<span>{block.type}</span>
+					<span>{typeWordsOf(block)}</span>
 					<span>{block.chars.toLocaleString()} ch</span>
-					{block.cacheControl && <span className="bp">▲ cache_control</span>}
-					{(block.change || props.added) && (
-						<span className="chg" data-testid="block-change">
-							{props.added ? "added" : block.change}
-						</span>
-					)}
+					{block.cacheMarker && <CacheMark mark={block.cacheMarker} />}
 					{props.copyFrom && (
 						<CopyUpTo
-							callAddress={props.copyFrom}
-							block={block.address}
+							path={props.copyFrom(block.address)}
 							labsOfCall={props.labsOfCall ?? []}
 						/>
 					)}
 				</summary>
-				{block.change &&
-				(block.parentText !== undefined || block.change === "fill") &&
-				props.diff ? (
-					props.diff(block)
-				) : (
-					<BlockBody
-						address={block.address}
-						text={block.text}
-						whole={props.whole}
-						sameAs={sameAs.get(block.address)}
-					/>
-				)}
-			</details>
+				<BlockBody
+					address={block.address}
+					text={block.text}
+					whole={props.whole}
+					sameAs={sameAs?.get(block.address)}
+				/>
+			</BlockCard>
 			{props.prefixEnd?.address === block.address && (
 				<p className="prefixend" data-testid="cached-prefix-end">
 					◆ cached prefix ends here
@@ -405,9 +386,48 @@ export function ContextBlocks(props: {
 	));
 }
 
+/** Opened or not as it first stood: a block that stops being the last one is not closed under the reader. */
+function BlockCard(props: { startsOpen: boolean; children: React.ReactNode }) {
+	const [open] = useState(props.startsOpen);
+	return (
+		<details
+			className="xb"
+			open={open}
+			data-component="call-block"
+			data-testid="call-block"
+		>
+			{props.children}
+		</details>
+	);
+}
+
+/** A tool's block says the tool; its call and its result, the tool beside the type. */
+const typeWordsOf = (block: Block): string =>
+	block.role === "tool"
+		? (block.toolName ?? block.type)
+		: [block.type, block.toolName].filter(Boolean).join(" · ");
+
+function CacheMark(props: { mark: CacheMarker }) {
+	const { ttl, isAutomatic } = props.mark;
+	return (
+		<span
+			className="cachemark"
+			data-component="CacheMark"
+			title={
+				isAutomatic
+					? "cache_control on the request itself: the API sets the marker on the last block"
+					: "cache_control on this block"
+			}
+		>
+			cache marker · {ttl === "1h" ? "1 h" : "5 min"}
+			{isAutomatic ? " · automatic" : ""}
+		</span>
+	);
+}
+
 /**
- * A block's text as it reads (US9): "same as <path>" for a repeat until shown, JSON in the page's viewer, a long text
- * folded with "show all" unless `whole`.
+ * A block's text as it reads (US9): "same as <path>" for a repeat until shown, each JSON in it in the page's viewer,
+ * one line until opened where words stand around it.
  */
 function BlockBody(props: {
 	address: string;
@@ -429,14 +449,33 @@ function BlockBody(props: {
 				</button>
 			</p>
 		);
-	const json = jsonInText(props.text);
-	if (json)
+	const pieces = piecesOf(props.text);
+	if (pieces.some((each) => "json" in each))
 		return (
-			<div className="blockjson">
-				{json.prefix && <pre>{json.prefix}</pre>}
-				<JsonViewer value={json.value} path={props.address} />
+			<div className="blockjson pieces">
+				{pieces.map((each, at) =>
+					"json" in each ? (
+						<JsonViewer
+							// biome-ignore lint/suspicious/noArrayIndexKey: a text's pieces are its order.
+							key={at}
+							value={each.json}
+							path={props.address}
+							openDepth={pieces.length === 1 ? 1 : 0}
+							uncut={props.whole}
+						/>
+					) : (
+						// biome-ignore lint/suspicious/noArrayIndexKey: a text's pieces are its order.
+						<Words key={at} text={each.words} whole={props.whole} />
+					),
+				)}
 			</div>
 		);
+	return <Words text={props.text} whole={props.whole} />;
+}
+
+/** A long text folded with "show all" unless `whole`. */
+function Words(props: { text: string; whole?: boolean }) {
+	const [shown, setShown] = useState(false);
 	const folds = !props.whole && foldsText(props.text) && !shown;
 	return (
 		<>
@@ -456,18 +495,12 @@ function BlockBody(props: {
 }
 
 /** Copy ↑: the context up to this block as `{headers, body}`, copied even when not sendable, with its why (D35 (6)). */
-function CopyUpTo(props: {
-	callAddress: string;
-	block: string;
-	labsOfCall: string[];
-}) {
+function CopyUpTo(props: { path: string; labsOfCall: string[] }) {
 	const [said, setSaid] = useState<string>();
 	const copy = async (event: React.MouseEvent) => {
 		event.preventDefault();
 		event.stopPropagation();
-		const reading = await readJson<ContextCopy>(
-			copyPathOf(props.callAddress, props.block),
-		);
+		const reading = await readJson<ContextCopy>(props.path);
 		if ("problem" in reading) {
 			setSaid(`could not copy: ${reading.problem}`);
 			return;

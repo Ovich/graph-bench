@@ -21,6 +21,8 @@ export interface Folds {
 	marks?: ReadonlyMap<string, "added" | "changed">;
 	/** Read for what it says: a long text whole, no type or length beside a value, no line for the outermost braces. */
 	whole?: boolean;
+	/** No long text folded behind "show all". */
+	uncut?: boolean;
 	/** Words marked in the keys and the values. */
 	find?: string;
 }
@@ -262,7 +264,7 @@ export function ValueNode(props: {
 
 /** A string: JSON in it opened in the tree (graph-bench-large-state#D17), a long one folded behind "show all" unless read whole. */
 function StringValue(props: { text: string; path: string; depth: number }) {
-	const { whole, find } = useContext(FoldsContext);
+	const { whole, uncut, find } = useContext(FoldsContext);
 	const found = jsonInText(props.text);
 	if (found)
 		return (
@@ -277,7 +279,7 @@ function StringValue(props: { text: string; path: string; depth: number }) {
 				/>
 			</span>
 		);
-	if (whole || props.text.length <= LONG_STRING)
+	if (whole || uncut || props.text.length <= LONG_STRING)
 		return (
 			<span
 				className={props.text.length > LONG_STRING ? "jv-str long" : "jv-str"}

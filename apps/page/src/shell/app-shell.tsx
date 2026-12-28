@@ -452,6 +452,13 @@ export function AppShell() {
 								address={labPlace.lab}
 								liveSeq={liveSeq}
 								onAddress={(lab) => show({ lab })}
+								onLink={(href) =>
+									followLink(
+										decodeURIComponent(
+											href.replace(/^#/, "").replace(/\?.*$/, ""),
+										),
+									)
+								}
 								onReplay={({ graphId, name }) => show({ graphId, run: name })}
 								instance={lastState}
 							/>

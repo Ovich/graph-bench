@@ -1,5 +1,5 @@
 export { CallNumbers } from "./call-numbers";
-export { type ContextBlock, ContextBlocks } from "./call-view";
+export { ContextBlocks } from "./call-view";
 export { CallsTool, CallTitle } from "./calls-tool";
 export { notAllExactWordsOf } from "./capture-off-words";
 export { type NodeCalls, nodeCallsOf } from "./node-calls";

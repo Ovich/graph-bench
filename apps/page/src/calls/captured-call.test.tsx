@@ -37,7 +37,7 @@ test("the tools are listed with their definitions, name and description first", 
 
 test("the real cache markers: the block's own cache_control and a prefix end that is not inferred", () => {
 	const html = htmlOf(capturedCall());
-	expect(html).toContain("▲ cache_control");
+	expect(html).toContain("cache marker · 5 min");
 	expect(html).toContain("cached prefix ends here");
 	expect(html).not.toContain("inferred from token counts");
 });

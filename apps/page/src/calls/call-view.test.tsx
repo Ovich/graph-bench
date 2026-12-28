@@ -8,7 +8,6 @@ const block = (address: string, text: string): Block => ({
 	role: "user",
 	type: "text",
 	chars: text.length,
-	cacheControl: false,
 	text,
 });
 

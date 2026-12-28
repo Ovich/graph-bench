@@ -9,8 +9,7 @@ export interface DiffLine {
 const DIFF_LINES_MAX = 2_000;
 
 /**
- * Line endings are compared apart: a line that differs only by its `\r` is the same line here, and `lineEndingsOf`
- * says the change once. They are sent to the API as they are, so the change is said, never hidden.
+ * Line endings are not compared: a line that differs only by its `\r` is the same line.
  */
 export function lineDiffOf(before: string, after: string): DiffLine[] {
 	const left = before.split("\n").map(withoutCr);
@@ -56,15 +55,3 @@ export function lineDiffOf(before: string, after: string): DiffLine[] {
 
 const withoutCr = (line: string) =>
 	line.endsWith("\r") ? line.slice(0, -1) : line;
-
-const crlfCount = (text: string) => (text.match(/\r\n/g) ?? []).length;
-
-/** `line endings: LF → CRLF on 16 lines`, when the two texts end their lines differently; else undefined. */
-export function lineEndingsOf(before: string, after: string) {
-	const was = crlfCount(before);
-	const is = crlfCount(after);
-	if (was === is) return undefined;
-	return is > was
-		? `line endings: LF → CRLF on ${is - was} ${is - was === 1 ? "line" : "lines"}`
-		: `line endings: CRLF → LF on ${was - is} ${was - is === 1 ? "line" : "lines"}`;
-}
