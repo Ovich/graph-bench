@@ -1328,7 +1328,7 @@ export function matchWordsOf(match: MatchVerdict): string {
 	}
 }
 
-/** A lab's `match:` line, as `show lab:` and the lab page say it (V5-m7): its latest verdict, or why it has none. */
+/** A lab's `match:` line, as `show lab:` says it (V5-m7): its latest verdict, or why it has none. */
 export function labMatchLineOf(lab: {
 	match?: MatchVerdict;
 	variantCount: number;
@@ -1375,94 +1375,6 @@ export interface LabFileChange {
 	change: LabChangeKind;
 	/** Equal for the same edit of the same text; absent before this version. */
 	edit?: string;
-}
-
-/** One row of `GET /api/labs`, newest first. */
-export interface LabSummary {
-	name: string;
-	/** `lab:<name>` (call-labs#D15). */
-	address: string;
-	source: LabSource;
-	created: string;
-	/** Dollars spent by every send of the lab, its free tries included. */
-	spent: number;
-	/** The lab's latest match verdict, absent before its first send. */
-	match?: MatchVerdict;
-	/** A failed call's error, the lab opened with no baseline (call-labs §6). */
-	error?: string;
-	/** What the lab holds only approximately, when it does: `approximate: request not captured: …` (capture-hook#D9, US6). */
-	note?: string;
-	/** The source call's capture kind (field-019#D4); absent for a variant or new source, which inherit their parent's. */
-	capture?: CallCapture;
-	variantCount: number;
-	roundCount: number;
-}
-
-/** A lab's variant: one snapshot of its files (call-labs#D14). */
-interface LabVariant {
-	name: string;
-	/** `v:<name>`. */
-	address: string;
-	/** The variant its files started from; absent for a baseline from a call. */
-	parent?: string;
-	why?: string;
-	changes: LabFileChange[];
-	match?: MatchVerdict;
-	created: string;
-}
-
-/** One try of a round (call-labs#D17, #D21). */
-export interface LabTry {
-	/** `v:<variant>/t:<n>`, or `v:<variant>/t:<n>/ask:<k>` for an ask. */
-	address: string;
-	n: number;
-	kind: TryKind;
-	/** An ask's question. */
-	question?: string;
-	status: TryStatus;
-	/** ISO times. */
-	sentAt?: string;
-	firstContentMs?: number;
-	tookMs?: number;
-	/** The answer's text, whole. */
-	reply?: string;
-	/** The API's response JSON, as received. */
-	response?: unknown;
-	usage?: Usage;
-	/** Dollars, null when not priced. */
-	cost: number | null;
-	/** Billed but not answered: its cost is the estimate it was sent with (V4-4). */
-	estimated?: true;
-	error?: string;
-}
-
-/** One round: one `resend` of one variant, or one `--ask` (call-labs#D7). */
-export interface LabRound {
-	variant: string;
-	round: number;
-	kind: TryKind;
-	/** When its first try was sent (ISO). */
-	at: string;
-	tries: LabTry[];
-	/** Its tries' cost summed; null when none is priced. */
-	cost: number | null;
-}
-
-/** A `show v:<variant> --read <paths>` the agent made, the page's "as read" (call-labs#D22, #D26). */
-export interface LabRead {
-	variant: string;
-	paths: string[];
-	at: string;
-}
-
-/** `GET /api/labs/:name`. */
-export interface LabDetail extends LabSummary {
-	/** The call's model, for the round panel's header. */
-	model?: string;
-	variants: LabVariant[];
-	/** Oldest first. */
-	rounds: LabRound[];
-	reads: LabRead[];
 }
 
 /** One row of `GET /api/labs`, newest first. A lab that is beside another is not a row of its own. */
@@ -1542,38 +1454,6 @@ export interface LabRunAsk {
 
 /** What the POST answers: under way, or why not, in the words `LabColumn.stop` uses. */
 export type LabRunAnswer = { started: number } | { stop: string };
-
-/** A block of a variant's context with its change against the parent (call-labs#D26). */
-export interface LabBlock extends Block {
-	/** Absent when unchanged. */
-	change?: LabChangeKind;
-	/** The parent's text of a changed block, for the diff; absent for a fill. */
-	parentText?: string;
-	/** The lab's own file this block draws (`tools.json`, `format.json`), not a block of the request's context. */
-	file?: string;
-}
-
-/** One parameter's change against the parent variant. */
-export interface LabParameterChange {
-	key: string;
-	before?: unknown;
-	after?: unknown;
-}
-
-/** `GET /api/labs/:name/variants/:variant/context`. */
-export interface LabContext {
-	variant: string;
-	parent?: string;
-	/** `params.json` as sent: every top-level key but `system`, `messages`, `tools`. */
-	parameters: Record<string, unknown>;
-	/** Files still `"missing: not in the stream"`, left out of what is sent. */
-	missing: string[];
-	blocks: LabBlock[];
-	/** Each `params.json` key changed against the parent (call-labs#D26, v2-F12); absent `before`: added, absent `after`: removed. */
-	parameterChanges?: LabParameterChange[];
-	/** The request body as it was sent (`"stream":true` first, call-labs#D10), parsed: the round's raw mode (D26); an ask's round, the ask's own body. */
-	sent?: unknown;
-}
 
 /** The copy route's answer (call-labs#D6, #D23): a context up to a block, sendable or not; copied either way (D35). */
 export type ContextCopy =
