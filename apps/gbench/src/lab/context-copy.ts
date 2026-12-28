@@ -36,11 +36,41 @@ function unansweredToolUse(messages: Turn[]): boolean {
 	);
 }
 
+/** The body up to a tool or the answer format: what stands after them left out, nothing added. */
+function cutBeforeSystem(
+	body: Record<string, unknown>,
+	block: string,
+): Record<string, unknown> | undefined {
+	const { messages: _messages, ...kept } = body;
+	const tool = /^tools\[(\d+)\]$/.exec(block);
+	if (tool) {
+		const { system: _system, output_config, ...rest } = kept;
+		const { format: _format, ...output } = (output_config ?? {}) as Record<
+			string,
+			unknown
+		>;
+		const tools = (body.tools ?? []) as unknown[];
+		if (!tools[Number(tool[1])]) return undefined;
+		return {
+			...rest,
+			...(Object.keys(output).length ? { output_config: output } : {}),
+			tools: tools.slice(0, Number(tool[1]) + 1),
+		};
+	}
+	const format = (body.output_config as { format?: unknown } | undefined)
+		?.format;
+	return block === "output_config.format" && format !== undefined
+		? kept
+		: undefined;
+}
+
 /** The body up to and including the block, and what was added to it. */
 function cutBody(
 	body: Record<string, unknown>,
 	block: string,
 ): { body: Record<string, unknown>; added: string[] } | string {
+	const before = cutBeforeSystem(body, block);
+	if (before) return { body: before, added: [] };
 	const messages = (body.messages ?? []) as Turn[];
 	const system = /^system\[(\d+)\]$/.exec(block);
 	if (system) {
@@ -59,7 +89,7 @@ function cutBody(
 	}
 	const part = /^messages\[(\d+)\](?:\.content\[(\d+)\])?$/.exec(block);
 	if (!part)
-		return `${block} is not a block: system[<j>] or messages[<i>].content[<j>]`;
+		return `${block} is not a block: tools[<i>], system[<j>], output_config.format or messages[<i>].content[<j>]`;
 	const at = Number(part[1]);
 	const turn = messages[at];
 	if (!turn) return `no block ${block} in the call`;
@@ -114,10 +144,23 @@ export function contextCopyOf(
 	if (typeof found === "string") return found;
 	const rebuilt = rebuiltOf(found);
 	if (!rebuilt) return `${found.address}: its request is not in the stream`;
-	const cut = cutBody(JSON.parse(rebuilt.written.body.toString("utf8")), block);
+	return copyOfBody(
+		JSON.parse(rebuilt.written.body.toString("utf8")),
+		found.language,
+		block,
+	);
+}
+
+/** The copy of a request body up to a block, as `{headers, body}`. */
+export function copyOfBody(
+	body: Record<string, unknown>,
+	language: keyof typeof ANTHROPIC_VERSION_OF,
+	block: string,
+): ContextCopy | string {
+	const cut = cutBody(body, block);
 	if (typeof cut === "string") return cut;
 	const headers = {
-		"anthropic-version": ANTHROPIC_VERSION_OF[found.language],
+		"anthropic-version": ANTHROPIC_VERSION_OF[language],
 		"content-type": "application/json",
 	};
 	const why = notSendableWhy(cut.body);

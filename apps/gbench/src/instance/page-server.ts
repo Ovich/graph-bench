@@ -47,7 +47,9 @@ import {
 	clientResponse,
 	copyResponse,
 	costResponse,
+	labCopyResponse,
 	labResponse,
+	labRunResponse,
 	labsResponse,
 	liveResponse,
 	rangeResponse,
@@ -58,7 +60,6 @@ import {
 	stateSnapshotResponse,
 	stateViewResponse,
 	storeResponse,
-	variantContextResponse,
 } from "./read-api";
 import type { InstanceContext } from "./verb-routes";
 
@@ -262,15 +263,23 @@ export function servePage(options: PageServerOptions) {
 			"/api/labs/:name": forPage((request: Bun.BunRequest<string>) =>
 				labResponse(records, request.params.name ?? ""),
 			),
-			"/api/labs/:name/variants/:variant/context": forPage(
-				(request: Bun.BunRequest<string>) =>
-					variantContextResponse(
-						records,
-						request.params.name ?? "",
-						request.params.variant ?? "",
-						new URL(request.url),
-					),
+			"/api/labs/:name/copy": forPage((request: Bun.BunRequest<string>) =>
+				labCopyResponse(
+					records,
+					request.params.name ?? "",
+					new URL(request.url),
+				),
 			),
+			// call-lab#D7: the page's Run, a lab's send with the app's own key
+			"/api/labs/:name/run": {
+				POST: jsonPostOnly((request: Bun.BunRequest<string>) =>
+					labRunResponse(
+						options.verbContext,
+						request.params.name ?? "",
+						request,
+					),
+				),
+			},
 			"/api/graphs/:graphId/structure": forPage(
 				async (request: Bun.BunRequest<string>) => {
 					const graphId = request.params.graphId ?? "";

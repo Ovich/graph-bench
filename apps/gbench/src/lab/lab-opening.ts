@@ -57,6 +57,7 @@ import {
 	writeLab,
 } from "./lab-folder";
 import { reimported, requestBodyOf, writtenOfRequest } from "./lab-reimport";
+import { fromReplay, REPLAY_CALL_FORM } from "./lab-replay";
 
 /** A call the records hold, its run and graph language. */
 export interface FoundCall {
@@ -219,7 +220,7 @@ const graphIdsOf = (context: LabContext): string[] =>
 	context.records.graphs.list().map((graph) => graph.graphId);
 
 /** A lab made on disk and in the records, then said (US1). */
-function madeLab(
+export function madeLab(
 	context: LabContext,
 	name: string,
 	source: LabSource,
@@ -289,7 +290,7 @@ function fromCall(
 		return refused(
 			context,
 			"lab",
-			`${typed} is not a call: give <graph_id>/<run>/<call> or v:<variant>`,
+			`${typed} is not a call: give <graph_id>/<run>/<call>, ${REPLAY_CALL_FORM} or v:<variant>`,
 			["gbench lab --help"],
 		);
 	const found = foundCall(context, address);
@@ -527,6 +528,7 @@ export function openedLab(
 		return refused(context, "lab", "lab needs a call or a variant", [
 			"gbench lab --help",
 		]);
+	if (typed.startsWith("exp:")) return fromReplay(context, typed, name);
 	const variant = labAddressOf(typed);
 	if (variant?.kind === "variant")
 		return fromVariant(context, variant.variant, name);

@@ -486,36 +486,72 @@ const found = (value: unknown, missing: string): Response =>
 		? new Response(missing, { status: 404 })
 		: Response.json(value);
 
-/** `GET /api/labs` (call-labs#D25). */
+/** `GET /api/labs` (call-lab#D4). */
 export const labsResponse = (records: Records): Response =>
 	Response.json(Lab.list({ records }));
 
-/** `GET /api/labs/:name`. */
+/** `GET /api/labs/:name`: `LabPage`. */
 export const labResponse = (records: Records, name: string): Response =>
-	found(Lab.detail({ records }, name), `no lab ${name}`);
+	found(
+		// the app's env file is looked for in the folder served: only whether it holds a key is read here
+		Lab.page(
+			{
+				records,
+				folder: records.project.folder,
+				clock: () => new Date(),
+				authHeader: undefined,
+			},
+			name,
+		),
+		`no lab ${name}`,
+	);
 
-const roundOf = (url: URL): number | undefined => {
-	const round = Number(url.searchParams.get("round"));
-	return Number.isInteger(round) && round > 0 ? round : undefined;
-};
+const columnAsked = (of: unknown): "recorded" | "files" | undefined =>
+	of === "recorded" || of === "files" ? of : undefined;
 
-/** `GET /api/labs/:name/variants/:variant/context[?round=<r>][&against=<variant>]`: an ask's round gets the ask's own body as sent. */
-export const variantContextResponse = (
+/** `GET /api/labs/:name/copy?of=&block=` (call-lab#D6): `ContextCopy`. */
+export function labCopyResponse(
 	records: Records,
 	name: string,
-	variant: string,
 	url: URL,
-): Response =>
-	found(
-		Lab.context(
-			{ records },
-			name,
-			variant,
-			roundOf(url),
-			url.searchParams.get("against") ?? undefined,
-		),
-		`no variant v:${variant} in lab ${name}`,
+): Response {
+	const of = columnAsked(url.searchParams.get("of"));
+	if (!of) return new Response("of is recorded or files", { status: 400 });
+	const copy = Lab.columnCopy(
+		{ records },
+		name,
+		of,
+		url.searchParams.get("block") ?? "",
 	);
+	return typeof copy === "string"
+		? new Response(copy, { status: 404 })
+		: Response.json(copy);
+}
+
+/** The most samples one press of the page's Run sends (call-lab#D7). */
+const PAGE_RUNS_MOST = 50;
+
+/** `POST /api/labs/:name/run` with `LabRunAsk`: `LabRunAnswer`, 409 with why it cannot go. */
+export async function labRunResponse(
+	context: InstanceContext,
+	name: string,
+	request: Request,
+): Promise<Response> {
+	const asked = (await request.json().catch(() => null)) as {
+		of?: unknown;
+		n?: unknown;
+	} | null;
+	const of = columnAsked(asked?.of);
+	const n = Number(asked?.n);
+	if (!of || !Number.isInteger(n) || n < 1 || n > PAGE_RUNS_MOST)
+		return new Response(
+			`a run takes of (recorded or files) and n (1 to ${PAGE_RUNS_MOST})`,
+			{ status: 400 },
+		);
+	const ran = Lab.run(context, name, { of, n });
+	if (!ran) return new Response(`no lab ${name}`, { status: 404 });
+	return Response.json(ran, { status: "stop" in ran ? 409 : 200 });
+}
 
 /** `GET /api/runs/:graphId/:run/calls/:call/copy?block=` (call-labs#D23): `ContextCopy`. */
 export function copyResponse(

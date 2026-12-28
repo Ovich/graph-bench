@@ -3,8 +3,9 @@
 // Hides the folder and `.lab/`, the snapshot, the splice, the change kinds, the thinking rule, the match check, the
 // send order and the anthropic-version per language. Imports neither runs/, discovery/ nor instance/.
 
-import type { VerbAnswer } from "@graph-bench/contracts";
-import { refused } from "../lib/verb-answers";
+import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
+import { gbenchLine } from "../lib/command-lines";
+import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbHandler } from "../lib/verb-handler";
 import type { Records } from "../records";
 import { WHY_MOST } from "./consts";
@@ -26,7 +27,9 @@ import { labsFromRuns } from "./lab-from-runs";
 import { importedFiles } from "./lab-import";
 import { resendNextLines } from "./lab-next-lines";
 import { openedLab } from "./lab-opening";
-import { labDetail, labList, labsOfCall, variantContext } from "./lab-reads";
+import { columnCopy, labList, labPage } from "./lab-page";
+import { labsOfCall } from "./lab-reads";
+import { ranFromPage } from "./lab-run";
 import { askedTry, type SendOptions, sentLab } from "./lab-sending";
 import { type LabShowOptions, labShownFor } from "./lab-show";
 import { tagShown } from "./tag-show";
@@ -53,70 +56,139 @@ function whyMeasured(verb: VerbHandler<Records>): VerbHandler<Records> {
 	};
 }
 
-/** `gbench lab <call|v:variant> --as <name>`, `gbench lab --new <name> [--from <call>]`. */
-export const labVerb: VerbHandler<Records> = whyMeasured(
-	async (context, request) => {
-		// lab-tags#1256: checked before anything is written, added once the lab answers
-		const tags = (text(request.flags.tag) ?? "")
-			.split(",")
-			.map((each) => each.trim())
-			.filter(Boolean);
-		const bad = tags.find((each) => !/^[A-Za-z0-9_.-]{1,40}$/.test(each));
-		if (bad !== undefined || request.flags.tag === true)
-			return refused(
-				context,
-				"lab",
-				`--tag takes letters, digits, _ . - (up to 40), comma separated: not ${bad ?? "empty"}`,
-				["gbench lab --help"],
-			);
-		const of = text(request.flags.case);
-		const isNoCase =
-			request.flags.case !== undefined && !/^[\w.-]{1,60}$/.test(of ?? "");
-		const wrong = isNoCase
-			? `--case takes one name of letters, digits, _ . -: not ${of ?? "empty"}`
-			: undefined;
-		if (wrong)
-			return refused(context, "lab", `${wrong}; nothing was written`, [
-				"gbench lab --help",
-			]);
-		const fromRuns = request.flags["from-runs"];
-		if (fromRuns !== undefined)
-			return labsFromRuns(
-				context,
-				typeof fromRuns === "string" ? fromRuns : "",
-				text(request.flags.call),
-				tags,
-			);
-		if (request.files) {
-			const { as, why } = request.flags;
-			return importedFiles(context, request.files, {
-				tags,
-				...(text(as) ? { as: text(as) } : {}),
-				...(text(why) ? { why: text(why) } : {}),
+/** A lab's verb answered as an act on the lab the page shows (call-lab#D2). */
+function actedOn(
+	context: LabContext,
+	lab: string,
+	line: string,
+	data: unknown,
+): VerbAnswer {
+	return {
+		...answerOf(
+			context,
+			"lab",
+			line,
+			[gbenchLine("show", `lab:${lab}`)],
+			EXIT.done,
+			data,
+		),
+		address: `gbench://${context.records.project.name}/lab:${lab}`,
+		acted: true,
+	};
+}
+
+/** `--beside <lab>` and `--alone` (call-lab#D2): one call on the page, or two. */
+function paired(verb: VerbHandler<Records>): VerbHandler<Records> {
+	return async (context, request) => {
+		const { beside, alone } = request.flags;
+		if (beside === undefined && alone === undefined)
+			return verb(context, request);
+		const refuse = (why: string) =>
+			refused(context, "lab", why, ["gbench lab --help"]);
+		const typed = request.args[0];
+		const existing = typed ? /^lab:([^/]+)$/.exec(typed)?.[1] : undefined;
+		if (existing && !context.records.labs.get(existing))
+			return refuse(`no lab ${existing}`);
+		if (alone !== undefined) {
+			if (!existing || beside !== undefined)
+				return refuse(
+					"--alone takes a lab alone: gbench lab lab:<name> --alone",
+				);
+			context.records.labs.setAlone(existing);
+			return actedOn(context, existing, `lab ${existing}  alone`, {
+				lab: existing,
 			});
 		}
-		const opened = openedLab(
-			context,
-			request.args[0],
-			request.flags,
-			request.inputText,
-		);
-		const lab = (opened.data as { lab?: unknown }).lab;
-		if (opened.exit !== 0 || typeof lab !== "string") return opened;
-		if (tags.length) context.records.labs.addTags(lab, tags);
-		if (of) context.records.labs.setCase(lab, of);
-		const held = context.records.labs.get(lab)?.tags.join(", ");
-		const resend = resendNextLines(context, lab);
+		const other = text(beside)?.replace(/^lab:/, "");
+		if (!other) return refuse("--beside takes a lab's name");
+		if (!context.records.labs.get(other)) return refuse(`no lab ${other}`);
+		if (request.files || request.flags["from-runs"] !== undefined)
+			return refuse("--beside takes one lab, not many");
+		if (other === (existing ?? text(request.flags.as ?? request.flags.new)))
+			return refuse("a lab cannot be beside itself");
+		if (existing) {
+			context.records.labs.setBeside(other, existing);
+			return actedOn(context, other, `lab ${existing}  beside ${other}`, {
+				lab: existing,
+				beside: other,
+			});
+		}
+		const answer = await verb(context, request);
+		const lab = (answer.data as { lab?: unknown } | undefined)?.lab;
+		if (answer.exit !== 0 || typeof lab !== "string") return answer;
+		context.records.labs.setBeside(other, lab);
 		return {
-			...opened,
-			text: [opened.text, tags.length ? `tags: ${held}` : "", resend.hint]
-				.filter(Boolean)
-				.join("\n"),
-			// T122: each line once: an unsendable lab's next is its show, the one opening it gave too
-			next: [...new Set([...resend.next, ...opened.next])],
+			...answer,
+			text: `${answer.text}\nbeside ${other}`,
+			address: `gbench://${context.records.project.name}/lab:${other}`,
 		};
-	},
-);
+	};
+}
+
+/** `gbench lab <call|v:variant> --as <name>`, `gbench lab --new <name> [--from <call>]`. */
+const openVerb: VerbHandler<Records> = whyMeasured(async (context, request) => {
+	// lab-tags#1256: checked before anything is written, added once the lab answers
+	const tags = (text(request.flags.tag) ?? "")
+		.split(",")
+		.map((each) => each.trim())
+		.filter(Boolean);
+	const bad = tags.find((each) => !/^[A-Za-z0-9_.-]{1,40}$/.test(each));
+	if (bad !== undefined || request.flags.tag === true)
+		return refused(
+			context,
+			"lab",
+			`--tag takes letters, digits, _ . - (up to 40), comma separated: not ${bad ?? "empty"}`,
+			["gbench lab --help"],
+		);
+	const of = text(request.flags.case);
+	const isNoCase =
+		request.flags.case !== undefined && !/^[\w.-]{1,60}$/.test(of ?? "");
+	const wrong = isNoCase
+		? `--case takes one name of letters, digits, _ . -: not ${of ?? "empty"}`
+		: undefined;
+	if (wrong)
+		return refused(context, "lab", `${wrong}; nothing was written`, [
+			"gbench lab --help",
+		]);
+	const fromRuns = request.flags["from-runs"];
+	if (fromRuns !== undefined)
+		return labsFromRuns(
+			context,
+			typeof fromRuns === "string" ? fromRuns : "",
+			text(request.flags.call),
+			tags,
+		);
+	if (request.files) {
+		const { as, why } = request.flags;
+		return importedFiles(context, request.files, {
+			tags,
+			...(text(as) ? { as: text(as) } : {}),
+			...(text(why) ? { why: text(why) } : {}),
+		});
+	}
+	const opened = openedLab(
+		context,
+		request.args[0],
+		request.flags,
+		request.inputText,
+	);
+	const lab = (opened.data as { lab?: unknown }).lab;
+	if (opened.exit !== 0 || typeof lab !== "string") return opened;
+	if (tags.length) context.records.labs.addTags(lab, tags);
+	if (of) context.records.labs.setCase(lab, of);
+	const held = context.records.labs.get(lab)?.tags.join(", ");
+	const resend = resendNextLines(context, lab);
+	return {
+		...opened,
+		text: [opened.text, tags.length ? `tags: ${held}` : "", resend.hint]
+			.filter(Boolean)
+			.join("\n"),
+		// T122: each line once: an unsendable lab's next is its show, the one opening it gave too
+		next: [...new Set([...resend.next, ...opened.next])],
+	};
+});
+
+export const labVerb: VerbHandler<Records> = paired(openVerb);
 
 /** `gbench resend <lab|v:variant> [--n 3] …`, `gbench resend v:<variant>/t:<n> --ask '…'`. */
 export const resendVerb: VerbHandler<Records> = whyMeasured(
@@ -233,8 +305,9 @@ export const Lab = {
 	find: foundWords,
 	/** The read API (call-labs#D25). */
 	list: (context: LabReadContext) => labList(context),
-	detail: (context: LabReadContext, name: string) => labDetail(context, name),
-	context: variantContext,
+	page: labPage,
+	columnCopy,
+	run: ranFromPage,
 	copy: contextCopyOf,
 	ofCall: labsOfCall,
 	/** `rates --tag` (lab-tags#1256). */

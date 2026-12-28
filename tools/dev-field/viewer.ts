@@ -14,6 +14,7 @@ import {
 	clientResponse,
 	copyResponse,
 	costResponse,
+	labCopyResponse,
 	labResponse,
 	labsResponse,
 	liveResponse,
@@ -22,7 +23,6 @@ import {
 	stateOf,
 	stateSnapshotResponse,
 	stateViewResponse,
-	variantContextResponse,
 } from "../../apps/gbench/src/instance/read-api";
 import { GBENCH_VERSION } from "../../apps/gbench/src/lib/version";
 import { FOLLOW_INTERVAL_MS, follow } from "./follower";
@@ -111,13 +111,8 @@ const server = Bun.serve({
 		"/api/labs/:name": get((r: Req) =>
 			labResponse(records, r.params.name ?? ""),
 		),
-		"/api/labs/:name/variants/:variant/context": get((r: Req) =>
-			variantContextResponse(
-				records,
-				r.params.name ?? "",
-				r.params.variant ?? "",
-				new URL(r.url),
-			),
+		"/api/labs/:name/copy": get((r: Req) =>
+			labCopyResponse(records, r.params.name ?? "", new URL(r.url)),
 		),
 		// A graph's drawing comes live from its Agent Server: the viewer reaches none.
 		"/api/graphs/:graphId/structure": get(

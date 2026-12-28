@@ -29,6 +29,8 @@ export interface LabRecord {
 	budget?: number;
 	spent: number;
 	error?: string;
+	/** The lab its page shows beside it; one pair at most for a lab. */
+	beside?: string;
 	/** Its tags (lab-tags#1256), first added first; empty when none. */
 	tags: string[];
 }
@@ -119,6 +121,7 @@ const labOf = (row: Row): LabRecord => ({
 	budget: orUndefined(row.budget as number | null),
 	spent: row.spent as number,
 	error: orUndefined(row.error as string | null),
+	...(row.beside ? { beside: row.beside as string } : {}),
 	tags: fromJson<string[]>(row.tags) ?? [],
 });
 
@@ -395,7 +398,9 @@ export function labWritesOf(database: Database, now: () => string) {
 	return {
 		labs: {
 			...reads.labs,
-			create: (lab: Omit<LabRecord, "created" | "spent" | "tags">) => {
+			create: (
+				lab: Omit<LabRecord, "created" | "spent" | "tags" | "beside">,
+			) => {
 				database.run(
 					"INSERT INTO labs (name, source, folder, created, budget, spent, error) VALUES (?, ?, ?, ?, ?, 0, ?)",
 					[
@@ -419,6 +424,24 @@ export function labWritesOf(database: Database, now: () => string) {
 						...update.values,
 						name,
 					]);
+			},
+			/** Puts `other` beside `name`, both out of any pair they were in, so none is hidden twice. */
+			setBeside: (name: string, other: string) => {
+				database.transaction(() => {
+					database.run("UPDATE labs SET beside = NULL WHERE name = ?", [other]);
+					database.run("UPDATE labs SET beside = NULL WHERE beside IN (?, ?)", [
+						other,
+						name,
+					]);
+					database.run("UPDATE labs SET beside = ? WHERE name = ?", [
+						other,
+						name,
+					]);
+				})();
+			},
+			/** Takes away what is beside the lab; no lab is deleted. */
+			setAlone: (name: string) => {
+				database.run("UPDATE labs SET beside = NULL WHERE name = ?", [name]);
 			},
 			/** Adds tags to a lab, keeping those it holds in their order. */
 			/** `--case`: kept in its source, which 0.1.12 passes on. */

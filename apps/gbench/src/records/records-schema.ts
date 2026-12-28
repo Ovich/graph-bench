@@ -173,6 +173,7 @@ const ADDED_COLUMNS: readonly {
 	{ table: "recordings", column: "checkout", type: "TEXT" }, // filled with the project's folder by the caller
 	{ table: "variants", column: "request", type: "TEXT" }, // recording-storage#1241
 	{ table: "labs", column: "tags", type: "TEXT" }, // lab-tags#1256
+	{ table: "labs", column: "beside", type: "TEXT" }, // call-lab#D2: the lab shown beside this one
 	{ table: "tries", column: "cost_estimated", type: "INTEGER" },
 	{ table: "judgements", column: "at", type: "TEXT" }, // T149: when an answer was read in; older ones have none
 ];

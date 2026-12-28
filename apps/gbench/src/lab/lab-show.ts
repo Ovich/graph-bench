@@ -93,6 +93,8 @@ function sourceText(lab: LabRecord): string {
 			return "written new";
 		case "request":
 			return `imported request ${lab.source.file}`;
+		case "replay":
+			return `${lab.source.address} (${lab.source.node})`;
 	}
 }
 

@@ -89,7 +89,7 @@ function labsOf(
 }
 
 interface LabSourceRow {
-	from: "call" | "variant" | "new" | "request";
+	from: "call" | "variant" | "new" | "request" | "replay";
 	address?: string;
 	graphId?: string;
 	variant?: string;
@@ -192,6 +192,9 @@ export function deleteRuns(
 		const labsDeleted = database.run(
 			"DELETE FROM labs WHERE name IN (SELECT name FROM temp.purge_labs)",
 		).changes;
+		database.run(
+			"UPDATE labs SET beside = NULL WHERE beside IN (SELECT name FROM temp.purge_labs)",
+		);
 		sweepStateBlobs(database);
 		// the blocks sweep reads `state_blobs`, so it runs after their sweep
 		blocks.sweep();
