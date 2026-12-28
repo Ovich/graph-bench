@@ -17,6 +17,7 @@ import { callLabelOf } from "../lib/call-name";
 import { useWidth } from "../lib/clock";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
 import { StoreDiff, storeFactOf } from "../store";
+import { CopyLink } from "./agent-ask";
 import { contextChangeOf, FoldedDiff } from "./code-diff";
 import { CriterionName, identifierWidthOf } from "./criterion-name";
 import { JudgesAnswer } from "./mark-tips";
@@ -546,6 +547,42 @@ const Both = (props: {
 const ctxNameOf = (call: SampleCallView, at: number) =>
 	callLabelOf(call) ?? `call ${at + 1}`;
 
+/** A call and its place among its side's. */
+interface PlacedCall {
+	at: number;
+	call: SampleCallView;
+}
+
+/** Every call's prompt change as text, nothing folded. */
+export const copiedChanges = (
+	names: readonly [string, string],
+	steps: readonly {
+		step: string;
+		both: readonly (PlacedCall & {
+			change: ReturnType<typeof contextChangeOf>;
+			isRecorded: boolean;
+		})[];
+		lone: readonly (PlacedCall & { only: string })[];
+	}[],
+): string =>
+	[
+		`Prompt changes, ${names[0]} (-) to ${names[1]} (+)`,
+		...steps.flatMap(({ step, both, lone }) => [
+			...both.map(({ call, at, change, isRecorded }) => {
+				const head = `## ${step} · ${ctxNameOf(call, at)}`;
+				if (!isRecorded) return `${head} · request not recorded`;
+				if (change.changed === 0) return `${head} · unchanged`;
+				const lines = change.whole.map(({ sign, text }) => `${sign} ${text}`);
+				return [`${head} · +${change.added} -${change.removed}`, ...lines].join(
+					"\n",
+				);
+			}),
+			...lone.map(
+				({ call, at, only }) => `## ${step} · ${ctxNameOf(call, at)} · ${only}`,
+			),
+		]),
+	].join("\n\n");
+
 /**
  * What each call was sent, the first version beside the second, on demand: folded, how many calls changed and how many one
  * side alone has; opened, the path step by step, each changed call with its diff inline, the unchanged ones one line.
@@ -601,6 +638,16 @@ function ContextDiffs(props: {
 				...[...lone].map(([only, { length }]) => `${length} ${only}`),
 			].join(" · ")}
 		>
+			{changed.length > 0 && (
+				<div className="copy-changes">
+					<CopyLink
+						component="CopyChanges"
+						name="copy all"
+						title="Copy the full diff of every changed call, the folded lines too"
+						text={copiedChanges(props.names, steps)}
+					/>
+				</div>
+			)}
 			<ol className="calls-path">
 				{steps.map(({ step, ...its }) => {
 					const same = its.both.filter(isSame);

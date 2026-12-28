@@ -11,8 +11,14 @@ import type {
 import { renderToStaticMarkup } from "react-dom/server";
 import { fitted } from "../lib/data-grid/fitted";
 import * as Explained from "../lib/explained";
+import { contextChangeOf } from "./code-diff";
 import { pairAnswerOf } from "./pair-answer";
-import { answerColumnsOf, answersOf, PairView } from "./pair-view";
+import {
+	answerColumnsOf,
+	answersOf,
+	copiedChanges,
+	PairView,
+} from "./pair-view";
 
 const request = (text: string) => ({
 	max_tokens: 256,
@@ -560,6 +566,54 @@ test("GP1 context: a call named by its label, never a class name; only those cha
 	expect(html).toMatch(/>\+1<\/span><span class="xp-err">−1</);
 	expect(html).toContain("3 unchanged");
 	expect(html).toContain("call 2, call 3, call 4");
+});
+
+test("copy all gives every call's change whole, the lines the page folds too; offered only when a prompt changed", () => {
+	const before = ["one", "k1", "k2", "k3", "k4", "k5"].join("\n");
+	const [call] = sampleOf("original", ["x"]).calls;
+	if (!call) throw new Error("no call");
+	const change = contextChangeOf(before, before.replace("one", "two"));
+	expect(change.lines.some((line) => "fold" in line)).toBe(true);
+	expect(
+		copiedChanges(
+			["original", "v4"],
+			[
+				{
+					step: "write",
+					both: [
+						{
+							at: 0,
+							call: { ...call, label: "draft" },
+							change,
+							isRecorded: true,
+						},
+						{
+							at: 1,
+							call: { ...call, label: undefined },
+							change: contextChangeOf("a", "a"),
+							isRecorded: true,
+						},
+					],
+					lone: [
+						{ at: 2, call: { ...call, label: undefined }, only: "only in v4" },
+					],
+				},
+			],
+		),
+	).toBe(
+		[
+			"Prompt changes, original (-) to v4 (+)",
+			"## write · draft · +1 -1\n- one\n+ two\n  k1\n  k2\n  k3\n  k4\n  k5",
+			"## write · call 2 · unchanged",
+			"## write · call 3 · only in v4",
+		].join("\n\n"),
+	);
+	const withCalls = (b: string) =>
+		viewOf(
+			pairOf({ a: sampleOf("original", ["one"]), b: sampleOf("v4", [b]) }),
+		);
+	expect(withCalls("two")).toContain(">copy all</button>");
+	expect(withCalls("one")).not.toContain("copy all");
 });
 
 test("F44: calls stand beside their own step's, the nth beside the nth: a step taken out changes no prompt after it; one that a side alone has is said so, counted apart", () => {

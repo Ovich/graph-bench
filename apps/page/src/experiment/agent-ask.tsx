@@ -8,22 +8,38 @@ const SAID = {
 	refused: "the browser refused the clipboard",
 };
 
-export function CopyForAgent({ sentence }: { sentence: string }) {
+/** A link that copies `text`, and says whether it did. */
+export function CopyLink(props: {
+	component: string;
+	name: string;
+	title: string;
+	text: string;
+}) {
+	const { text } = props;
 	const [said, setSaid] = useState<{ of: string; how: keyof typeof SAID }>();
 	return (
-		<span className="agent-ask" data-component="CopyForAgent">
+		<span className="agent-ask" data-component={props.component}>
 			<button
 				type="button"
 				className="xp-link"
-				title={sentence}
+				title={props.title}
 				onClick={async () => {
-					const isCopied = await copyText(sentence);
-					setSaid({ of: sentence, how: isCopied ? "copied" : "refused" });
+					const isCopied = await copyText(text);
+					setSaid({ of: text, how: isCopied ? "copied" : "refused" });
 				}}
 			>
-				copy for your agent
+				{props.name}
 			</button>
-			<span role="status">{said?.of === sentence ? SAID[said.how] : ""}</span>
+			<span role="status">{said?.of === text ? SAID[said.how] : ""}</span>
 		</span>
 	);
 }
+
+export const CopyForAgent = ({ sentence }: { sentence: string }) => (
+	<CopyLink
+		component="CopyForAgent"
+		name="copy for your agent"
+		title={sentence}
+		text={sentence}
+	/>
+);

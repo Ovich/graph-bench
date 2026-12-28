@@ -895,6 +895,12 @@
 .xp .xp-fold > :not(summary, .xp-fold-name) {
 	padding: 10px 10px 16px;
 }
+.xp .xp-fold > .copy-changes {
+	padding-bottom: 0;
+}
+.copy-changes > .agent-ask {
+	margin-left: 0;
+}
 .xp .calls-path,
 .xp .calls-path ul {
 	margin: 0;

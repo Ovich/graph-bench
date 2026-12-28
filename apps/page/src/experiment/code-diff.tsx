@@ -82,11 +82,24 @@ export const requestText = (request: unknown): string =>
 export function contextChangeOf(
 	before: unknown,
 	after: unknown,
-): { lines: ShownLine[]; changed: number; added: number; removed: number } {
+): {
+	lines: ShownLine[];
+	/** Every line, nothing folded: what is copied. */
+	whole: readonly DiffLine[];
+	changed: number;
+	added: number;
+	removed: number;
+} {
 	const diff = lineDiffOf(requestText(before), requestText(after));
 	const added = diff.filter((each) => each.sign === "+").length;
 	const removed = diff.filter((each) => each.sign === "-").length;
-	return { lines: foldedLines(diff), changed: added + removed, added, removed };
+	return {
+		lines: foldedLines(diff),
+		whole: diff,
+		changed: added + removed,
+		added,
+		removed,
+	};
 }
 
 export function FoldedDiff(props: { lines: ShownLine[] }) {
