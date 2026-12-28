@@ -185,6 +185,21 @@ export class Checkouts {
 		)?.folder;
 	}
 
+	/** The one checkout that attached a server on purpose, not by the start probe; none where none did, or several. */
+	attacherOf(url: string): string | undefined {
+		const [one, ...others] = this.contexts().filter(({ records }) =>
+			records.servers
+				.list()
+				.some(
+					(server) =>
+						server.url === url &&
+						server.attachedBy !== undefined &&
+						server.attachedBy !== "probe",
+				),
+		);
+		return others.length ? undefined : one?.folder;
+	}
+
 	/** `gbench --stop` from `folder`: its use ended; the others that still use the bench, which then stays up. */
 	leave(folder: string): CheckoutUse[] {
 		const others = this.inUse().flatMap(([other, checkout]) => {

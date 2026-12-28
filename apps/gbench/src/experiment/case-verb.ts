@@ -227,6 +227,7 @@ function filledAnswer(
 				}),
 				...earlierRunsLeftOut(records, cases).map((each) => `  ${each}`),
 				`${experimentAddress(n)}: ${listText(there)}`,
+				...(there.left.length ? [] : bothReplayedSaid(experiment)),
 			].join("\n"),
 			[there.left.length ? "gbench case" : onceFilledLine(context, experiment)],
 			EXIT.done,
@@ -246,6 +247,17 @@ const onceFilledLine = (
 	return newest
 		? gbenchLine("try", newest, "--cases", "all")
 		: beforeFirstVersion(context, experiment).line;
+};
+
+/** Said over that line once a version is tried: one line brings the new cases to both sides. */
+const bothReplayedSaid = (experiment: ExperimentRecord): string[] => {
+	const [, ...versions] = experiment.setup.versions;
+	const newest = versions.at(-1);
+	return newest
+		? [
+				`that line replays ${newest} and the original on the cases each lacks: the original needs no line of its own`,
+			]
+		: [];
 };
 
 /** The list for a program: each case, and what fills it. */
@@ -340,6 +352,9 @@ function listAnswer(
 				.slice(0, THREADS_SAID)
 				.flatMap((each) => threadLines(records, workOn.graph, each, threads)),
 			...(more > 0 ? [`  and ${more} more before them`] : []),
+			...(mending.length || firstLeft || experiment.ended
+				? []
+				: bothReplayedSaid(experiment)),
 		].join("\n"),
 		mending.length
 			? [...mending]

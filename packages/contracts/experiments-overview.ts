@@ -324,6 +324,8 @@ export interface NowDoing {
 	/** Replays in, or replays judged, of those asked. */
 	done?: number;
 	of?: number;
+	/** Of replays in, those that were there before the last wave. */
+	kept?: number;
 	/** The line at work, as typed, and when. */
 	line?: { typed: string; at: string };
 	/** The replays not finished, each by its place among its case's: out now, the one sent once another is back, or in with
@@ -341,6 +343,26 @@ export interface NowDoing {
 export type YourTurn =
 	| { kind: "budget"; cases: number; dollars?: number; isSpent?: true }
 	| { kind: "capture" };
+
+/** The replays that were in before the last wave of a count by wave; none with one wave. */
+export const keptBefore = (waves: StageTimes["waves"]): number =>
+	(waves ?? []).slice(0, -1).reduce((sum, { done }) => sum + done, 0);
+
+/**
+ * What is waited for, of `done` in of `of` asked: `3 of 12 replays`, or, `kept` of them there before,
+ * `0 of 6 new replays (36 kept)`. `tail` stands after what it counts.
+ */
+export function replayCountText(
+	done: number,
+	of: number,
+	kept = 0,
+	tail = "",
+): string {
+	const what = of - kept === 1 ? "replay" : "replays";
+	return kept
+		? `${done - kept} of ${of - kept} new ${what}${tail} (${kept} kept)`
+		: `${done} of ${of} ${what}${tail}`;
+}
 
 /** How many replays a case an experiment asks of a version, unless `try --replays` says more. */
 export const REPLAYS = 3;

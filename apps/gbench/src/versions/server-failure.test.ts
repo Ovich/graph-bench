@@ -11,6 +11,7 @@ import {
 	lastErrorLineOf,
 	missingModuleIn,
 	saysPackageAbsent,
+	serverEndOf,
 	tooLongPathOf,
 } from "./server-failure";
 import { VersionNotReady } from "./version-refused";
@@ -236,3 +237,24 @@ test("a Python module said missing that is there, at a path Windows opens only w
 		),
 	).toBeUndefined();
 });
+
+test("a server that ended says its cause, else the end of its log, never nothing", () => {
+	expect(
+		serverEndOf(logWith("starting\nAI_MODEL is not set in .env\n")),
+	).toEqual({
+		words: ": AI_MODEL is not set in .env",
+		cause: "AI_MODEL is not set in .env",
+	});
+	expect(
+		serverEndOf(logWith("# 12:00 serve\none\ntwo\nthree\nfour\n")).words,
+	).toBe(", saying no error; its log ends: two · three · four");
+	expect(serverEndOf(logWith("# 12:00 serve\n")).words).toBe(
+		", and wrote nothing to its log",
+	);
+});
+
+function logWith(text: string): string {
+	const log = join(mkdtempSync(join(tmpdir(), "gbench-server-end-")), "s.log");
+	writeFileSync(log, text);
+	return log;
+}
