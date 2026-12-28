@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### What changes
+
+- `gbench show` of a case, of one of its calls, with `--calls` or with `--against`, and `try --only`, says what changed in what each model call was sent, the other side against the version: "Sent: original vs v6 · 2 of 5 calls changed", then the changed lines. No option is needed. Lines that came from an earlier call's answer are under its number, and said once. `--json` carries the same.
+- `gbench show <version>/<case> --against <version>` reads the two side by side whether or not one was judged against the other. It was refused.
+- On the page, "Prompt changes" is now named by its two sides, "Sent: original vs v6", says how many calls changed, has "copy all" for every changed call's diff, and compares what was sent by its real lines: a word changed in a long prompt is that line alone.
+
 ## 0.4.4
 
 ### What changes

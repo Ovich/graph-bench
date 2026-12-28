@@ -15,6 +15,7 @@ import {
 } from "./answer-parts";
 import { originalIn } from "./experiment-state";
 import { changedLines, textDiff } from "./output-diff";
+import { sentData, sentLines } from "./sent-changes";
 import { shortList } from "./short-list";
 import { block, type CaseShown, caseOf, rawAnswer } from "./show-case";
 
@@ -250,6 +251,7 @@ export function callsAnswer(
 			"show",
 			[
 				callsHead(shown),
+				...sentLines(shown),
 				...lines,
 				...(left.length ? [`… not whole here: ${shortList(left)}`] : []),
 			].join("\n"),
@@ -265,6 +267,7 @@ export function callsAnswer(
 				version,
 				against: `${shown.reference}/${name}/${shown.againstReplay}`,
 				calls: parts.slice(0, whole),
+				...sentData(shown),
 			},
 		),
 		truncated: left.length > 0,

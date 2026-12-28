@@ -68,6 +68,7 @@ import { Overview } from "./overview";
 import { replaysOf } from "./replay-pairs";
 import { heldLines, outcomeLines } from "./report";
 import { rubricLines, rubricsOf } from "./rubric-history";
+import { sentData } from "./sent-changes";
 import { shortList } from "./short-list";
 import { callsAnswer } from "./show-calls";
 import {
@@ -946,7 +947,13 @@ function caseAnswer(
 			Number.isNaN(replay) ? undefined : replay,
 		);
 	const address = `${version}/${name}/${shown.replay}`;
-	if (against && !shown.answers.length)
+	// judged against it or not, the two are read wherever both have a replay of the case
+	const isUnjudged = against !== undefined && !shown.answers.length;
+	const isAlone =
+		against === version ||
+		version === originalIn(records, experiment) ||
+		!shown.against;
+	if (isUnjudged && isAlone)
 		return notJudgedAgainst(context, experiment, shown);
 	if (call !== undefined) {
 		const lines = callShownLines(shown, call);
@@ -957,7 +964,7 @@ function caseAnswer(
 					lines.join("\n"),
 					[gbenchLine("show", address)],
 					EXIT.done,
-					{ call: shown.sample.calls[call - 1] },
+					{ call: shown.sample.calls[call - 1], ...sentData(shown, call) },
 				)
 			: refused(
 					context,
@@ -970,12 +977,15 @@ function caseAnswer(
 		experiment.state === "running"
 			? nextVersionOn(context, version)
 			: undefined;
+	const lines = shownLines(records, shown, experiment);
+	if (isUnjudged)
+		lines.splice(2, 0, `  no judge has answered ${version} against ${against}`);
 	return {
 		...answerOf(
 			context,
 			"show",
 			[
-				...shownLines(records, shown, experiment),
+				...lines,
 				// the original's outputs read, a first version comes: how one is made
 				...(next && experiment.setup.versions.length === 1
 					? [`  ${next.how}`]
