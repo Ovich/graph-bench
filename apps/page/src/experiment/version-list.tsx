@@ -1,5 +1,5 @@
-// An experiment's versions, the left panel: a version's words on the left (its result, a mark a criterion, on how many cases, what
-// it changed, what became of it), one chart of them all on the right (version-chart). The one shown stands beside it; one being
+// An experiment's versions, the left panel: a version's words on the left (what it came to against which version, on how many
+// cases, what it changed, what became of it), one chart of them all on the right (version-chart). The one shown stands beside it; one being
 // replayed says how far it is. Before any version the original
 // stands there alone, what comes next over it once it is known (runs-cases-waves#D18).
 import {
@@ -10,7 +10,6 @@ import {
 	type OverviewExperiment,
 	type OverviewVerdict,
 	type OverviewVersion,
-	type RubricCriterion,
 } from "@graph-bench/contracts";
 import { useState } from "react";
 import { countOf, dollarsOf } from "../lib/amount-words";
@@ -29,20 +28,12 @@ import { listedWordsOf, standsOnRuns } from "./listed-cases";
 import { workIn } from "./now-doing";
 import { goingOnIn, YourTurn } from "./now-line";
 import { Rubric } from "./question-grid";
-import { decidingOf } from "./questions";
 import { Shadow } from "./shadow";
 import { StageTrack } from "./stage";
 import { stepOf } from "./steps";
-import { type ResultTone, resultOf, toldOf } from "./verdict-figures";
+import { overallOf, type ResultTone, toldOf } from "./verdict-figures";
 import { Tag } from "./verdict-parts";
-import {
-	ChartHead,
-	chartedOf,
-	criteriaOf,
-	isAnswered,
-	OnChart,
-	ResultMarks,
-} from "./version-chart";
+import { ChartHead, OnChart } from "./version-chart";
 
 type Decided = NonNullable<OverviewVersion["decided"]>;
 
@@ -115,14 +106,29 @@ const isJudging = ({ progress }: OverviewVersion) =>
 const isNoReplayJudged = ({ stage, earlierQuestions }: OverviewVersion) =>
 	stage?.at === 3 && stage.done === 0 && !earlierQuestions;
 
+/** The verdicts its row is told by; none before a replay is judged on every criterion. One stopped keeps what it had. */
+const toldBy = ({ experiment, version }: Shown): OverviewVerdict[] =>
+	version.original || (isNoReplayJudged(version) && !version.isStoppedEarly)
+		? []
+		: resultVerdictsOf(experiment, version);
+
 /** What a version changed, and what became of it; the original, what it is. */
-function WhatChanged({ version }: { version: OverviewVersion }) {
+function WhatChanged({
+	version,
+	isAgainstSaid,
+}: {
+	version: OverviewVersion;
+	/** Its result says against which version already. */
+	isAgainstSaid?: boolean;
+}) {
 	if (version.original)
 		return <span className="xp-faint">{originalWordsOf(version)}</span>;
 	return (
 		<span className="xp-what">
 			<span className="version-why">{version.why}</span>
-			{version.against && <small>against {version.against}</small>}
+			{version.against && !isAgainstSaid && (
+				<small>against {version.against}</small>
+			)}
 			<DecidedTag decided={version.decided} />
 		</span>
 	);
@@ -132,14 +138,14 @@ interface Word {
 	words: string;
 	tone: ResultTone;
 	title?: string;
+	/** Up to the version it is against: `better than`. */
+	against?: string;
 }
 
-/** Its result in one word on a criterion, the one that decides unless said, from its first case judged on, however few
- * (runs-cases-waves#D43). It stays while more of its cases run. */
-function wordOf(
-	{ experiment, version }: Shown,
-	charted?: RubricCriterion,
-): Word | undefined {
+/** Its result in one word over every criterion, from its first case judged on, however few (runs-cases-waves#D43). It stays
+ * while more of its cases run. */
+function wordOf(shown: Shown): Word | undefined {
+	const { experiment, version } = shown;
 	if (version.original) return undefined;
 	const plain = (words: string): Word => ({ words, tone: "plain" });
 	if (version.isStoppedEarly)
@@ -147,26 +153,22 @@ function wordOf(
 			...plain("stopped"),
 			title: "Stopped before it had a result: it counts in nothing",
 		};
-	const verdicts = resultVerdictsOf(experiment, version);
-	const verdict = charted
-		? verdicts.find(({ reading }) => reading === charted.name)
-		: decidingOf(verdicts);
-	const isWaiting =
-		(verdict ? !isAnswered(verdict) : !verdicts.length) ||
-		isNoReplayJudged(version);
-	if (isWaiting) {
+	const verdicts = toldBy(shown);
+	const overall = overallOf(verdicts);
+	if (!overall) {
 		if (isJudging(version)) return plain("· judging");
-		return !version.progress && (version.unjudged || verdict)
+		return !version.progress &&
+			(version.unjudged || resultVerdictsOf(experiment, version).length)
 			? plain("· not judged")
 			: undefined;
 	}
-	if (!verdict) return plain("· not asked");
-	const { word, mark, tone } = resultOf(verdict);
+	const { mark, word, tone, against } = overall;
 	return {
-		words: [mark, word].filter(Boolean).join(" "),
+		words: `${mark} ${word}`,
+		against: `${mark} ${against}`,
 		tone,
 		title: [
-			toldOf(verdict),
+			...verdicts.map(toldOf),
 			...(version.judgedTakenOut?.length
 				? [judgedTakenOutWords(version.judgedTakenOut)]
 				: []),
@@ -207,18 +209,12 @@ function CasesTold({
 }
 
 /** A version's words, over two lines however far it is: nothing moves as its results come in. */
-function VersionSays(
-	props: Shown & {
-		criteria: readonly RubricCriterion[];
-		charted: RubricCriterion | undefined;
-	},
-) {
-	const { experiment, version, criteria, charted } = props;
-	const word = wordOf(props, charted);
-	const verdicts =
-		version.original || (isNoReplayJudged(version) && !version.isStoppedEarly)
-			? []
-			: resultVerdictsOf(experiment, version).filter(isAnswered);
+function VersionSays(shown: Shown) {
+	const { experiment, version } = shown;
+	const word = wordOf(shown);
+	const isStopped = isHalted(version) && !version.isStoppedEarly;
+	const said =
+		word?.against && `${word.against} ${version.against ?? "original"}`;
 	return (
 		<span
 			className={`version-says${version.earlierQuestions ? " earlier" : ""}${version.isStoppedEarly ? " stopped-early" : ""}`}
@@ -227,25 +223,26 @@ function VersionSays(
 				<code title={`Commit ${version.commit.slice(0, 7)}`}>
 					{version.name}
 				</code>
-				{isHalted(version) && !version.isStoppedEarly ? (
+				{isStopped ? (
 					atWork(version)
 				) : (
 					<>
 						{word && (
-							<span className={word.tone} title={word.title}>
-								{word.words}
+							<span
+								className={`version-word ${word.tone}`}
+								title={[said, word.title].filter(Boolean).join("\n")}
+							>
+								{said ?? word.words}
 							</span>
 						)}
-						<ResultMarks
-							criteria={criteria}
-							charted={charted}
-							verdicts={verdicts}
-						/>
 						<CasesTold version={version} everyCase={experiment.everyCase} />
 					</>
 				)}
 			</span>
-			<WhatChanged version={version} />
+			<WhatChanged
+				version={version}
+				isAgainstSaid={!isStopped && said !== undefined}
+			/>
 		</span>
 	);
 }
@@ -291,25 +288,15 @@ const VersionName = ({ version }: Pick<Shown, "version">) => (
 	</span>
 );
 
-/** The chart is as wide as it reads well, the words have the rest; in a narrow list they give way together. */
-const SAYS = { fills: true, width: 290, least: 160, givesWay: 1 };
-const CHART = { fills: true, width: 172, least: 92, most: 260, givesWay: 1 };
+/** The words have the most room, the chart what its squares take; in a narrow list they give way together. */
+const SAYS = { fills: true, width: 330, least: 160, givesWay: 1 };
+const CHART = { fills: true, width: 132, least: 88, most: 180, givesWay: 1 };
 
 export const versionColumnsOf = (
 	experiment: OverviewExperiment,
-	/** The criterion chosen for the chart; none, the one that decides. */
-	chosen?: string,
-	onChart: (name: string) => void = () => {},
 ): GridColumn<OverviewVersion>[] => {
-	const criteria = criteriaOf(experiment);
-	const charted = chartedOf(experiment, chosen);
 	const saysOf = (version: OverviewVersion) => (
-		<VersionSays
-			experiment={experiment}
-			version={version}
-			criteria={criteria}
-			charted={charted}
-		/>
+		<VersionSays experiment={experiment} version={version} />
 	);
 	// with nothing to compare, no result is waited for
 	if (isBeforeFirstVersion(experiment))
@@ -325,8 +312,6 @@ export const versionColumnsOf = (
 					),
 			},
 		];
-	const shownIn = (verdicts: readonly OverviewVerdict[]) =>
-		verdicts.find(({ reading }) => reading === charted?.name);
 	return [
 		{
 			key: "version",
@@ -340,21 +325,9 @@ export const versionColumnsOf = (
 		},
 		{
 			key: "chart",
-			head: (
-				<ChartHead criteria={criteria} charted={charted} onChart={onChart} />
-			),
+			head: <ChartHead />,
 			...CHART,
-			cell: (version) => (
-				<OnChart
-					charted={charted}
-					isOriginal={version.original}
-					verdict={shownIn(
-						version.original
-							? (version.itself ?? [])
-							: resultVerdictsOf(experiment, version),
-					)}
-				/>
-			),
+			cell: (version) => <OnChart verdicts={toldBy({ experiment, version })} />,
 		},
 	];
 };
@@ -453,7 +426,6 @@ export function VersionList(props: {
 }) {
 	const { experiment } = props;
 	const [isAll, setAll] = useState(false);
-	const [chosen, setChosen] = useState<string>();
 	// what a version is measured by is there first
 	const nextToCome = experiment.questions.length
 		? experiment.nextToCome
@@ -466,7 +438,7 @@ export function VersionList(props: {
 			<DataGrid
 				component="VersionList"
 				label="versions"
-				columns={versionColumnsOf(experiment, chosen, setChosen)}
+				columns={versionColumnsOf(experiment)}
 				groups={groupedOf(
 					nextToCome ? [versionToCome(nextToCome), ...rows] : rows,
 				)}

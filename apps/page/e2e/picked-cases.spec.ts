@@ -1,4 +1,4 @@
-// A version tried on picked cases alone: its graph from none judged to six, the numbers beside it (runs-cases-waves#D43).
+// A version tried on picked cases alone: its results' graph from none judged to six, the numbers beside it (runs-cases-waves#D43).
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { pickedMomentOf } from "./experiment-moments";
@@ -13,13 +13,17 @@ const SIZES = [
 
 const PICKED = [
 	{ count: 0, result: "judging", head: "2 replayed · 0 judged" },
-	{ count: 1, result: "can't tell", head: "2 replayed · 1 judged" },
-	{ count: 2, result: "can't tell", head: "2 judged" },
-	{ count: 6, result: "better", head: "6 judged" },
+	{
+		count: 1,
+		result: "can't tell from original",
+		head: "2 replayed · 1 judged",
+	},
+	{ count: 2, result: "can't tell from original", head: "2 judged" },
+	{ count: 6, result: "better than original", head: "6 judged" },
 ];
 
 for (const { count, result, head } of PICKED)
-	test(`${count} picked cases judged: the graph in the list and in every row of the results, the replays adding up`, async ({
+	test(`${count} picked cases judged: what the list says, the graph in every row of the results, the replays adding up`, async ({
 		page,
 	}) => {
 		test.setTimeout(60_000);
@@ -37,7 +41,10 @@ for (const { count, result, head } of PICKED)
 					);
 					await expect(row).toContainText(result);
 					await expect(lines).toHaveCount(2);
-					for (const line of [row, ...(await lines.all())]) {
+					await expect(
+						row.locator(".version-chart :is(i, b)").first(),
+					).toBeVisible({ visible: count > 0 });
+					for (const line of await lines.all()) {
 						const graph = line.locator('[data-component="IntervalPlot"]');
 						await expect(graph).toBeVisible();
 						// its bar and its point
