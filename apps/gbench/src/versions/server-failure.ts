@@ -80,8 +80,11 @@ const graphLoadErrorIn = (said: readonly string[]): string | undefined =>
  */
 export function lastErrorLineOf(log: string): string | undefined {
 	const line = endingLineOf(log);
-	return line && shortened(line.replace(LEVEL_MARK, "").replace(/;+$/, ""));
+	return line && quoted(line);
 }
+
+const quoted = (line: string): string =>
+	shortened(line.replace(LEVEL_MARK, "").replace(/;+$/, ""));
 
 /**
  * On Windows langgraph_api reads its core's address file while the core may still hold it, and ends on the refusal
@@ -93,16 +96,53 @@ export const endedOnItsAddressFile = (log: string): boolean =>
 	ADDRESS_FILE_HELD.test(endingLineOf(log) ?? "");
 
 function endingLineOf(log: string): string | undefined {
-	const said = logLinesOf(log).filter((line) => !SIGN_OFF.test(line));
+	return causeLineOf(log) ?? proseOf(saidAtEndOf(log)).at(-1);
+}
+
+const saidAtEndOf = (log: string): string[] =>
+	logLinesOf(log).filter((line) => !SIGN_OFF.test(line));
+
+const proseOf = (said: readonly string[]): string[] =>
+	said.filter((line) => !CODE_FRAME.test(line));
+
+/** A last line that says why, though it names no error. */
+const SAYS_WHY =
+	/\b(?:cannot|can't|could not|failed|not found|not set|missing|refused)\b/i;
+
+/** The line of a log that says why its server ended; none where no line does. */
+function causeLineOf(log: string): string | undefined {
+	const said = saidAtEndOf(log);
 	const own = uvErrorIn(said) ?? graphLoadErrorIn(said);
 	if (own) return own;
-	const prose = said.filter((line) => !CODE_FRAME.test(line));
+	const prose = proseOf(said);
 	const marked = said.findLast((line) => MARKED_FRAME_LINE.test(line));
+	const last = prose.at(-1);
 	return (
 		prose.findLast((each) => ERROR_LINE.test(each)) ??
 		marked?.replace(MARKED_FRAME_LINE, "") ??
-		prose.at(-1)
+		(last && SAYS_WHY.test(last) ? last : undefined)
 	);
+}
+
+/** The lines of a log said where none says why. */
+const END_LINES = 3;
+
+/**
+ * What a server that ended says of why, as it goes after "its server ended before it answered": the cause its log ends on,
+ * else the log's last lines, so that it is never said without either.
+ */
+export function serverEndOf(log: string): { words: string; cause?: string } {
+	const line = causeLineOf(log);
+	if (line) {
+		const cause = quoted(line);
+		return { words: `: ${cause}`, cause };
+	}
+	const last = saidAtEndOf(log).slice(-END_LINES).map(quoted);
+	return {
+		words: last.length
+			? `, saying no error; its log ends: ${last.join(" · ")}`
+			: ", and wrote nothing to its log",
+	};
 }
 
 /** V9-3: a code frame's line (`> 1 | throw …`, `  2 | …`, `    |   ^`): the source around an error, never the error itself. */

@@ -34,7 +34,7 @@ type VerbHandler = VerbHandlerOf<Records>;
 import { gbenchLine } from "../lib/command-lines";
 import { serverKeyMissingWords } from "../lib/missing-setting";
 import { closestName } from "../lib/verb-table";
-import { Versions } from "../versions";
+import { VersionNotReady, Versions } from "../versions";
 import {
 	RUN_WAIT_S,
 	RUNS_SCAN_MAX,
@@ -1075,9 +1075,15 @@ async function seededRun(
 		);
 	try {
 		const label = request.flags.label;
+		const at = Versions.at(context);
+		// said as it starts: an attached server, even on that commit, takes no seed
+		const commit = Versions.named(at, "original").commit.slice(0, 7);
+		const where = `seeded run: on the bench's own server of the original commit ${commit}, not on an attached server`;
+		if (context.say) context.say(where);
+		else context.notes?.push(where);
 		// T71: its --label rides on the seed file; the intake names the run so
 		const started = await startSeededRun(
-			Versions.at(context),
+			at,
 			graphId,
 			input,
 			typeof label === "string" ? { ...seed, label } : seed,
@@ -1097,9 +1103,25 @@ async function seededRun(
 			Boolean(request.flags.background),
 		);
 	} catch (error) {
-		return refused(context, "run", `--seed: ${(error as Error).message}`, [
-			"gbench doctor",
-		]);
+		// its server did not start: the run again, under what to put right first where its log says
+		const again =
+			request.command ??
+			gbenchLine(
+				"run",
+				...request.args,
+				...(request.inputFile ? ["--input-file", request.inputFile] : []),
+				...Object.entries(request.flags).flatMap(([flag, value]) =>
+					value === true ? [`--${flag}`] : [`--${flag}`, String(value)],
+				),
+			);
+		return refused(
+			context,
+			"run",
+			`--seed: ${(error as Error).message}`,
+			error instanceof VersionNotReady
+				? error.nextBefore(again)
+				: ["gbench doctor"],
+		);
 	}
 }
 
