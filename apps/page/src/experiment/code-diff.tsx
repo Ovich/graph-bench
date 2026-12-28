@@ -1,6 +1,6 @@
 // What changed between two sides: a version's code against the original, file by file; and each model call's context, the
 // first side's request beside the second's.
-import type { VersionDiff } from "@graph-bench/contracts";
+import { requestText, type VersionDiff } from "@graph-bench/contracts";
 import { type DiffLine, lineDiffOf } from "../lib/line-diff";
 
 /** How one diff line is drawn: added, removed, a hunk's head, or kept. */
@@ -71,12 +71,6 @@ export function foldedLines(lines: readonly DiffLine[]): ShownLine[] {
 	});
 	return shown;
 }
-
-/** A request as text, the same form on both sides so a diff says only what changed. */
-export const requestText = (request: unknown): string =>
-	typeof request === "string"
-		? request
-		: JSON.stringify(request ?? null, null, 2);
 
 /** The changed lines of two requests, folded; how many lines changed. */
 export function contextChangeOf(

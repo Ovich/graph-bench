@@ -616,6 +616,19 @@ test("copy all gives every call's change whole, the lines the page folds too; of
 	expect(withCalls("one")).not.toContain("copy all");
 });
 
+test("a prompt of several lines is compared line by line, however long: the one that changed alone, never the whole prompt escaped", () => {
+	const lines = Array.from({ length: 3000 }, (_, at) => `line ${at}`);
+	const sent = (word: string) =>
+		request([...lines, `say "${word}"`, "C:\\new", ...lines].join("\n"));
+	const { whole, added, removed } = contextChangeOf(sent("old"), sent("new"));
+	expect([added, removed]).toEqual([1, 1]);
+	expect(whole.filter(({ sign }) => sign !== " ")).toEqual([
+		{ sign: "-", text: 'say "old"' },
+		{ sign: "+", text: 'say "new"' },
+	]);
+	expect(whole.some(({ text }) => text === "C:\\new")).toBe(true);
+});
+
 test("F44: calls stand beside their own step's, the nth beside the nth: a step taken out changes no prompt after it; one that a side alone has is said so, counted apart", () => {
 	const sent = (side: string, calls: [node: string, says: string][]) => {
 		const sample = sampleOf(
