@@ -5,6 +5,7 @@ import {
 	inOwnNumbers,
 	isExperimentAddress,
 	showExperiment,
+	withSentOfPair,
 } from "../experiment";
 import { showVerb } from "../runs";
 import { replayInShowOrder, shownAs } from "./page-address";
@@ -14,7 +15,11 @@ const showAddressed: VerbHandler = async (context, request) => {
 	const [typed, ...more] = request.args;
 	const address = typed && shownAs(context.records, typed);
 	if (address && isComparisonAddress(address))
-		return showComparisonAnswer(context, address);
+		return withSentOfPair(
+			context.records,
+			address,
+			showComparisonAnswer(context, address),
+		);
 	return isExperimentAddress(context.records, address)
 		? showExperiment(context, {
 				...request,

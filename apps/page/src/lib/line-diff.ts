@@ -14,6 +14,26 @@ const DIFF_LINES_MAX = 2_000;
 export function lineDiffOf(before: string, after: string): DiffLine[] {
 	const left = before.split("\n").map(withoutCr);
 	const right = after.split("\n").map(withoutCr);
+	// the lines both start and end with are kept as they are: only what is between them is compared
+	const most = Math.min(left.length, right.length);
+	let head = 0;
+	while (head < most && left[head] === right[head]) head++;
+	let tail = 0;
+	while (tail < most - head && left.at(-1 - tail) === right.at(-1 - tail))
+		tail++;
+	const kept = (lines: string[]) =>
+		lines.map((text): DiffLine => ({ sign: " ", text }));
+	return [
+		...kept(left.slice(0, head)),
+		...middleDiffOf(
+			left.slice(head, left.length - tail),
+			right.slice(head, right.length - tail),
+		),
+		...kept(left.slice(left.length - tail)),
+	];
+}
+
+function middleDiffOf(left: string[], right: string[]): DiffLine[] {
 	if (left.length > DIFF_LINES_MAX || right.length > DIFF_LINES_MAX)
 		return [
 			...left.map((text) => ({ sign: "-" as const, text })),

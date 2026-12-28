@@ -1953,3 +1953,15 @@ export * from "./range-nothing";
 export * from "./replay-run";
 export * from "./rubric";
 export * from "./store";
+
+/** A string in printed JSON that holds a line break, from its opening quote to its closing one. */
+const BROKEN_STRING = /"(?:[^"\\]|\\.)*\\n(?:[^"\\]|\\.)*"/g;
+
+/** What a call was sent, to be read or compared line by line: its JSON, a text of several lines on its own lines. */
+export const requestText = (request: unknown): string =>
+	typeof request === "string"
+		? request
+		: JSON.stringify(request ?? null, null, 2).replace(
+				BROKEN_STRING,
+				(written) => `"${JSON.parse(written)}"`,
+			);

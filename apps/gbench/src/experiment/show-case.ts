@@ -24,6 +24,7 @@ import {
 	samplesOf,
 } from "./experiment-state";
 import { finalStepOf } from "./final-step";
+import { sentCallLines, sentData, sentLines } from "./sent-changes";
 import { comparisonOf, stillToJudge } from "./standing-comparison";
 import { confirmingOn, wantedOf } from "./waves";
 
@@ -409,15 +410,17 @@ const sentText = (request: unknown): string =>
 
 /** One model call behind an output, alone: what it was sent, what it answered. */
 export function callShownLines(
-	{ version, sample, replay, case: name }: CaseShown,
+	shown: CaseShown,
 	at: number,
 ): string[] | undefined {
+	const { version, sample, replay, case: name } = shown;
 	const call = sample.calls[at - 1];
 	if (!call) return undefined;
 	const [head = "", ...answered] = callLines(call, at - 1);
 	return [
 		`${version}/${name}/${replay}`,
 		head,
+		...sentCallLines(shown, at),
 		"  sent",
 		...(call.request
 			? block(sentText(call.request))
@@ -439,6 +442,7 @@ export function shownLines(
 	return [
 		`${version}/${shown.case} · replay ${replay} of ${of} · ${shown.made}`,
 		...(reference === version ? [] : [`  ${version} against ${reference}`]),
+		...sentLines(shown),
 		...answerLines(records, shown),
 		...(against ? [`  ${reference}`, ...read(against)] : []),
 		`  ${version}`,
@@ -478,8 +482,9 @@ function finalLines(
 }
 
 /** One case as `--json` carries it, whichever verb shows it, judged or not: `answers` is empty before any judge. */
-export const caseData = ({ sample, against, answers }: CaseShown) => ({
-	sample,
-	...(against ? { against } : {}),
-	answers,
+export const caseData = (shown: CaseShown) => ({
+	sample: shown.sample,
+	...(shown.against ? { against: shown.against } : {}),
+	answers: shown.answers,
+	...sentData(shown),
 });

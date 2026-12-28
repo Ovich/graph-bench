@@ -41,13 +41,11 @@ test("v2 judged against the original, then a line against v1 still open: both an
 	expect(before.text).toContain("\n  v2 against original\n");
 	expect(before.text).toContain("\n  says when: ");
 
-	// no answer of that comparison: said, with the one there is
+	// no answer of that comparison yet: the two are read all the same, and it is said
 	const none = show(shop, address, { against: "v1" });
-	expect(none).toMatchObject({
-		exit: 2,
-		text: `${address} is not judged against v1; it is against original`,
-		next: [`gbench show ${address} --against original`],
-	});
+	expect(none.exit).toBe(0);
+	expect(none.text).toContain("\n  no judge has answered v2 against v1\n");
+	expect(none.text).not.toContain("says when:");
 
 	const line = shop.tryIt("v2", { against: "v1" });
 	while (!shop.records.comparisons.of(1).some(({ setup }) => setup.a === "v1"))
