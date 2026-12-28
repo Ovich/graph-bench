@@ -525,8 +525,11 @@ records.experiments.add("Which plan is shorter?", {});`);
 		"aria-selected",
 		"true",
 	);
-	const run = "intake/r2?tool=calls&when=today";
-	await expect.poll(() => hashOf(page)).toBe(run);
+	// the time that holds it: today, or the last hour soon after midnight
+	await expect
+		.poll(() => hashOf(page))
+		.toMatch(/^intake\/r2\?tool=calls&when=(today|last-hour)$/);
+	const run = await hashOf(page);
 	await page.goBack();
 	await expect.poll(() => hashOf(page)).toBe(experiment);
 	await expect(page.getByTestId("address-bar")).not.toContainText("intake/r2");

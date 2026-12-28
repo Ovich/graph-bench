@@ -5,8 +5,8 @@ import { join, resolve } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { seededExperiment } from "./seeded-experiment";
 
-// The interval graphs are read down their column: on every row no change and both ends of the track stand at one x;
-// in a version's criteria and in the list of versions. GBENCH_AXIS_PICTURES names a folder the pictures of both are kept in.
+// The graphs are read down their column: on every row no change and both ends of the track stand at one x, the intervals of
+// a version's criteria and the squares of the list of versions. GBENCH_AXIS_PICTURES names a folder the pictures of both are kept in.
 const root = resolve(import.meta.dirname, "../../..");
 const entry = join(root, "apps/gbench/src/main.ts");
 const SIZES = [
@@ -80,21 +80,19 @@ interface RowPlaces {
 }
 
 /** In the page: where each row's graph stands. */
-const placesIn = (grid: Locator): Promise<RowPlaces[]> =>
-	grid.evaluate((element) =>
-		[...element.querySelectorAll('[data-component="IntervalPlot"]')].map(
-			(track) => {
-				const { left, right } = track.getBoundingClientRect();
-				const row = track.closest("[data-line]") as HTMLElement | null;
-				const round = (x: number) => Math.round(x * 10) / 10;
-				return {
-					row: row?.dataset.line ?? "",
-					zero: round((left + right) / 2),
-					start: round(left),
-					end: round(right),
-				};
-			},
-		),
+const placesIn = (tracks: Locator): Promise<RowPlaces[]> =>
+	tracks.evaluateAll((all) =>
+		all.map((track) => {
+			const { left, right } = track.getBoundingClientRect();
+			const row = track.closest("[data-line]") as HTMLElement | null;
+			const round = (x: number) => Math.round(x * 10) / 10;
+			return {
+				row: row?.dataset.line ?? "",
+				zero: round((left + right) / 2),
+				start: round(left),
+				end: round(right),
+			};
+		}),
 	);
 
 /** Each edge at one x down the rows, within what a browser rounds. */
@@ -123,7 +121,7 @@ async function pictured(page: Page, part: Locator, name: string) {
 	}
 }
 
-test("every interval graph stands on one axis: a version's criteria and the list of versions", async ({
+test("every graph stands on one axis: a version's criteria and the list of versions", async ({
 	page,
 }) => {
 	test.setTimeout(120_000);
@@ -168,13 +166,12 @@ records.close();`,
 			await page.getByTestId("version-v1").click();
 			const tracks = criteria.locator('[data-component="IntervalPlot"]');
 			await expect(tracks).toHaveCount(6);
-			await expect(
-				versions.locator('[data-component="IntervalPlot"]'),
-			).toHaveCount(3);
+			const charts = versions.locator(".version-chart");
+			await expect(charts).toHaveCount(3);
 			await pictured(page, criteria, `criteria-${at}`);
 			await pictured(page, versions, `versions-${at}`);
-			expectOneAxis(await placesIn(versions), `versions ${at}`);
-			expectOneAxis(await placesIn(criteria), `criteria ${at}, as judged`);
+			expectOneAxis(await placesIn(charts), `versions ${at}`);
+			expectOneAxis(await placesIn(tracks), `criteria ${at}, as judged`);
 		}
 	} finally {
 		ran(entry, "--stop");
