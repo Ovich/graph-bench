@@ -10,10 +10,12 @@ import {
 	type ExperimentState,
 	type ExperimentsOverview,
 	hasResult,
+	keptBefore,
 	type NowDoing,
 	type OverviewComparison,
 	type OverviewExperiment,
 	type OverviewVersion,
+	replayCountText,
 	standingWordOf,
 	type VersionStop,
 } from "@graph-bench/contracts";
@@ -146,6 +148,8 @@ function stageWordsOf(
 	isUnderway: boolean,
 	paceWords = "",
 	cameTo?: Decision["kind"],
+	/** Of replays in, those there before the last wave. */
+	kept = 0,
 ): string {
 	// all in is done, the line under way or not (V2-28): it waits on what comes next, never replays what is in. A version's
 	// own replays, and those that confirm it, keep their count until its judges are asked, a moment later: a word between
@@ -158,7 +162,11 @@ function stageWordsOf(
 			: at === 4
 				? `confirmation ${cameTo ? `· ${cameTo}` : "done"}`
 				: `${version} replayed`;
-	const count = `${done} of ${of} ${unitOf({ doing })}${done === of ? "" : paceWords}`;
+	const counted =
+		at === 3 || doing === "judging"
+			? `${done} of ${of} ${unitOf({ doing })}`
+			: replayCountText(done, of, kept);
+	const count = `${counted}${done === of ? "" : paceWords}`;
 	const words =
 		at === 3
 			? `judging ${version} · ${count}`
@@ -268,6 +276,7 @@ function stageOf(
 							? paceWordsOf(records, standing, timed.at(-1)?.paceWords ?? "")
 							: undefined,
 						cameTo,
+						keptBefore(byWave[standing.at]),
 					),
 		...(standing.at === 4 && !isUnderway && cameTo ? { cameTo } : {}),
 		...(since ? { since } : {}),

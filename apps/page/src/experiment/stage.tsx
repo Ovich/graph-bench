@@ -1,7 +1,12 @@
 // How far a version is: in its row, one track of five stages and its words; at its head the five named, each with its count
 // and its times, what stopped it and who acts in the box it stopped at. The words are the instance's, the same the CLI
 // prints.
-import type { ExperimentStage, StageTimes } from "@graph-bench/contracts";
+import {
+	type ExperimentStage,
+	keptBefore,
+	replayCountText,
+	type StageTimes,
+} from "@graph-bench/contracts";
 import { type ReactNode, useId, useRef } from "react";
 import { useNow } from "../lib/clock";
 import { StageTime, StageTipWords, useTappedTip } from "./stage-time";
@@ -151,8 +156,13 @@ function countOf(
 	const { judged } = stage;
 	if (at === 3 && judged && stage.at < at)
 		return `${judged.done} of ${Math.max(judged.of, stage.of ?? 0)} ${unit}`;
+	/** Of replays coming in, those of the last wave are what is waited for. */
+	const soFar = (done: number, of: number, counts: string) =>
+		at !== 3 && times?.waves
+			? replayCountText(done, of, keptBefore(times.waves))
+			: `${done} of ${of} ${counts}`;
 	const coming = isStarting(stage) ? undefined : stillComingOf(stage, at);
-	if (coming) return `${coming.done} of ${coming.of} ${unit}`;
+	if (coming) return soFar(coming.done, coming.of, unit);
 	if (place === "done")
 		return !times?.of || at === 4
 			? (at === 4 && stage.cameTo) || "done"
@@ -160,7 +170,7 @@ function countOf(
 				? "reused"
 				: `${at === 3 ? `${times.of} of ` : ""}${times.of.toLocaleString("en")} ${unit}`;
 	return place
-		? `${stage.done ?? 0} of ${stage.of ?? 0} ${stage.unit ?? unit}`
+		? soFar(stage.done ?? 0, stage.of ?? 0, stage.unit ?? unit)
 		: undefined;
 }
 

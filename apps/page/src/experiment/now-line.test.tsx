@@ -305,7 +305,7 @@ test("a version's replays say on which cases: how many of all, then how many mor
 		{ done: 1, of: 18 },
 	];
 	expect(on({ ...round(6, 2), waves: [added(0), added(0)] }, { waves })).toBe(
-		"Replaying v3 on six more cases: 1 of 18 replays",
+		"Replaying v3 on six more cases: 1 of 18 new replays (6 kept)",
 	);
 	// more replays of cases it ran before are no more cases
 	expect(on({ ...round(6), waves: [added(0), added(3)] })).toStartWith(
