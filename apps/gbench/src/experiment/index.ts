@@ -21,6 +21,7 @@ export { caseVerb } from "./case-verb";
 export { finishVerbOf } from "./finish-verb";
 export { judgeVerbOf } from "./judge-verb";
 export { type ExperimentShown, Overview } from "./overview";
+export { withSentOfPair } from "./sent-changes";
 export { isExperimentAddress, showExperiment } from "./show-verb";
 export { startVerb } from "./start-verb";
 export { tryVerbOf } from "./try-verb";

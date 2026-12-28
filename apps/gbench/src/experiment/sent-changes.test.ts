@@ -3,7 +3,8 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import type { VerbRequest } from "@graph-bench/contracts";
-import { sentData, sentLines } from "./sent-changes";
+import { showComparisonAnswer } from "../compare";
+import { sentData, sentLines, withSentOfPair } from "./sent-changes";
 import { type Shop, shopWith } from "./shop.fixture";
 import type { CaseShown } from "./show-case";
 import { showExperiment } from "./show-verb";
@@ -201,4 +202,37 @@ test("--json carries every changed line with the call it came from", () => {
 	} as unknown as CaseShown);
 	expect(sent?.calls[1]?.lines[1]).toMatchObject({ mark: "+", from: 1 });
 	expect(sent?.calls[1]?.lines[1]).not.toHaveProperty("carries");
+});
+
+test("show compare:<n>/p<k>: the same section under its head, judging open or done, the answers after it", async () => {
+	const shop = shopWith();
+	shop.ways.requestOf = (version) => `SENT-BY ${version}`;
+	await shop.start();
+	await shop.judged(shop.tryIt(shop.worktree("a", "Monday it comes")));
+	const comparison = shop.records.comparisons
+		.of(1)
+		.find(({ setup }) => setup.a !== setup.b);
+	const address = `compare:${comparison?.n}/${comparison?.setup.pairs[0]?.id}`;
+	const read = () =>
+		withSentOfPair(
+			shop.records,
+			address,
+			showComparisonAnswer(shop.context, address),
+		);
+	const shown = read();
+	const [head, ...rest] = shown.text.split("\n");
+	expect(head).toContain(`${address} · case `);
+	expect(rest.slice(0, 4)).toEqual([
+		"  Sent: original vs v1 · 1 of 1 call changed",
+		"    call 1 write · +1 -1",
+		"      - SENT-BY original",
+		"      + SENT-BY v1",
+	]);
+	expect(rest.length).toBeGreaterThan(4);
+	expect(shown.data).toMatchObject({ pair: {}, sent: { changed: 1 } });
+	// a comparison alone, and a pair it has not, are as they were
+	for (const other of [`compare:${comparison?.n}`, "compare:1/p99"]) {
+		const answer = showComparisonAnswer(shop.context, other);
+		expect(withSentOfPair(shop.records, other, answer)).toBe(answer);
+	}
 });

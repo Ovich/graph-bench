@@ -1,8 +1,12 @@
 // What changed in what each model call was sent, the other side's replay against the version's: said by every `show` of a
 // pair, as the page's "Sent: original vs v6" says it (pair-view.tsx). The judges never read it.
-import { callsByStep, requestText } from "@graph-bench/contracts";
+import {
+	callsByStep,
+	requestText,
+	type VerbAnswer,
+} from "@graph-bench/contracts";
 import { plural } from "../lib/plural";
-import type { SampleCallRecord } from "../records";
+import type { Records, SampleCallRecord } from "../records";
 import { textDiff } from "./output-diff";
 import type { CaseShown } from "./show-case";
 
@@ -101,13 +105,16 @@ function sourceOf(
 	return {};
 }
 
+/** The two replays set beside each other, and whose they are. */
+type Pair = Pick<CaseShown, "sample" | "against" | "reference" | "version">;
+
 /** None for a replay alone: the original's own, or one the other side has no replay beside. */
 export function sentOf({
 	sample,
 	against,
 	reference,
 	version,
-}: CaseShown): Sent | undefined {
+}: Pair): Sent | undefined {
 	if (!against || reference === version) return undefined;
 	const [before, after] = [against.calls, sample.calls];
 	const answers = { "-": before.map(passedOnBy), "+": after.map(passedOnBy) };
@@ -228,7 +235,7 @@ const indented = (lines: string[]) => lines.map((line) => `  ${line}`);
 const headOf = ({ against, version }: Sent) => `Sent: ${against} vs ${version}`;
 
 /** The section of a case: each changed call in the order they ran, the unchanged ones one line in all. */
-export function sentLines(shown: CaseShown): string[] {
+export function sentLines(shown: Pair): string[] {
 	const sent = sentOf(shown);
 	if (!sent?.calls.length) return [];
 	const { calls, changed, of, against, version } = sent;
@@ -278,7 +285,7 @@ export function sentCallLines(shown: CaseShown, at: number): string[] {
 }
 
 /** As `--json` carries it: every call, each changed line with the call it came from. */
-export function sentData(shown: CaseShown, at?: number): { sent?: Sent } {
+export function sentData(shown: Pair, at?: number): { sent?: Sent } {
 	const sent = sentOf(shown);
 	if (!sent) return {};
 	return {
@@ -291,5 +298,29 @@ export function sentData(shown: CaseShown, at?: number): { sent?: Sent } {
 					lines: each.lines.map(({ carries: _, ...line }) => line),
 				})),
 		},
+	};
+}
+
+/**
+ * `show compare:<n>/p<k>` with the same section under its head, which names both sides whether judging is open or not:
+ * the answer as it is where it shows no pair, or a replay of it is held no more.
+ */
+export function withSentOfPair(
+	{ comparisons, samples }: Pick<Records, "comparisons" | "samples">,
+	address: string,
+	answer: VerbAnswer,
+): VerbAnswer {
+	const [, n, pairId] = /^compare:(\d+)\/([^/]+)$/.exec(address) ?? [];
+	const setup = comparisons.get(Number(n))?.setup;
+	const pair = setup?.pairs.find(({ id }) => id === pairId);
+	const against = pair && samples.get(pair.a);
+	const sample = pair && samples.get(pair.b);
+	if (!setup || !against || !sample) return answer;
+	const sides = { reference: setup.a, version: setup.b, against, sample };
+	const [head = "", ...answers] = answer.text.split("\n");
+	return {
+		...answer,
+		text: [head, ...sentLines(sides), ...answers].join("\n"),
+		data: { ...(answer.data as object), ...sentData(sides) },
 	};
 }
