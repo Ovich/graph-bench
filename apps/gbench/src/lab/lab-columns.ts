@@ -67,9 +67,13 @@ function filesNow(lab: Lab, index: LabIndex, recorded: WrittenBody) {
 	return { files, isEdited };
 }
 
-export function isEditedLab(lab: Lab): boolean {
+export function isEditedLab(context: LabReadContext, lab: Lab): boolean {
 	const recorded = readBody(lab.folder, null);
-	return !!recorded && filesNow(lab, readIndex(lab.folder), recorded).isEdited;
+	if (!recorded) return false;
+	const { isEdited } = filesNow(lab, readIndex(lab.folder), recorded);
+	// read as recorded again: an edit undone is not the last request read
+	if (!isEdited) lastReadOf(context.records).delete(lab.name);
+	return isEdited;
 }
 
 /** Why a body cannot leave whatever its bytes: a required key missing, or a lab written new with no user turn. */
@@ -98,6 +102,7 @@ export function columnOf(
 	const now = of === "files" ? filesNow(lab, index, recorded) : undefined;
 	const base = { lab, index, of };
 	if (!now?.isEdited) {
+		if (now) lastReadOf(context.records).delete(lab.name);
 		const variant = holding(recorded.files);
 		const name = variant ?? freeName(context, lab);
 		const cannot = unsendable(lab, recorded.files);

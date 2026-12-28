@@ -12,6 +12,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { LabColumn, LabPage } from "@graph-bench/contracts";
+import { Calls } from "../calls";
+import { callLines, tagsOf } from "../calls/capture-fixture-files";
 import { setCap } from "../cost/spending-cap";
 import { labVerb } from "../lab";
 import { appKeyOf } from "../lab/app-key";
@@ -402,9 +404,21 @@ test("Copy takes every kind of block, up to and with it, adding nothing before t
 		system: REQUEST.system,
 		output_config: REQUEST.output_config,
 	});
-	expect((await copy("system[0]")).body.messages).toEqual([
-		REQUEST.messages[0],
-	]);
+	// up to and with the block and no more: no answer format, no first user turn, no placeholder result
+	expect(await copy("system[0]")).toMatchObject({ sendable: true, added: [] });
+	expect((await copy("system[0]")).body).toEqual({
+		model: REQUEST.model,
+		max_tokens: 64,
+		cache_control: REQUEST.cache_control,
+		output_config: { effort: "low" },
+		tools: REQUEST.tools,
+		system: REQUEST.system,
+	});
+	expect(await copy("messages[1].content[0]")).toMatchObject({
+		sendable: true,
+		added: [],
+		body: { messages: REQUEST.messages.slice(0, 2) },
+	});
 	expect((await copy("messages[2].content[0]")).body).toEqual(REQUEST);
 });
 
@@ -569,4 +583,95 @@ test("a purge that removes a lab nulls every beside naming it", async () => {
 	records.deleteRuns([{ graphId: "agent", name: "r1", runId: "lg-1" }]);
 	expect(records.labs.get("gone")).toBeUndefined();
 	expect(records.labs.get("kept")?.beside).toBeUndefined();
+});
+
+test("an edit undone is gone: a half-saved file then shows the last request read, the recorded one", async () => {
+	await made("undone");
+	const system = join(labFolder("undone"), "system[0].system.md");
+	const params = join(labFolder("undone"), "params.json");
+	const words = readFileSync(system, "utf8");
+	writeFileSync(system, "You count syllables.");
+	await columnsOf("undone");
+	writeFileSync(system, words);
+	await columnsOf("undone");
+	writeFileSync(params, "{");
+	const [, half] = await columnsOf("undone");
+	expect(half?.stop).toStartWith("params.json is not JSON");
+	expect(JSON.stringify(half?.request)).toContain("You count words.");
+});
+
+test("a Run whose first sample fails says how many were not sent", async () => {
+	setCap(records, 5, "yes", clock().toISOString());
+	await made("unsent");
+	sent.length = 0;
+	refuses = true;
+	await run("unsent", "recorded", 3);
+	const [column] = await settled("unsent");
+	refuses = false;
+	expect(sent).toHaveLength(1);
+	expect(column?.answers).toHaveLength(1);
+	expect(column?.answers[0]).toMatchObject({ status: "failed", notSent: 2 });
+});
+
+test("a replay's address opens its call where the replay read as a run holds it", async () => {
+	const experiment = records.experiments.add("linked?", setupOf());
+	const id = `exp:${experiment.n}/c1/original/1`;
+	records.samples.add({
+		id,
+		caseName: "c1",
+		version: "original",
+		commit: "abc",
+		nodes: [],
+		sources: {},
+		calls: [
+			{
+				node: "think",
+				step: "think",
+				usage: { output: 1 },
+				cost: 0,
+				cache: { read: 0, write: 0 },
+				request: REQUEST,
+			},
+		],
+		cost: 0,
+		cache: { read: 0, write: 0 },
+		ms: 1,
+	});
+	await lab([`exp:${experiment.n}/original/c1/1/1`], { as: "linked" });
+	const href = async () => (await columnsOf("linked"))[0]?.href;
+	expect(await href()).toBe(`#exp:${experiment.n}/c1/original/1`);
+
+	// what the version's server's hook writes of that replay
+	const captured = join(records.project.captureFolder, "versions", "original");
+	mkdirSync(captured, { recursive: true });
+	writeFileSync(
+		join(captured, "7.jsonl"),
+		`${[
+			JSON.stringify({
+				type: "invoke",
+				t: Date.now(),
+				pid: 7,
+				entry: "e1",
+				root_run_id: "e1",
+				run_id: "replayed-run",
+				graph: "intake",
+				replay: id,
+				input: {},
+				configurable: {},
+			}),
+			...callLines(
+				7,
+				1,
+				Date.now(),
+				tagsOf("think", { run_id: "replayed-run", entry: "e1" }),
+			),
+		].join("\n")}\n`,
+	);
+	Calls.captured.readNow(records, {
+		folder: records.project.captureFolder,
+		clock,
+		isGone: () => true,
+	});
+	const name = `exp:${experiment.n}~c1~original~1`;
+	expect(await href()).toBe(`#intake/${name}/0001?tool=calls`);
 });

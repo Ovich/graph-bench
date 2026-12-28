@@ -64,29 +64,12 @@ function cutBeforeSystem(
 		: undefined;
 }
 
-/** The body up to and including the block, and what was added to it. */
-function cutBody(
+/** The body with its messages up to and including the block, or why the address is none. */
+function cutMessages(
 	body: Record<string, unknown>,
 	block: string,
-): { body: Record<string, unknown>; added: string[] } | string {
-	const before = cutBeforeSystem(body, block);
-	if (before) return { body: before, added: [] };
+): { body: Record<string, unknown>; messages: Turn[] } | string {
 	const messages = (body.messages ?? []) as Turn[];
-	const system = /^system\[(\d+)\]$/.exec(block);
-	if (system) {
-		const firstUser = messages[0]?.role === "user" ? [messages[0]] : [];
-		return {
-			body: {
-				...body,
-				system: ((body.system ?? []) as unknown[]).slice(
-					0,
-					Number(system[1]) + 1,
-				),
-				messages: firstUser,
-			},
-			added: firstUser.length ? ["the call's first user turn"] : [],
-		};
-	}
 	const part = /^messages\[(\d+)\](?:\.content\[(\d+)\])?$/.exec(block);
 	if (!part)
 		return `${block} is not a block: tools[<i>], system[<j>], output_config.format or messages[<i>].content[<j>]`;
@@ -97,7 +80,35 @@ function cutBody(
 		part[2] === undefined || typeof turn.content === "string"
 			? turn
 			: { ...turn, content: turn.content.slice(0, Number(part[2]) + 1) };
-	const cut = [...messages.slice(0, at), kept];
+	return { body, messages: [...messages.slice(0, at), kept] };
+}
+
+const systemUpTo = (body: Record<string, unknown>, at: number): unknown[] =>
+	((body.system ?? []) as unknown[]).slice(0, at + 1);
+
+/** The body up to and including the block, and what was added to it. */
+function cutBody(
+	body: Record<string, unknown>,
+	block: string,
+): { body: Record<string, unknown>; added: string[] } | string {
+	const before = cutBeforeSystem(body, block);
+	if (before) return { body: before, added: [] };
+	const system = /^system\[(\d+)\]$/.exec(block);
+	if (system) {
+		const messages = (body.messages ?? []) as Turn[];
+		const firstUser = messages[0]?.role === "user" ? [messages[0]] : [];
+		return {
+			body: {
+				...body,
+				system: systemUpTo(body, Number(system[1])),
+				messages: firstUser,
+			},
+			added: firstUser.length ? ["the call's first user turn"] : [],
+		};
+	}
+	const upTo = cutMessages(body, block);
+	if (typeof upTo === "string") return upTo;
+	const cut = upTo.messages;
 	const added: string[] = [];
 	const last = cut.at(-1);
 	const trailing =
@@ -151,18 +162,60 @@ export function contextCopyOf(
 	);
 }
 
+const headersOf = (language: keyof typeof ANTHROPIC_VERSION_OF) => ({
+	"anthropic-version": ANTHROPIC_VERSION_OF[language],
+	"content-type": "application/json",
+});
+
+/**
+ * A lab's copy (call-lab#D6): exactly the blocks from the top down to and with this one, in the order the lab shows
+ * them (tools, system, answer format, messages), nothing added and nothing said of whether it could be sent.
+ */
+export function labCopyOf(
+	body: Record<string, unknown>,
+	language: keyof typeof ANTHROPIC_VERSION_OF,
+	block: string,
+): ContextCopy | string {
+	const copied = (cut: Record<string, unknown>): ContextCopy => ({
+		sendable: true,
+		headers: headersOf(language),
+		body: cut,
+		added: [],
+	});
+	const before = cutBeforeSystem(body, block);
+	if (before) return copied(before);
+	const system = /^system\[(\d+)\]$/.exec(block);
+	if (system) {
+		const { messages: _messages, output_config, ...kept } = body;
+		const { format: _format, ...output } = (output_config ?? {}) as Record<
+			string,
+			unknown
+		>;
+		const at = Number(system[1]);
+		const whole = typeof body.system === "string" && at === 0;
+		if (!whole && !(body.system as unknown[] | undefined)?.[at])
+			return `no block ${block} in the call`;
+		return copied({
+			...kept,
+			...(Object.keys(output).length ? { output_config: output } : {}),
+			system: whole ? body.system : systemUpTo(body, at),
+		});
+	}
+	const upTo = cutMessages(body, block);
+	return typeof upTo === "string"
+		? upTo
+		: copied({ ...upTo.body, messages: upTo.messages });
+}
+
 /** The copy of a request body up to a block, as `{headers, body}`. */
-export function copyOfBody(
+function copyOfBody(
 	body: Record<string, unknown>,
 	language: keyof typeof ANTHROPIC_VERSION_OF,
 	block: string,
 ): ContextCopy | string {
 	const cut = cutBody(body, block);
 	if (typeof cut === "string") return cut;
-	const headers = {
-		"anthropic-version": ANTHROPIC_VERSION_OF[language],
-		"content-type": "application/json",
-	};
+	const headers = headersOf(language);
 	const why = notSendableWhy(cut.body);
 	return why === undefined
 		? { sendable: true, headers, body: cut.body, added: cut.added }

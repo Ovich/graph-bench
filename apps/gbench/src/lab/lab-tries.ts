@@ -259,7 +259,14 @@ function launchedRound(
 		.finally(releaseRest);
 	const done = (async (): Promise<RoundOutcome> => {
 		await firstBegan;
-		if (firstFailed) held.over();
+		if (firstFailed) {
+			held.over();
+			if (request.n > 1)
+				context.records.tries.update(
+					{ variant: request.variant, round, n: held.from },
+					{ notSent: request.n - 1 },
+				);
+		}
 		const rest = firstFailed
 			? []
 			: Array.from({ length: request.n - 1 }, (_, index) =>

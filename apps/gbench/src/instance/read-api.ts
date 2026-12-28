@@ -502,6 +502,7 @@ export const labResponse = (records: Records, name: string): Response =>
 				authHeader: undefined,
 			},
 			name,
+			Runs.withReplay,
 		),
 		`no lab ${name}`,
 	);

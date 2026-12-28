@@ -7,13 +7,14 @@ import {
 	type LabColumn,
 	type LabList,
 	type LabPage,
+	replayNameOf,
 } from "@graph-bench/contracts";
 import { ChatReplies, ChatUsage } from "@graph-bench/langgraph";
 import { Calls } from "../calls";
 import { Cost, usageOfCall } from "../cost";
-import type { LabRecord } from "../records";
+import type { LabRecord, Records, RunRow } from "../records";
 import { appKeyOf } from "./app-key";
-import { copyOfBody } from "./context-copy";
+import { labCopyOf } from "./context-copy";
 import { callAddressOf } from "./lab-addresses";
 import { type Column, columnOf, isEditedLab } from "./lab-columns";
 import type { LabContext, LabReadContext } from "./lab-context";
@@ -27,43 +28,77 @@ import { topLevelValues } from "./request-body";
 /** The samples Run is judged for before the person says how many. */
 const RUNS_JUDGED = 3;
 
+/** A replay read as a run (`Runs.withReplay`), given by the instance: lab/ imports nothing of runs/. */
+export type ReplayAsRun = (
+	records: Records,
+	id: string,
+	name: string,
+) => { records: Records; run: RunRow } | undefined;
+
 interface Origin {
 	node: string;
 	address: string;
 	href?: string;
 }
 
+/** Where Runs shows that call of a run, as the page's address writes it. */
+const callHrefOf = (graphId: string, run: string, n: number) =>
+	`#${[graphId, run, callNumberOf(n)]
+		.map((part) => encodeURIComponent(part).replaceAll("%3A", ":"))
+		.join("/")}?tool=calls`;
+
+/** The replay's call, where the replay read as a run holds it; else the replay. */
+function replayHrefOf(
+	context: LabReadContext,
+	address: string,
+	asRun: ReplayAsRun | undefined,
+): string | undefined {
+	const found = replayCallOf(context, address);
+	if (typeof found !== "object") return undefined;
+	const its = asRun?.(found.records, found.id, replayNameOf(found.sample));
+	const call =
+		its &&
+		foundCall(
+			{ ...context, records: its.records },
+			{ graphId: its.run.graphId, run: its.run.name, n: found.place },
+		);
+	return its && typeof call === "object"
+		? callHrefOf(its.run.graphId, its.run.name, found.place)
+		: `#${found.sample}`;
+}
+
 /** The call a lab comes from, through the variants it was opened from; else the lab itself. */
-function originOf(context: LabReadContext, lab: LabRecord, depth = 0): Origin {
+function originOf(
+	context: LabReadContext,
+	lab: LabRecord,
+	asRun?: ReplayAsRun,
+	depth = 0,
+): Origin {
 	const { source } = lab;
 	const own = { node: lab.name, address: `lab:${lab.name}` };
 	if (source.from === "call") {
 		const typed = callAddressOf(source.address);
 		const found = typed ? foundCall(context, typed) : undefined;
-		const path =
-			typeof found === "object"
-				? [source.graphId, found.run.name, callNumberOf(source.n)]
-						.map(encodeURIComponent)
-						.join("/")
-				: undefined;
 		return {
 			node: source.node,
 			address: source.address,
-			...(path ? { href: `#${path}?tool=calls` } : {}),
+			...(typeof found === "object"
+				? { href: callHrefOf(source.graphId, found.run.name, source.n) }
+				: {}),
 		};
 	}
 	if (source.from === "replay") {
-		const found = replayCallOf(context, source.address);
+		const href = replayHrefOf(context, source.address, asRun);
 		return {
 			node: source.node,
 			address: source.address,
-			...(typeof found === "object" ? { href: `#${found.sample}` } : {}),
+			...(href ? { href } : {}),
 		};
 	}
 	if (source.from !== "variant" || depth > 20) return own;
 	const parent = context.records.variants.get(source.variant);
 	const from = parent ? context.records.labs.get(parent.lab) : undefined;
-	return from ? originOf(context, from, depth + 1) : own;
+	return from ? originOf(context, from, asRun, depth + 1) : own;
 }
 
 /** The words of an answer, from a stream's message (`parts`) or the API's (`content`). */
@@ -154,6 +189,7 @@ function sampleAnswers(context: LabContext, variant: string): LabAnswer[] {
 				each.usage ? ChatUsage.ofProvider(each.usage).output : undefined,
 			),
 			...(each.error ? { error: each.error } : {}),
+			...(each.notSent ? { notSent: each.notSent } : {}),
 		}));
 }
 
@@ -192,9 +228,10 @@ function drawnColumn(
 	context: LabContext,
 	column: Column,
 	hasKey: boolean,
+	asRun: ReplayAsRun,
 ): LabColumn {
 	const { lab, of, isEdited } = column;
-	const origin = originOf(context, lab);
+	const origin = originOf(context, lab, asRun);
 	const note = noteOf(context, lab);
 	const recorded = isEdited ? undefined : recordedAnswer(context, lab);
 	const variant = column.variant;
@@ -227,7 +264,11 @@ function drawnColumn(
 }
 
 /** `GET /api/labs/:name`: the lab and the one beside it; alone, the call and its edit once its files changed. */
-export function labPage(context: LabContext, name: string): LabPage | null {
+export function labPage(
+	context: LabContext,
+	name: string,
+	asRun: ReplayAsRun,
+): LabPage | null {
 	const lab = context.records.labs.get(name);
 	if (!lab) return null;
 	const beside = lab.beside ? context.records.labs.get(lab.beside) : undefined;
@@ -236,7 +277,7 @@ export function labPage(context: LabContext, name: string): LabPage | null {
 				[lab, "files"],
 				[beside, "files"],
 			]
-		: isEditedLab(lab)
+		: isEditedLab(context, lab)
 			? [
 					[lab, "recorded"],
 					[lab, "files"],
@@ -247,7 +288,7 @@ export function labPage(context: LabContext, name: string): LabPage | null {
 		name,
 		columns: asked.flatMap(([each, of]) => {
 			const column = columnOf(context, each, of);
-			return column ? [drawnColumn(context, column, hasKey)] : [];
+			return column ? [drawnColumn(context, column, hasKey, asRun)] : [];
 		}),
 	};
 }
@@ -262,7 +303,7 @@ export function columnCopy(
 	const lab = context.records.labs.get(name);
 	const column = lab ? columnOf(context, lab, of) : undefined;
 	if (!lab || !column) return `no lab ${name}`;
-	return copyOfBody(
+	return labCopyOf(
 		JSON.parse(column.written.body.toString("utf8")),
 		readIndex(lab.folder).language,
 		block,

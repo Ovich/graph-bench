@@ -154,6 +154,7 @@ const ADDED_COLUMNS: readonly {
 	{ table: "servers", column: "attached_by", type: "TEXT" },
 	{ table: "captured_calls", column: "labels_json", type: "TEXT" }, // from-runs labels: run name, tags
 	{ table: "captured_calls", column: "entry", type: "TEXT" }, // store-capture §3: the innermost entry a call ran in
+	{ table: "tries", column: "not_sent", type: "INTEGER" }, // call-lab#D7: the samples a failed first try kept back
 	{ table: "entries", column: "tags_program", type: "TEXT" }, // T52: what gave an entry its tags, re-tagged on open
 	{ table: "entries", column: "tags_rule", type: "INTEGER" },
 	{ table: "entries", column: "seed_resolved", type: "TEXT" }, // T76: the store.seed declarations as the hook resolved them

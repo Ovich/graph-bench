@@ -69,6 +69,8 @@ export interface TryRecord {
 	error?: string;
 	/** The hash of the body sent. */
 	bodyHash?: string;
+	/** On a round's first try that failed: the samples of the round not sent. */
+	notSent?: number;
 }
 
 export interface ReadRecord {
@@ -97,6 +99,7 @@ type TryChange = Partial<
 		| "estimated"
 		| "error"
 		| "bodyHash"
+		| "notSent"
 	>
 >;
 type TryRef = Pick<TryRecord, "variant" | "round" | "n">;
@@ -165,6 +168,7 @@ const tryOf = (row: Row): TryRecord => ({
 		: {}),
 	error: orUndefined(row.error as string | null),
 	bodyHash: orUndefined(row.body_hash as string | null),
+	notSent: orUndefined(row.not_sent as number | null),
 });
 
 const tryColumns: Record<keyof TryChange, string> = {
@@ -178,6 +182,7 @@ const tryColumns: Record<keyof TryChange, string> = {
 	estimated: "cost_estimated",
 	error: "error",
 	bodyHash: "body_hash",
+	notSent: "not_sent",
 };
 const tryJsonFields = new Set<keyof TryChange>(["response", "usage"]);
 
