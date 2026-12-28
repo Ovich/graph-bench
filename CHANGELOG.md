@@ -1,6 +1,13 @@
 # Changelog
 
-## 0.4.4
+## 0.4.5
+
+### What is fixed
+
+- A criterion added, taken out or reworded while an experiment runs shows on the original's page as soon as its judges are asked. It showed the earlier criteria until they had all answered.
+- In the list, a version judged again on a changed rubric stands with those of the new one from the moment its line starts, told by what its judges answer now. It went under "On an earlier rubric" while it was judged, and back up once it was.
+
+## 0.4.4 (2026-12-28)
 
 ### What changes
 

@@ -98,6 +98,20 @@ const resultVerdictsOf = (
 	{ result }: OverviewVersion,
 ) => comparisons.find(({ n }) => n === result)?.verdicts ?? [];
 
+/** One worked on is on the rubric in force from its line's start, whatever it was judged on before: it stands among those of
+ * that rubric and is told by what its judges answer now. Its final check says nothing of it. */
+const asWorkedOn = (version: OverviewVersion): OverviewVersion => {
+	const { earlierQuestions, result: _, ...its } = version;
+	return earlierQuestions && version.progress && version.stage?.at !== 4
+		? {
+				...its,
+				...(version.judgedAnew === undefined
+					? {}
+					: { result: version.judgedAnew }),
+			}
+		: version;
+};
+
 const isJudging = ({ progress }: OverviewVersion) =>
 	progress?.doing === "judging";
 
@@ -430,7 +444,7 @@ export function VersionList(props: {
 	const nextToCome = experiment.questions.length
 		? experiment.nextToCome
 		: undefined;
-	const every = everyVersionOf(experiment);
+	const every = everyVersionOf(experiment).map(asWorkedOn);
 	const { listed, earlier } = versionsListed(every, props.shown);
 	const rows = isAll ? [...every].reverse() : listed;
 	return (

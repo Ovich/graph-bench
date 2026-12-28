@@ -305,6 +305,54 @@ test("what was judged stays counted: the rubric changes after two waves, and no 
 	});
 });
 
+test("a criterion put in place of another: the original's page has the new one from the moment its judges are asked, not once they have answered", async () => {
+	const shop = await started();
+	await shop.judged(shop.tryIt(shop.worktree("a", SOONER), { cases: "6" }));
+	const n = seen(shop).n;
+	const readings = async () => {
+		const page = (await versionReplaysResponse(
+			shop.records,
+			String(n),
+			"original",
+		).json()) as ComparisonDetail;
+		return {
+			table: page.comparison?.verdicts.map(
+				({ reading, standing }) => [reading, standing] as const,
+			),
+			cells: new Set(
+				page.pairs.flatMap((pair) => pair.readings.map((each) => each.reading)),
+			),
+		};
+	};
+	expect((await readings()).table?.map(([name]) => name)).toContain("kind");
+	shop.write(FILE.replace("    kind:", "    facts:"));
+	const isAskedAnew = () =>
+		shop.records.comparisons
+			.of(n)
+			.some(({ setup }) => setup.selfCheck && setup.rubric === 2);
+	const during: ReturnType<typeof readings>[] = [];
+	await watched(
+		shop,
+		() => shop.judged(shop.tryIt("v1")),
+		() => {
+			if (isAskedAnew()) during.push(readings());
+		},
+	);
+	const pages = await Promise.all(during);
+	expect(
+		pages.some(({ table }) =>
+			table?.some(
+				([name, standing]) => name === "facts" && standing === "not judged yet",
+			),
+		),
+	).toBe(true);
+	for (const { table, cells } of pages) {
+		expect(table?.map(([name]) => name)).not.toContain("kind");
+		expect(cells).toContain("facts");
+		expect(cells).not.toContain("kind");
+	}
+});
+
 /** By case, where a version stands on it. */
 const standsByCase = (shop: Shop, name: string) => {
 	const [experiment] = Overview.of(shop.records).experiments;

@@ -3,7 +3,7 @@
 import type { OwnAnswers } from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import type { ComparisonRecord, DrawnPair, Records } from "../records";
-import { itselfOf } from "./original-alone";
+import { itselfReadOf } from "./original-alone";
 import { type ReplayPair, replaysOf } from "./replay-pairs";
 import { newestComparisonOf } from "./standing-comparison";
 
@@ -25,7 +25,7 @@ function pairsJudged(
 	n: number,
 ): Map<string, Required<OriginalReplay>["judgedIn"]> {
 	const experiment = records.experiments.get(n);
-	const judged = experiment && itselfOf(records, experiment);
+	const judged = experiment && itselfReadOf(records, experiment);
 	if (!judged) return new Map();
 	const { a, b } = judged.setup;
 	const newest = newestComparisonOf(records, experiment, a, b) ?? judged;
@@ -47,7 +47,7 @@ export function originalAnswersOf(
 	n: number,
 ): Record<string, OwnAnswers> {
 	const experiment = records.experiments.get(n);
-	const judged = experiment && itselfOf(records, experiment);
+	const judged = experiment && itselfReadOf(records, experiment);
 	if (!judged) return {};
 	const { a, b, rubric } = judged.setup;
 	const newest = newestComparisonOf(records, experiment, a, b);
