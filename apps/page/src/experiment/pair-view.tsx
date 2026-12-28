@@ -634,7 +634,7 @@ function ContextDiffs(props: {
 			name={`Sent: ${props.names[0]} vs ${props.names[1]}`}
 			component="ContextDiff"
 			fact={[
-				`${changed.length} of ${countOf(both.length, "call")}`,
+				`${changed.length} of ${countOf(both.length, "call")} changed`,
 				...[...lone].map(([only, { length }]) => `${length} ${only}`),
 			].join(" · ")}
 		>
