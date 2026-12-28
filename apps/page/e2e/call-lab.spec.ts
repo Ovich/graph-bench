@@ -244,3 +244,85 @@ test("the list by day, one lab, and two columns that stay level; the divider; a 
 		expect(errors).toEqual([]);
 	});
 });
+
+const BUDGET_WORDS =
+	"3 runs could pass the budget: $0.01 left of $30. Tell your agent the new budget to go on.";
+const SENDING = { name: "run 2", status: "sending" as const, parts: [] };
+
+test("the run count is what was typed; a Run's line never moves the answers; the keyboard keeps its place", async ({
+	page,
+}) => {
+	test.setTimeout(120_000);
+	const { bench, routes } = benchOfLabs();
+	await openedOn(page, async (url) => {
+		await routes(page);
+		await page.setViewportSize(VIEWPORTS[1] as (typeof VIEWPORTS)[number]);
+		await page.goto(`${url}#labs:`);
+
+		// from the list to the lab and back, by the keyboard
+		const row = page.getByTestId("lab-row-lighthouse");
+		await row.focus();
+		await page.keyboard.press("Enter");
+		await expect(page.locator(".lab-crumbs button")).toBeFocused();
+		await page.keyboard.press("Enter");
+		await expect(row).toBeFocused();
+		await page.keyboard.press("Enter");
+		await expect(page.locator(".lab-crumbs button")).toBeFocused();
+
+		// the count: cleared and typed again, it is what was typed
+		const field = page.getByLabel("how many times");
+		const go = page.locator(".go");
+		await field.focus();
+		await page.keyboard.press("Control+a");
+		await page.keyboard.press("Backspace");
+		await expect(field).toHaveValue("");
+		await expect(go).toBeDisabled();
+		await page.keyboard.type("12");
+		await expect(field).toHaveValue("12");
+		await expect(go).toHaveText("Run 12 times");
+		await page.keyboard.press("Control+a");
+		await page.keyboard.type("60");
+		await expect(field).toHaveValue("60");
+		await expect(go).toBeDisabled();
+		await expect(go).toHaveText("Run");
+		await page.keyboard.press("Control+a");
+		await page.keyboard.press("Backspace");
+		await field.blur();
+		await expect(field).toHaveValue("6");
+
+		// a pair: what the line says never moves the answers, and a Run under way says only that
+		const pair = (stop?: string, answers: LabColumn["answers"] = []) => ({
+			name: "lighthouse",
+			columns: [COLUMN, { ...withAnswers(EDITED, answers), stop }],
+		});
+		bench.page = pair();
+		const columns = page.locator('[data-component="OneCall"]');
+		await expect(columns).toHaveCount(2, { timeout: 10_000 });
+		const tops = () =>
+			page
+				.locator(".clab-answers")
+				.evaluateAll((all) =>
+					all.map((each) => Math.round(each.getBoundingClientRect().top)),
+				);
+		const before = await tops();
+		expect(before[0]).toBe(before[1]);
+		bench.page = pair(BUDGET_WORDS);
+		const said = columns.nth(1).getByRole("status");
+		await expect(said).toHaveText(BUDGET_WORDS, { timeout: 10_000 });
+		expect(await tops()).toEqual(before);
+		expect(
+			await said.evaluate((each) => each.scrollWidth <= each.clientWidth),
+		).toBe(true);
+		await page.screenshot({ path: pictureOf("lab-stopped-1536") });
+		bench.page = pair(BUDGET_WORDS, [SENDING]);
+		await expect(columns.nth(1).locator(".go")).toHaveText("Running…", {
+			timeout: 10_000,
+		});
+		await expect(said).toHaveCount(0);
+		await expect(columns.nth(1).locator(".clab-run")).not.toContainText(
+			"about $",
+		);
+		expect(await tops()).toEqual(before);
+		await page.screenshot({ path: pictureOf("lab-running-1536") });
+	});
+});

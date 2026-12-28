@@ -50,6 +50,14 @@ export function factsOf(answer: LabAnswer): string {
 		.join(" · ");
 }
 
+/** What of the Run a failure left unsent. */
+export const notSentWords = (count: number | undefined): string | undefined =>
+	count
+		? count === 1
+			? "the other one was not sent"
+			: `the other ${count} were not sent`
+		: undefined;
+
 /** A part as it was received. */
 const receivedOf = (part: LabAnswerPart): string =>
 	part.type === "tool_use"
@@ -130,7 +138,9 @@ export const AnswerCard = memo(
 				))}
 				{answer.status === "failed" ? (
 					<p className="clab-none failed">
-						{["failed", answer.error].filter(Boolean).join(" · ")}
+						{["failed", answer.error, notSentWords(answer.notSent)]
+							.filter(Boolean)
+							.join(" · ")}
 					</p>
 				) : answer.status === "sending" ? (
 					<p className="clab-none">answering…</p>

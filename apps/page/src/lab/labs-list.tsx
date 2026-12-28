@@ -88,7 +88,10 @@ export function LabsList(props: {
 				name: <b className="clab-day">{day}</b>,
 				rows: props.labs.filter((lab) => dayOf(lab.lastUsed) === day),
 			}))}
-			rowOf={(lab) => ({ onOpen: () => props.onOpen(lab.name) })}
+			rowOf={(lab) => ({
+				testId: `lab-row-${lab.name}`,
+				onOpen: () => props.onOpen(lab.name),
+			})}
 		/>
 	);
 }

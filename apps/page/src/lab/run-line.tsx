@@ -6,6 +6,14 @@ import { dollarsOf } from "../lib/amount-words";
 import { labPathOf } from "./use-lab";
 
 const MOST = 50;
+/** The count a field holds: a whole number from 1 to ${MOST}, else none. */
+const countOf = (typed: string): number | undefined => {
+	const count = Number(typed);
+	return Number.isInteger(count) && count >= 1 && count <= MOST
+		? count
+		: undefined;
+};
+
 /** How long the button stays off for samples that never show up in a read. */
 const SHOWN_WITHIN_MS = 10_000;
 
@@ -40,7 +48,10 @@ export function RunLine(props: {
 	children: ReactNode;
 }) {
 	const { column } = props;
-	const [n, setN] = useState(3);
+	/** The field as typed, empty or out of bounds too: never made into another number. */
+	const [typed, setTyped] = useState("3");
+	const [lastCount, setLastCount] = useState(3);
+	const n = countOf(typed);
 	const [refused, setRefused] = useState<string>();
 	/** Pressed, and not shown by a read yet: the answers there were then. */
 	const [pressed, setPressed] = useState<number>();
@@ -57,6 +68,7 @@ export function RunLine(props: {
 	}, [pressed, isShown]);
 	const stop = column.stop ?? refused;
 	const run = async () => {
+		if (n === undefined) return;
 		setRefused(undefined);
 		setPressed(column.answers.length);
 		const why = await askToRun(column, n);
@@ -73,32 +85,36 @@ export function RunLine(props: {
 				type="number"
 				min={1}
 				max={MOST}
-				value={n}
+				value={typed}
 				aria-label="how many times"
 				onChange={(event) => {
 					setRefused(undefined);
-					setN(
-						Math.max(
-							1,
-							Math.min(MOST, Math.floor(Number(event.target.value)) || 1),
-						),
-					);
+					setTyped(event.target.value);
+					setLastCount((was) => countOf(event.target.value) ?? was);
+				}}
+				onBlur={() => {
+					if (typed === "") setTyped(String(lastCount));
 				}}
 			/>
 			<button
 				type="button"
 				className="go"
-				disabled={isRunning || column.stop !== undefined}
+				disabled={isRunning || n === undefined || column.stop !== undefined}
 				onClick={run}
 			>
-				{isRunning ? "Running…" : `Run ${n === 1 ? "once" : `${n} times`}`}
+				{isRunning
+					? "Running…"
+					: n === undefined
+						? "Run"
+						: `Run ${n === 1 ? "once" : `${n} times`}`}
 			</button>
-			{stop ? (
-				<span className="no" role="status">
+			{isRunning ? null : stop ? (
+				<span className="no" role="status" title={stop}>
 					{stop}
 				</span>
 			) : (
-				column.costEach !== undefined && (
+				column.costEach !== undefined &&
+				n !== undefined && (
 					<span className="f">about {dollarsOf(column.costEach * n)}</span>
 				)
 			)}

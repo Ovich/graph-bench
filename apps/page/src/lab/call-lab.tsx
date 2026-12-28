@@ -1,7 +1,7 @@
 // The call labs (prototype `call-lab`): the list of them, and one lab, which shows what the model was sent, one column or
 // two, and the answers it gave. What the agent put there, and Run.
 import type { LabList } from "@graph-bench/contracts";
-import { type CSSProperties, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { Loading } from "../lib/loading";
 import { isNotThere, ReadProblem } from "../lib/read-problem";
 import { useTopLineEnd } from "../lib/top-line-end";
@@ -35,8 +35,10 @@ export function CallLabScreen(props: {
 	);
 	const one = useLabPage(props.name, props.liveSeq);
 	const { reading, retry } = isList ? list : one;
+	const screen = useKeptFocus(props.name);
 	return (
 		<div
+			ref={screen}
 			className={one.page ? "clab lab-screen boxed" : "clab lab-screen"}
 			data-testid="call-lab-screen"
 			data-component={isList ? undefined : "CallLab"}
@@ -87,6 +89,32 @@ export function CallLabScreen(props: {
 			) : null}
 		</div>
 	);
+}
+
+/**
+ * Keeps the keyboard's place between the list and a lab: from a row to the lab's way back, and back to that row, once
+ * it is drawn.
+ */
+function useKeptFocus(name: string | undefined) {
+	const screen = useRef<HTMLDivElement>(null);
+	const shown = useRef(name);
+	const wanted = useRef<string>(undefined);
+	useEffect(() => {
+		const was = shown.current;
+		if (was !== name) {
+			shown.current = name;
+			wanted.current =
+				name === undefined
+					? `[data-testid="lab-row-${CSS.escape(was ?? "")}"]`
+					: ".lab-crumbs button";
+		}
+		if (!wanted.current) return;
+		const target = screen.current?.querySelector<HTMLElement>(wanted.current);
+		if (!target) return;
+		target.focus();
+		wanted.current = undefined;
+	});
+	return screen;
 }
 
 /** The lab's one or two columns, the divider over both. */

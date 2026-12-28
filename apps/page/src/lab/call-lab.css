@@ -184,8 +184,10 @@
 	background: var(--card);
 	border-radius: var(--r);
 }
+/* why Run cannot go stands on a line of its own, its room always kept: the answers never move */
 .clab-run {
-	padding-bottom: 10px;
+	position: relative;
+	padding-bottom: 16px;
 	align-self: start;
 }
 .clab .xbh .mono,
@@ -224,8 +226,21 @@
 	cursor: default;
 }
 .clab-run .no {
+	position: absolute;
+	inset: auto 0 1px;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
 	color: var(--wait);
 	font-size: var(--t2);
+	line-height: 14px;
+}
+@media (max-width: 899px) {
+	.clab-run .no {
+		position: static;
+		flex-basis: 100%;
+		white-space: normal;
+	}
 }
 .clab :focus-visible {
 	outline: 2px solid var(--acc);

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { factsOf, jsonOf, pathsTo } from "./answer";
+import { AnswerCard, factsOf, jsonOf, pathsTo } from "./answer";
 import { BLOCKS, COLUMN, LABS } from "./lab.fixture";
 import { dayOf, LabsList } from "./labs-list";
 import { OneCall, settingsWordsOf } from "./one-call";
@@ -67,4 +67,27 @@ test("a read that changed nothing keeps what was there; an answer come in keeps 
 	expect(kept).not.toBe(COLUMN);
 	expect(kept.blocks).toBe(COLUMN.blocks);
 	expect(kept.answers[1]).toBe(COLUMN.answers[1] as never);
+});
+
+test("a failed Run says how many were not sent", () => {
+	const failed = (notSent?: number) =>
+		renderToStaticMarkup(
+			<AnswerCard
+				answer={{
+					name: "run 1",
+					status: "failed",
+					parts: [],
+					error: "status 529",
+					notSent,
+				}}
+				raw={false}
+				open={new Set()}
+				onToggle={() => {}}
+			/>,
+		);
+	expect(failed(2)).toContain(
+		"failed · status 529 · the other 2 were not sent",
+	);
+	expect(failed(1)).toContain("the other one was not sent");
+	expect(failed()).not.toContain("not sent");
 });
