@@ -1,6 +1,6 @@
 // A path read again and again: one read at a time, what came meanwhile read once after it, the last good value kept.
 import { afterEach, expect, test } from "bun:test";
-import { type JsonReading, repeatedRead } from "./read-json";
+import { type JsonReading, piecesOf, repeatedRead } from "./read-json";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -102,4 +102,47 @@ test("F41: many changes a second are one read each interval, the last of them ne
 	await Bun.sleep(every);
 	read.again();
 	expect(held).toHaveLength(1);
+});
+
+const long = {
+	career: "a story long enough to be folded on its own line",
+	n: [1, 2],
+};
+const json = JSON.stringify(long);
+
+test("a text that is only JSON is that one piece, however short", () => {
+	expect(piecesOf(' {"a":1}\n')).toEqual([{ json: { a: 1 } }]);
+});
+
+test("words with no JSON, or with a short one, stay words", () => {
+	expect(piecesOf('say {"a":1} back')).toEqual([{ words: 'say {"a":1} back' }]);
+	expect(piecesOf("a [note] and a { brace")).toEqual([
+		{ words: "a [note] and a { brace" },
+	]);
+});
+
+test("each JSON among words is cut out, in order, its strings' brackets skipped", () => {
+	const other = [{ said: 'a } bracket in a string, and an escaped " too ]' }];
+	expect(
+		piecesOf(`# one\n${json}\n\n# two\n${JSON.stringify(other)}\nthen`),
+	).toEqual([
+		{ words: "# one" },
+		{ json: long },
+		{ words: "# two" },
+		{ json: other },
+		{ words: "then" },
+	]);
+});
+
+test("a code fence around a JSON goes with it", () => {
+	expect(piecesOf(`before\n\`\`\`json\n${json}\n\`\`\`\nafter`)).toEqual([
+		{ words: "before" },
+		{ json: long },
+		{ words: "after" },
+	]);
+});
+
+test("escaped JSON is unescaped once", () => {
+	const escaped = JSON.stringify(json).slice(1, -1);
+	expect(piecesOf(escaped)).toEqual([{ json: long }]);
 });
