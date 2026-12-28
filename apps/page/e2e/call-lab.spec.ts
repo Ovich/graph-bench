@@ -1,0 +1,246 @@
+import type { LabColumn, LabPage } from "@graph-bench/contracts";
+import { expect, type Page, test } from "@playwright/test";
+import { COLUMN, EDITED, LABS } from "../src/lab/lab.fixture";
+import { openedOn, pictureOf, VIEWPORTS } from "./moments-page";
+
+// The call labs (prototype `call-lab`): the list and one lab, one column or two, at the two sizes that decide and a
+// phone's width, light and dark. The lab's reads and its Run are stood in for with made-up labs.
+test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
+
+const PHONE = { width: 390, height: 844 };
+const THEMES = ["light", "dark"] as const;
+
+/** What the bench answers, changed by the test as it goes. */
+function benchOfLabs() {
+	const bench = {
+		page: { name: "lighthouse", columns: [COLUMN] } as LabPage,
+		asked: [] as { of: string; n: number }[],
+		copied: [] as string[],
+		refused: undefined as string | undefined,
+	};
+	const routes = async (page: Page) => {
+		await page.route("**/api/labs", (route) => route.fulfill({ json: LABS }));
+		await page.route("**/api/labs/*", (route) =>
+			route.request().url().endsWith("/gone")
+				? route.fulfill({ status: 404, body: "no lab gone" })
+				: route.fulfill({ json: bench.page }),
+		);
+		await page.route("**/api/labs/*/copy?*", (route) => {
+			bench.copied.push(new URL(route.request().url()).search);
+			return route.fulfill({
+				json: { sendable: true, headers: {}, body: {}, added: [] },
+			});
+		});
+		await page.route("**/api/labs/*/run", (route) => {
+			if (bench.refused)
+				return route.fulfill({ status: 409, json: { stop: bench.refused } });
+			const ask = route.request().postDataJSON() as { of: string; n: number };
+			bench.asked.push(ask);
+			return route.fulfill({ json: { started: ask.n } });
+		});
+	};
+	return { bench, routes };
+}
+
+const withAnswers = (column: LabColumn, answers: LabColumn["answers"]) => ({
+	...column,
+	answers: [...column.answers, ...answers],
+});
+
+/** Parts that scroll sideways. */
+const sideways = (page: Page) =>
+	page.evaluate(() =>
+		[
+			document.scrollingElement as Element,
+			...document.querySelectorAll(
+				".main, .clab, .clab-context, .clab-answers, .clab-context .xb, .clab-ans, .xpcard, .clab .jv-tree",
+			),
+		]
+			.filter((each) => each.scrollWidth > each.clientWidth + 1)
+			.map(
+				(each) =>
+					`${each.className}: ${each.scrollWidth} > ${each.clientWidth}`,
+			),
+	);
+
+/** Where each row of the first and the second column starts. */
+const rows = (page: Page) =>
+	page.evaluate(() =>
+		[...document.querySelectorAll(".clab-one")].map((one) =>
+			[...one.children].map((part) =>
+				Math.round(part.getBoundingClientRect().top),
+			),
+		),
+	);
+
+const heightOfContext = async (page: Page) =>
+	(await page.locator(".clab-context").first().boundingBox())?.height ?? 0;
+
+test("the list by day, one lab, and two columns that stay level; the divider; a Run; what is open stays", async ({
+	page,
+}) => {
+	test.setTimeout(180_000);
+	const errors: string[] = [];
+	page.on("pageerror", (error) => errors.push(String(error)));
+	page.on("console", (said) => {
+		// the 404 and the 409 asked for below are the browser's own lines
+		if (said.type() === "error" && !/status of (404|409)/.test(said.text()))
+			errors.push(said.text());
+	});
+	const { bench, routes } = benchOfLabs();
+	await openedOn(page, async (url) => {
+		await routes(page);
+		const open = async (hash: string) => {
+			await page.goto("about:blank");
+			await page.goto(`${url}#${hash}`);
+		};
+		const pictures = async (state: string) => {
+			for (const viewport of [...VIEWPORTS, PHONE])
+				for (const colorScheme of THEMES) {
+					await page.setViewportSize(viewport);
+					await page.emulateMedia({ colorScheme });
+					await page.waitForTimeout(150);
+					const at = `${state} ${viewport.width} ${colorScheme}`;
+					expect(await sideways(page), at).toEqual([]);
+					await page.screenshot({
+						path: pictureOf(`lab-${state}-${viewport.width}-${colorScheme}`),
+					});
+				}
+			await page.setViewportSize(VIEWPORTS[1] as (typeof VIEWPORTS)[number]);
+		};
+		await page.setViewportSize(VIEWPORTS[1] as (typeof VIEWPORTS)[number]);
+
+		await open("labs:");
+		const list = page.locator('[data-component="LabsList"]');
+		await expect(list).toContainText("Today");
+		await expect(list).toContainText("answer_reader, write_title");
+		await pictures("list");
+		await list.getByText("lighthouse", { exact: true }).click();
+
+		const blocks = page.getByTestId("call-block");
+		await expect(blocks).toHaveCount(COLUMN.blocks.length);
+		await expect(page.locator("details.xb[open]")).toHaveCount(1);
+		await expect(page.locator('[data-component="OneCall"]')).toHaveCount(1);
+		await pictures("one");
+
+		// Copy ↑ from a tool's block asks for this column's body
+		await blocks.first().getByTestId("copy-up-to").click();
+		await expect
+			.poll(() => bench.copied)
+			.toEqual(["?of=recorded&block=tools%5B0%5D"]);
+
+		// the edit comes beside by itself, the first column as it was
+		await blocks.nth(1).locator("summary").first().click();
+		bench.page = { name: "lighthouse", columns: [COLUMN, EDITED] };
+		const columns = page.locator('[data-component="OneCall"]');
+		await expect(columns).toHaveCount(2, { timeout: 10_000 });
+		await expect(columns.first().locator("details.xb[open]")).toHaveCount(2);
+		await expect(columns.nth(1)).toContainText("edited · v:lighthouse-2");
+
+		const level = async (state: string) => {
+			const [left, right] = await rows(page);
+			expect(left, state).toEqual(right);
+		};
+		await level("as it opens");
+		const closed = columns
+			.first()
+			.locator('[data-component="ContextBlocks"] details.xb:not([open])');
+		while (await closed.count())
+			await closed.first().locator("summary").first().click();
+		await level("blocks open on one side");
+		await columns.first().locator(".clab-set summary").click();
+		await level("settings open on one side");
+		await columns.first().getByRole("button", { name: "open all" }).click();
+		await level("answers open on one side");
+		await pictures("two-open");
+		await columns.first().locator(".clab-set summary").click();
+
+		// the divider, by the keyboard, and back
+		const divider = page.getByRole("separator", {
+			name: "between the context and the answers",
+		});
+		const before = await heightOfContext(page);
+		await divider.focus();
+		await page.keyboard.press("ArrowDown");
+		await page.keyboard.press("ArrowDown");
+		expect(await heightOfContext(page)).toBeCloseTo(before + 80, -1);
+		await level("divider moved");
+		await divider.dblclick();
+		expect(await heightOfContext(page)).toBeCloseTo(before, 0);
+
+		// a Run: asked of this column alone, its answers shown as they land; what was scrolled stays
+		const context = columns.first().locator(".clab-context");
+		await context.evaluate((each) => {
+			each.scrollTop = 120;
+		});
+		const run = columns.first().locator(".go");
+		await run.click();
+		await expect.poll(() => bench.asked).toEqual([{ of: "recorded", n: 3 }]);
+		await expect(run).toHaveText("Running…");
+		bench.page = {
+			name: "lighthouse",
+			columns: [
+				withAnswers(COLUMN, [{ name: "run 2", status: "sending", parts: [] }]),
+				EDITED,
+			],
+		};
+		await expect(columns.first()).toContainText("answering…", {
+			timeout: 10_000,
+		});
+		bench.page = {
+			name: "lighthouse",
+			columns: [
+				withAnswers(COLUMN, [
+					{
+						name: "run 2",
+						status: "failed",
+						parts: [],
+						error: "status 529 · overloaded",
+					},
+					{
+						name: "run 3",
+						status: "answered",
+						parts: [
+							{
+								type: "tool_use",
+								name: "find_book",
+								input: { title: "the lighthouse" },
+							},
+						],
+					},
+				]),
+				EDITED,
+			],
+		};
+		await expect(columns.first()).toContainText("tool_use · find_book", {
+			timeout: 10_000,
+		});
+		await expect(run).toHaveText("Run 3 times");
+		expect(await context.evaluate((each) => each.scrollTop)).toBe(120);
+		await expect(columns.first().locator("details.xb[open]")).toHaveCount(
+			COLUMN.blocks.length,
+		);
+
+		// refused, in the bench's words, where the price stood
+		bench.refused =
+			"3 runs could pass the budget: $0.01 left of $30. Tell your agent the new budget to go on.";
+		await columns.nth(1).locator(".go").click();
+		await expect(columns.nth(1).getByRole("status")).toContainText(
+			"could pass the budget",
+		);
+		await pictures("two-ran");
+
+		// raw, over the context and over the answers
+		await columns.first().getByRole("button", { name: "raw" }).first().click();
+		await columns
+			.first()
+			.locator('[data-component="RunLine"]')
+			.getByRole("button", { name: "raw" })
+			.click();
+		await pictures("raw");
+
+		await open("lab:gone");
+		await expect(page.getByTestId("lab-missing")).toContainText("No lab gone");
+		expect(errors).toEqual([]);
+	});
+});
