@@ -568,7 +568,7 @@ test("GP1 context: a call named by its label, never a class name; only those cha
 	expect(html).toContain("call 2, call 3, call 4");
 });
 
-test("copy all gives every call's change whole, the lines the page folds too; offered only when a prompt changed", () => {
+test("copy all gives every call's change whole, the lines the page folds too; offered only when a request changed", () => {
 	const before = ["one", "k1", "k2", "k3", "k4", "k5"].join("\n");
 	const [call] = sampleOf("original", ["x"]).calls;
 	if (!call) throw new Error("no call");
@@ -602,7 +602,7 @@ test("copy all gives every call's change whole, the lines the page folds too; of
 		),
 	).toBe(
 		[
-			"Prompt changes, original (-) to v4 (+)",
+			"Changes in what the model was sent, original (-) to v4 (+)",
 			"## write · draft · +1 -1\n- one\n+ two\n  k1\n  k2\n  k3\n  k4\n  k5",
 			"## write · call 2 · unchanged",
 			"## write · call 3 · only in v4",
@@ -656,7 +656,7 @@ test("F44: calls stand beside their own step's, the nth beside the nth: a step t
 			],
 		),
 	).toBe(
-		"Prompt changes 0 of 2 calls · 1 only in the original read 1 unchanged check call 2 only in the original write 1 unchanged",
+		"Changes in what the model was sent 0 of 2 calls · 1 only in the original read 1 unchanged check call 2 only in the original write 1 unchanged",
 	);
 	expect(
 		foldOf(
@@ -671,7 +671,7 @@ test("F44: calls stand beside their own step's, the nth beside the nth: a step t
 			],
 		),
 	).toBe(
-		"Prompt changes 0 of 2 calls · 1 only in v4 read call 2 only in v4 1 unchanged write 1 unchanged",
+		"Changes in what the model was sent 0 of 2 calls · 1 only in v4 read call 2 only in v4 1 unchanged write 1 unchanged",
 	);
 });
 

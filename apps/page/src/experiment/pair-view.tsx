@@ -553,7 +553,7 @@ interface PlacedCall {
 	call: SampleCallView;
 }
 
-/** Every call's prompt change as text, nothing folded. */
+/** What changed in each call's request, as text, nothing folded. */
 export const copiedChanges = (
 	names: readonly [string, string],
 	steps: readonly {
@@ -566,7 +566,7 @@ export const copiedChanges = (
 	}[],
 ): string =>
 	[
-		`Prompt changes, ${names[0]} (-) to ${names[1]} (+)`,
+		`Changes in what the model was sent, ${names[0]} (-) to ${names[1]} (+)`,
 		...steps.flatMap(({ step, both, lone }) => [
 			...both.map(({ call, at, change, isRecorded }) => {
 				const head = `## ${step} · ${ctxNameOf(call, at)}`;
@@ -631,7 +631,7 @@ function ContextDiffs(props: {
 	);
 	return (
 		<Fold
-			name="Prompt changes"
+			name="Changes in what the model was sent"
 			component="ContextDiff"
 			fact={[
 				`${changed.length} of ${countOf(both.length, "call")}`,
