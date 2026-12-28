@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### What changes
+
+- A call lab's page is redrawn to show what the model sees: one call, or two side by side, each with everything it read (its tools, the system prompt, the answer format, the messages) and its answers. Every block has Copy ↑. The page no longer shows a lab's rounds, differences, match line or questions; the CLI's verbs keep them.
+- Run, on that page, sends a context again, 1 to 50 times, within your budget, with your app's own key, read from the env file your `langgraph.json` names.
+- `gbench lab exp:<n>/<version>/<case>/<replay>/<call> --as <name>` makes a lab from a replay's call.
+- `gbench lab … --beside <lab>` puts two calls side by side on the page; `gbench lab lab:<name> --alone` takes the second one away.
+- In Runs, a cache marker says how long it lasts, the request's own is said on the last block, and a tool's call and result name the tool.
+
 ## 0.4.4
 
 ### What changes
