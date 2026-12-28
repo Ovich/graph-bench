@@ -1,4 +1,5 @@
 // Every case of the experiment is told of every version, tried or not (runs-cases-waves#D28).
+
 import { Database } from "bun:sqlite";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import type { CaseStand, ComparisonDetail } from "@graph-bench/contracts";
@@ -6,6 +7,7 @@ import {
 	comparisonDetailResponse,
 	versionReplaysResponse,
 } from "../instance/comparison-route";
+import { caseVerb } from "./case-verb";
 import { partlyJudged } from "./cases-tried";
 import { Overview } from "./overview";
 import { FILE, type Shop, shopWith } from "./shop.fixture";
@@ -101,6 +103,33 @@ const triedWith = async (reply: string, cases: string) => {
 	return { shop, said: await shop.judged(shop.tryIt(made, { cases })) };
 };
 const REST = "gbench try v1 --cases all";
+
+test("a case added to a judged version: case says its one next line replays the original on it too, and it does", async () => {
+	const { shop } = await triedWith("Monday it comes, thank you", "7");
+	shop.record(1);
+	const listed = await caseVerb(shop.context, {
+		verb: "case",
+		args: [],
+		flags: {},
+		folder: shop.folder,
+	});
+	expect(listed.text.split("\n").at(-1)).toBe(
+		"that line replays v1 and the original on the cases each lacks: the original needs no line of its own",
+	);
+	expect(listed.next).toEqual([REST]);
+	const before = shop.sent.length;
+	const stage: (string | undefined)[] = [];
+	shop.ways.onReplay = () => stage.push(Overview.stageNow(shop.records)?.words);
+	await shop.judged(shop.tryIt("v1", { cases: "all" }));
+	// the wave's own replays are what is waited for, those there before said apart
+	expect(stage.find((words) => words?.startsWith("replaying v1"))).toStartWith(
+		"replaying v1 · 0 of 3 new replays (21 kept)",
+	);
+	const sent = shop.sent.slice(before);
+	expect(sent.every((id) => id.includes("/r8/"))).toBe(true);
+	expect(sent.some((id) => id.includes("/original/"))).toBe(true);
+	expect(sent.some((id) => id.includes("/v1/"))).toBe(true);
+});
 
 test("try ends on what its judging lacks, the line for the rest first; so does the line that picks it up again", async () => {
 	const { shop, said } = await triedWith("Monday it comes, thank you", "r3,r5");
