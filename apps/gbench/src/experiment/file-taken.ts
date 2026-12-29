@@ -23,6 +23,7 @@ import {
 } from "./experiment-state";
 import { questionsOf } from "./final-step";
 import type { Plan } from "./plan";
+import { comparisonsSetAside, isOriginalAlone } from "./resetting";
 import { rubricsOf } from "./rubric-history";
 import { confirmingOn, wantedOf } from "./waves";
 import { Work } from "./work";
@@ -127,7 +128,7 @@ function isReadingTheSame(
 		.every(({ asked }) => asked === 0);
 }
 
-/** The file taken by the experiment it is of: the questions it changes. */
+/** The file taken by the experiment it is of: the questions it changes. Before any version was tried a rubric is reworked in place: no version of it is kept, and what was judged on the one before is set aside. */
 export function fileTaken(
 	context: VerbContext<Records>,
 	held: ExperimentRecord,
@@ -150,17 +151,29 @@ export function fileTaken(
 	const before = (setup.rubrics ?? [setup.rubric]).filter(
 		({ criteria }) => criteria.length,
 	);
-	const taken: ExperimentSetup = {
-		...setup,
-		file: { path, read },
-		...(isSame ? {} : { rubric, rubrics: [...before, rubric] }),
-	};
+	const { rubrics: _, ...first } = setup;
+	const taken: ExperimentSetup =
+		!isSame && isOriginalAlone(setup)
+			? {
+					...first,
+					file: { path, read },
+					rubric,
+					startedOver: comparisonsSetAside(records, held),
+				}
+			: {
+					...setup,
+					file: { path, read },
+					...(isSame ? {} : { rubric, rubrics: [...before, rubric] }),
+				};
 	casesKept(records, fills);
 	records.experiments.setup(n, taken);
 	records.experiments.question(n, read.see);
 	return {
 		experiment: records.experiments.get(n) as ExperimentRecord,
-		changes: isSame ? [] : (rubricsOf(taken).at(-1)?.changes ?? []),
+		changes: isSame
+			? []
+			: (rubricsOf({ ...taken, rubrics: [...before, rubric] }).at(-1)
+					?.changes ?? []),
 	};
 }
 

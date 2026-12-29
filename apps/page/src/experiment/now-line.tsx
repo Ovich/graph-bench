@@ -18,7 +18,9 @@ import {
 	endedWords,
 	isBeforeFirstResult,
 	isBeforeFirstVersion,
+	isRehearsal,
 	personsTurnIn,
+	rehearsedOn,
 	stoppedByAgents,
 } from "./before-first-version";
 import { standsOnRuns } from "./listed-cases";
@@ -79,6 +81,7 @@ function atWork(experiment: OverviewExperiment): GoingOn | undefined {
 	const version = experiment.versions.find(({ name }) => name === on);
 	const its = version && { version: version.name };
 	const name = version?.original ? "the original" : on;
+	const isRehearsing = isRehearsal(experiment);
 	if (what === "getting ready")
 		return {
 			...its,
@@ -91,7 +94,9 @@ function atWork(experiment: OverviewExperiment): GoingOn | undefined {
 		return {
 			...its,
 			// before a version there is the original alone to judge
-			what: `Judging${name && !isBeforeFirstVersion(experiment) ? ` ${name}` : ""}${version?.judgedAnew ? " on the new rubric" : ""}: ${replaysOf(now)}`,
+			what: isRehearsing
+				? `Rehearsal: judging the original against itself: ${replaysOf(now)}`
+				: `Judging${name && !isBeforeFirstVersion(experiment) ? ` ${name}` : ""}${version?.judgedAnew ? " on the new rubric" : ""}: ${replaysOf(now)}`,
 			far: "",
 			row: `judging: ${replaysOf(now)}`,
 			since,
@@ -122,7 +127,9 @@ function atWork(experiment: OverviewExperiment): GoingOn | undefined {
 		: replaysOf(now);
 	return {
 		...its,
-		what: `${at === 4 ? "Confirming" : "Replaying"} ${name}${version && at !== 4 ? casesRunOf(version, experiment) : ""}: ${far}`,
+		what: isRehearsing
+			? `Rehearsal: replaying the original${rehearsedOn(experiment)}: ${far}`
+			: `${at === 4 ? "Confirming" : "Replaying"} ${name}${version && at !== 4 ? casesRunOf(version, experiment) : ""}: ${far}`,
 		...(version && !version.original && at !== 4
 			? { fromAnother: `${name} has started: ${far}` }
 			: {}),

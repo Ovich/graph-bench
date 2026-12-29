@@ -51,7 +51,7 @@ const filledWith = (
 	name: string,
 ): CaseRecord | undefined => records.cases.ofGraph(graph, name)[0];
 
-/** `v1 in exp:7`: who ran on a case first, which holds it to its run; none while nobody did. */
+/** `v1 in exp:7`: who ran on a case first, which holds it to its run; none while nobody did, or only before it was started over. */
 function ranOn(
 	records: Records,
 	graph: string,
@@ -61,8 +61,12 @@ function ranOn(
 		const { n, setup } = experiment;
 		if (setup.file.read.workOn.graph !== graph) continue;
 		const version =
-			records.experiments.heldEver(n).find((each) => each.caseName === name)
-				?.version ??
+			records.experiments
+				.heldEver(n)
+				.find(
+					({ caseName, k }) =>
+						caseName === name && k > (setup.startedOver?.replays[name] ?? 0),
+				)?.version ??
 			Object.entries(setup.asked ?? {}).find(([, { waves, confirm = [] }]) =>
 				[...waves, ...confirm].some(({ cases }) => cases.includes(name)),
 			)?.[0];
@@ -71,6 +75,16 @@ function ranOn(
 	}
 	return undefined;
 }
+
+/** Held by the open experiment's original and nobody else: a reset frees it. */
+const isOpenAlone = (records: Records, by: string): boolean => {
+	const open = records.experiments.running();
+	return (
+		open !== undefined &&
+		open.setup.versions.length <= 1 &&
+		by === `the original in ${experimentAddress(open.n)}`
+	);
+};
 
 /** What these runs make of these cases, each held against the list and against what its name has already. */
 export function runsNamed(
@@ -105,7 +119,7 @@ export function runsNamed(
 					? ranOn(records, graph, name)
 					: undefined;
 			if (held && by)
-				return `filled by ${runAddressOf(held)}, and ${by} ran on it: another run is another case, with a name of its own`;
+				return `filled by ${runAddressOf(held)}, and ${by} ran on it: another run is another case, with a name of its own${isOpenAlone(records, by) ? `; or, before any version is tried, ${gbenchLine("try", "original", "--reset")} first` : ""}`;
 			const recorded = records.runs.get({ graphId: graph, name: run });
 			if (!recorded) return `there is no run ${address}`;
 			const read: RunAsCase = runAsCase(records, folder, workOn, recorded);

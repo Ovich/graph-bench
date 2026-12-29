@@ -87,7 +87,9 @@ test("opened, its cases filled, replayed, the rubric written, judged, v1 tried a
 		"Next: judging the original The rubric is written, the replays below are not judged yet. (9 replays, not judged yet)",
 	);
 	await page.during(shop.judged(shop.tryIt("original", { cases: "3" })));
-	expect(page.pause()).toStartWith("Done: the original is judged on 3 cases.");
+	expect(page.pause()).toStartWith(
+		"Rehearsal: the original is judged against itself on 3 of 12 cases.",
+	);
 	await page.during(
 		shop.judged(shop.tryIt(shop.worktree("a", SOONER), { cases: "3" })),
 	);

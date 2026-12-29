@@ -6,7 +6,12 @@ import type {
 	OverviewVersion,
 } from "@graph-bench/contracts";
 import { CENT, countOf, estimateOf, smallWordOf } from "../lib/amount-words";
-import { casesWithNoRun, NO_RUN, noRunWordsOf } from "./listed-cases";
+import {
+	casesWithNoRun,
+	NO_RUN,
+	noRunWordsOf,
+	standsOnRuns,
+} from "./listed-cases";
 import type { GoingOn } from "./now-line";
 import { isDoneAt, JUDGING, ORIGINAL_REPLAYS, shortCauseOf } from "./stage";
 
@@ -38,6 +43,25 @@ export const draftedFirst = ({
 export const isBeforeFirstVersion = ({
 	versions,
 }: OverviewExperiment): boolean => versions.every(({ original }) => original);
+
+/** The original alone, run on a part of the cases: the experiment itself is being tried before any version is. */
+export function isRehearsal(experiment: OverviewExperiment): boolean {
+	const { versions, everyCase, phase } = experiment;
+	if (phase !== "running" || !isBeforeFirstVersion(experiment)) return false;
+	const stands = standsOnRuns(versions[0]?.stands, everyCase);
+	const left = stands.filter((each) => each === "not tried").length;
+	return left > 0 && left < stands.length;
+}
+
+/** ` on 3 of 14 cases`: the part a rehearsal takes. */
+export function rehearsedOn({
+	versions,
+	everyCase,
+}: OverviewExperiment): string {
+	const stands = standsOnRuns(versions[0]?.stands, everyCase);
+	const tried = stands.filter((each) => each !== "not tried").length;
+	return ` on ${tried} of ${countOf(stands.length, "case")}`;
+}
 
 /** No version judged yet, whatever was tried. */
 export const isBeforeFirstResult = ({
@@ -279,6 +303,12 @@ export function beforeFirstResult(experiment: OverviewExperiment): GoingOn {
 		return {
 			...stopped,
 			row: nextToCome ? judgedWordsOf(experiment) : "stopped",
+		};
+	if (nextToCome && isRehearsal(experiment) && areOriginalReplaysIn(experiment))
+		return {
+			what: `Rehearsal: the original is judged against itself${rehearsedOn(experiment)}.`,
+			far: "Your agent checks the cases, the criteria and what the judges see.",
+			row: judgedWordsOf(experiment),
 		};
 	if (nextToCome)
 		return {

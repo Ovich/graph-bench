@@ -187,6 +187,7 @@ const verbTable: VerbEntry[] = [
 			"  the original is replayed on a case once, for every version; from the first case on it is judged against itself too, two replays of a case against each other, which says how far it moves by chance and decides nothing. gbench try original replays it alone, the judging agent beside it once criteria are written: its outputs read before any change",
 			"  --only <case>   one replay of one case, and one of the original where it has none, no judge: a cheap try before it",
 			"  --stop   gbench try <folder> | <version> --stop: that version stops, at work or not, and counts in nothing, as if never tried; the next one tried has the next number and starts at 0 replays. For one started too soon: the person says wait, or the change is not agreed. The experiment goes on, the original's replays stay; its own are kept, and gbench try <version> takes it up again. One already judged stops and keeps its result. (gbench --stop is another thing: this checkout's use of the bench)",
+			"  --reset   gbench try original --reset, while no version was tried: the original starts again from nothing. Its replays and their judging count no more, what they cost still does, and a case may take another run. For a rehearsal whose cases or inputs changed; a criterion or a reader changed needs none: the same line judges again and sends nothing",
 			WAIT_HELP,
 		].join("\n"),
 		flags: {
@@ -194,6 +195,7 @@ const verbTable: VerbEntry[] = [
 			against: "text",
 			only: "text",
 			replays: "text",
+			reset: "switch",
 			stop: "switch",
 			wait: "text",
 			exp: "text",

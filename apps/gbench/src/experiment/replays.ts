@@ -126,7 +126,7 @@ export interface ReplaysAsked {
 	rateLimitWaits?: RateLimitWaits;
 }
 
-/** Whether a replay was made for an experiment on the same graph and step: a case's name is its graph's. */
+/** Whether a replay was made for an experiment on the same graph and step (a case's name is its graph's), set aside by none: those may be of another input. */
 function sameWorkAs(records: Records, n: number): (id: string) => boolean {
 	const workOf = (experiment: number) => {
 		const work = records.experiments.get(experiment)?.setup.file.read.workOn;
@@ -134,7 +134,19 @@ function sameWorkAs(records: Records, n: number): (id: string) => boolean {
 	};
 	const own = workOf(n);
 	const works = new Map<number, string | undefined>();
+	const setAside = new Set(
+		records.experiments.list().flatMap(({ n: by, setup }) => {
+			const { replays = {} } = setup.startedOver ?? {};
+			return Object.keys(replays).length
+				? records.experiments
+						.heldEver(by)
+						.filter(({ caseName, k }) => k <= (replays[caseName] ?? 0))
+						.map(({ sampleId }) => sampleId)
+				: [];
+		}),
+	);
 	return (id) => {
+		if (setAside.has(id)) return false;
 		const by = Number(/^exp:(\d+)\//.exec(id)?.[1]);
 		if (!works.has(by)) works.set(by, workOf(by));
 		return works.get(by) === own;
@@ -153,6 +165,7 @@ export function replaysMissing(
 	}: Omit<ReplaysAsked, "mayPayFor" | "againLine" | "atOnce">,
 ): ToReplay[] {
 	const held = records.experiments.heldEver(n);
+	const startedOver = records.experiments.get(n)?.setup.startedOver?.replays;
 	const heldIds = new Set(held.map((each) => each.sampleId));
 	const isOfSameWork = sameWorkAs(records, n);
 	const headOf = new Map(
@@ -165,23 +178,27 @@ export function replaysMissing(
 				(each: HeldSample) =>
 					each.caseName === found.name && each.version === version,
 			);
+			const before = startedOver?.[found.name] ?? 0;
 			const counted = its.filter(
-				({ sampleId }) => headOf.get(sampleId)?.through === through,
+				({ sampleId, k }) =>
+					k > before && headOf.get(sampleId)?.through === through,
 			);
-			const reusable = record
-				? records.samples
-						.headsOf(found.name, version)
-						.filter(
-							(each) =>
-								each.through === through &&
-								!each.id.startsWith(ownPrefix(n)) &&
-								isOfSameWork(each.id) &&
-								!heldIds.has(each.id) &&
-								each.commit === record.commit,
-						)
-						.map((each) => each.id)
-				: [];
-			const last = Math.max(0, ...its.map((each) => each.k));
+			// reset, it asked for new ones
+			const reusable =
+				record && !before
+					? records.samples
+							.headsOf(found.name, version)
+							.filter(
+								(each) =>
+									each.through === through &&
+									!each.id.startsWith(ownPrefix(n)) &&
+									isOfSameWork(each.id) &&
+									!heldIds.has(each.id) &&
+									each.commit === record.commit,
+							)
+							.map((each) => each.id)
+					: [];
+			const last = Math.max(before, ...its.map((each) => each.k));
 			return Array.from(
 				{
 					length: Math.max(0, replaysOf(version, found.name) - counted.length),

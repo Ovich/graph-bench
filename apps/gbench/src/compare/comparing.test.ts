@@ -607,7 +607,7 @@ test("the original against itself: a pair the other way round, a grade and an an
 	const [tone, facts, warm, length] = bench.verdicts(drawn);
 	expect(tone?.selfCheck).toEqual({
 		measure: "position consistency",
-		agreement: { count: 0, of: 3 },
+		agreement: { count: 0, of: 3, opposite: 3 },
 		state: "fails",
 	});
 	expect(facts?.selfCheck).toEqual({
@@ -620,6 +620,26 @@ test("the original against itself: a pair the other way round, a grade and an an
 		state: "fails",
 	});
 	expect(length?.selfCheck?.state).toBe("unmeasured");
+});
+
+test("the original against itself: a tie one way round and a choice the other is no agreement, and no contradiction", () => {
+	const names = ["c1", "c2", "c3"];
+	const bench = benchWith([pairwise], names);
+	for (const name of names)
+		for (const k of [1, 2])
+			bench.add(
+				sampleOf(`exp:1/${name}/original/${k}`, { draft: `text ${name} ${k}` }),
+			);
+	const drawn = bench.draw("original", "original", {
+		askedOn: () => new Map(names.map((name) => [name, 2])),
+	});
+	answerEvery(drawn, (first) => (first === "a" ? "A" : "tie"));
+	const [tone] = bench.verdicts(drawn);
+	expect(tone?.selfCheck).toEqual({
+		measure: "position consistency",
+		agreement: { count: 0, of: 3, opposite: 0 },
+		state: "holds",
+	});
 });
 
 test("drawn again in place until a judge answers it; after that new samples make another, and its answers stay", () => {

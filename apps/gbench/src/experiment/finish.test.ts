@@ -193,9 +193,11 @@ test("SH-8: a confirmed version's show calls each part as finish does: the final
 test("questions changed on the way: the result under the first ones is told where it is another; what reads worse is named", async () => {
 	const shop = shopWith({ conversations: 24 });
 	await shop.start();
+	const worktree = shop.worktree("a", "Monday, 10 % off, thank you");
+	await shop.judged(shop.tryIt(worktree));
+	// after a version was tried: before one, a rubric is reworked in place
 	shop.write(FILE.replace("says when: Which", "facts: Which"));
 	await shop.start();
-	const worktree = shop.worktree("a", "Monday, 10 % off, thank you");
 	await shop.judged(shop.tryIt(worktree));
 	const answer = await shop.judged(shop.confirm(worktree, "8"));
 	expect(answer.text).toContain(

@@ -157,7 +157,7 @@ function answeredHandOutsOf(
 	experiment: number,
 ): AnsweredHandOuts {
 	const answered = new Map<string, { value: number; why?: string }>();
-	for (const { n, setup } of records.comparisons.of(experiment)) {
+	for (const { n, setup } of records.comparisons.ofEver(experiment)) {
 		if (setup.wholeReads !== true) continue;
 		const said = new Map<string, JudgementRecord>();
 		for (const each of [

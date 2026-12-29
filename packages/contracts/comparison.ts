@@ -220,6 +220,8 @@ export interface SelfCheckMeasure {
 		of: number;
 		/** Grades, where a point apart agrees: how many are the very same. */
 		same?: number;
+		/** Pairs, where a tie against a choice is no agreement: how many were picked the opposite way. */
+		opposite?: number;
 	};
 	state: "holds" | "fails" | "unmeasured";
 }
