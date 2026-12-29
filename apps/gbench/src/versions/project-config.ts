@@ -37,6 +37,8 @@ export interface GbenchJson extends ProjectSettings {
 	replay?: Record<string, { requires?: string[] }>;
 	/** `replay."at once"`: replays in flight at most, the account's rate limit being the organization's (T45); sent 4 at first under it (T148). */
 	replayAtOnce?: number;
+	/** `lab`: what the app's env file calls the key and the base URL a call lab's Run sends with; names, never values. */
+	lab?: { key?: string; baseUrl?: string };
 }
 
 /** The config and the folder it speaks for: what a version serves, relative to the repository's root. */
@@ -259,6 +261,9 @@ export function copyPathsOf(config: GbenchJson, mainFolder: string): string[] {
 	return existsSync(join(mainFolder, path)) ? [path] : [];
 }
 
+const isVariableName = (name: unknown): boolean =>
+	typeof name === "string" && /^[A-Za-z_]\w*$/.test(name);
+
 function configOf(parsed: unknown, path: string): GbenchJson {
 	const config = (parsed ?? {}) as Record<string, unknown>;
 	// node-replay#D1: the key is plural; the singular is refused, never read
@@ -315,6 +320,18 @@ function configOf(parsed: unknown, path: string): GbenchJson {
 		throw new VersionRefused(`${path}: tags is the path of a program`, [
 			`fix ${path}: { "tags": "./case-tags.mjs" }`,
 		]);
+	const lab = (config.lab ?? {}) as Record<string, unknown>;
+	const { key, "base url": baseUrl } = lab;
+	// never quoted: a key pasted there by mistake would be printed
+	if (
+		![key, baseUrl].every((name) => name === undefined || isVariableName(name))
+	)
+		throw new VersionRefused(
+			`${path}: lab.key and lab."base url" are names of variables in the app's env file, never their values`,
+			[
+				`fix ${path}: { "lab": { "key": "MY_API_KEY", "base url": "MY_BASE_URL" } }`,
+			],
+		);
 	const { "at once": atOnce, ...replay } = (config.replay ?? {}) as Record<
 		string,
 		unknown
@@ -342,5 +359,13 @@ function configOf(parsed: unknown, path: string): GbenchJson {
 			? {}
 			: { replay: replay as GbenchJson["replay"] }),
 		...(atOnce === undefined ? {} : { replayAtOnce: atOnce as number }),
+		...(config.lab === undefined
+			? {}
+			: {
+					lab: {
+						...(key === undefined ? {} : { key: key as string }),
+						...(baseUrl === undefined ? {} : { baseUrl: baseUrl as string }),
+					},
+				}),
 	};
 }

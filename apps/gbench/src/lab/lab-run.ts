@@ -5,14 +5,12 @@ import type { LabRunAnswer, LabRunAsk } from "@graph-bench/contracts";
 import { Cost, capOf, spendingOf } from "../cost";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
-import { appKeyOf } from "./app-key";
+import { appKeyOf, noKeyText } from "./app-key";
 import { type Column, columnOf } from "./lab-columns";
 import type { LabContext } from "./lab-context";
 import { launchedPlan, modelOf, planRefusal } from "./lab-sending";
 import { roomOf } from "./send-room";
 
-export const NO_KEY =
-	"No ANTHROPIC_API_KEY in the app's env file: add it to run.";
 const STILL_SENDING = "Samples are still under way.";
 
 /** Why `n` samples of the column cannot go now, in the page's words; undefined when they may. */
@@ -23,7 +21,7 @@ export function stopOf(
 	hasKey: boolean,
 ): string | undefined {
 	if (column.cannot || !column.plan) return column.cannot;
-	if (!hasKey) return NO_KEY;
+	if (!hasKey) return noKeyText(context.folder);
 	if (!planRefusal(context, column.plan, n)) return undefined;
 	const model = modelOf(column.plan.written);
 	const price = Cost.mostOfSend(
@@ -52,7 +50,8 @@ export function ranFromPage(
 		return { stop: STILL_SENDING };
 	const key = appKeyOf(context.folder);
 	const stop = stopOf(context, column, n, !!key);
-	if (stop !== undefined || !column.plan) return { stop: stop ?? NO_KEY };
+	if (stop !== undefined || !column.plan)
+		return { stop: stop ?? noKeyText(context.folder) };
 	// the recorded call moves nothing: not the files, not the base a resend compares them with
 	const { done } = launchedPlan(
 		{ ...context, send: key },

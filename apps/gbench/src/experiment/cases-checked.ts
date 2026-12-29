@@ -16,7 +16,6 @@ import type {
 	ScriptPlaces,
 } from "../records";
 import { ranElsewhereText } from "./cases-listed";
-import { emptyFieldsLines } from "./empty-fields";
 import { Faults, faultyFile } from "./file-faults";
 import { linesOf } from "./file-lines";
 import { questionsOf } from "./final-step";
@@ -57,7 +56,6 @@ export function casesChecked(
 	context.notes?.push(
 		...graphReplayLacks(records, fresh).told,
 		...toldOf(records, experiment, fresh),
-		...emptyFieldsLines(records, experiment, cases),
 	);
 }
 

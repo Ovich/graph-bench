@@ -249,6 +249,63 @@ const BUDGET_WORDS =
 	"3 runs could pass the budget: $0.01 left of $30. Tell your agent the new budget to go on.";
 const SENDING = { name: "run 2", status: "sending" as const, parts: [] };
 
+test("a long context: the title of the block being read stays in sight, shaded; closed from there, the reader stays at that block", async ({
+	page,
+}) => {
+	test.setTimeout(90_000);
+	const { bench, routes } = benchOfLabs();
+	const blocks = COLUMN.blocks.map((each) =>
+		each.address === "system[0]"
+			? { ...each, text: "A rule of the library.\n".repeat(200) }
+			: each,
+	);
+	bench.page = { name: "lighthouse", columns: [{ ...COLUMN, blocks }] };
+	await openedOn(page, async (url) => {
+		await routes(page);
+		for (const viewport of [...VIEWPORTS, PHONE]) {
+			await page.setViewportSize(viewport);
+			await page.goto("about:blank");
+			await page.goto(`${url}#lab:lighthouse`);
+			const block = page.locator(".clab-context .xb", {
+				hasText: "system[0]",
+			});
+			const title = block.locator("summary");
+			await title.locator("b").click();
+			await block.locator("pre").evaluate((text) => {
+				let box = text.parentElement as HTMLElement;
+				while (
+					box.scrollHeight <= box.clientHeight + 1 ||
+					getComputedStyle(box).overflowY !== "auto"
+				)
+					box = box.parentElement as HTMLElement;
+				box.scrollTop +=
+					text.getBoundingClientRect().top -
+					box.getBoundingClientRect().top +
+					900;
+			});
+			await expect(title).toBeInViewport({ ratio: 0.9 });
+			// what is under the pointer there is the title, not the text or a bar over it
+			expect(
+				await title.evaluate((each) => {
+					const { left, top, height } = each.getBoundingClientRect();
+					return each.contains(
+						document.elementFromPoint(left + 20, top + height / 2),
+					);
+				}),
+			).toBe(true);
+			const shades = await block.evaluate((each) => [
+				getComputedStyle(each.querySelector("summary") as Element)
+					.backgroundColor,
+				getComputedStyle(each.closest(".xc") as Element).backgroundColor,
+			]);
+			expect(shades[0]).not.toBe(shades[1]);
+			await title.locator("b").click();
+			await expect(block).not.toHaveAttribute("open");
+			await expect(title).toBeInViewport({ ratio: 0.9 });
+		}
+	});
+});
+
 test("the run count is what was typed; a Run's line never moves the answers; the keyboard keeps its place", async ({
 	page,
 }) => {

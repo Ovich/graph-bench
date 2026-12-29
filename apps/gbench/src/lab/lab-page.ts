@@ -263,14 +263,16 @@ function drawnColumn(
 	};
 }
 
-/** `GET /api/labs/:name`: the lab and the one beside it; alone, the call and its edit once its files changed. */
+/** `GET /api/labs/:name`: the lab's pair, the same from either of the two; alone, the call and its edit once its files changed. */
 export function labPage(
 	context: LabContext,
 	name: string,
 	asRun: ReplayAsRun,
 ): LabPage | null {
-	const lab = context.records.labs.get(name);
-	if (!lab) return null;
+	const own = context.records.labs.get(name);
+	if (!own) return null;
+	const lab =
+		context.records.labs.list().find((each) => each.beside === name) ?? own;
 	const beside = lab.beside ? context.records.labs.get(lab.beside) : undefined;
 	const asked: [LabRecord, "recorded" | "files"][] = beside
 		? [

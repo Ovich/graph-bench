@@ -20,13 +20,13 @@ For Claude Code, add the skill; it runs the bench at the version it was written 
 On its own, with Node 18 or newer. Pin the version you checked, never "latest":
 
 ```sh
-npx -y graph-bench@0.4.6 --version
+npx -y graph-bench@0.4.7 --version
 ```
 
 or install it once and run `gbench`:
 
 ```sh
-npm install -g graph-bench@0.4.6
+npm install -g graph-bench@0.4.7
 gbench --help
 ```
 
