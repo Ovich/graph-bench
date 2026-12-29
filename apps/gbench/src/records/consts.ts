@@ -31,4 +31,6 @@ export const LINE_MARKS = {
 	judgeAsked: "judge_asked_at",
 	/** When `gbench judge` last told its agent to stop (nothing left, or a stop), epoch ms: one that asked since is still in its loop. */
 	judgeEnded: "judge_ended_at",
+	/** What was told of the fields every case lacks: said once for a set of cases. */
+	emptyFields: "empty_fields_told",
 } as const;
