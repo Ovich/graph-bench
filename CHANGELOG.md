@@ -6,6 +6,9 @@
 
 - What a pair's judges said stands under "Reasoning", where it said "Why", and for a which-is-better question it is the judge's own words, under what A and B were for it: "A = original, B = v6". The versions' names were put into its sentence, so a judge that saw only A and B seemed to know them, and a sentence starting with "A" could be spoiled. Opened, a row says each judge's words, and that the second saw the two swapped. `gbench show` and the verdict say the same.
 - A comparison's setup, which names the two versions, is `compare-<n>.md` beside the judges' folder, no more `comparison.md` in it: nothing there says which version is judged.
+- A second `try`, or a seeded run, no longer stops the server your replays are still running on: it says what it waits for and starts once they are back. They were paid for and lost.
+- `gbench attach` on a server the bench had found by itself now counts as your attach: a run made on it from several checkouts gets your commit.
+- For a version judged against another, the line `gbench case` prints keeps that `--against`, and says which line brings the other one the new cases.
 
 ## 0.4.5 (2026-12-29)
 

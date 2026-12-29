@@ -131,6 +131,27 @@ test("a case added to a judged version: case says its one next line replays the 
 	expect(sent.some((id) => id.includes("/v1/"))).toBe(true);
 });
 
+test("case's line for a version judged against another keeps the --against, and says what it leaves to the other", async () => {
+	const { shop } = await triedWith("Monday it comes, thank you", "7");
+	await shop.judged(
+		shop.tryIt(shop.worktree("b", "Monday, thank you"), {
+			cases: "7",
+			against: "v1",
+		}),
+	);
+	shop.record(1);
+	const listed = await caseVerb(shop.context, {
+		verb: "case",
+		args: [],
+		flags: {},
+		folder: shop.folder,
+	});
+	expect(listed.next).toEqual(["gbench try v2 --cases all --against v1"]);
+	expect(listed.text.split("\n").at(-1)).toBe(
+		"that line replays v2 alone, judged against v1 on the cases both have: gbench try v1 --cases all brings v1 the new ones",
+	);
+});
+
 test("try ends on what its judging lacks, the line for the rest first; so does the line that picks it up again", async () => {
 	const { shop, said } = await triedWith("Monday it comes, thank you", "r3,r5");
 	const partial =
