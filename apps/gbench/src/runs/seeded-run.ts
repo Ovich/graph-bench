@@ -171,7 +171,29 @@ export async function startSeededRun(
 		recursionLimit?: number;
 	} = {},
 ): Promise<{ id: string; threadId: string; ended: Promise<SeededRunEnd> }> {
-	const served = await Versions.serve(at, "original", { hook });
+	// the server stays while this run is on it, another checkout or line asking for its folder or not
+	const over = Promise.withResolvers<void>();
+	const served = await Versions.serve(at, "original", {
+		hook,
+		until: over.promise,
+	});
+	const sent = sendSeeded(at, served, graphId, input, seed, {
+		...(given ? { given } : {}),
+		...(recursionLimit ? { recursionLimit } : {}),
+	});
+	sent.then(({ ended }) => ended.finally(over.resolve)).catch(over.resolve);
+	return sent;
+}
+
+/** The seeded run sent to the original's server, already up. */
+async function sendSeeded(
+	at: VersionsAt,
+	served: Awaited<ReturnType<typeof Versions.serve>>,
+	graphId: string,
+	input: unknown,
+	seed: ReplaySeedFile,
+	{ given, recursionLimit }: { given?: string; recursionLimit?: number },
+): Promise<{ id: string; threadId: string; ended: Promise<SeededRunEnd> }> {
 	const connection = { url: served.url, headers: {} };
 	const connected = await AgentServer.connect(served.url);
 	if (!connected.ok)
@@ -224,7 +246,6 @@ export async function startSeededRun(
 			...(run ? { run } : {}),
 		};
 	})();
-	Versions.usesServers(at.records, ended);
 	return { id, threadId, ended };
 }
 

@@ -67,6 +67,7 @@ export function replaySender(
 		check: (version, cases) =>
 			Replay.check(at, version, cases, {
 				hook: Capture.versionHook(),
+				left: Work.whenLeft(),
 				...(through ? { through } : {}),
 			}),
 		replay: (target, found, id) => {
@@ -83,6 +84,8 @@ export function replaySender(
 				capturedOf: Replay.capturedOf(records),
 				storeOf: Replay.storeOf(records),
 			});
+			// its server stays until it is back, whatever another line or a seeded run asks of the folder
+			Versions.usesServers(records, target.version, sample, "replay");
 			// T59a: its seed goes with the replay, whatever came of it
 			return found.seed
 				? sample.finally(() => Versions.dropSeedFile(records, id))
@@ -344,6 +347,8 @@ export async function replayed(
 			await sender.check(version, [...new Set(its.map(({ found }) => found))]),
 		);
 	}
+	// left while a server started: that server is the next line's to switch, and nothing is sent to it
+	Work.goesOn();
 	const firsts = asked.onFirstOfEach ? toSend.filter(({ k }) => k === 1) : [];
 	/** Those of them still to come back; told once none is. */
 	const firstsOut = new Set(firsts);

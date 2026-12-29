@@ -5,6 +5,8 @@ export const FREE_PORT_TRIES = 20;
 export const READY_LIMIT_DEFAULT_S = 300;
 /** How long an install may run (AGENTS rule 5). */
 export const INSTALL_LIMIT_S = 300;
+/** How long the replays out on a server are waited for before it is stopped: twice a replay's run limit. */
+export const BACK_LIMIT_MS = 10 * 60_000;
 /** One `/ok` probe, one connect. */
 export const READY_PROBE_LIMIT_MS = 2_000;
 /** How long a stopped server's port has to come free. */

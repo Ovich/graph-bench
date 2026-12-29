@@ -586,6 +586,74 @@ describe("a version's server", () => {
 		expect(startsOf(at)).toBe(2);
 	}, 60_000);
 
+	test("a server with a replay still out is not stopped for another version: it waits, and says for what", async () => {
+		const { worktree, at } = project("held");
+		await Versions.pinOriginal(at, "main");
+		added(at, worktree);
+		commit(worktree, { "graph.ts": "export const a = 9;\n" }, "three");
+		added(at, worktree);
+		const said: string[] = [];
+		const saying = { ...at, say: (line: string) => said.push(line) };
+		const serve = (name: string, more: object = {}) =>
+			Versions.serve(saying, name, { hook: STAND_IN_HOOK, ...more });
+		const first = await serve("v1");
+		const replay = Promise.withResolvers<void>();
+		Versions.usesServers(
+			at.records,
+			Versions.named(at, "v1"),
+			replay.promise,
+			"replay",
+		);
+		// a line left meanwhile stops nothing and holds nobody back
+		const left = Promise.withResolvers<void>();
+		const dropped = serve("v2", { left: left.promise }).catch(
+			(error: VersionRefused) => error,
+		);
+		await Bun.sleep(300);
+		left.resolve();
+		expect(await dropped).toBeInstanceOf(VersionRefused);
+		expect((await serve("v1")).pid).toBe(first.pid);
+		let isStarted = false;
+		const second = serve("v2").then((served) => {
+			isStarted = true;
+			return served;
+		});
+		await Bun.sleep(1_500);
+		expect(isStarted).toBe(false);
+		expect(await portAnswers(first.port)).toBe(true);
+		expect(said).toContain(
+			"v2's server waits: 1 replay still out on v1's, in the folder it runs in",
+		);
+		replay.resolve();
+		expect((await second).pid).not.toBe(first.pid);
+		await Versions.stop(at, "all");
+	}, 60_000);
+
+	test("the server a seeded run is on is not restarted for another caller until the run is over", async () => {
+		const { repo, at } = project("seeded-held");
+		await Versions.pinOriginal(at, "main");
+		const run = Promise.withResolvers<void>();
+		const first = await Versions.serve(at, "original", {
+			hook: STAND_IN_HOOK,
+			until: run.promise,
+		});
+		// another checkout's env file, or a changed one: the server is started again
+		writeFileSync(join(repo, ".env"), "SECRET=another\n");
+		let isStarted = false;
+		const second = Versions.serve({ ...at, source: undefined }, "original", {
+			hook: STAND_IN_HOOK,
+		}).then((served) => {
+			isStarted = true;
+			return served;
+		});
+		await Bun.sleep(1_500);
+		expect(isStarted).toBe(false);
+		expect(await portAnswers(first.port)).toBe(true);
+		run.resolve();
+		expect((await second).pid).not.toBe(first.pid);
+		await Versions.stop(at, "all");
+	}, 60_000);
+
 	test("V7-2, V7-4: a server that ends at load fails with its error quoted; its log is named by its short commit", async () => {
 		const { worktree, at } = project("crash", "crash");
 		await Versions.pinOriginal(at, "main");

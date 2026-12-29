@@ -21,6 +21,7 @@ import type { ReplaySeedFile } from "@graph-bench/contracts";
 import { waitUntil } from "../lib/bounded-wait";
 import { forgetLangGraphConfigsBelow } from "../lib/langgraph-configs";
 import { spawnLogged } from "../lib/logged-command";
+import { plural } from "../lib/plural";
 import { processIsAlive } from "../lib/process-alive";
 import { isSameProcess, processTable } from "../lib/process-table";
 import { endProcessTree } from "../lib/process-tree";
@@ -91,6 +92,12 @@ export interface ServeSetting {
 	installLimitMs: number;
 	readyLimitMs: number;
 	hook: VersionHook;
+	/** How long what is out on a server is waited for before that server is stopped. */
+	backLimitMs: number;
+	/** Resolved when the line that asks is left: it waits for nothing more. */
+	left?: Promise<unknown>;
+	/** A seeded run of the caller's on the server it gets: the server stays until this is over. */
+	until?: Promise<unknown>;
 }
 
 /** The store hook a version server loads (store-capture §5), as capture gives it. */
@@ -272,24 +279,95 @@ export function stopServersUnused(records: Records): Promise<void> {
 	return endingBesideLines(records, () => true);
 }
 
-/** How many runs apart from a line have a project's servers in use. */
-const runsOnServers = new Map<string, number>();
+/** What a server runs for the bench, paid for: not to be stopped under it. */
+export type ServerUse = "replay" | "seeded run";
 
-/** A run of the person's own on a version's server, until it is over: the server is not unused meanwhile. */
-export function usesServers(records: Records, run: Promise<unknown>): void {
-	const { recordsFolder } = records.project;
-	const count = (by: number) =>
-		runsOnServers.set(
-			recordsFolder,
-			(runsOnServers.get(recordsFolder) ?? 0) + by,
-		);
-	count(1);
-	const over = () => count(-1);
-	run.then(over, over);
+interface Out {
+	project: string;
+	/** The version whose server it is on. */
+	name: string;
+	what: ServerUse;
+	over: Promise<void>;
+}
+
+/** What is out on the server of each folder a version runs in, each until it is over. */
+const outIn = new Map<string, Set<Out>>();
+
+/** A replay or a seeded run on a version's server, until it is over: meanwhile the server is neither unused nor stopped
+ * for another one that takes its folder. */
+export function usesServers(
+	records: Records,
+	version: Pick<VersionRecord, "name" | "original" | "worktree">,
+	run: Promise<unknown>,
+	what: ServerUse,
+): void {
+	const root = runFolderOf(records, version);
+	const out = outIn.get(root) ?? new Set<Out>();
+	outIn.set(root, out);
+	const done = () => {
+		out.delete(its);
+		if (!out.size && outIn.get(root) === out) outIn.delete(root);
+	};
+	const its: Out = {
+		project: records.project.recordsFolder,
+		name: version.name,
+		what,
+		over: run.then(done, done),
+	};
+	out.add(its);
 }
 
 export const isRunOnServers = (records: Records): boolean =>
-	(runsOnServers.get(records.project.recordsFolder) ?? 0) > 0;
+	[...outIn.values()].some((out) =>
+		[...out].some((each) => each.project === records.project.recordsFolder),
+	);
+
+/**
+ * Held until nothing is out on the server in `root`, before `name`'s takes the folder: what is out was paid for. Said once;
+ * refused past `backLimitMs`, and at once when the line that waits is left.
+ */
+export async function untilNoneOut(
+	root: string,
+	name: string,
+	{
+		say,
+		left,
+		backLimitMs,
+	}: Pick<ServeSetting, "say" | "left" | "backLimitMs">,
+): Promise<void> {
+	const deadline = Date.now() + backLimitMs;
+	let isSaid = false;
+	let isLeft = false;
+	const leaving = (left ?? new Promise(() => {})).then(() => {
+		isLeft = true;
+	});
+	for (let out = outIn.get(root); out?.size; out = outIn.get(root)) {
+		const [first] = out as Set<Out> & [Out];
+		const what = [...out].every((each) => each.what === first.what)
+			? first.what
+			: "run";
+		const still = `${plural(out.size, what)} still out on ${first.name}'s`;
+		if (!isSaid)
+			say(`${name}'s server waits: ${still}, in the folder it runs in`);
+		isSaid = true;
+		let timer: Timer | undefined;
+		await Promise.race([
+			...[...out].map((each) => each.over),
+			leaving,
+			new Promise((resolve) => {
+				timer = setTimeout(resolve, Math.max(0, deadline - Date.now()));
+			}),
+		]);
+		clearTimeout(timer);
+		if (isLeft)
+			throw new VersionRefused(`${name}'s server: its line was left`, []);
+		if (Date.now() >= deadline && outIn.get(root)?.size)
+			throw new VersionRefused(
+				`${name}'s server is not started: ${still} after ${Math.round(backLimitMs / 60_000)} min; run the line again once they are back`,
+				[],
+			);
+	}
+}
 
 /** A version's server is kept up for the project's next line. */
 export const isKeepingServers = (records: Records): boolean =>
@@ -326,9 +404,13 @@ export function serveVersion(
 	setting: ServeSetting,
 ): Promise<Served> {
 	const root = runFolderOf(records, version);
-	const served = (servesIn.get(root) ?? Promise.resolve()).then(() =>
-		serveInTurn(records, version, root, setting),
-	);
+	const served = (servesIn.get(root) ?? Promise.resolve()).then(async () => {
+		const its = await serveInTurn(records, version, root, setting);
+		// taken in this turn: no caller after it finds the server free
+		if (setting.until)
+			usesServers(records, version, setting.until, "seeded run");
+		return its;
+	});
 	const over: Promise<void> = served
 		.then(
 			() => {},
@@ -403,6 +485,7 @@ async function serveInTurn(
 			...(version.log ? { log: version.log } : {}),
 		};
 	}
+	await untilNoneOut(root, version.name, setting);
 	// a server up and answering, started again: say which of its files changed since, the cause of its new port
 	if (isAlive && !isEarlierBenchs)
 		for (const { path } of copiedFilesOf(
