@@ -444,9 +444,12 @@ export function labWritesOf(database: Database, now: () => string) {
 					]);
 				})();
 			},
-			/** Takes away what is beside the lab; no lab is deleted. */
+			/** Takes the lab out of its pair, whichever side of it it is on; no lab is deleted. */
 			setAlone: (name: string) => {
-				database.run("UPDATE labs SET beside = NULL WHERE name = ?", [name]);
+				database.run(
+					"UPDATE labs SET beside = NULL WHERE name = ?1 OR beside = ?1",
+					[name],
+				);
 			},
 			/** Adds tags to a lab, keeping those it holds in their order. */
 			/** `--case`: kept in its source, which 0.1.12 passes on. */

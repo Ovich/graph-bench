@@ -273,6 +273,12 @@ test("--beside puts one lab beside another, in one pair at most; --alone takes i
 	expect(answer.address).toEndWith("/lab:two");
 	expect(await columnsOf("two")).toHaveLength(1);
 	expect(records.labs.get("three")).toBeDefined();
+	// the one shown beside another says it too, and is a row of the list again
+	await lab(["lab:three"], { beside: "two" });
+	expect(await listed()).toEqual(["one", "two"]);
+	await lab(["lab:three"], { alone: true });
+	expect(records.labs.get("two")?.beside).toBeUndefined();
+	expect(await listed()).toEqual(["one", "three", "two"]);
 
 	const asked = await lab([], {
 		"from-request": "r.json",
