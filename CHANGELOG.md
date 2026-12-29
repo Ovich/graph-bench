@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.11 (2026-12-29)
+
+### What changes
+
+- The "Confidence interval" head says, on hover, how its two marks are made: the score from the judges' picks, the line as a Student's t interval over the cases.
+
 ## 0.4.10 (2026-12-29)
 
 ### What changes
