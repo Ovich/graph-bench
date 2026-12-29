@@ -72,6 +72,18 @@ const isChannels = (value: unknown): value is ChannelValues =>
 const hashOf = (text: string): string =>
 	new Bun.CryptoHasher("sha256").update(text).digest("hex");
 
+/** The hashes of what counts as empty: told without reading a value. */
+const EMPTY_HASHES = new Set(
+	["", null, [], {}].map((value) => hashOf(JSON.stringify(value))),
+);
+
+/** The graphs a namespace is inside, without the tasks they ran as: `refine:<task id>` → `refine`. */
+const levelOf = (namespace: string): string =>
+	namespace
+		.split("|")
+		.map((part) => part.split(":")[0])
+		.join("|");
+
 /** Each channel's value stored once (D3); returns `{channel: hash}`. */
 function storeBlobs(
 	database: Database,
@@ -144,6 +156,13 @@ function blobsOf(
 	);
 }
 
+/** Of `{channel: hash}`, the channels that hold something; none of LangGraph's own, nor of a value that is no object. */
+const filledIn = (hashesText: string): string[] =>
+	Object.entries(JSON.parse(hashesText) as Record<string, string>).flatMap(
+		([channel, hash]) =>
+			channel.startsWith("__") || EMPTY_HASHES.has(hash) ? [] : [channel],
+	);
+
 interface CheckpointStateRow {
 	namespace: string;
 	checkpoint_id: string;
@@ -205,6 +224,26 @@ export function stateReadsOf(database: Database) {
 						: { result: blobsOf(database, row.result, held, lazily) }),
 					...(row.error === null ? {} : { error: row.error }),
 				}));
+		},
+		/**
+		 * The channels that held something in the state before a step, the last time the run came to it; none where it never
+		 * did. Read from the channels' hashes: no value is, however large.
+		 */
+		filledBefore: (
+			run: RunRef,
+			{ node, namespace }: Pick<TaskInputCreation, "node" | "namespace">,
+		): string[] | undefined => {
+			const before = database
+				.query<
+					{ namespace: string; channels: string },
+					[string, string, string]
+				>(
+					`SELECT namespace, channels FROM checkpoint_states WHERE graph_id = ? AND run_name = ?
+					AND EXISTS (SELECT 1 FROM json_each(next) WHERE value = ?) ORDER BY rowid DESC`,
+				)
+				.all(run.graphId, run.name, node)
+				.find((each) => levelOf(each.namespace) === levelOf(namespace));
+			return before && filledIn(before.channels);
 		},
 		/** The run's custom stream parts, in the order received. */
 		customEventsOf: (run: RunRef): CustomEventRecord[] =>

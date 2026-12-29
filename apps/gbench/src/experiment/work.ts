@@ -71,6 +71,9 @@ interface Underway {
 	out: Map<string, ReplayOut>;
 	/** How many replays this bench ever sent for the project. */
 	sent: number;
+	/** The callers a line's words reach now, each a line held; and the last thing told while none was. */
+	hearing: Set<(line: string) => void>;
+	unheard?: string;
 	/** The versions each replay stage has servers up for: a server two of them use outlives the first to end. */
 	serving: Set<readonly string[]>;
 	/** How the last line ended, and when, until another starts: a judging agent stays for one that did not end done. */
@@ -113,6 +116,7 @@ const nothingUnderway = (
 	doing: "",
 	out: new Map(),
 	sent: 0,
+	hearing: new Set(),
 	serving: new Set(),
 	noted: new Set(),
 	before: 0,
@@ -308,6 +312,27 @@ export const Work = {
 		const now = underwayIn(records);
 		now.doing = doing;
 		now.nextTry = nextTry;
+	},
+	/** Told at once to whoever holds a line; with no one there, kept for the next line's answer. */
+	tells: (records: Records, text: string): void => {
+		const now = underwayIn(records);
+		now.unheard = now.hearing.size ? undefined : text;
+		for (const say of now.hearing) say(text);
+	},
+	/** A caller holds a line, until the function given back is called: its answer then takes what nobody heard. */
+	heardBy: ({
+		records,
+		say,
+		notes,
+	}: Pick<VerbContext<Records>, "records" | "say" | "notes">): (() => void) => {
+		const now = underwayIn(records);
+		if (say) now.hearing.add(say);
+		return () => {
+			if (say) now.hearing.delete(say);
+			if (!notes || !now.unheard) return;
+			notes.unshift(now.unheard);
+			now.unheard = undefined;
+		};
 	},
 	/** What the line at work does from now on; its time counts from the first word of it. */
 	steps: (records: Records, what: LineStep["what"]): void => {

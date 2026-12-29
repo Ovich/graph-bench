@@ -35,13 +35,18 @@ const line = (fields: object) =>
 	JSON.stringify({ t: NOW - 1000, pid: 5, ...fields });
 
 /** An invocation of intake in the app: it read its document, and asked the model once. */
-const invoked = (entry: string, userId: string, more: string[] = []) => [
+const invoked = (
+	entry: string,
+	userId: string,
+	more: string[] = [],
+	given: Record<string, unknown> = {},
+) => [
 	line({
 		type: "invoke",
 		entry,
 		root_run_id: entry,
 		graph: "intake",
-		input: { userId },
+		input: { userId, ...given },
 		configurable: {},
 	}),
 	line({
@@ -200,6 +205,24 @@ test("19, the draft: start <graph> writes experiments/<graph>.yaml from what is 
 	expect([old.exit, old.next]).toEqual([
 		EXIT.refused,
 		["gbench start experiments/intake.yaml"],
+	]);
+});
+
+test("a whole graph's cases all given a field empty, or none, that its other runs were given: said with the counts", async () => {
+	const { folder, start } = projectWith([
+		invoked("e1", "u1", [], { opening: "", tags: [] }),
+		invoked("e2", "u2", [], { tags: [] }),
+		invoked("e3", "u3", [], { opening: null }),
+		invoked("e4", "u4", [], { opening: "Hello", tags: {} }),
+		invoked("e5", "u5", [], { opening: 0, extra: "" }),
+		invoked("e6", "u6"),
+	]);
+	await start("intake");
+	const path = join(folder, "experiments", "intake.yaml");
+	writeFileSync(path, filled(readFileSync(path, "utf8"), ["r1", "r2", "r3"]));
+	const { text } = await start("experiments/intake.yaml");
+	expect(text.split("\n").filter((each) => each.includes("empty in"))).toEqual([
+		"  empty in all 3 cases, filled in 2 of 3 other runs: opening. If real use fills it, the comparison is not fair: record cases that have it",
 	]);
 });
 

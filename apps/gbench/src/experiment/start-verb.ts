@@ -23,6 +23,7 @@ import { Versions } from "../versions";
 import { casesKept, filledBeforeLines } from "./case-naming";
 import { casesThere, LIST_LINE, listText, noRunText } from "./cases-listed";
 import { drafted, mostKeptGraphOf } from "./draft";
+import { emptyFieldsLines } from "./empty-fields";
 import { readExperimentFile } from "./experiment-file";
 import { experimentAddress, samplesOf } from "./experiment-state";
 import {
@@ -151,6 +152,7 @@ async function started(
 		? { ...(await takenAgain(context, held, plan)), ended: undefined }
 		: await begun(context, plan);
 	const there = casesThere(records, experiment);
+	const cases = Cases.named(records, experiment.n, there.order);
 	const hasRuns = there.order.length > 0;
 	const left = noRunText(there);
 	const newest = experiment.setup.versions.findLast(
@@ -182,10 +184,10 @@ async function started(
 					? []
 					: ["  name the cases under cases:, each with what it should show"]),
 			...filledBeforeLines(records, experiment).map((each) => `  ${each}`),
-			...earlierRunsLeftOut(
-				records,
-				Cases.named(records, experiment.n, there.order),
-			).map((each) => `  ${each}`),
+			...earlierRunsLeftOut(records, cases).map((each) => `  ${each}`),
+			...emptyFieldsLines(records, experiment, cases).map(
+				(each) => `  ${each}`,
+			),
 			...experiment.setup.versions.flatMap((name) => {
 				const names = judgedTakenOut(records, experiment.n, name);
 				return names.length ? [`  ${name}: ${judgedTakenOutWords(names)}`] : [];

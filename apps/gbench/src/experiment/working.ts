@@ -85,6 +85,7 @@ export async function working(
 			),
 		context.progressEveryMs ?? MINUTE_MS,
 	);
+	const heard = Work.heardBy(context);
 	let bound: Timer | undefined;
 	const goesOn = new Promise<VerbAnswer>((resolve) => {
 		bound = setTimeout(
@@ -107,6 +108,7 @@ export async function working(
 	} finally {
 		clearTimeout(bound);
 		clearInterval(progress);
+		heard();
 	}
 }
 
