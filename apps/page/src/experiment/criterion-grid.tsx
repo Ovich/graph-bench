@@ -32,8 +32,7 @@ import { IntervalHead, OnPart } from "./interval-tips";
 import {
 	mainQuestionOf,
 	numbersOf,
-	questionGroupsOf,
-	questionsOf,
+	resultRowsOf,
 	verdictsOf,
 } from "./questions";
 import { resultDetailsOf } from "./result-details";
@@ -157,7 +156,7 @@ export function criterionColumnsOf(
 ): GridColumn<CriterionVerdict>[] {
 	const { judges, comparison, a, b } = detail;
 	const isWide = form === "whole" || form === "cases first";
-	const questions = questionsOf(detail);
+	const { questions } = resultRowsOf(detail);
 	const main = mainQuestionOf(detail);
 	const numbers = numbersOf(detail);
 	const verdicts = verdictsOf(detail);
@@ -417,8 +416,9 @@ export function CriterionGrid(props: GridProps) {
 	const { ref, width } = useWidth<HTMLDivElement>();
 	// the least each form is read in, as the grid measured it, for these names: the first form that fits stands; one not
 	// measured yet is drawn to be (before the page is painted)
-	const names = verdictsOf(props.detail)
-		.map(({ reading }) => reading)
+	const { groups, rowOf } = resultRowsOf(props.detail);
+	const names = groups
+		.flatMap(({ rows }) => rows.map(({ reading }) => reading))
 		.join("\n");
 	const [least, setLeast] = useState<{
 		names: string;
@@ -445,7 +445,8 @@ export function CriterionGrid(props: GridProps) {
 						setLeast({ names, of: { ...measured, [form]: need } });
 				}}
 				columns={criterionColumnsOf(props, form)}
-				groups={gradedHeaded(questionGroupsOf(props.detail))}
+				groups={gradedHeaded(groups)}
+				rowOf={rowOf}
 				keyOf={({ reading }) => reading}
 			/>
 		</div>

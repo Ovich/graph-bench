@@ -9,6 +9,7 @@ import type {
 } from "@graph-bench/contracts";
 import type { GridGroup } from "../lib/data-grid";
 import { finalStepOf, isAskedAt } from "./steps";
+import { isOnEarlierRubric } from "./verdict-figures";
 
 /** The questions a comparison asked, by name; those first asked under the name they are read by beside the ones in force. */
 export function questionsOf({
@@ -24,25 +25,63 @@ export function questionsOf({
 	]);
 }
 
+const toCome = ({
+	name,
+	grader,
+	nodes,
+	guardrail,
+}: RubricCriterion): CriterionVerdict => ({
+	reading: name,
+	grader,
+	nodes,
+	answered: { count: 0, of: 0 },
+	n: 0,
+	cases: 0,
+	moved: { up: 0, down: 0 },
+	standing: "not judged yet",
+	...(guardrail ? { guardrail } : {}),
+	deltas: [],
+});
+
+/** The questions added since these judges answered, while the experiment runs: none of them has a result here yet. */
+const addedSince = ({
+	comparison,
+	experiment: { phase, rubric },
+}: ComparisonDetail): RubricCriterion[] =>
+	phase === "running" && comparison && isOnEarlierRubric(comparison)
+		? rubric.criteria.filter(
+				({ name }) =>
+					!comparison.verdicts.some(({ reading }) => reading === name),
+			)
+		: [];
+
+const ADDED_SINCE = "Added since";
+
+/** What the table of results shows: every question asked, then those added since, for what they are: to come. */
+export function resultRowsOf(detail: ComparisonDetail) {
+	const added = addedSince(detail);
+	const names = new Set(added.map(({ name }) => name));
+	return {
+		groups: [
+			...questionGroupsOf(detail),
+			...(added.length ? [{ name: ADDED_SINCE, rows: added.map(toCome) }] : []),
+		],
+		questions: new Map([
+			...questionsOf(detail),
+			...added.map((each) => [each.name, each] as const),
+		]),
+		rowOf: ({ reading }: CriterionVerdict) =>
+			names.has(reading) ? { isToCome: true } : {},
+	};
+}
+
 /** Every question with what its judges said, or will: none was asked of a version only replayed. */
 export function verdictsOf({
 	comparison,
 	experiment,
 }: ComparisonDetail): CriterionVerdict[] {
 	const { criteria } = experiment.rubric;
-	if (!comparison)
-		return criteria.map(({ name, grader, nodes, guardrail }) => ({
-			reading: name,
-			grader,
-			nodes,
-			answered: { count: 0, of: 0 },
-			n: 0,
-			cases: 0,
-			moved: { up: 0, down: 0 },
-			standing: "not judged yet",
-			...(guardrail ? { guardrail } : {}),
-			deltas: [],
-		}));
+	if (!comparison) return criteria.map(toCome);
 	if (!comparison.selfCheck) return comparison.verdicts;
 	// the original against itself breaks no guard: its questions stand in the groups they have for every version
 	const guards = criteria.filter((each) => each.guardrail);
