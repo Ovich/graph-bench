@@ -15,8 +15,17 @@ export function scriptFiles(
 	if (kind)
 		for (const path of importsIn(readFileSync(file, "utf8"), kind))
 			if (/^\.{1,2}\//.test(path))
-				scriptFiles(resolve(dirname(file), path), met);
+				scriptFiles(importedAt(path, dirname(file)), met);
 	return met;
+}
+
+/** The file an import finds, as the script's own run does: `../shared/words` is `words.mjs`, or a folder's index. */
+function importedAt(path: string, folder: string): string {
+	try {
+		return Bun.resolveSync(path, folder);
+	} catch {
+		return resolve(folder, path);
+	}
 }
 
 /** One that doesn't parse imports nothing yet: running it says what is wrong. */

@@ -63,6 +63,17 @@ test("a file a script imports is part of it, beside it or in another folder: edi
 	writeFileSync(helper, 'export const word = "after";');
 	expect(runScript(own, [input("1")], self)).toEqual({ answers: ["after"] });
 	expect(scriptMarkOf(own)).not.toBe(mark as string);
+	// named without its extension, it is the same file
+	const short = join(at, "short.mjs");
+	writeFileSync(
+		short,
+		'import { word } from "../shared/words";\nexport default () => word;',
+	);
+	expect(runScript(short, [input("1")], self)).toEqual({ answers: ["after"] });
+	const shortMark = scriptMarkOf(short);
+	writeFileSync(helper, 'export const word = "later";');
+	expect(runScript(short, [input("1")], self)).toEqual({ answers: ["later"] });
+	expect(scriptMarkOf(short)).not.toBe(shortMark as string);
 	// one that imports nothing keeps the mark of its own bytes: what was judged through it stands
 	const text = "export default () => 1;";
 	const alone = join(at, "alone.mjs");

@@ -178,6 +178,10 @@ test("a version finished with: both outputs of the final step; replays made to c
 	);
 	shop.write(FILE.replace("  may pay for:", `${atFinal}  may pay for:`));
 	await shop.start();
+	// no judging agent beside it: its replays are in, its judge files wait
+	shop.ways.wait = { pollMs: 5, takenMs: 100, answerMs: 60_000 };
+	const made = shop.worktree("a", "Monday it comes, thank you");
+	await shop.tryIt(made);
 	shop.write(
 		FILE.replace("rather receive", "rather get").replace(
 			"  may pay for:",
@@ -185,9 +189,7 @@ test("a version finished with: both outputs of the final step; replays made to c
 		),
 	);
 	await shop.start();
-	// no judging agent beside it: its replays are in, its judge files wait
-	shop.ways.wait = { pollMs: 5, takenMs: 100, answerMs: 60_000 };
-	await shop.tryIt(shop.worktree("a", "Monday it comes, thank you"));
+	await shop.tryIt(made);
 	const replays = async () =>
 		(await versionReplaysResponse(
 			shop.records,
