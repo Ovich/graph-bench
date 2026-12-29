@@ -332,6 +332,76 @@ test("judged again on a changed rubric, a version stands among those of the new 
 	);
 });
 
+test("a question added since a version was judged is in its table as one to come, the original's too, the numbers of the others kept; not once the experiment ended", () => {
+	const added = {
+		name: "keeps to its room",
+		nodes: ["write"],
+		asks: "./room.mjs",
+		grader: "programmatic" as const,
+		check: "./room.mjs",
+		guardrail: true,
+	};
+	const saidOn = (phase: "running" | "ended", rubricNow = 2) => {
+		const its = {
+			...detail,
+			experiment: {
+				...detail.experiment,
+				phase,
+				rubric: {
+					...detail.experiment.rubric,
+					criteria: [added, ...detail.experiment.rubric.criteria],
+				},
+			},
+			comparison: { ...detail.comparison, rubric: 1, rubricNow },
+		} as ComparisonDetail;
+		const [original = versionNamed("original")] = experiment.versions;
+		return [
+			<VersionPanel
+				key="v"
+				onAddress={() => {}}
+				{...turns}
+				experiment={experiment}
+				detail={its}
+				choice={choiceOf()}
+			/>,
+			<OriginalPanel
+				key="o"
+				{...turns}
+				experiment={experiment}
+				original={original}
+				detail={{ ...its, a: "original", b: "original" }}
+				choice={choiceOf()}
+			/>,
+		].map((panel) => {
+			const [, table = ""] =
+				/data-component="CriterionGrid"(.*?)<\/section>/s.exec(
+					renderToStaticMarkup(panel),
+				) ?? [];
+			return {
+				toCome: [
+					.../class="dg-row to-come" data-line="([^"]*)"/g[Symbol.matchAll](
+						table,
+					),
+				].map(([, name]) => name),
+				isSaid: /Added since.*keeps-to-its-room.*not judged/s.test(table),
+				numbers: [...table.matchAll(/class="criterion-n">(\d*)</g)].map(
+					([, n]) => n,
+				),
+			};
+		});
+	};
+	const before = saidOn("running", 1);
+	for (const [at, now] of saidOn("running").entries()) {
+		expect(now.toCome).toEqual(["keeps to its room"]);
+		expect(now.isSaid).toBe(true);
+		expect(now.numbers.filter(Boolean)).toEqual(
+			before[at]?.numbers.filter(Boolean) as string[],
+		);
+	}
+	for (const each of [...before, ...saidOn("ended")])
+		expect(each.toCome).toEqual([]);
+});
+
 test("figures of an earlier rubric are said to be that at the head of the table and of the cases, the original's too; of the one in force nothing is said", () => {
 	const saidOn = (rubricNow: number) => {
 		const its = {

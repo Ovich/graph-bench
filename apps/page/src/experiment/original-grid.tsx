@@ -16,12 +16,7 @@ import {
 import { gradedHeaded } from "./grade-plot";
 import { IntervalCell } from "./interval-graph";
 import { IntervalHead } from "./interval-tips";
-import {
-	mainQuestionOf,
-	numbersOf,
-	questionGroupsOf,
-	questionsOf,
-} from "./questions";
+import { mainQuestionOf, numbersOf, resultRowsOf } from "./questions";
 import { isOnEarlierRubric } from "./verdict-figures";
 import { EarlierRubricPart } from "./verdict-parts";
 
@@ -78,7 +73,7 @@ export function OriginalGrid(props: {
 	onCases: () => void;
 }) {
 	const { detail, isJudging } = props;
-	const questions = questionsOf(detail);
+	const { groups, questions, rowOf } = resultRowsOf(detail);
 	const main = mainQuestionOf(detail);
 	const numbers = numbersOf(detail);
 	return (
@@ -149,7 +144,8 @@ export function OriginalGrid(props: {
 					),
 				},
 			]}
-			groups={gradedHeaded(questionGroupsOf(detail))}
+			groups={gradedHeaded(groups)}
+			rowOf={rowOf}
 			keyOf={({ reading }) => reading}
 		/>
 	);

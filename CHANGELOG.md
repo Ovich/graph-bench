@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.8 (2026-12-29)
+
+### What changes
+
+- A criterion added to a running experiment shows at once in the table of every version judged before it, the original's too: on a dashed line of its own under "Added since", "not judged". Those tables said only "earlier rubric" until the version was judged on it, so the new criterion seemed not to be there.
+
 ## 0.4.7 (2026-12-29)
 
 ### What changes
