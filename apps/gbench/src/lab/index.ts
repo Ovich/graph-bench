@@ -56,6 +56,16 @@ function whyMeasured(verb: VerbHandler<Records>): VerbHandler<Records> {
 	};
 }
 
+/** Where the person sees it: what an agent gives them. */
+const pageOf = ({ pageUrl }: LabContext, lab: string): { page?: string } =>
+	pageUrl ? { page: `${pageUrl}#lab:${lab}` } : {};
+
+/** The line saying where the two are seen. */
+const bothOn = (context: LabContext, lab: string): string => {
+	const { page } = pageOf(context, lab);
+	return page ? `\nthe page, both side by side: ${page}` : "";
+};
+
 /** A lab's verb answered as an act on the lab the page shows (call-lab#D2). */
 function actedOn(
 	context: LabContext,
@@ -73,6 +83,7 @@ function actedOn(
 			data,
 		),
 		address: `gbench://${context.records.project.name}/lab:${lab}`,
+		...pageOf(context, lab),
 		acted: true,
 	};
 }
@@ -108,10 +119,12 @@ function paired(verb: VerbHandler<Records>): VerbHandler<Records> {
 			return refuse("a lab cannot be beside itself");
 		if (existing) {
 			context.records.labs.setBeside(other, existing);
-			return actedOn(context, other, `lab ${existing}  beside ${other}`, {
-				lab: existing,
-				beside: other,
-			});
+			return actedOn(
+				context,
+				other,
+				`lab ${existing}  beside ${other}${bothOn(context, other)}`,
+				{ lab: existing, beside: other },
+			);
 		}
 		const answer = await verb(context, request);
 		const lab = (answer.data as { lab?: unknown } | undefined)?.lab;
@@ -119,7 +132,8 @@ function paired(verb: VerbHandler<Records>): VerbHandler<Records> {
 		context.records.labs.setBeside(other, lab);
 		return {
 			...answer,
-			text: `${answer.text}\nbeside ${other}`,
+			text: `${answer.text}\nbeside ${other}${bothOn(context, other)}`,
+			...pageOf(context, other),
 			address: `gbench://${context.records.project.name}/lab:${other}`,
 		};
 	};

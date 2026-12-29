@@ -16,8 +16,7 @@ import { Calls } from "../calls";
 import { callLines, tagsOf } from "../calls/capture-fixture-files";
 import { setCap } from "../cost/spending-cap";
 import { labVerb } from "../lab";
-import { appKeyOf } from "../lab/app-key";
-import { NO_KEY } from "../lab/lab-run";
+import { appKeyOf, noKeyText } from "../lab/app-key";
 import { freeLoopbackPort } from "../lib/free-port";
 import { Records } from "../records";
 import { setupOf } from "../records/recorded-fixture";
@@ -247,6 +246,11 @@ test("--beside puts one lab beside another, in one pair at most; --alone takes i
 	for (const name of ["one", "two", "three"]) await made(name);
 	expect((await lab(["lab:two"], { beside: "one" })).exit).toBe(0);
 	expect((await columnsOf("one")).map((each) => each.lab)).toEqual([
+		"one",
+		"two",
+	]);
+	// the same pair, in the same order, from the one put beside
+	expect((await columnsOf("two")).map((each) => each.lab)).toEqual([
 		"one",
 		"two",
 	]);
@@ -509,8 +513,10 @@ test("each stop: the budget, no budget, a model with no price, no key", async ()
 	);
 
 	envWith("");
-	expect(await stopOfPage("stopped")).toBe(NO_KEY);
-	expect((await run("stopped", "recorded", 1)).body).toEqual({ stop: NO_KEY });
+	expect(await stopOfPage("stopped")).toBe(noKeyText(folder));
+	expect((await run("stopped", "recorded", 1)).body).toEqual({
+		stop: noKeyText(folder),
+	});
 	envWith(KEY);
 });
 
@@ -533,6 +539,59 @@ test("the key: from the env file langgraph.json names, an inline env too; never 
 	expect(appKeyOf(inline)).toEqual({ apiKey: KEY });
 });
 
+test("the key under the name the app gives it: gbench.json says it, its base URL's too; a key pasted there is refused, never quoted", () => {
+	const named = join(home, "named");
+	mkdirSync(named);
+	writeFileSync(join(named, "langgraph.json"), '{"graphs":{},"env":".env"}');
+	writeFileSync(
+		join(named, ".env"),
+		`AI_API_KEY=${KEY}\nAI_BASE_URL=http://127.0.0.1:1\n`,
+	);
+	expect(appKeyOf(named)).toBeUndefined();
+	expect(noKeyText(named)).toContain('{ "lab": { "key": "<its name>" } }');
+
+	const says = (lab: unknown) =>
+		writeFileSync(join(named, "gbench.json"), JSON.stringify({ lab }));
+	says({ key: "AI_API_KEY", "base url": "AI_BASE_URL" });
+	expect(appKeyOf(named)).toEqual({
+		apiKey: KEY,
+		baseUrl: "http://127.0.0.1:1",
+	});
+	says({ key: "AI_API_KEY" });
+	expect(appKeyOf(named)).toEqual({ apiKey: KEY });
+
+	says({ key: "MISSING_KEY" });
+	expect(appKeyOf(named)).toBeUndefined();
+	expect(noKeyText(named)).toBe(
+		"No MISSING_KEY in the app's env file, the name gbench.json gives its key: add it to run.",
+	);
+	says({ key: KEY });
+	expect(appKeyOf(named)).toBeUndefined();
+	expect(noKeyText(named)).toContain("never their values");
+	expect(noKeyText(named)).not.toContain(KEY);
+});
+
+test("putting two side by side says where the person sees both", async () => {
+	for (const name of ["left", "right"]) await made(name);
+	const seen = "http://localhost:1/#lab:left";
+	const paged = { ...context, pageUrl: "http://localhost:1/" };
+	const ask = (args: string[], flags: Record<string, string>) =>
+		labVerb(paged, {
+			verb: "lab",
+			args,
+			flags,
+			folder,
+			inputText: JSON.stringify(REQUEST),
+		});
+	for (const answer of [
+		await ask(["lab:right"], { beside: "left" }),
+		await ask([], { "from-request": "r.json", as: "newer", beside: "left" }),
+	]) {
+		expect(answer.page).toBe(seen);
+		expect(answer.text).toEndWith(`the page, both side by side: ${seen}`);
+	}
+});
+
 test("the key is in no file of the bench, answer or record, an error that quotes it included", async () => {
 	await made("secret");
 	refuses = true;
@@ -551,7 +610,9 @@ test("the key is in no file of the bench, answer or record, an error that quotes
 		});
 	// everything under the home but the app's own folders
 	const bench = files(home).filter(
-		(path) => path !== envFile && !path.startsWith(join(home, "inline")),
+		(path) =>
+			path !== envFile &&
+			!["inline", "named"].some((each) => path.startsWith(join(home, each))),
 	);
 	expect(bench.length).toBeGreaterThan(5);
 	for (const path of bench)

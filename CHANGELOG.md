@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.7
+
+### What changes
+
+- A call lab's Run finds your app's key whatever it is called: `{ "lab": { "key": "MY_API_KEY", "base url": "MY_BASE_URL" } }` in `gbench.json`, names only; `ANTHROPIC_API_KEY` and `ANTHROPIC_BASE_URL` where it says none. The key is still read from the app's env file at each press, and kept nowhere.
+- Two labs side by side show both calls from either one's address: the second's showed its call alone. `gbench lab … --beside <lab>` prints the page where both are seen.
+
 ## 0.4.6 (2026-12-29)
 
 ### What changes
