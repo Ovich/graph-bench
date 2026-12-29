@@ -70,7 +70,7 @@ What the bench can read and what could go wrong, plainly.
 
 ## Requirements
 
-Node ≥ 20 for a JS Agent Server (LangGraph's JS CLI), Python ≥ 3.11 with `uv` for a Python one; Bun ≥ 1.2 and git to build gbench from source. `GBENCH_ANTHROPIC_API_KEY` (and `GBENCH_ANTHROPIC_BASE_URL`, default `https://api.anthropic.com`) in the shell that runs `gbench resend`, and only for it; `ANTHROPIC_API_KEY` set on the example servers' own process only to run their graphs, never exported in an agent's shell (Claude Code takes it in place of the human's subscription); neither for `bun test` or CI.
+Node ≥ 20 for a JS Agent Server (LangGraph's JS CLI), Python ≥ 3.11 with `uv` for a Python one; Bun ≥ 1.2 and git to build gbench from source. `GBENCH_ANTHROPIC_API_KEY` (and `GBENCH_ANTHROPIC_BASE_URL`, default `https://api.anthropic.com`) in the shell that runs `gbench resend`, or in the project's `.env` in the bench's home, and only for it; `ANTHROPIC_API_KEY` set on the example servers' own process only to run their graphs, never exported in an agent's shell (Claude Code takes it in place of the human's subscription); neither for `bun test` or CI.
 
 ## Connect your project
 
