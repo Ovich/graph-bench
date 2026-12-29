@@ -4,7 +4,6 @@
 import {
 	type ExperimentStage,
 	keptBefore,
-	replayCountText,
 	type StageTimes,
 } from "@graph-bench/contracts";
 import { type ReactNode, useId, useRef } from "react";
@@ -156,11 +155,14 @@ function countOf(
 	const { judged } = stage;
 	if (at === 3 && judged && stage.at < at)
 		return `${judged.done} of ${Math.max(judged.of, stage.of ?? 0)} ${unit}`;
-	/** Of replays coming in, those of the last wave are what is waited for. */
-	const soFar = (done: number, of: number, counts: string) =>
-		at !== 3 && times?.waves
-			? replayCountText(done, of, keptBefore(times.waves))
+	/** Of replays coming in, those of the last wave are what is waited for: the ones kept are its tip's to say, since a box
+	 * a line higher while they come in would move every row under it. */
+	const soFar = (done: number, of: number, counts: string) => {
+		const kept = at === 3 ? 0 : keptBefore(times?.waves);
+		return kept
+			? `${done - kept} of ${of - kept} new ${counts}`
 			: `${done} of ${of} ${counts}`;
+	};
 	const coming = isStarting(stage) ? undefined : stillComingOf(stage, at);
 	if (coming) return soFar(coming.done, coming.of, unit);
 	if (place === "done")
