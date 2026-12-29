@@ -152,3 +152,31 @@ test("a rehearsal, loop after loop: a question changed is judged again with noth
 	expect(taken).toHaveLength(4);
 	expect(taken.every((id) => count.includes(id))).toBe(true);
 });
+
+test("reset, ended, and another opened on the same cases: the replays set aside don't come back, those an earlier experiment made among them", async () => {
+	const shop = shopWith({ conversations: 3 });
+	const part = { cases: "all", replays: "2" };
+	const fileOf = (name: string) => {
+		const path = shop.path.replace("experiment.yaml", `${name}.yaml`);
+		shop.write(FILE, path);
+		return path;
+	};
+	const idsOf = (n: number) =>
+		shop.records.experiments.held(n).map(({ sampleId }) => sampleId);
+	await shop.start();
+	await shop.judged(typed(shop, "original", part));
+	const first = idsOf(1);
+	expect(first).toHaveLength(6);
+	await shop.finish();
+	await shop.start({}, fileOf("second"));
+	await shop.judged(typed(shop, "original", part));
+	expect(idsOf(2).sort()).toEqual([...first].sort());
+	expect((await typed(shop, "original", { reset: true })).exit).toBe(EXIT.done);
+	expect((await shop.finish()).exit).toBe(EXIT.done);
+	await shop.start({}, fileOf("third"));
+	expect(shop.records.experiments.running()?.n).toBe(3);
+	const sent = shop.sent.length;
+	await shop.judged(typed(shop, "original", part));
+	expect(shop.sent.length - sent).toBe(6);
+	expect(idsOf(3).some((id) => first.includes(id))).toBe(false);
+});
