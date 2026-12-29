@@ -242,22 +242,44 @@ const onceFilledLine = (
 	context: VerbContext<Records>,
 	experiment: ExperimentRecord,
 ): string => {
-	const [, ...versions] = experiment.setup.versions;
-	const newest = versions.at(-1);
+	const newest = newestOf(experiment);
 	return newest
-		? gbenchLine("try", newest, "--cases", "all")
+		? allCasesLine(experiment, newest)
 		: beforeFirstVersion(context, experiment).line;
+};
+
+const newestOf = ({ setup }: ExperimentRecord): string | undefined =>
+	setup.versions.slice(1).at(-1);
+
+/** The version this one is judged against, where that isn't the original. */
+const againstOf = ({ setup }: ExperimentRecord, version: string) =>
+	setup.asked?.[version]?.against;
+
+/** A version tried on every case, compared with what it is compared with now. */
+const allCasesLine = (
+	experiment: ExperimentRecord,
+	version: string,
+): string => {
+	const against = againstOf(experiment, version);
+	return gbenchLine(
+		"try",
+		version,
+		"--cases",
+		"all",
+		...(against ? ["--against", against] : []),
+	);
 };
 
 /** Said over that line once a version is tried: one line brings the new cases to both sides. */
 const bothReplayedSaid = (experiment: ExperimentRecord): string[] => {
-	const [, ...versions] = experiment.setup.versions;
-	const newest = versions.at(-1);
-	return newest
-		? [
-				`that line replays ${newest} and the original on the cases each lacks: the original needs no line of its own`,
-			]
-		: [];
+	const newest = newestOf(experiment);
+	if (!newest) return [];
+	const against = againstOf(experiment, newest);
+	return [
+		against
+			? `that line replays ${newest} alone, judged against ${against} on the cases both have: ${allCasesLine(experiment, against)} brings ${against} the new ones`
+			: `that line replays ${newest} and the original on the cases each lacks: the original needs no line of its own`,
+	];
 };
 
 /** The list for a program: each case, and what fills it. */

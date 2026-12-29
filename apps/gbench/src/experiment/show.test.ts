@@ -151,7 +151,10 @@ test("a version's verdict again, and one case: both outputs, what each judge cho
 	expect(show(shop, `original/${name}`).text).toContain(
 		`original/${name} · replay 1 of 3 · replayed in try `,
 	);
-	expect(one.text).toContain("says when: original · by rule");
+	expect(one.text).toMatch(
+		// which way round each judge was shown them is by lot
+		/says when: original · A = (?:v2, B = original|original, B = v2): "by rule" · A = (?:v2, B = original|original, B = v2): "by rule"\n/,
+	);
 	expect(one.text).toContain(
 		"length: original passes (6 words, 2-12 asked) · v2 passes (3 words, 2-12 asked)",
 	);

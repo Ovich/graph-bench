@@ -104,14 +104,33 @@ export async function scored(
 ): Promise<ComparisonRecord[]> {
 	Work.goesOn();
 	const reasked = reaskedLines({ records }, experiment, asked);
+	const isFirstOfRubric = !records.comparisons
+		.of(experiment.n)
+		.some(
+			(each) =>
+				each.setup.rubric === experiment.rubric &&
+				judgeFileOf(each) !== undefined,
+		);
 	const drawn = asked.map((each) =>
 		Compare.drawn({ records }, experiment, each),
 	);
 	// T49, T55: said once, by the line that draws them again
 	notes?.push(...reasked);
 	for (const text of drawn.flatMap(unreadTexts)) say?.(`  ${text}`);
+	const file = isFirstOfRubric
+		? drawn.map(judgeFileOf).findLast((path) => path !== undefined)
+		: undefined;
+	if (file)
+		Work.tells(
+			records,
+			`  read one judge file whole before you believe a result: ${file}: is it what the person would have in hand, nothing missing, nothing extra? Its judge answers it, not you`,
+		);
 	return await judged({ records, notes }, drawn, againLine, wait);
 }
+
+/** One of the files its draw wrote for judges; none where checks, or answers kept, gave them all. */
+const judgeFileOf = ({ setup }: ComparisonRecord): string | undefined =>
+	setup.files.find(({ reused }) => !reused)?.path;
 
 /** Comparisons drawn already, once their judges were all heard, or the files left given up: then on what is in. */
 export async function judged(

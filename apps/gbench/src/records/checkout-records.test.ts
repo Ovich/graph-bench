@@ -41,6 +41,22 @@ const run = (name: string, worktree: string, startedAt: string) => ({
 	startedAt,
 });
 
+test("gbench attach on a server the start probe found makes it attached on purpose, its first time kept", () => {
+	const { a, b } = twoCheckouts();
+	const server = { url: A, language: "js", state: "up" } as const;
+	for (const records of [a, b])
+		records.servers.upsert({ ...server, attachedBy: "probe" });
+	const [before] = a.servers.list();
+	a.servers.upsert({ ...server, attachedBy: "attach" });
+	// a later check of the server says nothing of how it was attached
+	a.servers.upsert(server);
+	expect(a.servers.list()[0]).toMatchObject({
+		attachedBy: "attach",
+		attachedAt: before?.attachedAt,
+	});
+	expect(b.servers.list()[0]?.attachedBy).toBe("probe");
+});
+
 test("two checkouts each attach the same graph from their own server", () => {
 	const { a, b } = twoCheckouts();
 	for (const [records, url] of [

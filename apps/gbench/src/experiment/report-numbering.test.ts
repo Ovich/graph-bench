@@ -25,7 +25,7 @@ async function secondTried() {
 	return { shop, second, report };
 }
 
-test("a second experiment's report and comparison.md say its v1, never the kept v2", async () => {
+test("a second experiment's report and its comparison's setup say its v1, never the kept v2", async () => {
 	const { shop, second, report } = await secondTried();
 	await shop.judged(shop.confirm(second, "8"));
 	expect(report()).not.toMatch(/\bv2\b/);
@@ -36,7 +36,7 @@ test("a second experiment's report and comparison.md say its v1, never the kept 
 		.filter(({ setup }) => setup.a !== setup.b);
 	expect(comparisons.length).toBeGreaterThan(0);
 	for (const { setup } of comparisons) {
-		const head = readFileSync(join(setup.folder, "comparison.md"), "utf8");
+		const head = readFileSync(`${setup.folder}.md`, "utf8");
 		expect(head).not.toMatch(/\bv2\b/);
 		expect(head).toMatch(/ against v1,/);
 	}

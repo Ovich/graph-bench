@@ -37,11 +37,18 @@ export async function checkVersion(
 	at: VersionsAt,
 	versionName: string,
 	cases: readonly CaseRecord[],
-	{ hook, through }: { hook: VersionHook; through?: string },
+	{
+		hook,
+		through,
+		left,
+	}: { hook: VersionHook; through?: string; left?: Promise<unknown> },
 ): Promise<ReplayTarget> {
 	const version = Versions.named(at, versionName);
 	for (const found of cases) refuseMissingRequires(at, found);
-	const served = await Versions.serve(at, versionName, { hook });
+	const served = await Versions.serve(at, versionName, {
+		hook,
+		...(left ? { left } : {}),
+	});
 	const refusal =
 		cases.some(({ seed }) => seed?.namespaces.length) &&
 		hook.refusalIn(Versions.servedFolderOf(at, versionName));

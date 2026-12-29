@@ -16,7 +16,7 @@ import {
 	partlyReadTexts,
 	type QuestionWord,
 	questionWordOf,
-	reasonInNames,
+	reasonWithLetters,
 	replaysWentWords,
 	SAME_BAND,
 	type StandingWord,
@@ -316,7 +316,7 @@ function casesLost(records: Records, comparison: ComparisonRecord): CaseLost[] {
 					const loss = losses.get(reading) ?? { lost: 0 };
 					const why =
 						loss.why ??
-						(told?.why && reasonInNames(told.why, told.shownFirst, a, b));
+						(told?.why && reasonWithLetters(told.why, told.shownFirst, a, b));
 					losses.set(reading, {
 						lost: loss.lost + 1,
 						...(why ? { why } : {}),
@@ -573,7 +573,7 @@ const toLookAt = (lost: readonly CaseLost[]): CaseLost[] =>
 	].filter((each) => each !== undefined);
 
 const lostText = ({ case: of, question, lost, of: replays, why }: CaseLost) =>
-	`${of} is worse on ${question} in ${lost} of ${replays}${why ? `: "${why}"` : ""}`;
+	`${of} is worse on ${question} in ${lost} of ${replays}${why ? `: ${why}` : ""}`;
 
 /** `better in  3 of 3: r1, r4 (says when) · 3 of 3: all 8 cases (kind)`, and the same of those worse. */
 const inEachReplayLines = (

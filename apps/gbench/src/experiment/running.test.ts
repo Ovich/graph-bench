@@ -255,7 +255,7 @@ test("--against another version: judged against that one, what it loses there na
 	expect(answer.text).toMatch(/same +says when \(judge\): /);
 	expect(answer.text).toMatch(/worse +kind \(judge\): /);
 	expect(answer.text).toMatch(
-		/look at +r\d+ is worse on kind in 3 of 3: "by rule"/,
+		/look at +r\d+ is worse on kind in 3 of 3: A = v\d, B = v\d: "by rule"/,
 	);
 	expect(answer.next[0]).toBe("gbench show v2/r1");
 	// not said again, it is the original once more

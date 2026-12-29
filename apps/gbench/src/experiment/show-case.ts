@@ -3,7 +3,7 @@
 import {
 	disagreedWordsOf,
 	type PairJudgement,
-	reasonInNames,
+	reasonWithLetters,
 } from "@graph-bench/contracts";
 import { answersByPair, Compare, ordersOf, readTextsOf } from "../compare";
 import { gbenchLine } from "../lib/command-lines";
@@ -308,7 +308,13 @@ function answerLines(
 		[
 			...new Set(
 				its.flatMap(({ why, shownFirst }) =>
-					why ? [reasonInNames(why, shownFirst, reference, version)] : [],
+					why
+						? [
+								shownFirst
+									? reasonWithLetters(why, shownFirst, reference, version)
+									: why,
+							]
+						: [],
 				),
 			),
 		].join(" · ");

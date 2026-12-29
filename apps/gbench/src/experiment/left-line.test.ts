@@ -49,6 +49,33 @@ function heldReplays(shop: ReturnType<typeof shopWith>) {
 	return gate;
 }
 
+test("a line left while its server was starting sends nothing: the server is another line's by then", async () => {
+	const shop = shopWith();
+	await shop.start();
+	const given = shop.ways.sender;
+	let other: Promise<unknown> = Promise.resolve();
+	let isTyped = false;
+	shop.ways.sender = (records, reach) => {
+		const sender = given?.(records, reach);
+		if (!sender) throw new Error("the shop has its sender");
+		return {
+			...sender,
+			check: async (version, cases) => {
+				const target = await sender.check(version, cases);
+				if (version === "v1" && !isTyped) {
+					isTyped = true;
+					other = shop.tryIt(shop.worktree("b", "late"));
+				}
+				return target;
+			},
+		};
+	};
+	await shop.tryIt(shop.worktree("a", FIRST), { cases: "6" });
+	await other;
+	expect(shop.sent.filter((id) => id.includes("/v1/"))).toEqual([]);
+	Work.stop(shop.records);
+});
+
 // one question of the two is answered: no replay is judged whole
 test("left mid-judging: its caller is answered, its answers read as they are, its files handed to nobody; picked up, only what is left is judged", async () => {
 	const shop = shopWith();

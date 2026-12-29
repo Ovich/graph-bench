@@ -118,6 +118,27 @@ const picksOf = (reading: string, bShare: number, ordersDisagree = false) =>
 		...(ordersDisagree ? { ordersDisagree } : {}),
 	}) as const;
 
+test("the judges' own words: a row's first under what its A and B were, no version's name put into them", () => {
+	const answers = answersOf(
+		[picksOf("says when", 1)],
+		[
+			pick("says when", 0, "a", "A short line hides the day; B says it"),
+			pick("says when", 1, "b", "A says the day"),
+		],
+		"original",
+		"v4",
+	);
+	const [answer] = answers;
+	const why = answerColumnsOf([picksOf("says when", 1)], "original", "v4", 600)
+		.find(({ key }) => key === "reasoning")
+		?.cell(answer as (typeof answers)[number]);
+	const html = renderToStaticMarkup(why);
+	expect(html).toContain(
+		"A = original, B = v4</span>A short line hides the day",
+	);
+	expect(html).not.toContain("A says the day");
+});
+
 test("both outputs, each with its run and its commit; no id, nothing of the judges' order", () => {
 	const html = viewOf(pairOf());
 	const shown = shownIn(html);
@@ -132,7 +153,7 @@ test("both outputs, each with its run and its commit; no id, nothing of the judg
 		expect(html).not.toContain(gone);
 });
 
-test("a question's answers in one line, as the cases list has them: who was picked, marked when the two ways round differ, each side's grade; the reasons in names", () => {
+test("a question's answers in one line, as the cases list has them: who was picked, marked when the two ways round differ, each side's grade; each judge's own words, with what A and B were for it", () => {
 	const answers = answersOf(
 		[
 			gradesOf("facts", 5, 2),
@@ -163,8 +184,16 @@ test("a question's answers in one line, as the cases list has them: who was pick
 		["kind", "worse", "a", true],
 	]);
 	expect(answers[1]?.reasons).toEqual([
-		{ of: "v4 shown first", why: "the day comes sooner in v4" },
-		{ of: "original shown first", why: "the day comes sooner in v4" },
+		{
+			of: "A = v4, B = original",
+			why: "the day comes sooner in A",
+			isOfTwo: true,
+		},
+		{
+			of: "A = original, B = v4",
+			why: "the day comes sooner in B",
+			isOfTwo: true,
+		},
 	]);
 	expect(answers[2]?.title).toBe(
 		"kind: judges disagree: original better and same. Not reliable.",
@@ -180,9 +209,9 @@ test("a question's answers in one line, as the cases list has them: who was pick
 		[picksOf("kind", 0.25, true), gradesOf("facts", 5, 5)],
 	);
 	expect(html).toContain('class="xp-err xp-split"');
-	// in the order of the results, a reason said twice said once
+	// in the order of the results, the first judge's words alone, a grade's reason said twice said once
 	expect(shownIn(html).replaceAll(/\s+/g, " ")).toContain(
-		"Criterion Judged Why kind worse original is warmer facts 5 → 5 fine",
+		"Criterion Judged Reasoning kind worse A = original, B = v4 A is warmer facts 5 → 5 fine",
 	);
 });
 

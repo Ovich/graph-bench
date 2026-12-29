@@ -41,7 +41,7 @@ test("a v6 database without the columns gets them, its old rows reading as attac
 	reopened.close();
 });
 
-test("the first attach's source and time are kept by every later write of the row", () => {
+test("the first attach's source and time are kept by every later write of the row, but the start probe's, attached on purpose since", () => {
 	const { home, folder } = folderAndHome();
 	let now = new Date("2026-12-10T10:00:00Z");
 	const records = Records.open(folder, { home, clock: () => now });
@@ -61,7 +61,7 @@ test("the first attach's source and time are kept by every later write of the ro
 		attachedBy: "attach",
 	});
 	expect(records.servers.list()[0]).toMatchObject({
-		attachedBy: "probe",
+		attachedBy: "attach",
 		attachedAt: "2026-12-10T10:00:00.000Z",
 		state: "up",
 	});

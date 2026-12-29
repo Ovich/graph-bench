@@ -154,6 +154,8 @@ export interface ShopMade {
 	/** The runs where the step called no model. */
 	silent?: readonly number[];
 	threadOf?: (n: number) => string;
+	/** What the n-th's state holds beside its topic, before `write`. */
+	givenIn?: (n: number) => Record<string, unknown>;
 	/** Its stand-in judges pick the output shown first where they see nothing between the two. */
 	firstOnTie?: boolean;
 	/** When its records' clock starts, a second a record from there: a fixed morning, unless a page watched live needs now. */
@@ -204,6 +206,7 @@ export function shopWith({
 	dollars = 50,
 	silent = [],
 	threadOf = threadOfItsOwn,
+	givenIn,
 	firstOnTie = false,
 	clockFrom = Date.parse("2026-12-19T10:00:00Z"),
 	clock: clockGiven,
@@ -223,7 +226,11 @@ export function shopWith({
 	let second = 0;
 	const clock = clockGiven ?? (() => new Date(clockFrom + second++ * 1000));
 	let records = Records.open(folder, { home: root, clock });
-	recordConversations(records, conversations, { silent, threadOf });
+	recordConversations(records, conversations, {
+		silent,
+		threadOf,
+		...(givenIn ? { givenIn } : {}),
+	});
 	if (dollars) setCap(records, dollars, "go on", clock().toISOString());
 	const path = join(folder, "experiment.yaml");
 	const listed = runsFrom(1, conversations).filter(
@@ -241,6 +248,8 @@ export function shopWith({
 		clock,
 		authHeader: undefined,
 		records,
+		// as the CLI, it hears a line's words as they are said
+		say: () => undefined,
 	};
 	const sent: string[] = [];
 	const ways: Shop["ways"] = {
@@ -378,7 +387,8 @@ export function recordConversations(
 		commit = "",
 		isCaptureOff = false,
 		askedOf = (n) => `question of r${n}`,
-	}: Pick<ShopMade, "silent" | "threadOf"> & {
+		givenIn = () => ({}),
+	}: Pick<ShopMade, "silent" | "threadOf" | "givenIn"> & {
 		graph?: string;
 		/** What they ran with; null: nothing. */
 		config?: Record<string, unknown> | null;
@@ -397,6 +407,7 @@ export function recordConversations(
 			isCalling: !silent.includes(n) && !isCaptureOff,
 			byBench: !isCaptureOff,
 			topic: askedOf(n),
+			given: givenIn(n),
 			config,
 			commit,
 		});
@@ -410,12 +421,14 @@ function recordRun(
 		isCalling,
 		byBench,
 		topic,
+		given,
 		config,
 		commit,
 	}: {
 		isCalling: boolean;
 		byBench: boolean;
 		topic: string;
+		given: Record<string, unknown>;
 		config: Record<string, unknown> | null;
 		commit: string;
 	},
@@ -432,7 +445,7 @@ function recordRun(
 		...(config ? { config } : {}),
 	});
 	records.runs.update(run, { status: "success" } as never);
-	const asked = { topic };
+	const asked = { topic, ...given };
 	const states = [{}, asked, { ...asked, reply: "x" }];
 	["plan", "write", "send"].forEach((node, step) => {
 		records.state.addCheckpoint(run, {

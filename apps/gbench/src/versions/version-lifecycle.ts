@@ -8,6 +8,7 @@ import { processIsAlive } from "../lib/process-alive";
 import type { VerbContext } from "../lib/verb-handler";
 import { Records, type VersionRecord } from "../records";
 import {
+	BACK_LIMIT_MS,
 	INSTALL_LIMIT_S,
 	ORIGINAL_NAME,
 	READY_LIMIT_DEFAULT_S,
@@ -39,6 +40,7 @@ import {
 	serveVersion,
 	stopSuperseded,
 	stopVersion,
+	untilNoneOut,
 	type VersionHook,
 } from "./version-server";
 import { WorkFolders } from "./work-folder-owner";
@@ -175,6 +177,10 @@ export async function pinOriginal(
 	const held = at.records.versions.get(ORIGINAL_NAME);
 	if (held?.commit === commit) return held;
 	if (held) {
+		await untilNoneOut(runFolderOf(at.records, held), ORIGINAL_NAME, {
+			say: (line) => at.say?.(line),
+			backLimitMs: BACK_LIMIT_MS,
+		});
 		await stopVersion(at.records, held);
 		if (held.worktree.startsWith(at.records.project.recordsFolder))
 			removeWorktree(repoRoot, held.worktree);
@@ -214,7 +220,14 @@ export async function serve(
 	{
 		hook,
 		readyLimitS = READY_LIMIT_DEFAULT_S,
-	}: { hook: VersionHook; readyLimitS?: number },
+		left,
+		until,
+	}: {
+		hook: VersionHook;
+		readyLimitS?: number;
+		left?: Promise<unknown>;
+		until?: Promise<unknown>;
+	},
 ): Promise<Served> {
 	const version = versionNamed(at, name);
 	const { repoRoot, place } = servedPlaceOf(at);
@@ -234,6 +247,9 @@ export async function serve(
 		installLimitMs: INSTALL_LIMIT_S * 1000,
 		readyLimitMs: readyLimitS * 1000,
 		hook,
+		backLimitMs: BACK_LIMIT_MS,
+		...(left ? { left } : {}),
+		...(until ? { until } : {}),
 	});
 }
 
