@@ -10,7 +10,10 @@ import { type JsonReading, readJson } from "../lib/read-json";
 import { withEarlier, withTick } from "./range-answer";
 
 /** What a range is asked with, less what only the reading of it knows. */
-export type AskedRange = Pick<RangeQuery, "graph" | "thread" | "replay"> &
+export type AskedRange = Pick<
+	RangeQuery,
+	"graph" | "thread" | "replay" | "underWay"
+> &
 	Required<Pick<RangeQuery, "from" | "to">>;
 
 export interface RangeReading<View extends RangeView> {
@@ -32,6 +35,7 @@ export function rangePathOf(
 	const query = new URLSearchParams({ from: asked.from, to: asked.to });
 	for (const graph of asked.graph ?? []) query.append("graph", graph);
 	if (asked.thread) query.set("thread", asked.thread);
+	if (asked.underWay) query.set("underWay", "1");
 	if (asked.before) query.set("before", asked.before);
 	if (asked.changed) query.set("changed", asked.changed);
 	return `/api/range/${view}?${query}`;
@@ -42,6 +46,8 @@ const READ_EVERY_MS = 1_000;
 export interface RangeReader<View extends RangeView> {
 	reading(): RangeReading<View>;
 	subscribe(onChange: () => void): () => void;
+	/** The range begins or ends elsewhere: read whole, what is held staying until then. */
+	moveTo(asked: AskedRange): void;
 	/** The records moved: what did is read, now or after the read under way. */
 	tick(): void;
 	/** The bench answers something else: a read that failed is made again. */
@@ -69,13 +75,16 @@ function arrivedIn(
 
 export function openRange<View extends RangeView>(
 	view: View,
-	asked: AskedRange,
+	first: AskedRange,
 	read: <T>(path: string) => Promise<JsonReading<T>> = readJson,
 	pause: (ms: number) => Promise<unknown> = (ms) =>
 		new Promise((wait) => setTimeout(wait, ms)),
 ): RangeReader<View> {
 	type Answer = RangeAnswerOf<View>;
 	let held: RangeReading<View> = {};
+	let asked = first;
+	/** What the answer held was asked with. */
+	let heldOf = first;
 	const listeners = new Set<() => void>();
 	let isReading = false;
 	let isDue = false;
@@ -84,14 +93,16 @@ export function openRange<View extends RangeView>(
 		for (const listener of listeners) listener();
 	};
 	const readMoved = async (): Promise<void> => {
-		const changed = held.answer?.stamp;
+		const of = asked;
+		const changed = of === heldOf ? held.answer?.stamp : undefined;
 		const got = await read<Answer>(
-			rangePathOf(view, { ...asked, ...(changed && { changed }) }),
+			rangePathOf(view, { ...of, ...(changed && { changed }) }),
 		);
 		if ("problem" in got) {
 			tell({ ...held, problem: got.problem });
 			return;
 		}
+		heldOf = of;
 		const { problem: _, ...rest } = held;
 		const answer = withTick(rest.answer, got.value) as Answer;
 		tell({ ...rest, answer, arrived: arrivedIn(answer, rest) });
@@ -125,6 +136,11 @@ export function openRange<View extends RangeView>(
 		subscribe(onChange) {
 			listeners.add(onChange);
 			return () => listeners.delete(onChange);
+		},
+		moveTo(next) {
+			if (next.from === asked.from && next.to === asked.to) return;
+			asked = next;
+			void tick();
 		},
 		tick: () => void tick(),
 		heard: () => void (held.problem !== undefined && !isReading && tick()),

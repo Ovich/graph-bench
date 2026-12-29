@@ -46,6 +46,8 @@ export const isRangeView = (name: string): name is RangeView =>
 export interface RangeQuery {
 	from?: string;
 	to?: string;
+	/** The range begins with the oldest run still under way at `from`, no more than an hour before it. */
+	underWay?: boolean;
 	/** Runs of these graphs, or holding a run of one; `graph=` once per graph. None: every graph. */
 	graph?: string[];
 	/** That thread's runs only. */
@@ -148,8 +150,9 @@ export interface RangeAnswer<Row, Totals extends RangeTotals = RangeTotals> {
 	graphs: RangeGraph[];
 	/** More, before the first run sent; `before` goes back as it is. */
 	earlier?: { runs: number; before: string };
-	/** With no run in the range: the newest local day that has some, `from` its midnight, `to` the next. */
-	newest?: { from: string; to: string; runs: number };
+	/** With no run in the range: the newest local day that has some, `from` its midnight, `to` the next, `at` when its
+	 * newest run began. */
+	newest?: { from: string; to: string; at: string; runs: number };
 	/** Goes back as `changed`. */
 	stamp: string;
 	/** Only the runs that moved since `changed`: joined to those held. Absent: the answer is whole, and replaces them. */

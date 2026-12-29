@@ -81,11 +81,13 @@ export function historyKeyOf(place: HistoryPlace): string {
 
 const FILTER = "filter";
 
-/** Two addresses that differ in nothing but the text typed in the filter: one place, for Back. */
+/** Two addresses that differ in nothing but the text typed in the filter, or how many of the last minutes: one place, for Back. */
 export const isSamePlace = (one: string, other: string): boolean =>
-	withoutFilter(one) === withoutFilter(other);
-const withoutFilter = (key: string) =>
-	key.replace(new RegExp(`&${FILTER}=[^&]*`), "");
+	placeIn(one) === placeIn(other);
+const placeIn = (key: string) =>
+	key
+		.replace(new RegExp(`&${FILTER}=[^&]*`), "")
+		.replace(/\bwhen=last-\d+-minutes\b/, "when=last-minutes");
 
 /** `:` and `,` as typed: they need no escape in a query, and an address is read by a person. */
 const readable = (asked: URLSearchParams): string =>

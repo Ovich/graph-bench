@@ -1,5 +1,6 @@
 // The range shown, read for the view shown, and kept a while: another view and back finds it as it was, then reads what
-// moved. A range whose bounds go with the clock is asked again when they do.
+// moved. A range whose bounds go with the clock is asked again when they do; the last minutes, however many, are one that
+// moves, its runs staying in view until the next are read.
 import type { RangeView } from "@graph-bench/contracts";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import {
@@ -46,11 +47,15 @@ export function useRangeBounds(range: TimeRange): RangeBounds {
 const KEPT_MOST = 10;
 const kept = new Map<string, RangeReader<RangeView>>();
 
+/** The last minutes are read by one reader wherever they begin. */
+const keyOf = (view: RangeView, asked: AskedRange): string =>
+	rangePathOf(view, asked.underWay ? { ...asked, from: "", to: "" } : asked);
+
 function readerOf<View extends RangeView>(
 	view: View,
 	asked: AskedRange,
 ): RangeReader<View> {
-	const key = rangePathOf(view, asked);
+	const key = keyOf(view, asked);
 	const reader = kept.get(key) ?? openRange<RangeView>(view, asked);
 	kept.delete(key);
 	kept.set(key, reader);
@@ -69,7 +74,7 @@ export function useRange<View extends RangeView>(
 	/** When the bench last answered anything. */
 	heardAt?: number,
 ): RangeReading<View> & { readEarlier: () => void } {
-	const key = asked && rangePathOf(view, asked);
+	const key = asked && keyOf(view, asked);
 	const reader = asked && readerOf(view, asked);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for the reader.
 	const subscribe = useCallback(
@@ -80,6 +85,10 @@ export function useRange<View extends RangeView>(
 		subscribe,
 		() => reader?.reading() ?? (NOTHING_READ as unknown as RangeReading<View>),
 	);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for the reader, the bounds for `asked`.
+	useEffect(() => {
+		if (asked) reader?.moveTo(asked);
+	}, [key, asked?.from, asked?.to]);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: each live seq reads what moved.
 	useEffect(() => reader?.tick(), [key, liveSeq]);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: each answer of the bench's is the trigger.

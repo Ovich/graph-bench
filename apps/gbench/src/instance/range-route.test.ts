@@ -865,3 +865,57 @@ test("what is no moment and what is no view say so", async () => {
 	expect(await statusOf("runs", "from=yesterday")).toBe(400);
 	expect(await statusOf("nodes", "")).toBe(404);
 });
+
+test("the last minutes keep a run under way as they begin, whole, once ended too, from no more than an hour before; a range that begins elsewhere is answered whole", async () => {
+	const { records } = folderWith();
+	addRun(records, "stuck", -90, { isRunning: true });
+	addRun(records, "over", 0);
+	addRun(records, "long", 5, { isRunning: true });
+	addRun(records, "short", 21);
+	const asked = { from: isoAt(20), to: isoAt(80) };
+	const names = async (query: Record<string, string>) => {
+		const answer = await ask(records, "calls", query);
+		return { answer, names: answer.runs.map(({ name }) => name).join() };
+	};
+	expect((await names(asked)).names).toBe("short");
+	const first = await names({ ...asked, underWay: "1" });
+	expect(first.names).toBe("long,short");
+	records.runs.update(
+		{ graphId: "agent", name: "long" },
+		{ status: "success", endedAt: isoAt(20.5) },
+	);
+	const ended = await names({
+		...asked,
+		underWay: "1",
+		changed: first.answer.stamp,
+	});
+	expect(ended.names).toBe("long");
+	expect(ended.answer.since).toBe(first.answer.stamp);
+	const later = await names({
+		from: isoAt(20.7),
+		to: isoAt(80),
+		underWay: "1",
+		changed: ended.answer.stamp,
+	});
+	expect(later.names).toBe("short");
+	expect(later.answer.since).toBeUndefined();
+});
+
+test("the last minutes begin with a run under way of the graph and the thread asked for, never with another's", async () => {
+	const { records } = folderWith();
+	addRun(records, "before", 10);
+	addRun(records, "long", 5, { graphId: "other", isRunning: true });
+	addRun(records, "short", 21);
+	const names = async (query: Record<string, string>) =>
+		(
+			await ask(records, "calls", {
+				from: isoAt(20),
+				to: isoAt(80),
+				underWay: "1",
+				...query,
+			})
+		).runs.map(({ name }) => name);
+	expect(await names({ graph: "agent" })).toEqual(["short"]);
+	expect(await names({ thread: "thread-short" })).toEqual(["short"]);
+	expect(await names({ graph: "other" })).toEqual(["long"]);
+});

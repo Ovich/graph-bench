@@ -17,8 +17,8 @@ graph-bench is an independent project, not affiliated with or endorsed by LangCh
 Pin the version you checked: run the bench at an exact release, never at "latest". With Node ≥ 18, nothing else to install:
 
 ```sh
-npx -y graph-bench@0.4.11 --version
-npm install --global graph-bench@0.4.11   # then: gbench
+npx -y graph-bench@0.4.12 --version
+npm install --global graph-bench@0.4.12   # then: gbench
 ```
 
 npm installs `graph-bench` and only your machine's binary package, one of `@graph-bench/win32-x64`, `darwin-x64`, `darwin-arm64`, `linux-x64`, `linux-arm64` (glibc).

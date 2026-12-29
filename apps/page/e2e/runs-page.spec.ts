@@ -383,16 +383,16 @@ addRun("intake", "r3", today(0.9), { calls: 1, status: "interrupted" });`);
 	await expect(pane).toContainText("none yet: it waits for an answer");
 });
 
-test("the page opens on the last hour; nothing in it is said, the newest day with runs offered, gone to on a press alone; a run come in shows by itself", async ({
+test("the page opens on the last ten minutes; nothing in them is said, the newest day with runs offered, gone to on a press alone; a run come in shows by itself", async ({
 	page,
 }) => {
 	const { url, seed } = benchOver(`addRun("intake", "r1", daysAgo(3, 9));
 addRun("intake", "r2", daysAgo(3, 10));`);
 	await page.goto(url);
 	const nothing = page.getByTestId("nothing-in-range");
-	await expect(nothing).toContainText("No run in the last hour.");
+	await expect(nothing).toContainText("No run in the last 10 minutes.");
 	await expect(nothing).toContainText("with 2 runs");
-	expect(await hashOf(page)).toBe("runs?tool=calls&when=last-hour");
+	expect(await hashOf(page)).toBe("runs?tool=calls&when=last-10-minutes");
 	await expect(page.getByTestId("call-row")).toHaveCount(0);
 	await page.getByTestId("show-newest-day").click();
 	await expect(page.getByTestId("call-row")).toHaveCount(2);
@@ -400,6 +400,72 @@ addRun("intake", "r2", daysAgo(3, 10));`);
 	await expect(nothing).toBeVisible();
 	seed('addRun("intake", "r3", new Date().toISOString());');
 	await expect(page.getByTestId("call-row")).toHaveCount(1);
+});
+
+const AGO =
+	"const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();";
+
+test("the last minutes by steps: nothing in ten, as many as reach the last run on one press; more and fewer beside them, kept for the next time", async ({
+	page,
+}) => {
+	const { url } = benchOver(`${AGO}
+addRun("intake", "r1", ago(42));
+addRun("intake", "r2", ago(12));`);
+	await page.goto(url);
+	await expect(page.getByTestId("nothing-in-range")).toContainText(
+		/The last one began (12|13) minutes ago\./,
+	);
+	await page.getByTestId("show-last-run").click();
+	const time = page.getByTestId("time-range");
+	const [fewer, more] = [
+		page.getByTestId("minutes-fewer"),
+		page.getByTestId("minutes-more"),
+	];
+	await expect(time).toContainText("Last 15 minutes");
+	await expect(page.getByTestId("call-row")).toHaveCount(1);
+	const at = await more.boundingBox();
+	await more.click();
+	await expect(time).toContainText("Last 30 minutes");
+	await more.click();
+	await expect(time).toContainText("Last hour");
+	await expect(more).toBeDisabled();
+	await expect(page.getByTestId("call-row")).toHaveCount(2);
+	expect(await more.boundingBox()).toEqual(at);
+	await fewer.click();
+	await expect(time).toContainText("Last 30 minutes");
+	await expect(page.getByTestId("call-row")).toHaveCount(1);
+	await page.goto("about:blank");
+	await page.goto(url);
+	await expect(time).toContainText("Last 30 minutes");
+	for (let press = 0; press < 3; press++) await fewer.click();
+	await expect(time).toContainText("Last 5 minutes");
+	await expect(fewer).toBeDisabled();
+	expect(await more.boundingBox()).toEqual(at);
+});
+
+test("the last minutes go on: a run opened stays while it is read, whatever time passes, and goes once closed", async ({
+	page,
+}) => {
+	const { url } = benchOver(`${AGO}
+addRun("intake", "r1", ago(2));`);
+	await page.clock.install();
+	await page.goto(url);
+	await callLine(page, "intake/r1/0001").click();
+	await expect(page.getByTestId("call-view")).toBeVisible();
+	await page.clock.fastForward("20:00");
+	await page.clock.runFor(3_000);
+	await expect(page.getByTestId("call-view")).toBeVisible();
+	await expect(page.getByTestId("time-range")).toContainText("Last 10 minutes");
+	await expect(page.getByTestId("call-row")).toHaveCount(1);
+	await page.getByRole("button", { name: "close" }).click();
+	await expect(page.getByTestId("call-view")).toHaveCount(0);
+	await page.clock.runFor(63_000);
+	await expect(page.getByTestId("nothing-in-range")).toContainText(
+		"The last one began",
+	);
+	expect(await hashOf(page)).toBe("runs?tool=calls&when=last-10-minutes");
+	if (process.env.GBENCH_SHOT)
+		await page.screenshot({ path: process.env.GBENCH_SHOT });
 });
 
 test("what the text, the kinds and the graphs leave: how many of how many, and one press for all again", async ({

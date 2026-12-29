@@ -126,3 +126,28 @@ test("the part before is asked by its own mark", async () => {
 	expect(names(opened.reading().answer)).toBe("r1,r2");
 	expect(opened.reading().readsEarlier).toBeUndefined();
 });
+
+test("a range that moves is read whole, what was read staying until then; a run come in with it is new, one it left out is gone", async () => {
+	const { opened, paths } = reader([
+		{ value: rangeAnswer([r1, r2]) },
+		{ value: rangeAnswer([r2, r3]) },
+	]);
+	const seen: string[] = [];
+	const stop = opened.subscribe(() =>
+		seen.push(names(opened.reading().answer) ?? "none"),
+	);
+	opened.tick();
+	await settled();
+	opened.moveTo({ from: "a2", to: "b2", graph: ["x", "y"], thread: "t" });
+	expect(names(opened.reading().answer)).toBe("r1,r2");
+	await settled();
+	expect(paths[1]).toBe(
+		"/api/range/calls?from=a2&to=b2&graph=x&graph=y&thread=t",
+	);
+	expect(seen).toEqual(["r1,r2", "r2,r3"]);
+	expect([...(opened.reading().arrived ?? [])]).toEqual([r3.address]);
+	opened.moveTo({ from: "a2", to: "b2", graph: ["x", "y"], thread: "t" });
+	await settled();
+	expect(paths).toHaveLength(2);
+	stop();
+});

@@ -1,8 +1,8 @@
-// The stretch of time the Runs page shows: one of the words a person thinks in, or a from and a to. A word moves with the
-// clock (today goes on taking runs, and is another day tomorrow); a from and a to stand. Local time, always.
+// The stretch of time the Runs page shows: the last minutes, one of the words a person thinks in, or a from and a to. The
+// minutes and the words move with the clock (today goes on taking runs, and is another day tomorrow); a from and a to
+// stand. Local time, always.
 
 export const RANGE_WORDS = [
-	"last-hour",
 	"today",
 	"yesterday",
 	"last-7-days",
@@ -11,11 +11,20 @@ export const RANGE_WORDS = [
 export type RangeWord = (typeof RANGE_WORDS)[number];
 
 /** `from` and `to` as a person types them, local: `2026-12-24T14:00`. */
-export type TimeRange = { when: RangeWord } | { from: string; to: string };
+export type TimeRange =
+	| { lastMinutes: number }
+	| { when: RangeWord }
+	| { from: string; to: string };
 
 export const TODAY: TimeRange = { when: "today" };
-/** What the page opens on, asked for nothing else: what was just run. */
-export const LAST_HOUR: TimeRange = { when: "last-hour" };
+/** How many of the last minutes can be shown, each a step from the next. */
+export const MINUTES = [5, 10, 15, 30, 60] as const;
+const MINUTES_MOST = 60;
+/** What the page opens on, asked for nothing else: what was just run, no more than is followed at a glance. */
+export const MINUTES_FIRST = 10;
+/** The step that holds so many minutes. */
+export const minutesHolding = (minutes: number): number =>
+	MINUTES.find((step) => step >= minutes) ?? MINUTES_MOST;
 
 /** What the bench is asked: a run belongs to it when it started from `from` on and before `to` (ISO). */
 export interface RangeBounds {
@@ -24,8 +33,9 @@ export interface RangeBounds {
 }
 
 const MINUTE = 60_000;
-/** The last hour is an hour at least: it begins again this often, never at every tick. */
-const HOUR_MOVES_EVERY = 5 * MINUTE;
+const HOUR = 60 * MINUTE;
+/** The last minutes are never fewer than said: they begin again this often, never at every tick. */
+const MINUTES_MOVE_EVERY = MINUTE;
 
 /** Local midnight, `days` after the day of `at`: by the calendar, so a day of 23 or 25 hours is one day. */
 export function midnightOf(at: Date, days = 0): Date {
@@ -37,17 +47,17 @@ export function boundsOf(range: TimeRange, now: Date): RangeBounds {
 		from: from.toISOString(),
 		to: to.toISOString(),
 	});
+	if ("lastMinutes" in range) {
+		const began =
+			Math.floor(now.getTime() / MINUTES_MOVE_EVERY) * MINUTES_MOVE_EVERY;
+		return between(
+			new Date(began - range.lastMinutes * MINUTE),
+			new Date(began + HOUR),
+		);
+	}
 	if (!("when" in range))
 		return between(new Date(range.from), new Date(range.to));
 	switch (range.when) {
-		case "last-hour": {
-			const began =
-				Math.floor(now.getTime() / HOUR_MOVES_EVERY) * HOUR_MOVES_EVERY;
-			return between(
-				new Date(began - 60 * MINUTE),
-				new Date(began + 60 * MINUTE),
-			);
-		}
 		case "today":
 			return between(midnightOf(now), midnightOf(now, 1));
 		case "yesterday":
@@ -65,15 +75,15 @@ export function boundsOf(range: TimeRange, now: Date): RangeBounds {
 
 /** How long, in ms, until a range's bounds are others; none for one that stands. */
 export function movesIn(range: TimeRange, now: Date): number | undefined {
+	if ("lastMinutes" in range)
+		return MINUTES_MOVE_EVERY - (now.getTime() % MINUTES_MOVE_EVERY);
 	if (!("when" in range)) return undefined;
-	if (range.when === "last-hour")
-		return HOUR_MOVES_EVERY - (now.getTime() % HOUR_MOVES_EVERY);
 	return midnightOf(now, 1).getTime() - now.getTime();
 }
 
 /** It goes on taking new runs. */
 export const isGoingOn = (range: TimeRange): boolean =>
-	"when" in range && range.when !== "yesterday";
+	"lastMinutes" in range || ("when" in range && range.when !== "yesterday");
 
 export const isIn = (startedAt: string, bounds: RangeBounds): boolean => {
 	const at = Date.parse(startedAt);
@@ -100,24 +110,40 @@ export function dayRangeOf(iso: string, now: Date): TimeRange {
 	};
 }
 
+/** The time that holds a moment: a few more of the last minutes where they were asked for and reach it, else its day. */
+export function rangeReaching(
+	iso: string,
+	asked: TimeRange,
+	now: Date,
+): TimeRange {
+	// one more, for the time it takes to get there
+	const minutes = Math.ceil((now.getTime() - Date.parse(iso)) / MINUTE) + 1;
+	return "lastMinutes" in asked && minutes <= MINUTES_MOST
+		? { lastMinutes: minutesHolding(minutes) }
+		: dayRangeOf(iso, now);
+}
+
 // ---- in words
 
 const WORDS: Record<RangeWord, string> = {
-	"last-hour": "Last hour",
 	today: "Today",
 	yesterday: "Yesterday",
 	"last-7-days": "Last 7 days",
 	everything: "Everything",
 };
 export const rangeWordOf = (when: RangeWord): string => WORDS[when];
+/** `Last 10 minutes`, `Last hour`. */
+export const minutesWordsOf = (minutes: number): string =>
+	minutes === 60 ? "Last hour" : `Last ${minutes} minutes`;
 
 const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
 /** `24 Dec`, the year with it when it is not this one. */
 export const dayWordsOf = (at: Date, now: Date): string =>
 	`${at.getDate()} ${MONTHS[at.getMonth()]}${at.getFullYear() === now.getFullYear() ? "" : ` ${at.getFullYear()}`}`;
 
-/** `Today`, `24 Dec`, `24 Dec 14:00 – 15:30`, `23 Dec 22:00 – 24 Dec 02:00`. */
+/** `Last 5 minutes`, `Today`, `24 Dec`, `24 Dec 14:00 – 15:30`, `23 Dec 22:00 – 24 Dec 02:00`. */
 export function rangeWordsOf(range: TimeRange, now: Date): string {
+	if ("lastMinutes" in range) return minutesWordsOf(range.lastMinutes);
 	if ("when" in range) return WORDS[range.when];
 	const from = new Date(range.from);
 	const to = new Date(range.to);
@@ -156,6 +182,8 @@ export function rangeOf(
 }
 
 export function rangeInAddress(range: TimeRange): Record<string, string> {
+	if ("lastMinutes" in range)
+		return { when: `last-${range.lastMinutes}-minutes` };
 	return "when" in range
 		? { when: range.when }
 		: { from: range.from, to: range.to };
@@ -163,7 +191,14 @@ export function rangeInAddress(range: TimeRange): Record<string, string> {
 
 /** The range an address names; none when it names none that can be. */
 export function rangeOfAddress(asked: URLSearchParams): TimeRange | undefined {
-	const when = RANGE_WORDS.find((word) => word === asked.get("when"));
+	const said = asked.get("when");
+	// `last-hour`: an address kept from before the minutes
+	const minutes =
+		said === "last-hour"
+			? "60"
+			: /^last-(\d{1,4})-minutes$/.exec(said ?? "")?.[1];
+	if (minutes) return { lastMinutes: minutesHolding(Number(minutes)) };
+	const when = RANGE_WORDS.find((word) => word === said);
 	if (when) return { when };
 	const read = rangeOf(asked.get("from") ?? "", asked.get("to") ?? "");
 	return "range" in read ? read.range : undefined;

@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { recordedBench } from "./recorded-bench";
 
 // L-a, L-5: an app project whose app graph is recorded and not served now (an older watch marked it unreachable). A fresh
-// page is the runs of the last hour; an address kept from records since gone lands there too, said quietly at the bar, never "No
+// page is the runs of the last ten minutes; an address kept from records since gone lands there too, said quietly at the bar, never "No
 // graph attached yet"; the Store view is there for any run, saying why it is empty (L-8); the address holds the run.
 test("a gone address lands on the runs, said at the bar; a run's address opens it in its day; the Store view is there; a reload keeps the run", async ({
 	page,
@@ -54,7 +54,7 @@ records.graphs.upsert({ graphId: "profile_reading", url: "app:", language: "js",
 		);
 		await expect
 			.poll(hash)
-			.toContain("profile_reading/seeded-2?tool=cost&when=last-hour");
+			.toContain("profile_reading/seeded-2?tool=cost&when=last-10-minutes");
 
 		// L-5: an address naming a run since gone lands on the runs as a gone address does (L-a)
 		await page.goto(`${url}#profile_reading/seeded-old?tool=calls`);

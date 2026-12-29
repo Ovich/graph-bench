@@ -19,6 +19,46 @@
 	white-space: nowrap;
 	cursor: pointer;
 }
+/* fewer and more, beside the minutes: a figure more or less in the words moves neither from under the pointer */
+.pick:has(.pick-steps) {
+	display: flex;
+	align-items: center;
+}
+.pick:has(.pick-steps) .pick-b b {
+	font-variant-numeric: tabular-nums;
+	text-align: left;
+}
+/* the room of the longest of them */
+.pick-b b[data-room]::after {
+	content: attr(data-room);
+	display: block;
+	height: 0;
+	overflow: hidden;
+	visibility: hidden;
+}
+.pick-steps {
+	display: inline-flex;
+	flex: none;
+}
+.pick-steps button {
+	width: 26px;
+	height: 30px;
+	padding: 0;
+	border: 0;
+	border-radius: var(--r);
+	background: none;
+	color: var(--mute);
+	font: var(--t3) / 1 var(--sans);
+	cursor: pointer;
+}
+.pick-steps button:hover:enabled {
+	background: var(--hov);
+	color: var(--ink);
+}
+.pick-steps button:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
 .pick-b:hover,
 .pick-b[aria-expanded="true"] {
 	background: var(--hov);

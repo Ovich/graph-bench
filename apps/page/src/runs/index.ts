@@ -4,6 +4,7 @@ export { isAppStartedRun } from "./app-run";
 export { copiesWhole } from "./copies-whole";
 export { isNoneSeen, KeptFact, saysOf } from "./kept-fact";
 export { ListOrder, orderIn } from "./list-order";
+export { lastMinutes } from "./minutes-kept";
 export { NextFact } from "./next-fact";
 export { NodeList, useNodeList } from "./node-list";
 export { holderOf } from "./range-answer";
@@ -23,9 +24,9 @@ export {
 	isGoingOn,
 	isIn,
 	isOverDays,
-	LAST_HOUR,
 	rangeInAddress,
 	rangeOfAddress,
+	rangeReaching,
 	rangeWordsOf,
 	type TimeRange,
 	TODAY,

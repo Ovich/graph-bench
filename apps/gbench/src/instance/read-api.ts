@@ -428,6 +428,7 @@ export async function rangeResponse(
 		? await Runs.range(records, view, {
 				from,
 				to,
+				underWay: asked.has("underWay"),
 				graph: asked.getAll("graph"),
 				thread: asked.get("thread") ?? undefined,
 				before: asked.get("before") ?? undefined,
