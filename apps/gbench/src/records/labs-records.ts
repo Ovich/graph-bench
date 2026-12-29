@@ -29,6 +29,8 @@ export interface LabRecord {
 	budget?: number;
 	spent: number;
 	error?: string;
+	/** The lab its page shows beside it; one pair at most for a lab. */
+	beside?: string;
 	/** Its tags (lab-tags#1256), first added first; empty when none. */
 	tags: string[];
 }
@@ -67,6 +69,8 @@ export interface TryRecord {
 	error?: string;
 	/** The hash of the body sent. */
 	bodyHash?: string;
+	/** On a round's first try that failed: the samples of the round not sent. */
+	notSent?: number;
 }
 
 export interface ReadRecord {
@@ -95,6 +99,7 @@ type TryChange = Partial<
 		| "estimated"
 		| "error"
 		| "bodyHash"
+		| "notSent"
 	>
 >;
 type TryRef = Pick<TryRecord, "variant" | "round" | "n">;
@@ -119,6 +124,7 @@ const labOf = (row: Row): LabRecord => ({
 	budget: orUndefined(row.budget as number | null),
 	spent: row.spent as number,
 	error: orUndefined(row.error as string | null),
+	...(row.beside ? { beside: row.beside as string } : {}),
 	tags: fromJson<string[]>(row.tags) ?? [],
 });
 
@@ -162,6 +168,7 @@ const tryOf = (row: Row): TryRecord => ({
 		: {}),
 	error: orUndefined(row.error as string | null),
 	bodyHash: orUndefined(row.body_hash as string | null),
+	notSent: orUndefined(row.not_sent as number | null),
 });
 
 const tryColumns: Record<keyof TryChange, string> = {
@@ -175,6 +182,7 @@ const tryColumns: Record<keyof TryChange, string> = {
 	estimated: "cost_estimated",
 	error: "error",
 	bodyHash: "body_hash",
+	notSent: "not_sent",
 };
 const tryJsonFields = new Set<keyof TryChange>(["response", "usage"]);
 
@@ -395,7 +403,9 @@ export function labWritesOf(database: Database, now: () => string) {
 	return {
 		labs: {
 			...reads.labs,
-			create: (lab: Omit<LabRecord, "created" | "spent" | "tags">) => {
+			create: (
+				lab: Omit<LabRecord, "created" | "spent" | "tags" | "beside">,
+			) => {
 				database.run(
 					"INSERT INTO labs (name, source, folder, created, budget, spent, error) VALUES (?, ?, ?, ?, ?, 0, ?)",
 					[
@@ -419,6 +429,27 @@ export function labWritesOf(database: Database, now: () => string) {
 						...update.values,
 						name,
 					]);
+			},
+			/** Puts `other` beside `name`, both out of any pair they were in, so none is hidden twice. */
+			setBeside: (name: string, other: string) => {
+				database.transaction(() => {
+					database.run("UPDATE labs SET beside = NULL WHERE name = ?", [other]);
+					database.run("UPDATE labs SET beside = NULL WHERE beside IN (?, ?)", [
+						other,
+						name,
+					]);
+					database.run("UPDATE labs SET beside = ? WHERE name = ?", [
+						other,
+						name,
+					]);
+				})();
+			},
+			/** Takes the lab out of its pair, whichever side of it it is on; no lab is deleted. */
+			setAlone: (name: string) => {
+				database.run(
+					"UPDATE labs SET beside = NULL WHERE name = ?1 OR beside = ?1",
+					[name],
+				);
 			},
 			/** Adds tags to a lab, keeping those it holds in their order. */
 			/** `--case`: kept in its source, which 0.1.12 passes on. */

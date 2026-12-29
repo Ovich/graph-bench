@@ -28,7 +28,7 @@ const SAID: Record<keyof typeof MOMENTS, RegExp> = {
 	reading: /^v3 has started: 1 of 6 replaysfor \d+:\d\dgo to v3$/,
 	start: /^Replaying v1 on 2 of 12 cases: 3 of 6 replaysfor \d+:\d\d$/,
 	first: /^v1 ~ [+−]?\d+ 2 of 12 cases.*10 cases not tried yet\./,
-	more: /^Replaying v1 on six more cases: 7 of 18 replaysfor \d+:\d\d$/,
+	more: /^Replaying v1 on six more cases: 7 of 18 new replays \(6 kept\)for \d+:\d\d$/,
 	eight: /^v1 ▲ \+\d+ 8 of 12 cases.*4 cases not tried yet\./,
 	two: /^v2 ~ [+−]?\d+ 2 of 12 cases/,
 	against: /^v2 against v1 ▼ −\d+ 8 of 12 cases.*4 cases not tried yet\./,

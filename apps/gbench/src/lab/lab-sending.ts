@@ -238,7 +238,7 @@ function bodyChanges(
 	];
 }
 
-function newVariant(
+export function newVariant(
 	lab: LabRecord,
 	parentName: string | undefined,
 	parent: WrittenBody,
@@ -516,7 +516,9 @@ export function nothingToCompare(lab: LabRecord): MatchVerdict | undefined {
 					? `opened from v:${lab.source.variant}`
 					: lab.source.from === "request"
 						? "an imported request"
-						: "a lab written by hand",
+						: lab.source.from === "replay"
+							? "a replay's call"
+							: "a lab written by hand",
 		};
 	return undefined;
 }
@@ -863,7 +865,7 @@ export function nRefusal(
 /** One planned variant sent as a round: stored when new, made the lab's base, its match checked on its answer. */
 export function launchedPlan(
 	context: LabContext,
-	send: PreparedSend,
+	send: Pick<PreparedSend, "lab" | "index" | "direct">,
 	plan: PlannedVariant,
 	n: number,
 	why: string | undefined,

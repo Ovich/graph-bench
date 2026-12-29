@@ -557,6 +557,35 @@ describe("a version's server", () => {
 		expect(existsSync(join(replayedIn(at), ".env"))).toBe(false);
 	}, 60_000);
 
+	test("two callers at once share one start: the second finds the server ready, its copied files in place", async () => {
+		const { at } = project("together", "slow-start");
+		await Versions.pinOriginal(at, "main");
+		const serve = () =>
+			Versions.serve(at, "original", { hook: STAND_IN_HOOK, readyLimitS: 30 });
+		const first = serve();
+		// the second is typed while the first's server is up and not yet answering
+		while (!at.records.versions.get("original")?.pid) await Bun.sleep(20);
+		const [one, two] = await Promise.all([first, serve()]);
+		expect(two.pid).toBe(one.pid);
+		expect([one.reused, two.reused]).toEqual([false, true]);
+		const folder = Versions.servedFolderOf(at, "original");
+		expect(existsSync(join(folder, ".env"))).toBe(true);
+		expect(readFileSync(join(folder, "starts.txt"), "utf8")).toBe("slow\n");
+	}, 60_000);
+
+	test("a start that failed never holds the next one back", async () => {
+		const { worktree, at } = project("after-failed", "crash");
+		await Versions.pinOriginal(at, "main");
+		added(at, worktree);
+		const serve = () =>
+			Versions.serve(at, "v1", { hook: STAND_IN_HOOK, readyLimitS: 30 }).catch(
+				(error: VersionRefused) => error,
+			);
+		for (const each of await Promise.all([serve(), serve()]))
+			expect(each).toBeInstanceOf(VersionServerEnded);
+		expect(startsOf(at)).toBe(2);
+	}, 60_000);
+
 	test("V7-2, V7-4: a server that ends at load fails with its error quoted; its log is named by its short commit", async () => {
 		const { worktree, at } = project("crash", "crash");
 		await Versions.pinOriginal(at, "main");

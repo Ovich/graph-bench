@@ -53,9 +53,9 @@ import {
 	endedOnItsAddressFile,
 	installErrorIn,
 	isItsOwnModule,
-	lastErrorLineOf,
 	missingModuleIn,
 	saysPackageAbsent,
+	serverEndOf,
 	tooLongPathOf,
 } from "./server-failure";
 import {
@@ -312,16 +312,44 @@ export const runFolderOf = (
 		? worktree
 		: join(project.recordsFolder, "versions", inItsPlace("replayed", project));
 
-/** The version up with the caller's files: reused while it runs with them, else what runs in its worktree is stopped first. */
-export async function serveVersion(
+/** The last serve asked of each worktree, over or not, until none waits on it. */
+const servesIn = new Map<string, Promise<void>>();
+
+/**
+ * The version up with the caller's files: reused while it runs with them, else what runs in its worktree is stopped first.
+ * Callers for one worktree take turns, so none stops a server another is still starting; a turn lasts no longer than the
+ * serve's own limits, and one that failed holds nobody back.
+ */
+export function serveVersion(
 	records: Records,
 	version: VersionRecord,
+	setting: ServeSetting,
+): Promise<Served> {
+	const root = runFolderOf(records, version);
+	const served = (servesIn.get(root) ?? Promise.resolve()).then(() =>
+		serveInTurn(records, version, root, setting),
+	);
+	const over: Promise<void> = served
+		.then(
+			() => {},
+			() => {},
+		)
+		.then(() => {
+			if (servesIn.get(root) === over) servesIn.delete(root);
+		});
+	servesIn.set(root, over);
+	return served;
+}
+
+async function serveInTurn(
+	records: Records,
+	version: VersionRecord,
+	root: string,
 	setting: ServeSetting,
 ): Promise<Served> {
 	await serversEnding.get(records.project.recordsFolder);
 	// read again: what the wait ended is no server of its any more
 	const { port, pid } = records.versions.get(version.name) ?? version;
-	const root = runFolderOf(records, version);
 	records.meta.set(usedKey(root), new Date().toISOString());
 	const isAsGiven = () =>
 		copiedFilesOf(root, setting.source, setting.inRepo).every(
@@ -545,8 +573,8 @@ async function startServed(
 		);
 	} catch (error) {
 		await stopVersion(records, { ...version, ...serving });
-		const ended =
-			error instanceof ServerEnded ? lastErrorLineOf(log) : undefined;
+		const end = error instanceof ServerEnded ? serverEndOf(log) : undefined;
+		const ended = end?.cause;
 		const tooLong = tooLongPathOf(ended ?? (error as Error).message, [
 			folder,
 			root,
@@ -574,9 +602,11 @@ async function startServed(
 					false,
 				);
 			}
+			// with no cause said there is nothing to put right first: the same line may do
 			throw new VersionServerEnded(
 				version.name,
-				`${version.name} not ready: its server ended before it answered${ended ? `: ${ended}` : ""}; its log: ${log}`,
+				`${version.name} not ready: its server ended before it answered${end?.words}; its log: ${log}`,
+				ended !== undefined,
 			);
 		}
 		const why = `${version.name} not ready: ${(error as Error).message}; its log: ${log}`;

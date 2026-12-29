@@ -22,6 +22,8 @@ export function ExperimentsPane(props: {
 	address: string;
 	liveSeq: number;
 	onAddress: (address: string) => void;
+	/** A call or a replay named by its page address. */
+	onLink: (address: string) => void;
 	/** A replay found: shown as a run is. */
 	onReplay: (run: { graphId: string; name: string }) => void;
 	/** The instance's state: the spend and the versions' servers the experiment's parts show. */
@@ -37,6 +39,7 @@ export function ExperimentsPane(props: {
 				liveSeq={props.liveSeq}
 				onLab={props.onAddress}
 				onList={() => props.onAddress(LABS_ADDRESS)}
+				onLink={props.onLink}
 			/>
 		);
 	return (

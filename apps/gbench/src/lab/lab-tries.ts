@@ -110,6 +110,17 @@ function recorded(
 	};
 }
 
+const withoutKey = (answer: Answer, key: string | undefined): Answer =>
+	key && answer.error?.message.includes(key)
+		? {
+				...answer,
+				error: {
+					...answer.error,
+					message: answer.error.message.replaceAll(key, "[key]"),
+				},
+			}
+		: answer;
+
 /** Async, so that a record that cannot be written ends the try as a failed send does. */
 async function started(
 	context: LabContext,
@@ -161,6 +172,8 @@ async function started(
 					},
 				}),
 			)
+			// call-lab#D7: an error that quotes the key, a refused header's or a server's, is kept without it
+			.then((answer) => withoutKey(answer, context.send?.apiKey))
 			// T123: a try is timed from its first send, its waits on the API's limit included, as show times it
 			.then((answer) =>
 				recorded(
@@ -246,7 +259,14 @@ function launchedRound(
 		.finally(releaseRest);
 	const done = (async (): Promise<RoundOutcome> => {
 		await firstBegan;
-		if (firstFailed) held.over();
+		if (firstFailed) {
+			held.over();
+			if (request.n > 1)
+				context.records.tries.update(
+					{ variant: request.variant, round, n: held.from },
+					{ notSent: request.n - 1 },
+				);
+		}
 		const rest = firstFailed
 			? []
 			: Array.from({ length: request.n - 1 }, (_, index) =>

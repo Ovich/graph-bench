@@ -137,6 +137,8 @@ export interface Shop {
 	sent: string[];
 	ways: Ways & {
 		onReplay?: (id: string) => void;
+		/** What a replay's model call of a version was sent; not recorded unless told. */
+		requestOf?: (version: string) => unknown;
 		/** Why a case crashes on a version; none: it runs. */
 		crashOn?: Said;
 		/** What a replay of a version costs; `PRICE`, as recorded, unless told. */
@@ -250,6 +252,7 @@ export function shopWith({
 			onReplay: (id) => ways.onReplay?.(id),
 			crashOn: (...on) => ways.crashOn?.(...on),
 			paidOn: (version) => ways.costOf?.(version) ?? PRICE,
+			requestOf: (version) => ways.requestOf?.(version),
 			sendOf: (reply) =>
 				ways.sendOf?.(reply) ?? { output: `${reply}, the shop`, isUsing: true },
 		});
@@ -483,12 +486,14 @@ function senderOf(
 		crashOn,
 		paidOn,
 		sendOf,
+		requestOf,
 	}: {
 		through?: string;
 		onReplay: (id: string) => void;
 		crashOn: Said;
 		paidOn: (version: string) => number;
 		sendOf: (reply: string) => { output: unknown; isUsing: boolean };
+		requestOf: (version: string) => unknown;
 	},
 ): ReplaySender {
 	const replyOf = (version: string) => {
@@ -534,6 +539,9 @@ function senderOf(
 						cost: model.endsWith("-next") ? null : paidOn(version),
 						cache: { read: 0, write: 0 },
 						response: { content: reply },
+						...(requestOf(version) === undefined
+							? {}
+							: { request: requestOf(version) }),
 					},
 					// T48: a call the API refused (429) before the one that answered: no usage, not billed
 					...(model.endsWith("-refused")

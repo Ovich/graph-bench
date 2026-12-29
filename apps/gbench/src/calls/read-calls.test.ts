@@ -141,7 +141,7 @@ test("a captured call carries its request as sent, its response and usage, its r
 	});
 	// every cache_control as sent, the prefix ends on the last real one
 	expect(
-		detail?.context.map((block) => [block.address, block.cacheControl]),
+		detail?.context.map((block) => [block.address, !!block.cacheMarker]),
 	).toEqual([
 		["system[0]", false],
 		["system[1]", true],

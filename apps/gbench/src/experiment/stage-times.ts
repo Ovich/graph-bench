@@ -1,10 +1,12 @@
 // When each stage of the track started and ended, and how long the one under way has left, from the times its records hold
 // (T149, T150): a replay's sample its time in and how long it took, a judge's answer when it was read in, judge files when
 // they were drawn. A time the records lack (older ones) is left out, never guessed.
-import type {
-	ExperimentStage,
-	StageTimes,
-	VersionProgress,
+import {
+	type ExperimentStage,
+	keptBefore,
+	replayCountText,
+	type StageTimes,
+	type VersionProgress,
 } from "@graph-bench/contracts";
 import { answersNameOf } from "../compare/judge-files";
 import { localTimeText } from "../lib/local-time";
@@ -317,8 +319,9 @@ export function stageTimeLine(times: StageTimes, now = Date.now()): string {
 					]),
 		].join(" · ");
 	const from = startedAt && soFarFrom({ ...times, startedAt });
+	const kept = at === 3 ? 0 : keptBefore(times.waves);
 	return [
-		`${name} · ${done} of ${of}${at === 3 ? " replays judged" : ""}`,
+		`${name} · ${kept ? replayCountText(done, of, kept) : `${done} of ${of}${at === 3 ? " replays judged" : ""}`}`,
 		...(startedAt && from && left
 			? [
 					`${durationWords(now - Date.parse(from))} so far`,

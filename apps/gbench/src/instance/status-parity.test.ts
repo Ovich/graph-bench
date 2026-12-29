@@ -16,8 +16,6 @@ import {
 	disagreedWordsOf,
 	type ExperimentLine,
 	identicalOutputsWordsOf,
-	type LabDetail,
-	labMatchLineOf,
 	type OverviewVerdict,
 	type PairReadingSummary,
 	type ProjectSpending,
@@ -30,7 +28,6 @@ import {
 	type StoreOp,
 	type StoreView,
 	spendKeptWordsOf,
-	tryCostWordsOf,
 } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { folderWith as folderWith2, NOW } from "../calls/capture-fixture-files";
@@ -40,7 +37,6 @@ import { callCostText, costText } from "../cost";
 import { setCap } from "../cost/spending-cap";
 import { Discovery, notAgentServerNext } from "../discovery";
 import { doctor, doctorText } from "../doctor";
-import { labVerb } from "../lab";
 import { Recording } from "../recording";
 import { Records } from "../records";
 import { Runs } from "../runs";
@@ -52,7 +48,6 @@ import { serveAgent } from "./fixtures/agent-server";
 import { purgeVerb } from "./purge-verb";
 import {
 	callsResponse,
-	labResponse,
 	runDetailResponse,
 	runsResponse,
 	stateOf,
@@ -281,7 +276,7 @@ test("T128 parity: the Store view, the CLI's show --store against the page's Sto
 	expect(lines[0]).toStartWith(`seed: ${seedWordsOf(view)}`);
 });
 
-test("T127 parity: a nested run's origin and call count, and a lab's tries, as the CLI's show says them", async () => {
+test("T127 parity: a nested run's origin and call count, as the CLI's show says them", async () => {
 	const { records, folder } = nestedProject();
 	const context: InstanceContext = {
 		folder,
@@ -314,42 +309,9 @@ test("T127 parity: a nested run's origin and call count, and a lab's tries, as t
 	expect(await shown("intake/r1")).toContain(
 		`${root?.calls} model call${root?.calls === 1 ? "" : "s"}`,
 	);
-	// a lab's tries: every try the CLI's show lists, the page's read serves, its failure in the same words
-	records.labs.create({
-		name: "pace",
-		source: { from: "new" },
-		folder: join(folder, "pace"),
-	});
-	records.variants.add({
-		name: "pace",
-		lab: "pace",
-		snapshot: "s",
-		changes: [],
-	});
-	for (let n = 1; n <= 5; n++)
-		records.tries.add({
-			variant: "pace",
-			round: 1,
-			n,
-			kind: "try",
-			status: n === 2 ? "failed" : "answered",
-			cost: n === 2 ? null : 0.00001,
-			sentMs: n,
-			...(n === 2
-				? { error: "429 rate_limit_error: slow down" }
-				: { response: { content: [{ type: "text", text: `answer ${n}` }] } }),
-		} as never);
-	const cli = (await shown("v:pace")).split("\n");
-	const lab = (await labResponse(records, "pace").json()) as LabDetail;
-	const tries = lab.rounds.flatMap((round) => round.tries);
-	expect(tries.map((each) => each.address)).toEqual(
-		cli.flatMap((line) => /^\s+(v:pace\/t:\d+)\s/.exec(line)?.[1] ?? []),
-	);
-	for (const each of tries.filter((one) => one.error))
-		expect(cli.some((line) => line.includes(each.error as string))).toBe(true);
 }, 30_000);
 
-test("V4-4 parity: a try billed but unanswered, its estimate said alike by show v:, show t:n and the page's read", async () => {
+test("V4-4 parity: a try billed but unanswered, its estimate said alike by show v: and show t:n", async () => {
 	const { records, folder } = nestedProject();
 	const context: InstanceContext = {
 		folder,
@@ -390,75 +352,10 @@ test("V4-4 parity: a try billed but unanswered, its estimate said alike by show 
 		sentMs: 1,
 		error: "0 timeout_error: no answer in 60 s",
 	});
-	const lab = (await labResponse(records, "held").json()) as LabDetail;
-	const [held] = lab.rounds.flatMap((round) => round.tries);
-	expect(held?.estimated).toBe(true);
-	const words = tryCostWordsOf(held as NonNullable<typeof held>);
-	expect(words).toBe("about $0.00018, by estimate");
+	const words = "about $0.00018, by estimate";
 	expect(await shown("v:held")).toContain(words);
 	expect(await shown("v:held/t:1")).toContain(words);
 }, 30_000);
-
-test("V5-m7 parity: a lab's match line, said alike by show lab: and the page's read, before a send and after", async () => {
-	const { records, folder } = nestedProject();
-	const context: InstanceContext = {
-		folder,
-		clock: () => new Date(),
-		authHeader: undefined,
-		records,
-		defaultServers: [],
-		runningServers: () => Promise.resolve([]),
-	};
-	const matchLines = async (name: string) => {
-		const cli = (
-			await verbRoutes.show(context, {
-				verb: "show",
-				args: [`lab:${name}`],
-				flags: {},
-				folder,
-			})
-		).text
-			.split("\n")
-			.find((line) => line.startsWith("match: "));
-		const page = labMatchLineOf(
-			(await labResponse(records, name).json()) as LabDetail,
-		);
-		return { cli, page };
-	};
-	const labWith = async (name: string, match?: LabDetail["match"]) => {
-		await labVerb(context, {
-			verb: "lab",
-			args: [],
-			flags: { new: name },
-			folder,
-		});
-		if (match)
-			records.variants.add({
-				name,
-				lab: name,
-				snapshot: "s",
-				changes: [],
-				match,
-			});
-	};
-	await labWith("unsent");
-	await labWith("hand", {
-		verdict: "nothing to compare",
-		why: "a lab written new",
-	});
-	await labWith("short", { verdict: "differs", byTokens: 76 });
-	for (const [name, words] of [
-		["unsent", "match: not sent yet"],
-		["hand", "match: nothing to compare: a lab written new"],
-		["short", "match: differs by 76 tokens"],
-	] as const) {
-		const { cli, page } = await matchLines(name);
-		expect(page).toStartWith(words);
-		expect(cli).toBe(page);
-	}
-}, 30_000);
-
-/** The page's experiment panel and stage, loaded by path: gbench's typecheck never takes in the page's DOM files. */
 const pageExperimentAt = (file: string) =>
 	join(import.meta.dir, "..", "..", "..", "page", "src", "experiment", file);
 

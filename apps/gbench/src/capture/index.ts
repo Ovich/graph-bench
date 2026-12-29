@@ -1,5 +1,6 @@
 // capture (capture-hook#D10, D12): `gbench capture` switches the opt-in capture hook on and off in the human's
 // project, shows what it will write before it writes, and tells `doctor` what the hooks report.
+
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -52,6 +53,7 @@ import {
 	writerWords,
 } from "./capture-writers";
 import { askYesNo } from "./confirm";
+import { variableValue } from "./env-file";
 import { hookLoadsOf, recordedAppPids } from "./hook-files";
 import { captureFolderOf, type PinnedHook } from "./hook-location";
 import {
@@ -463,6 +465,8 @@ const servedGraphIds = (folder: string, home?: string): string[] =>
 	) ?? [];
 
 export const Capture = {
+	/** A variable's value as an env file sets it. */
+	variableValue,
 	/** `store capture: on`, or `off (why)`: the brief's, doctor's and `--dry-run`'s line (CLI decision 13). */
 	storeCaptureLine,
 	/** The store capture line with what no hook takes here: the project's Python graphs, or its app of Python alone. */

@@ -1,10 +1,12 @@
 // What goes on in an experiment, in one line of its head whatever is open under it: its
 // replays, its judges; at rest, the wave last judged, or, no version tried yet, the cases to run or to replay. The clock ticks here, from the start the
 // bench gives.
-import type {
-	NowDoing,
-	OverviewExperiment,
-	OverviewVersion,
+import {
+	keptBefore,
+	type NowDoing,
+	type OverviewExperiment,
+	type OverviewVersion,
+	replayCountText,
 } from "@graph-bench/contracts";
 import { countOf, smallWordOf } from "../lib/amount-words";
 import { useNow } from "../lib/clock";
@@ -114,9 +116,10 @@ function atWork(experiment: OverviewExperiment): GoingOn | undefined {
 	}
 	const { at, times = [] } = version.stage ?? {};
 	// of several waves, how far the last is
-	const far = replaysOf(
-		times.findLast((each) => each.at === at)?.waves?.at(-1) ?? now,
-	);
+	const stage = times.findLast((each) => each.at === at);
+	const far = stage?.waves
+		? replayCountText(stage.done, stage.of, keptBefore(stage.waves))
+		: replaysOf(now);
 	return {
 		...its,
 		what: `${at === 4 ? "Confirming" : "Replaying"} ${name}${version && at !== 4 ? casesRunOf(version, experiment) : ""}: ${far}`,

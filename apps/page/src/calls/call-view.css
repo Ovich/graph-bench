@@ -108,6 +108,11 @@
 	font-family: var(--mono);
 	color: var(--faint);
 }
+.ctx > .xch {
+	flex-wrap: wrap;
+	gap: 4px 10px;
+	padding: 7px 12px;
+}
 .ctx[open] > .xch {
 	border-bottom: 1px solid var(--line);
 }
@@ -128,8 +133,8 @@
 	color: var(--ink);
 	font-weight: 600;
 }
-.xbh .bp {
-	color: var(--written);
+.xbh .cachemark {
+	color: var(--faint);
 }
 .xb[open] > .xbh {
 	border-bottom: 1px solid var(--line2);
@@ -144,7 +149,7 @@
 	overflow: auto;
 	color: var(--ink);
 }
-/* Copy ↑ and the call's labs (call-labs#D27); a lab's change marks (D26). */
+/* Copy ↑ and the call's labs (call-labs#D27). */
 .copyup {
 	margin-left: auto;
 	font: 12px var(--sans);
@@ -183,13 +188,6 @@
 	background: var(--wait-bg);
 	font-size: 11px;
 }
-.xb.changed > .xbh {
-	box-shadow: inset 2px 0 0 var(--wait);
-}
-.xbh .chg {
-	color: var(--wait);
-	font-size: 12px;
-}
 /* large-state#D12: tools line, the cached prefix's end, a repeated block, a fold, the reply's footer. */
 .toolsl {
 	margin: 6px 0;
@@ -215,6 +213,20 @@
 .blockjson {
 	max-height: 520px;
 	overflow: auto;
+}
+/* a JSON among words is one line until opened, its tools with it */
+.blockjson.pieces {
+	max-height: none;
+	padding: 4px 0;
+}
+.blockjson.pieces .jv {
+	margin: 2px 11px;
+}
+.blockjson.pieces .jv:not(:has(.jv-node[open])) > .jv-bar {
+	display: none;
+}
+.blockjson.pieces > .showall {
+	margin: 0 11px;
 }
 
 /* capture-hook#D8: the tools' definitions and what the hook saw of the exchange. */

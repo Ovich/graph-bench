@@ -165,7 +165,7 @@ export function Rail(props: {
 			<button
 				type="button"
 				className={props.onCallLabsShown ? "rail-x on" : "rail-x"}
-				title="Call labs: a scratch pad, never part of an experiment"
+				title="Call labs: see exactly what the model saw, and run it again"
 				data-testid="call-labs-entry"
 				onClick={props.onCallLabs}
 			>

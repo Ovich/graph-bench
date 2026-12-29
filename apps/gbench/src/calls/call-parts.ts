@@ -15,7 +15,7 @@ export const indented = (text: string): string =>
 
 export function blockHeader(block: Block): string {
 	const label = block.address.startsWith("tools[") ? "tools" : block.role;
-	return `  ${block.address}  ${label}  ${block.type}  ${block.chars} chars${block.cacheControl ? "  ▲ cache_control" : ""}`;
+	return `  ${block.address}  ${label}  ${block.type}  ${block.chars} chars${block.cacheMarker && !block.cacheMarker.isAutomatic ? "  ▲ cache_control" : ""}`;
 }
 
 /** The tools a call could use (large-state#D7): their definitions' names, or the names `tool_use` asked for. */
@@ -62,7 +62,7 @@ export function toolBlocksOf(tools: CallTools): Block[] {
 			role: "system" as const,
 			type: "json" as const,
 			chars: text.length,
-			cacheControl: marked,
+			...(marked ? { cacheMarker: { ttl: "5m" as const } } : {}),
 			text,
 		};
 	});

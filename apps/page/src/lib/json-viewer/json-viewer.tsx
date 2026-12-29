@@ -47,6 +47,8 @@ export function JsonViewer(props: {
 	toolbar?: boolean;
 	/** Read whole: every container open, no long text folded, no height of its own. */
 	whole?: boolean;
+	/** No long text folded, all else as it stands. */
+	uncut?: boolean;
 	/** Words marked in it. */
 	find?: string;
 }) {
@@ -55,6 +57,7 @@ export function JsonViewer(props: {
 	const folds: Folds = {
 		openDepth: props.whole ? Number.POSITIVE_INFINITY : (props.openDepth ?? 2),
 		whole: props.whole,
+		uncut: props.uncut,
 		find: props.find,
 		...(props.openPaths ? { openPaths: props.openPaths } : {}),
 		...(props.onToggle ? { onToggle: props.onToggle } : {}),

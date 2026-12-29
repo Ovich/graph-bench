@@ -154,6 +154,7 @@ const ADDED_COLUMNS: readonly {
 	{ table: "servers", column: "attached_by", type: "TEXT" },
 	{ table: "captured_calls", column: "labels_json", type: "TEXT" }, // from-runs labels: run name, tags
 	{ table: "captured_calls", column: "entry", type: "TEXT" }, // store-capture §3: the innermost entry a call ran in
+	{ table: "tries", column: "not_sent", type: "INTEGER" }, // call-lab#D7: the samples a failed first try kept back
 	{ table: "entries", column: "tags_program", type: "TEXT" }, // T52: what gave an entry its tags, re-tagged on open
 	{ table: "entries", column: "tags_rule", type: "INTEGER" },
 	{ table: "entries", column: "seed_resolved", type: "TEXT" }, // T76: the store.seed declarations as the hook resolved them
@@ -173,6 +174,7 @@ const ADDED_COLUMNS: readonly {
 	{ table: "recordings", column: "checkout", type: "TEXT" }, // filled with the project's folder by the caller
 	{ table: "variants", column: "request", type: "TEXT" }, // recording-storage#1241
 	{ table: "labs", column: "tags", type: "TEXT" }, // lab-tags#1256
+	{ table: "labs", column: "beside", type: "TEXT" }, // call-lab#D2: the lab shown beside this one
 	{ table: "tries", column: "cost_estimated", type: "INTEGER" },
 	{ table: "judgements", column: "at", type: "TEXT" }, // T149: when an answer was read in; older ones have none
 ];

@@ -41,8 +41,9 @@ export function requestBodyOf(
 	if (!object || !Array.isArray(object.messages) || !object.messages.length)
 		return `${file}: not a Messages request body (a JSON object with a non-empty messages array)`;
 	const { stream, ...rest } = object;
+	// from its `{` on: the sender puts its own `stream` right after it
 	const body = Buffer.from(
-		stream === undefined ? (text as string) : JSON.stringify(rest),
+		stream === undefined ? (text as string).trimStart() : JSON.stringify(rest),
 		"utf8",
 	);
 	return { object, body };

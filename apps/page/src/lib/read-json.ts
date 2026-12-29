@@ -115,3 +115,70 @@ export function jsonInText(text: string): JsonInText | null {
 		return null;
 	}
 }
+
+/** A sent text cut into what it is made of, in order: words, and each JSON object or list, fenced or bare. */
+export type Piece = { words: string } | { json: unknown };
+
+/** The end of the object or list opening at `from`, its strings skipped; -1 when it never closes. */
+function endOf(text: string, from: number): number {
+	let depth = 0;
+	let isQuoted = false;
+	for (let at = from; at < text.length; at++) {
+		const each = text[at];
+		if (isQuoted) {
+			if (each === "\\") at++;
+			else if (each === '"') isQuoted = false;
+		} else if (each === '"') isQuoted = true;
+		else if (each === "{" || each === "[") depth++;
+		else if ((each === "}" || each === "]") && --depth === 0) return at + 1;
+	}
+	return -1;
+}
+
+/** Shorter JSON among words reads as well in its sentence. */
+const JSON_MIN_CHARS = 60;
+
+function cutOf(text: string): Piece[] {
+	const pieces: Piece[] = [];
+	let kept = 0;
+	const words = (to: number) => {
+		const said = text.slice(kept, to).replace(/^\n+|\s+$/g, "");
+		if (said) pieces.push({ words: said });
+	};
+	const opens = /[[{](?=\s*["{[\]}])/g;
+	for (let found = opens.exec(text); found; found = opens.exec(text)) {
+		const end = endOf(text, found.index);
+		if (end < 0 || end - found.index < JSON_MIN_CHARS) continue;
+		const value = asContainer(text.slice(found.index, end));
+		if (value === undefined) continue;
+		// a code fence around it goes with it
+		const fence = /```(?:json)?\s*$/.exec(text.slice(kept, found.index));
+		words(fence ? found.index - fence[0].length : found.index);
+		pieces.push({ json: value });
+		const closing = fence ? /^\s*```/.exec(text.slice(end))?.[0] : undefined;
+		kept = end + (closing?.length ?? 0);
+		opens.lastIndex = kept;
+	}
+	words(text.length);
+	return pieces;
+}
+
+/**
+ * A text's pieces. A text that is only an object or a list is that one piece, however short; escaped JSON is unescaped
+ * once, as `jsonInText` does.
+ */
+export function piecesOf(text: string): Piece[] {
+	const whole = asContainer(text.trim());
+	if (whole !== undefined) return [{ json: whole }];
+	const pieces = cutOf(text);
+	if (pieces.some((each) => "json" in each) || !text.includes('\\"'))
+		return pieces;
+	try {
+		const unescaped: unknown = JSON.parse(`"${text}"`);
+		if (typeof unescaped !== "string") return pieces;
+		const read = piecesOf(unescaped);
+		return read.some((each) => "json" in each) ? read : pieces;
+	} catch {
+		return pieces;
+	}
+}

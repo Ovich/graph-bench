@@ -13,6 +13,11 @@ if (mode === "crash") {
 	console.error("fake server: cannot load graph agent_js");
 	process.exit(1);
 }
+// one that ends before it answers, naming no cause
+if (mode === "silent-end") {
+	console.log("fake server: starting");
+	process.exit(1);
+}
 // one whose first start, or each, ends as langgraph_api's does on Windows, reading its core's address as it is written
 if (mode === "address-race" || mode === "address-race-once") {
 	const isFirst = !existsSync("starts.txt");
@@ -47,6 +52,11 @@ if (process.env.GBENCH_CAPTURE_DIR)
 			GBENCH_STORE_SEEDS: process.env.GBENCH_STORE_SEEDS,
 		}),
 	);
+// one that listens only after a while, as a real server does, each start noted
+if (mode === "slow-start") {
+	appendFileSync("starts.txt", "slow\n");
+	await Bun.sleep(1_500);
+}
 const startedAt = performance.now();
 const WARMING_MS = 3_000;
 

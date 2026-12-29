@@ -19,6 +19,7 @@ import {
 	showCallForm,
 } from "./call-show";
 import {
+	blocksOfBody,
 	callCountsOf,
 	callsFromOf,
 	detailOf,
@@ -145,6 +146,8 @@ export {
 } from "./request-effort";
 
 export const Calls = {
+	/** Everything the model reads of a request's body, as blocks. */
+	blocksOfBody,
 	/** The model calls the capture hook saw (capture-hook#D6, #D8, #D14); the readers of P2 use `of` and `replyOf`. */
 	captured: {
 		/** Starts reading the folder's capture files (the retention applied once they are read), every second until stopped. */

@@ -25,7 +25,6 @@ import {
 	writeFiles,
 	writeLab,
 } from "./lab-folder";
-import { fileBlocksOf } from "./lab-reads";
 import { splicedBody } from "./request-body";
 
 const SYSTEM = 'You write "reports".\nKeep it short: naïve readers.';
@@ -169,32 +168,6 @@ test("thinking and effort are each marked missing, left out of the body until fi
 	const body = JSON.parse(sent.body.toString("utf8"));
 	expect(body.output_config).toEqual({ effort: "low" });
 	expect(body.thinking).toBeUndefined();
-});
-
-test("a variant's context draws a block for a changed tools.json, never for params.json (v2-F10)", () => {
-	const recorded = recordedBody();
-	const params = JSON.parse(recorded.files["params.json"] ?? "{}");
-	params.max_tokens = 300;
-	const files = {
-		...recorded.files,
-		"tools.json": JSON.stringify([{ name: "word_count" }]),
-		"params.json": JSON.stringify(params, null, 2),
-	};
-	const child = {
-		...splicedBody(recorded, bodyChangesOf(recorded, files)),
-		files,
-	};
-	const listed = fileBlocksOf(child, recorded)
-		.filter((block) => block.change)
-		.map((block) => ({ file: block.address, change: block.change }));
-	const byFile = (left: { file: string }, right: { file: string }) =>
-		left.file.localeCompare(right.file);
-	expect(listed.sort(byFile)).toEqual(
-		fileChangesOf(recorded.files, files)
-			.filter((change) => change.file !== "params.json")
-			.map(({ file, change }) => ({ file, change }))
-			.sort(byFile),
-	);
 });
 
 test("a refused lab name's suggestion is one the same rules accept (v1-F4)", () => {

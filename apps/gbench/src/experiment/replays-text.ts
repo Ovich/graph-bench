@@ -1,4 +1,5 @@
 // What a line says of its replays: how far they are, and what they cost, every one asked and not sent named.
+import { replayCountText } from "@graph-bench/contracts";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
 
@@ -23,9 +24,13 @@ export const replaysInOf = (done: ReplaysDone) => {
 	return { isIn, toGo: done.of - isIn - done.lost.length };
 };
 
-/** `12 of 24 replays in, about 4 min left`: the time left as the one source tells it (T150), from the records' times. */
+/**
+ * `12 of 24 replays in, about 4 min left`, or `0 of 6 new replays in (36 kept)` where some were in before this line: the
+ * time left as the one source tells it (T150), from the records' times.
+ */
 export function progressText(done: ReplaysDone, paceWords: string): string {
-	return `${replaysInOf(done).isIn} of ${plural(done.of, "replay")} in${paceWords}`;
+	const { before, reused, of } = done;
+	return `${replayCountText(replaysInOf(done).isIn, of, before + reused, " in")}${paceWords}`;
 }
 
 /** `$0.15 for 19 of 24 replays: 5 reused from other experiments`: every replay asked and not sent is named (T47). */

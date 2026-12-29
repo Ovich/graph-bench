@@ -37,6 +37,8 @@ export interface VerbContext<R> {
 		several(): boolean;
 		/** The checkout a server is attached from. */
 		ownerOf(url: string): string | undefined;
+		/** The one checkout that attached a server on purpose; none where none did, or several. */
+		attacherOf(url: string): string | undefined;
 	};
 	/** The instance stays up until this work ends, its verb answered or not; absent outside an instance. `isSending`: a
 	 * stop asked meanwhile waits for it, unless false. */

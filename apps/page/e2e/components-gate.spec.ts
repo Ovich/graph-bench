@@ -82,8 +82,7 @@ const PLACES = {
 		"call-context",
 		"call-block",
 		"call-reply",
-		"json-viewer",
-		"json-toolbar",
+		// no JSON viewer here: this run's one JSON is a short tool input, which stays in its words (call-lab#D8)
 	],
 	graph: [
 		"graph-bar",

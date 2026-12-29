@@ -1,7 +1,12 @@
 // What goes on on an experiment at this moment (S40.2), one reading for whoever says it: the line at work, from the moment
 // it is typed; else its judges, whom an ended line leaves at work. Told from what the bench holds
 // in memory and its records, for the page alone: no command waits for it.
-import type { NowDoing, OverviewExperiment } from "@graph-bench/contracts";
+import {
+	keptBefore,
+	type NowDoing,
+	type OverviewExperiment,
+	replayCountText,
+} from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import {
 	type ComparisonRecord,
@@ -67,7 +72,13 @@ export function nowDoing(
 			...(on ? { on } : {}),
 			since: iso(step.since),
 			...(step.what !== "getting ready" && at?.progress
-				? { done: at.progress.done, of: at.progress.of }
+				? {
+						done: at.progress.done,
+						of: at.progress.of,
+						kept: keptBefore(
+							at.stage?.times?.find((each) => each.at === at.stage?.at)?.waves,
+						),
+					}
 				: {}),
 			...line,
 			...(step.what === "getting ready"
@@ -96,13 +107,15 @@ const stepWords = ({ what, on }: Pick<NowDoing, "what" | "on">): string => {
 
 /** What goes on, since when and how far, in one line. */
 export function nowWords(now: NowDoing): string {
-	const { since, done, of, line, what } = now;
+	const { since, done = 0, of, kept, line, what } = now;
 	return [
 		stepWords(now),
 		...(of === undefined
 			? []
 			: [
-					`${done} of ${of} ${what.includes("judg") ? "replays judged" : "replays"}`,
+					what.includes("judg")
+						? `${done} of ${of} replays judged`
+						: replayCountText(done, of, kept),
 				]),
 		`for ${durationWords(Date.now() - Date.parse(since))}`,
 		...(what === "waiting for a judge" && !line

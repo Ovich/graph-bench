@@ -1,6 +1,30 @@
 # Changelog
 
-## 0.4.4
+## 0.4.5 (2026-12-29)
+
+### What changes
+
+- A call lab's page is redrawn to show what the model sees: one call, or two side by side, each with everything it read (its tools, the system prompt, the answer format, the messages) and its answers. Every block has Copy ↑. The page no longer shows a lab's rounds, differences, match line or questions; the CLI's verbs keep them.
+- Run, on that page, sends a context again, 1 to 50 times, within your budget, with your app's own key, read from the env file your `langgraph.json` names.
+- `gbench lab exp:<n>/<version>/<case>/<replay>/<call> --as <name>` makes a lab from a replay's call.
+- `gbench lab … --beside <lab>` puts two calls side by side on the page; `gbench lab lab:<name> --alone` takes the second one away.
+- In Runs, a cache marker says how long it lasts, the request's own is said on the last block, and a tool's call and result name the tool.
+- `gbench show` of a case, of one of its calls, with `--calls` or with `--against`, of a comparison's pair (`compare:<n>/p<k>`), and `try --only`, says what changed in what each model call was sent, the other side against the version: "Sent: original vs v6 · 2 of 5 calls changed", then the changed lines. No option is needed. Lines that came from an earlier call's answer are under its number, and said once. `--json` carries the same.
+- `gbench show <version>/<case> --against <version>` reads the two side by side whether or not one was judged against the other. It was refused.
+- On the page, "Prompt changes" is now named by its two sides, "Sent: original vs v6", says how many calls changed, has "copy all" for every changed call's diff, and compares what was sent by its real lines: a word changed in a long prompt is that line alone.
+- Two runs started together on the bench's own server (`run --seed`, or one beside an experiment's line) wait for one start. Both could fail.
+- A version's server that ends before it answers says why, or the end of its log; a seeded run then offers the run again, not `gbench doctor`.
+- A seeded run says as it starts that it runs on the bench's own server of the original commit, not on an attached server.
+- `gbench case`, once a version is tried, says that its `next:` line replays the original on the new cases too.
+- While cases are added, progress says what is waited for: "0 of 6 new replays (36 kept)".
+- A run made on a server several checkouts hold is recorded with the commit of the one that attached it, not of whichever saw it first.
+
+### What is fixed
+
+- A criterion added, taken out or reworded while an experiment runs shows on the original's page as soon as its judges are asked. It showed the earlier criteria until they had all answered.
+- In the list, a version judged again on a changed rubric stands with those of the new one from the moment its line starts, told by what its judges answer now. It went under "On an earlier rubric" while it was judged, and back up once it was.
+
+## 0.4.4 (2026-12-28)
 
 ### What changes
 

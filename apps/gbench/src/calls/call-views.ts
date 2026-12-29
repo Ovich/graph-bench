@@ -27,6 +27,7 @@ import { type CallRecord, isHookRun } from "../records";
 import type { CallsContext, CallsRun } from "./call-fold";
 import { labelsOfCall } from "./call-labels";
 import { capturedFactsOf } from "./captured-facts";
+import { capturedRequestOf, partOfBlock } from "./captured-request";
 import { NOT_IN_STREAM, PREVIEW_CHARS } from "./consts";
 import type { Fields } from "./json-fields";
 import {
@@ -73,16 +74,113 @@ export function partText(part: Part): string {
 	}
 }
 
-function blockOf(address: string, role: Block["role"], part: Part): Block {
+/** The tools' names by the ids their `tool_use` asked with, what a `tool_result` answers. */
+const toolNamesOf = (parts: Part[]): ReadonlyMap<string, string> =>
+	new Map(
+		parts.flatMap((part): [string, string][] =>
+			part.type === "tool_use" && part.id ? [[part.id, part.name]] : [],
+		),
+	);
+
+function blockOf(
+	address: string,
+	role: Block["role"],
+	part: Part,
+	names?: ReadonlyMap<string, string>,
+): Block {
 	const text = partText(part);
+	const toolName =
+		part.type === "tool_use"
+			? part.name
+			: part.type === "tool_result" && part.toolUseId
+				? names?.get(part.toolUseId)
+				: undefined;
 	return {
 		address,
 		role,
 		type: part.type,
 		chars: text.length,
-		cacheControl: part.cacheControl !== undefined,
+		...(part.cacheControl === undefined
+			? {}
+			: { cacheMarker: { ttl: ttlOf(part.cacheControl) } }),
+		...(toolName ? { toolName } : {}),
 		text,
 	};
+}
+
+/** The request's own `cache_control`: the marker of its last message block, one with no marker of its own. */
+function withOwnMarker(blocks: Block[], ownMarker: unknown): Block[] {
+	const last = blocks.at(-1);
+	if (!ownMarker || !last?.address.startsWith("messages[") || last.cacheMarker)
+		return blocks;
+	return [
+		...blocks.slice(0, -1),
+		{ ...last, cacheMarker: { ttl: ttlOf(ownMarker), isAutomatic: true } },
+	];
+}
+
+/** A tool of the request as a block, its text its JSON. */
+function toolBlockOf(definition: unknown, index: number): Block {
+	const text = JSON.stringify(definition, null, 2);
+	const { name, cache_control } = fieldsOf(definition);
+	return {
+		address: `tools[${index}]`,
+		role: "tool",
+		type: "json",
+		chars: text.length,
+		...(cache_control === undefined
+			? {}
+			: { cacheMarker: { ttl: ttlOf(cache_control) } }),
+		...(typeof name === "string" ? { toolName: name } : {}),
+		text,
+	};
+}
+
+/**
+ * Everything the model reads of a request's body, in one list: each tool, the system prompt, the answer format, the
+ * messages, each block addressed where it is in the body (a turn is never merged with the next).
+ */
+export function blocksOfBody(body: Record<string, unknown>): Block[] {
+	const partsOf = (content: unknown): Part[] =>
+		typeof content === "string"
+			? [{ type: "text", text: content }]
+			: Array.isArray(content)
+				? content.map(partOfBlock)
+				: [];
+	const turns = (Array.isArray(body.messages) ? body.messages : []).map(
+		(message) => fieldsOf(message),
+	);
+	const names = toolNamesOf(turns.flatMap((turn) => partsOf(turn.content)));
+	const format = fieldsOf(body.output_config).format;
+	const formatText = JSON.stringify(format, null, 2);
+	const messages = turns.flatMap((turn, i) =>
+		partsOf(turn.content).map((part, j) =>
+			blockOf(
+				`messages[${i}].content[${j}]`,
+				turn.role === "assistant" ? "assistant" : "user",
+				part,
+				names,
+			),
+		),
+	);
+	return [
+		...(Array.isArray(body.tools) ? body.tools.map(toolBlockOf) : []),
+		...partsOf(body.system).map((part, j) =>
+			blockOf(`system[${j}]`, "system", part),
+		),
+		...(format === undefined
+			? []
+			: [
+					{
+						address: "output_config.format",
+						role: "answer format" as const,
+						type: "json" as const,
+						chars: formatText.length,
+						text: formatText,
+					},
+				]),
+		...withOwnMarker(messages, body.cache_control),
+	];
 }
 
 /**
@@ -102,11 +200,12 @@ function contextBlocksOf(messages: Message[]): Block[] {
 		if (last && last.role === role) last.parts.push(...message.parts);
 		else merged.push({ role, parts: [...message.parts] });
 	}
+	const names = toolNamesOf(merged.flatMap((message) => message.parts));
 	return [
 		...system,
 		...merged.flatMap((message, i) =>
 			message.parts.map((part, j) =>
-				blockOf(`messages[${i}].content[${j}]`, message.role, part),
+				blockOf(`messages[${i}].content[${j}]`, message.role, part, names),
 			),
 		),
 	];
@@ -352,7 +451,12 @@ export function detailOf(
 	const messages = Array.isArray(call.context)
 		? (call.context as Message[])
 		: [];
-	const context = contextBlocksOf(messages);
+	const context = withOwnMarker(
+		contextBlocksOf(messages),
+		read.captured
+			? capturedRequestOf(read.captured.last)?.cacheControl
+			: undefined,
+	);
 	const cachedPrefixEnd = cachedPrefixEndOf(call, context);
 	return {
 		row: rowOf(run, call, facts, read),
@@ -460,7 +564,9 @@ function cachedPrefixEndOf(
 	call: CallRecord,
 	context: Block[],
 ): CachedPrefixEnd | null {
-	const marked = context.filter((block) => block.cacheControl).at(-1);
+	const marked = context
+		.filter((block) => block.cacheMarker && !block.cacheMarker.isAutomatic)
+		.at(-1);
 	if (marked) return { address: marked.address, inferred: false };
 	const usage = ChatUsage.of(call.usage, call.responseUsage);
 	const cachedTokens = usage.read + usage.written;
