@@ -48,7 +48,13 @@ import { LOGGED_VERB, runLoggedCommand } from "./lib/logged-command";
 import { forgetOuterNpxCall } from "./lib/outer-npx-call";
 import { SCRIPT_HOST_VERB } from "./lib/script-host";
 import { NO_ENV_FILE, tookEnvFile } from "./lib/self-command";
-import { labSendsOf, sendKeyOf, sendsLineOf } from "./lib/send-key";
+import {
+	keyFileOf,
+	labSendsOf,
+	sendEnvOf,
+	sendKeyOf,
+	sendsLineOf,
+} from "./lib/send-key";
 import {
 	gbenchWordsOf,
 	okRefusalOf,
@@ -148,7 +154,8 @@ async function startOrJoinAnswer(
 	if (refusal) return refusal;
 	const instance = await Instance.startOrJoin(folder);
 	const hub = await hubOnce;
-	const labSends = labSendsOf(process.env);
+	const keyFile = keyFileOf(Records.recordsFolderOf(folder));
+	const labSends = labSendsOf(sendEnvOf(process.env, keyFile));
 	const brief = await Instance.call(folder, "brief", {
 		verb: "brief",
 		args: serverUrl === undefined ? [] : [serverUrl],
@@ -167,8 +174,8 @@ async function startOrJoinAnswer(
 		`instance port ${instance.port}`,
 		...(hub ? [hubLine(hub)] : []),
 		...briefLines,
-		// key-per-send#1251: last, from this shell's own environment
-		sendsLineOf(labSends),
+		// key-per-send#1251: last, as a send from this shell would go
+		sendsLineOf(labSends, keyFile),
 	];
 	return {
 		kind: "instance",
@@ -397,8 +404,11 @@ async function instanceAnswer(
 		// fixes#D16 (v2-F2): Activity echoes the line as typed, a file by its real path, from the folder it was typed in
 		const typedLine = typedCommandLine(typed, process.cwd());
 		if (typedLine) request.command = typedLine;
-		// key-per-send#1251: a send carries this shell's key, for that act only
-		if (verb === "resend") request.send = sendKeyOf(process.env);
+		// key-per-send#1251: a send carries this shell's key, else the project's own, for that act only
+		if (verb === "resend")
+			request.send = sendKeyOf(
+				sendEnvOf(process.env, keyFileOf(Records.recordsFolderOf(folder))),
+			);
 		return await Instance.call(folder, verb, request);
 	} catch (error) {
 		if (!(error instanceof UnreadableGivenFile)) throw error;

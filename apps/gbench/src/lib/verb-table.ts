@@ -863,7 +863,7 @@ export function usageText(): string {
 		),
 		"  every verb takes --json [--pretty] and --help; --json is compact unless --pretty or a terminal",
 		"  gbench --version   the bench's version",
-		"environment: GBENCH_ANTHROPIC_API_KEY  the key resend sends with, from the shell that runs it, never a file · GBENCH_HOME  the bench's home, default ~/.graph-bench · GBENCH_PORT  the index's port, default 4174 · GBENCH_ASCII=1  the marks (· Δ − –) as ASCII, for a shell that reads a pipe in a codepage",
+		"environment: GBENCH_ANTHROPIC_API_KEY  the key resend sends with, from the shell that runs it, else from the project's .env in the bench's home, written there by the person (gbench doctor says where) · GBENCH_HOME  the bench's home, default ~/.graph-bench · GBENCH_PORT  the index's port, default 4174 · GBENCH_ASCII=1  the marks (· Δ − –) as ASCII, for a shell that reads a pipe in a codepage",
 		`exit codes: ${exitWords(Object.values(EXIT))}`,
 	].join("\n");
 }

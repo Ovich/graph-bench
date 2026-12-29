@@ -5,6 +5,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
 import { type RunStatus, shownStatusOf } from "@graph-bench/contracts";
 import { folderHash } from "../lib/folder-hash";
+import { keyFileOf } from "../lib/send-key";
 import { hasCheckoutTables } from "./checkout-records";
 import {
 	RECORDS_SCHEMA_VERSION,
@@ -77,6 +78,8 @@ export function heldAt(
 export function holdsNothingAt(homeDir: string): boolean {
 	const capture = join(homeDir, "capture");
 	if (
+		// the person wrote their key there
+		existsSync(keyFileOf(homeDir)) ||
 		(existsSync(capture) &&
 			readdirSync(capture, { recursive: true }).some((name) =>
 				String(name).endsWith(".jsonl"),

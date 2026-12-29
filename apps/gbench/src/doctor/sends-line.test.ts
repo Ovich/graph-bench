@@ -11,20 +11,21 @@ const reportWith = (
 	prices: "p",
 	instance,
 	labSends,
+	keyFile: "/home/.graph-bench/projects/shop/.env",
 	langgraphConfig: null,
 	captureWriters: [],
 	anyServerDown: false,
 	next: [],
 });
 
-test("lab sends is on or off from this shell, whatever the bench runs, and is the last line", () => {
+test("lab sends is on or off as a send from this shell would go, whatever the bench runs, and is the last line, with the file", () => {
 	const on = doctorText(reportWith({ port: 1, state: "not-running" }, "set"));
 	expect(on.split("\n").at(-1)).toBe(
-		"lab sends: on (this shell has GBENCH_ANTHROPIC_API_KEY)",
+		"lab sends: on (GBENCH_ANTHROPIC_API_KEY is in this shell or in /home/.graph-bench/projects/shop/.env)",
 	);
 	const off = doctorText(reportWith(null));
 	expect(off.split("\n").at(-1)).toBe(
-		"lab sends: off · no GBENCH_ANTHROPIC_API_KEY in this shell",
+		"lab sends: off · no GBENCH_ANTHROPIC_API_KEY in this shell or in /home/.graph-bench/projects/shop/.env",
 	);
 });
 

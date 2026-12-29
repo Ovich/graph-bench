@@ -31,7 +31,7 @@ import { gbenchLine } from "../lib/command-lines";
 import { START_SERVER_HINT } from "../lib/langgraph-dev-command";
 import { serverKeyMissingWords } from "../lib/missing-setting";
 import { listenersUnreadLine } from "../lib/process-table";
-import { labSendsOf, sendsLineOf } from "../lib/send-key";
+import { keyFileOf, labSendsOf, sendEnvOf, sendsLineOf } from "../lib/send-key";
 import { GBENCH_VERSION } from "../lib/version";
 import { type LangGraphJson, Project } from "../project";
 import { Recording } from "../recording";
@@ -122,6 +122,8 @@ export interface DoctorReport {
 	instance: InstanceStanding | null;
 	/** key-per-send#1251: whether the shell running doctor has the key. */
 	labSends?: LabSendsWord;
+	/** The project's `.env` a send's key may stand in. */
+	keyFile?: string;
 	/** The newer graph-bench npm holds, when it holds one (field-019#D8). */
 	newerVersion?: string;
 	/** graph-bench-connect#D5, #D22, V1-3: the project's `langgraph.json`, its checks and command; they never change the exit. */
@@ -471,6 +473,7 @@ export async function doctor(
 			: undefined;
 	const listenersUnread = isLookedFor ? listenersUnreadLine() : undefined;
 	const sharedFolders = sharedFolderLines(running);
+	const keyFile = keyFileOf(Records.recordsFolderOf(folder));
 	const captureWriters = Capture.writers(
 		folder,
 		[
@@ -486,7 +489,8 @@ export async function doctor(
 		auth,
 		prices: Cost.pricesLine(folder),
 		instance,
-		labSends: labSendsOf(process.env),
+		labSends: labSendsOf(sendEnvOf(process.env, keyFile)),
+		keyFile,
 		...(newerVersion ? { newerVersion } : {}),
 		langgraphConfig: project,
 		severalServers: project ? [] : Project.several(folder),
@@ -716,7 +720,7 @@ export function doctorText(report: DoctorReport): string {
 			? [newerVersionLine(report.newerVersion, GBENCH_VERSION)]
 			: []),
 		...projectLines(report.langgraphConfig, report.severalServers ?? []),
-		// key-per-send#1251: last, from this shell's own environment (doctor runs in the CLI)
-		sendsLineOf(report.labSends ?? "not set"),
+		// key-per-send#1251: last, as a send from this shell would go (doctor runs in the CLI)
+		sendsLineOf(report.labSends ?? "not set", report.keyFile),
 	].join("\n");
 }
