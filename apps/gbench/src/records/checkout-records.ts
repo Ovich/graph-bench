@@ -159,9 +159,16 @@ export function attachedWritesOf(
 		servers: {
 			...reads.servers,
 			upsert: (server: Omit<ServerRow, "since" | "attachedAt">) => {
-				// the first attach's source and time are kept by every later write of the row
+				// the first attach's source and time are kept by every later write of the row, but that one the start probe found,
+				// attached on purpose since, says so
 				const held = reads.servers.list().find((row) => row.url === server.url);
-				const attachedBy = held?.attachedBy ?? server.attachedBy ?? null;
+				const onPurpose =
+					server.attachedBy === "probe" ? undefined : server.attachedBy;
+				const attachedBy =
+					(held?.attachedBy === "probe" ? onPurpose : undefined) ??
+					held?.attachedBy ??
+					server.attachedBy ??
+					null;
 				database.run(
 					"INSERT OR REPLACE INTO checkout_servers (checkout, url, language, state, since, attached_at, attached_by) VALUES (?, ?, ?, ?, ?, ?, ?)",
 					[
