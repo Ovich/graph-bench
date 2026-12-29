@@ -2,18 +2,23 @@
 // unasked.
 import type { RangeAnswer } from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
-import { dayRangeOf, isGoingOn, rangeWordsOf, type TimeRange } from "../runs";
+import {
+	dayRangeOf,
+	isGoingOn,
+	rangeReaching,
+	rangeWordsOf,
+	type TimeRange,
+} from "../runs";
 import type { RunsAsked } from "./history-place";
 
-/** `today`, `in the last hour`, `in 24 Dec 14:00 – 15:30`: a time within a sentence. */
+/** `today`, `in the last 5 minutes`, `in 24 Dec 14:00 – 15:30`: a time within a sentence. */
 function inTimeWords(range: TimeRange, now: Date): string {
+	if ("lastMinutes" in range) return `in the last ${range.lastMinutes} minutes`;
 	if (!("when" in range)) return `in ${rangeWordsOf(range, now)}`;
 	switch (range.when) {
 		case "today":
 		case "yesterday":
 			return range.when;
-		case "last-hour":
-			return "in the last hour";
 		case "last-7-days":
 			return "in the last 7 days";
 		case "everything":
@@ -71,11 +76,31 @@ export function NothingToShow(props: {
 		);
 	const { newest } = answer;
 	const day = newest && dayRangeOf(newest.from, now);
+	const ago = newest
+		? Math.ceil((now.getTime() - Date.parse(newest.at)) / 60_000)
+		: 0;
+	const reaching = newest && rangeReaching(newest.at, asked.range, now);
+	/** A little further back is enough. */
+	const reach = reaching && "lastMinutes" in reaching ? reaching : undefined;
 	return (
 		<div className="empty" data-testid="nothing-in-range">
 			No run {when}.
 			{isGoingOn(asked.range) && " Ask your agent to run your graph."}
-			{newest && day && (
+			{reach && (
+				<>
+					{" "}
+					The last one began {countOf(ago, "minute")} ago.
+					<button
+						type="button"
+						className="empty-go"
+						data-testid="show-last-run"
+						onClick={() => props.onAsked({ range: reach, graphs: [] })}
+					>
+						Show the {rangeWordsOf(reach, now).toLowerCase()}
+					</button>
+				</>
+			)}
+			{!reach && newest && day && (
 				<>
 					{" "}
 					The newest day with runs is {rangeWordsOf(day, now)}, with{" "}

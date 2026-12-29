@@ -61,3 +61,6 @@ export const INTERRUPT_CHARS = 300;
 export const RANGES_KEPT_MOST = 8;
 /** The outermost runs whose rows are kept in memory, past those of the range read: weeks of a busy project. */
 export const RANGE_RUNS_KEPT_MOST = 4_000;
+
+/** The last minutes keep a run still under way as they begin, when it began no longer than this before. */
+export const UNDER_WAY_BEFORE_MS = 60 * 60_000;

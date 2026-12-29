@@ -13,7 +13,7 @@ import type {
 } from "@graph-bench/contracts";
 import { workSlices } from "../lib/work-slices";
 import { Records, type RunFacts } from "../records";
-import { RANGE_ROWS_MOST } from "./consts";
+import { RANGE_ROWS_MOST, UNDER_WAY_BEFORE_MS } from "./consts";
 import {
 	type Between,
 	keptOf,
@@ -130,7 +130,7 @@ function newestDayOf(
 			isOfGraphs({ graphId: outer.graphId, nested }, graphs) &&
 			(thread === undefined || outer.threadId === thread),
 	).length;
-	return runs ? { ...day, runs } : undefined;
+	return runs ? { ...day, at: newest, runs } : undefined;
 }
 
 /** What moved since a stamp this process gave, when it is one. */
@@ -139,13 +139,29 @@ function sinceOf(stamp: string | undefined, name: string): number | undefined {
 	return of === name && read ? Number(read) : undefined;
 }
 
+/** Where a range begins that keeps the runs under way at its start whole: with the oldest of them. */
+function fromUnderWay(records: Records, { from, to }: Between): string {
+	const oldest = new Date(Date.parse(from) - UNDER_WAY_BEFORE_MS).toISOString();
+	return records.runs
+		.headsBetween(from, to)
+		.reduce(
+			(first, { startedAt }) =>
+				startedAt < first && startedAt >= oldest ? startedAt : first,
+			from,
+		);
+}
+
 /** The range's answer for a view. */
 export async function rangeOf<View extends RangeView>(
 	records: Records,
 	view: View,
 	query: RangeQuery,
 ): Promise<RangeAnswerOf<View>> {
-	const between = { from: query.from ?? "", to: query.to ?? NO_END };
+	const asked = { from: query.from ?? "", to: query.to ?? NO_END };
+	const between =
+		query.underWay && query.from
+			? { ...asked, from: fromUnderWay(records, asked) }
+			: asked;
 	const range = await readRange(records, between);
 	return answerOf(records, view, query, between, {
 		range,
@@ -196,7 +212,11 @@ async function answerOf<View extends RangeView>(
 		);
 		asked.push({ read, rows, lines, nothing });
 	}
-	const since = sinceOf(query.changed, memory.name);
+	// a range that begins elsewhere than when it was last answered is answered whole
+	const name = query.underWay
+		? `${memory.name}@${Date.parse(between.from)}`
+		: memory.name;
+	const since = sinceOf(query.changed, name);
 	const moved =
 		since === undefined
 			? undefined
@@ -224,7 +244,7 @@ async function answerOf<View extends RangeView>(
 		...shown.totalsOf?.(asked),
 	} as RangeViews[View]["totals"];
 	return {
-		from: query.from ?? range.runs[0]?.run.startedAt ?? now,
+		from: (between.from || range.runs[0]?.run.startedAt) ?? now,
 		to: query.to ?? now,
 		runs: sent.map(({ read }) => read.run),
 		rows,
@@ -235,7 +255,7 @@ async function answerOf<View extends RangeView>(
 			? { earlier: { runs: earlier, before: placeOf(sent[0].read.run) } }
 			: {}),
 		...(newest ? { newest } : {}),
-		stamp: `${memory.name}.${range.at}`,
+		stamp: `${name}.${range.at}`,
 		...(isWhole
 			? {}
 			: {

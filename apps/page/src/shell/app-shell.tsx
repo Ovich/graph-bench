@@ -34,7 +34,7 @@ import { useBeat } from "../lib/pulse";
 import { isAppUp } from "../lib/server-running";
 import { TopLineEndGiven } from "../lib/top-line-end";
 import {
-	LAST_HOUR,
+	lastMinutes,
 	openedKeyOf,
 	type RangeReading,
 	TimeRangeButton,
@@ -189,7 +189,10 @@ export function AppShell() {
 		if (address && isGraphPlace(address) && !address.run && named !== "graph")
 			return runs.arrive(
 				{ runs: true },
-				{ range: place.asked?.range ?? LAST_HOUR, graphs: [address.graphId] },
+				{
+					range: place.asked?.range ?? lastMinutes(),
+					graphs: [address.graphId],
+				},
 			);
 		keepOpened(place);
 		runs.orderBy(place.asked?.order, named);

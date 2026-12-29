@@ -4,7 +4,7 @@ import type { RangeAnswer, RunDetail } from "@graph-bench/contracts";
 import type { GraphPlace } from "../attention";
 import { type JsonReading, readJson } from "../lib/read-json";
 import { runPathOf } from "../lib/run-address";
-import { boundsOf, dayRangeOf, isIn } from "../runs";
+import { boundsOf, dayRangeOf, isIn, rangeReaching } from "../runs";
 import type { RunsAsked } from "./history-place";
 
 /** The outermost run: when it started, on which thread. */
@@ -64,7 +64,7 @@ export async function locateThread(
 	};
 }
 
-/** What is asked, changed only as far as it leaves the run out: its day, every graph, every thread. */
+/** What is asked, changed only as far as it leaves the run out: the time that reaches it, every graph, every thread. */
 export function askedHolding(
 	asked: RunsAsked,
 	graphId: string,
@@ -80,7 +80,9 @@ export function askedHolding(
 	const isThread = !thread || thread === holder.threadId;
 	if (isInRange && isGraph && isThread) return asked;
 	return {
-		range: isInRange ? asked.range : dayRangeOf(holder.startedAt, now),
+		range: isInRange
+			? asked.range
+			: rangeReaching(holder.startedAt, asked.range, now),
 		graphs: isGraph ? graphs : [],
 		...(thread && isThread && { thread }),
 	};

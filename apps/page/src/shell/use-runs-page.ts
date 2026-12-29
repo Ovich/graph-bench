@@ -18,13 +18,13 @@ import { runOfAddress } from "../lib/run-address";
 import {
 	type AskedRange,
 	boundsOf,
-	dayRangeOf,
 	holderOf,
 	isGoingOn,
 	isIn,
 	isOverDays,
-	LAST_HOUR,
+	lastMinutes,
 	type RunsPlace,
+	rangeReaching,
 	type SeenPlace,
 	useNextOf,
 	useRange,
@@ -35,6 +35,9 @@ import { askedHolding, locateRun, locateThread } from "./locate-run";
 import type { PageTool } from "./page-tools";
 
 const NONE: ReadonlySet<string> = new Set();
+
+/** Where a run is read by opening it or a call of it; the other views show the run they are at. */
+const LISTS: ReadonlySet<PageTool> = new Set(["calls", "cost", "cache"]);
 
 const isKeptBy = (run: RangeRun, { graphs, thread }: RunsAsked): boolean =>
 	(graphs.length === 0 ||
@@ -56,7 +59,7 @@ export function useRunsPage(page: {
 }) {
 	const { shown, show, tool, liveSeq } = page;
 	const [asked, setAsked] = useState<RunsAsked>(
-		page.askedAtLoad ?? { range: LAST_HOUR, graphs: [] },
+		() => page.askedAtLoad ?? { range: lastMinutes(), graphs: [] },
 	);
 	/** The filter's text, of the view it was typed in. */
 	const [typed, setTyped] = useState({
@@ -75,7 +78,7 @@ export function useRunsPage(page: {
 	const [toNewest, setToNewest] = useState(0);
 	const seen = useRef<SeenPlace>(undefined);
 	const seenNew = useRef(new Set<string>());
-	const bounds = useRangeBounds(asked.range);
+	const moving = useRangeBounds(asked.range);
 	const isShown = shown !== undefined && !isLabPlace(shown);
 	const at =
 		shown && isGraphPlace(shown) && shown.run
@@ -83,8 +86,21 @@ export function useRunsPage(page: {
 			: undefined;
 	/** A replay is shown alone: the runs asked for are left as they were, for when the page is back at them. */
 	const replay = at && isReplayName(at.run) ? at.run : undefined;
+	// the last minutes go on, but not past the run opened: it stays while it is read
+	const isMinutes = "lastMinutes" in asked.range;
+	const openedAt = useRef<string>(undefined);
+	const isRead = at && (at.call || at.pane || !LISTS.has(tool));
+	const began = isMinutes ? openedAt.current : undefined;
+	const isPast = began !== undefined && began < moving.from;
+	const bounds = isRead && isPast ? { ...moving, from: began } : moving;
+	const isLeft = !!at && !isRead && isPast;
+	// biome-ignore lint/correctness/useExhaustiveDependencies: once it is left.
+	useEffect(() => {
+		if (isLeft) show({ runs: true });
+	}, [isLeft]);
 	const query: AskedRange = {
 		...bounds,
+		...(isMinutes && { underWay: true }),
 		...(asked.graphs.length > 0 && { graph: asked.graphs }),
 		...(asked.thread && { thread: asked.thread }),
 		...(replay && { replay }),
@@ -97,6 +113,10 @@ export function useRunsPage(page: {
 		page.answeredAt,
 	);
 	const answer = range.answer as RangeAnswer<unknown> | undefined;
+	openedAt.current =
+		at && answer
+			? holderOf(answer.runs, at.graphId, at.run)?.startedAt
+			: undefined;
 	/** Every thread shown so far: with one alone in view, it is said as it was among the others. */
 	const threads = useRef(new Set<string>());
 	for (const { threadId } of answer?.runs ?? []) threads.current.add(threadId);
@@ -197,13 +217,16 @@ export function useRunsPage(page: {
 		setAsked(next);
 	};
 
-	/** `n`, and the list's `3 new runs ↓`: its end; the newest run's day when none of what is shown can hold it. */
+	/** `n`, and the list's `3 new runs ↓`: its end; the time that reaches the newest run when none of what is shown can hold it. */
 	const goToNewest = (startedAt: string | undefined) => {
 		finding.current++;
 		seen.current = undefined;
 		const now = new Date();
 		if (startedAt && !isIn(startedAt, bounds)) {
-			setAsked({ range: dayRangeOf(startedAt, now), graphs: [] });
+			setAsked({
+				range: rangeReaching(startedAt, asked.range, now),
+				graphs: [],
+			});
 		}
 		show({ runs: true });
 		setToNewest((count) => count + 1);
