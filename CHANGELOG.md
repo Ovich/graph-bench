@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### What changes
+
+- `gbench resend` finds its key in a `.env` you write for the project in the bench's home, `GBENCH_ANTHROPIC_API_KEY=<your key>`: no need to set it in the system's environment, where every process reads it. `gbench doctor`'s last line says where the file goes. It is read at each send, never written or kept elsewhere; a key in the shell still goes first.
+
 ## 0.4.9 (2026-12-29)
 
 ### What changes

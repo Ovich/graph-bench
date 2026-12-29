@@ -119,7 +119,7 @@ for (const [name, program] of [
 				),
 			),
 		).toEqual([null, null, "set-in-the-shell"]);
-		// a lab's key is the shell's alone: one in the project's .env is not found
+		// a lab's key is the shell's or the bench's own file's: one in the project's .env is not found
 		expect(run(program).text).toContain(
 			"lab sends: off · no GBENCH_ANTHROPIC_API_KEY in this shell",
 		);
