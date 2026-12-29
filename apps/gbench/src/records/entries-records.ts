@@ -479,24 +479,6 @@ export function entryReadsOf(database: Database) {
 					graph,
 					runId,
 				)[0],
-			/** The fields a graph's own call in a run was given filled; none where the hook kept no such call. Told in SQLite: no
-			 * input is read out, however large. */
-			filledInputOf: (graph: string, runId: string): string[] | undefined => {
-				const its = database
-					.query<{ entry: string }, [string, string]>(
-						`SELECT entry FROM entries WHERE graph_id = ? AND run_id = ? AND replay IS NULL AND input IS NOT NULL
-						ORDER BY parent_entry IS NOT NULL, started_at LIMIT 1`,
-					)
-					.get(graph, runId);
-				if (!its) return undefined;
-				return database
-					.query<{ field: string }, [string]>(
-						`SELECT j.key AS field FROM entries e, json_each(e.input) j WHERE e.entry = ? AND typeof(j.key) = 'text'
-							AND j.type != 'null' AND j.value NOT IN ('', '[]', '{}')`,
-					)
-					.all(its.entry)
-					.map(({ field }) => field);
-			},
 			/** The thread its root ran in, else what stands for one; the tags that thread's runs of the graph carry, the first first. */
 			rootThreadOf: (entry: string): { thread: string; tags: string[] } => {
 				const its = database

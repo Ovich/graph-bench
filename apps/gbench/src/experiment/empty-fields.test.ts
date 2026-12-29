@@ -1,5 +1,4 @@
-// What a set of cases never gives the step and real use does is said once, before a replay is paid for: never a refusal,
-// never a field nothing shows filled.
+// What every case of a set has empty is named once, before a replay is paid for: never a refusal.
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { everyCaseChecked } from "./cases-checked.fixture";
 import { recordConversations, type Shop, shopWith } from "./shop.fixture";
@@ -12,45 +11,46 @@ afterEach(() => {
 });
 
 type Given = Record<string, unknown>;
-const EMPTY: Given = { opening: "", notes: [], extra: {}, late: null };
 
-/** So many cases given this, and other runs of the graph, each given what is said of it. */
-const shopOf = (
-	conversations: number,
-	others: readonly Given[],
-	givenIn: (n: number) => Given = () => EMPTY,
-) => {
+const shopOf = (conversations: number, givenIn: (n: number) => Given) => {
 	const shop = shopWith({ conversations, givenIn });
 	open.push(shop);
-	recordConversations(shop.records, others.length, {
-		first: conversations,
-		givenIn: (n) => others[n - conversations - 1] ?? {},
-	});
 	return shop;
 };
-const times = (count: number, given: Given): Given[] =>
-	Array(count).fill(given);
 const emptyLines = (text: string) =>
 	text.split("\n").filter((each) => each.includes("empty in all"));
 
-test("a field empty in every case, filled in other runs at that step: start says it with the counts, the last 20 runs read", async () => {
-	const shop = shopOf(4, [
-		...times(9, { opening: "Hello" }),
-		...times(11, EMPTY),
-		...times(5, { opening: "older than the last 20" }),
-	]);
+test("a field empty in every case, one an object holds too: start names them; none a case fills, nor what a list holds", async () => {
+	const shop = shopOf(4, (n) => ({
+		opening: n % 2 ? "" : null,
+		brief: { document: {}, language: "fr", notes: n === 2 ? ["a"] : [] },
+		lines: [{ proof: "" }],
+		count: 0,
+		late: false,
+	}));
 	const said = await shop.start();
 	expect(said.exit).toBe(0);
 	expect(emptyLines(said.text)).toEqual([
-		"  empty in all 4 cases, filled in 9 of the last 20 other runs: opening. If real use fills it, the comparison is not fair: record cases that have it",
+		"  empty in all 4 cases: opening, brief.document. If real use fills one of them, the comparison is not fair: record cases that have it",
+	]);
+});
+
+test("a field only some cases have, empty there, is empty in all", async () => {
+	const shop = shopOf(3, (n) => (n === 1 ? { opening: "" } : {}));
+	expect(emptyLines((await shop.start()).text)).toEqual([
+		"  empty in all 3 cases: opening. If real use fills it, the comparison is not fair: record cases that have it",
 	]);
 });
 
 test("said once for a set of cases: not by the same start, nor by a try of some of them; again with one case more", async () => {
-	const shop = shopOf(4, [EMPTY, ...times(3, { opening: "Hello" })]);
+	const shop = shopOf(4, () => ({ opening: "" }));
 	expect(emptyLines((await shop.start()).text)).toHaveLength(1);
 	expect(emptyLines((await shop.start()).text)).toEqual([]);
 	expect(everyCaseChecked(shop.context)).toEqual([]);
+	recordConversations(shop.records, 1, {
+		first: 4,
+		givenIn: () => ({ opening: "" }),
+	});
 	shop.write(
 		(await Bun.file(shop.path).text()).replace(
 			"  better:",
@@ -58,12 +58,12 @@ test("said once for a set of cases: not by the same start, nor by a try of some 
 		),
 	);
 	expect(emptyLines((await shop.start()).text)).toEqual([
-		"  empty in all 5 cases, filled in 3 of 3 other runs: opening. If real use fills it, the comparison is not fair: record cases that have it",
+		"  empty in all 5 cases: opening. If real use fills it, the comparison is not fair: record cases that have it",
 	]);
 });
 
-test("a try on cases that all lack it says it, where the whole list had it on some", async () => {
-	const shop = shopOf(6, [], (n) => (n > 3 ? { opening: "Hello" } : EMPTY));
+test("a try on cases that all lack it says it, once, where the whole list had it on some", async () => {
+	const shop = shopOf(6, (n) => ({ opening: n > 3 ? "Hello" : "" }));
 	expect(emptyLines((await shop.start()).text)).toEqual([]);
 	const notes: string[] = [];
 	shop.context.notes = notes;
@@ -71,28 +71,13 @@ test("a try on cases that all lack it says it, where the whole list had it on so
 	await shop.judged(shop.tryIt(made, { cases: "3" }));
 	await shop.judged(shop.tryIt(made, { cases: "3", replays: "4" }));
 	expect(notes.filter((each) => each.includes("empty in all"))).toEqual([
-		"empty in all 3 cases, filled in 3 of 3 other runs: opening. If real use fills it, the comparison is not fair: record cases that have it",
+		"empty in all 3 cases: opening. If real use fills it, the comparison is not fair: record cases that have it",
 	]);
 });
 
-test("several fields, the most filled first; one filled in fewer than a tenth of the runs is left out", async () => {
-	const shop = shopOf(3, [
-		{ opening: "Hello", notes: ["a"], late: 0, extra: { rare: 1 } },
-		...times(4, { notes: ["a"], late: false }),
-		...times(10, EMPTY),
-	]);
-	expect(emptyLines((await shop.start()).text)).toEqual([
-		"  empty in all 3 cases, filled in some of 15 other runs: notes (5), late (5). If real use fills them, the comparison is not fair: record cases that have them",
-	]);
-});
-
-test("nothing is said of a field no run fills, of one a case fills, nor of fewer than three cases", async () => {
-	const none = shopOf(4, times(3, EMPTY));
-	const one = shopOf(4, times(3, { opening: "Hello" }), (n) =>
-		n === 2 ? { opening: "Hi" } : EMPTY,
-	);
-	const two = shopOf(2, times(3, { opening: "Hello" }));
-	const alone = shopOf(4, []);
-	for (const shop of [none, one, two, alone])
+test("nothing is said where a case fills each field, nor of fewer than three cases", async () => {
+	const one = shopOf(4, (n) => ({ opening: n === 2 ? "Hi" : "" }));
+	const two = shopOf(2, () => ({ opening: "" }));
+	for (const shop of [one, two])
 		expect(emptyLines((await shop.start()).text)).toEqual([]);
 });

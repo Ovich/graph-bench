@@ -1,7 +1,6 @@
-// What every case of a set lacks and real use gives (0.4.6): a field an earlier step fills in real use, empty in all the
-// cases, is a difference no judge sees: a version that fills it itself wins, and the comparison is not fair. Told only where
-// recorded runs show the field filled: a graph's state has many keys that are rightly empty.
-import { plural } from "../lib/plural";
+// The fields every case of a set has empty (0.4.6): one an earlier step fills in real use is a difference no judge sees: a
+// version that fills it itself wins, and the comparison is not fair. Only whoever knows the app can tell which those are,
+// and often no recorded run shows it: they are named, never judged.
 import {
 	type CaseRecord,
 	type ExperimentRecord,
@@ -12,13 +11,12 @@ import { shortList } from "./short-list";
 
 /** Fewer cases than this say nothing of what every case lacks. */
 const CASES_LEAST = 3;
-/** The other runs a field is looked for in, the newest that came to the step. */
-const RUNS_COUNTED = 20;
-/** The newest runs of the graph those are found among. */
-const RUNS_LOOKED_AT = 200;
-/** A field filled in a smaller share of them is an exception, not real use. */
-const SHARE_LEAST = 0.1;
 const FIELDS_SHOWN = 5;
+
+type Fields = Record<string, unknown>;
+
+const isFields = (value: unknown): value is Fields =>
+	typeof value === "object" && value !== null && !Array.isArray(value);
 
 const isEmpty = (value: unknown): boolean =>
 	value === undefined ||
@@ -32,76 +30,55 @@ interface Told {
 	fields: Record<string, string[]>;
 }
 
-/** What every one of these cases lacks and other runs have, in a line; none where that was told of these cases already. */
+/** What every one of these cases has empty, in a line; none where that was told of these cases already. */
 export function emptyFieldsLines(
-	records: Records,
+	{ meta }: Pick<Records, "meta">,
 	{ n }: Pick<ExperimentRecord, "n">,
 	cases: readonly CaseRecord[],
 ): string[] {
 	if (cases.length < CASES_LEAST) return [];
-	const others = filledInOthers(records, cases);
-	const counts = new Map<string, number>();
-	for (const field of others.flat())
-		counts.set(field, (counts.get(field) ?? 0) + 1);
 	const names = cases.map(({ name }) => name);
-	const told = toldOf(records, n);
-	const fields = [...counts]
-		.filter(
-			([field, count]) =>
-				count >= others.length * SHARE_LEAST &&
-				cases.every(({ input }) => isEmpty(fieldOf(input, field))) &&
-				!names.every((name) => told.fields[field]?.includes(name)),
+	const told = toldOf(meta, n);
+	const fields = emptyInAll(cases.map(({ input }) => input));
+	if (
+		fields.every((field) =>
+			names.every((name) => told.fields[field]?.includes(name)),
 		)
-		.sort(([, one], [, other]) => other - one);
-	const [first] = fields;
-	if (!first) return [];
-	for (const [field] of fields)
+	)
+		return [];
+	for (const field of fields)
 		told.fields[field] = [
 			...new Set([...(told.fields[field] ?? []), ...names]),
 		];
-	records.meta.set(LINE_MARKS.emptyFields, JSON.stringify(told));
-	const runs = `of ${others.length === RUNS_COUNTED ? "the last " : ""}${plural(others.length, "other run")}`;
-	const [filled, them] =
-		fields.length > 1
-			? [
-					`some ${runs}: ${shortList(
-						fields.map(([field, count]) => `${field} (${count})`),
-						FIELDS_SHOWN,
-					)}`,
-					"them",
-				]
-			: [`${first[1]} ${runs}: ${first[0]}`, "it"];
+	meta.set(LINE_MARKS.emptyFields, JSON.stringify(told));
+	const them = fields.length > 1 ? "one of them" : "it";
 	return [
-		`empty in all ${cases.length} cases, filled in ${filled}. If real use fills ${them}, the comparison is not fair: record cases that have ${them}`,
+		`empty in all ${cases.length} cases: ${shortList(fields, FIELDS_SHOWN)}. If real use fills ${them}, the comparison is not fair: record cases that have it`,
 	];
 }
 
-const fieldOf = (input: unknown, field: string): unknown =>
-	typeof input === "object" && input !== null && Object.hasOwn(input, field)
-		? (input as Record<string, unknown>)[field]
-		: undefined;
-
-/** By each of the newest other runs that came to what the cases are of, the fields it was given filled. */
-function filledInOthers(
-	{ runs, state, entries }: Records,
-	cases: readonly CaseRecord[],
-): string[][] {
-	const [of] = cases;
-	if (!of) return [];
-	const own = new Set(cases.map(({ sourceRun }) => sourceRun));
-	const found: string[][] = [];
-	for (const run of runs.heads({ graphId: of.graph, limit: RUNS_LOOKED_AT })) {
-		if (own.has(run.name)) continue;
-		const filled = of.seed
-			? entries.filledInputOf(of.graph, run.runId)
-			: state.filledBefore(run, of);
-		if (filled) found.push(filled);
-		if (found.length === RUNS_COUNTED) break;
-	}
-	return found;
+/** The fields empty in every input, and those of the objects they hold; what a list holds is its items' own. */
+function emptyInAll(inputs: readonly unknown[]): string[] {
+	const all = inputs.map(fieldsOf);
+	return namesIn(all).flatMap((name) => {
+		const held = all.map((each) => each[name]);
+		if (held.every(isEmpty)) return [name];
+		const within = held.map(fieldsOf);
+		return namesIn(within)
+			.filter((inner) => within.every((each) => isEmpty(each[inner])))
+			.map((inner) => `${name}.${inner}`);
+	});
 }
 
-function toldOf({ meta }: Records, experiment: number): Told {
+const fieldsOf = (value: unknown): Fields => (isFields(value) ? value : {});
+
+/** LangGraph's own keys left out. */
+const namesIn = (all: readonly Fields[]): string[] =>
+	[...new Set(all.flatMap(Object.keys))].filter(
+		(name) => !name.startsWith("__"),
+	);
+
+function toldOf(meta: Records["meta"], experiment: number): Told {
 	const kept = JSON.parse(
 		meta.get(LINE_MARKS.emptyFields) || "null",
 	) as Told | null;

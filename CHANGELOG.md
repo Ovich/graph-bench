@@ -1,11 +1,11 @@
 # Changelog
 
-## 0.4.6
+## 0.4.6 (2026-12-29)
 
 ### What changes
 
 - What a pair's judges said stands under "Reasoning", where it said "Why", and for a which-is-better question it is the judge's own words, under what A and B were for it: "A = original, B = v6". The versions' names were put into its sentence, so a judge that saw only A and B seemed to know them, and a sentence starting with "A" could be spoiled. Opened, a row says each judge's words, and that the second saw the two swapped. `gbench show` and the verdict say the same.
-- `gbench start`, `try` and `finish --confirm` say which fields are empty in all the cases though your other recorded runs have them: "empty in all 14 cases, filled in 9 of the last 20 other runs: opening". A version that fills such a field itself wins, and the comparison is not fair. Said once for a set of cases, from three cases on; nothing is refused, nothing is sent.
+- `gbench start`, `try` and `finish --confirm` name the fields empty in all the cases: "empty in all 14 cases: case.document, case.translations. If real use fills one of them, the comparison is not fair". A version that fills such a field itself wins, and no judge can see why. Said once for a set of cases, from three cases on; nothing is refused, nothing is sent.
 - `gbench try` says where one judge file is as soon as the first are written, and again when the rubric changes: read it whole, before you believe a result, to see that the judges are shown what the person would have in hand.
 - A comparison's setup, which names the two versions, is `compare-<n>.md` beside the judges' folder, no more `comparison.md` in it: nothing there says which version is judged.
 - A second `try`, or a seeded run, no longer stops the server your replays are still running on: it says what it waits for and starts once they are back. They were paid for and lost.
