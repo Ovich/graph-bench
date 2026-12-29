@@ -375,7 +375,7 @@ const AROUND_WORDS = 20;
 /** The longest a grade, a yes or a check says of two sides. */
 const LONGEST_ANSWERS = "99 % → 99 %";
 /** With less than this for the reasons, that both agree goes under the pick (F14). */
-const WHY_ROOM = 190;
+const REASONING_ROOM = 190;
 
 const isPicked = ({ grader }: PairReadingSummary) => grader === "pairwise";
 
@@ -399,7 +399,7 @@ function pickedColumnOf(
 		...readings.map(({ reading }) => identifierWidthOf(reading)),
 	);
 	const onOne = Math.max(answered, name + PARTED + AGREED_WIDTH) + AROUND_WORDS;
-	const isOverTwoLines = names + AROUND_WORDS + onOne + WHY_ROOM > pane;
+	const isOverTwoLines = names + AROUND_WORDS + onOne + REASONING_ROOM > pane;
 	return {
 		room: isOverTwoLines
 			? Math.max(answered, name, AGREED_WIDTH) + AROUND_WORDS
@@ -453,21 +453,21 @@ export const answerColumnsOf = (
 			},
 		},
 		{
-			key: "why",
-			head: "Why",
+			key: "reasoning",
+			head: "Reasoning",
 			fills: true,
 			least: 60,
 			isRead: true,
-			cell: ({ reasons }) => <WhyInRow reasons={reasons} />,
+			cell: ({ reasons }) => <ReasoningInRow reasons={reasons} />,
 		},
 	];
 };
 
-/** The Why of a closed row: of the judges of two, the first one's words under what its A and B were. */
-function WhyInRow({ reasons }: Pick<Answer, "reasons">) {
+/** The reasoning of a closed row: of the judges of two, the first one's words under what its A and B were. */
+function ReasoningInRow({ reasons }: Pick<Answer, "reasons">) {
 	const [first] = reasons;
 	return (
-		<span className="xp-mute why-in-row">
+		<span className="xp-mute reasoning-in-row">
 			{first?.isOfTwo ? (
 				<>
 					<span className="xp-faint reason-of">{first.of}</span>
@@ -481,7 +481,7 @@ function WhyInRow({ reasons }: Pick<Answer, "reasons">) {
 }
 
 /** Every reason of an open row, whole, and whose it is. */
-function ReasonsWhole({ reasons }: Pick<Answer, "reasons">) {
+function ReasoningWhole({ reasons }: Pick<Answer, "reasons">) {
 	const ofTwo = reasons.filter(({ isOfTwo }) => isOfTwo);
 	return (
 		<>
@@ -529,7 +529,7 @@ function JudgesWords(props: {
 				rowOf={({ reasons }) =>
 					reasons.length
 						? {
-								more: <ReasonsWhole reasons={reasons} />,
+								more: <ReasoningWhole reasons={reasons} />,
 							}
 						: {}
 				}

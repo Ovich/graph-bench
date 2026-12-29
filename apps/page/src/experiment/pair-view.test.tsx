@@ -130,7 +130,7 @@ test("the judges' own words: a row's first under what its A and B were, no versi
 	);
 	const [answer] = answers;
 	const why = answerColumnsOf([picksOf("says when", 1)], "original", "v4", 600)
-		.find(({ key }) => key === "why")
+		.find(({ key }) => key === "reasoning")
 		?.cell(answer as (typeof answers)[number]);
 	const html = renderToStaticMarkup(why);
 	expect(html).toContain(
@@ -211,7 +211,7 @@ test("a question's answers in one line, as the cases list has them: who was pick
 	expect(html).toContain('class="xp-err xp-split"');
 	// in the order of the results, the first judge's words alone, a grade's reason said twice said once
 	expect(shownIn(html).replaceAll(/\s+/g, " ")).toContain(
-		"Criterion Judged Why kind worse A = original, B = v4 A is warmer facts 5 → 5 fine",
+		"Criterion Judged Reasoning kind worse A = original, B = v4 A is warmer facts 5 → 5 fine",
 	);
 });
 

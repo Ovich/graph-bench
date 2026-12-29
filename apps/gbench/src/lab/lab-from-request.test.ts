@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { Records } from "../records";
 import { labVerb } from ".";
 import { openedLab } from "./lab-opening";
+import { requestBodyOf } from "./lab-reimport";
 import { matchOf } from "./lab-sending";
 import { labShownFor } from "./lab-show";
 
@@ -96,6 +97,14 @@ test("a body's own stream is dropped, true or false; a body without one is kept 
 	expect(open(kept, JSON.stringify(body)).exit).toBe(0);
 	expect(filesText(kept.records.labs.get("app")?.folder ?? "")).toContain(
 		"You edit CVs.",
+	);
+});
+
+test("space before a body is no part of it: the sender's own stream goes right after its {", () => {
+	const text = JSON.stringify(body);
+	const read = requestBodyOf(`\n  ${text}`, "app-turn.json");
+	expect(typeof read === "string" ? read : read.body.toString("utf8")).toBe(
+		text,
 	);
 });
 

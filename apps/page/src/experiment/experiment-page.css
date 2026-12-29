@@ -853,7 +853,7 @@
 	min-height: 1lh;
 }
 /* an open row says every reason whole under it: its own cell is not to say one again */
-.xp [aria-expanded="true"] .why-in-row {
+.xp [aria-expanded="true"] .reasoning-in-row {
 	display: none;
 }
 .xp .reason-of {
