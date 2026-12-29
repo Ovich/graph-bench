@@ -900,3 +900,22 @@ test("the last minutes keep a run under way as they begin, whole, once ended too
 	expect(later.names).toBe("short");
 	expect(later.answer.since).toBeUndefined();
 });
+
+test("the last minutes begin with a run under way of the graph and the thread asked for, never with another's", async () => {
+	const { records } = folderWith();
+	addRun(records, "before", 10);
+	addRun(records, "long", 5, { graphId: "other", isRunning: true });
+	addRun(records, "short", 21);
+	const names = async (query: Record<string, string>) =>
+		(
+			await ask(records, "calls", {
+				from: isoAt(20),
+				to: isoAt(80),
+				underWay: "1",
+				...query,
+			})
+		).runs.map(({ name }) => name);
+	expect(await names({ graph: "agent" })).toEqual(["short"]);
+	expect(await names({ thread: "thread-short" })).toEqual(["short"]);
+	expect(await names({ graph: "other" })).toEqual(["long"]);
+});

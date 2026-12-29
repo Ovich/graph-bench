@@ -139,14 +139,24 @@ function sinceOf(stamp: string | undefined, name: string): number | undefined {
 	return of === name && read ? Number(read) : undefined;
 }
 
-/** Where a range begins that keeps the runs under way at its start whole: with the oldest of them. */
-function fromUnderWay(records: Records, { from, to }: Between): string {
+/** Where a range begins that keeps the runs asked for that were under way at its start whole: with the oldest of them. */
+function fromUnderWay(
+	records: Records,
+	{ from, to }: Between,
+	{ graph = [], thread }: RangeQuery,
+): string {
 	const oldest = new Date(Date.parse(from) - UNDER_WAY_BEFORE_MS).toISOString();
-	return records.runs
-		.headsBetween(from, to)
+	return treesBetween(records, records.runs.headsBetween(from, to), {
+		from: oldest,
+		to,
+	})
+		.filter(
+			({ outer, nested }) =>
+				isOfGraphs({ graphId: outer.graphId, nested }, graph) &&
+				(thread === undefined || outer.threadId === thread),
+		)
 		.reduce(
-			(first, { startedAt }) =>
-				startedAt < first && startedAt >= oldest ? startedAt : first,
+			(first, { outer }) => (outer.startedAt < first ? outer.startedAt : first),
 			from,
 		);
 }
@@ -160,7 +170,7 @@ export async function rangeOf<View extends RangeView>(
 	const asked = { from: query.from ?? "", to: query.to ?? NO_END };
 	const between =
 		query.underWay && query.from
-			? { ...asked, from: fromUnderWay(records, asked) }
+			? { ...asked, from: fromUnderWay(records, asked, query) }
 			: asked;
 	const range = await readRange(records, between);
 	return answerOf(records, view, query, between, {

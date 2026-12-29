@@ -16,6 +16,9 @@ import {
 } from "./time-range";
 import "./time-range-button.css";
 
+/** The longest the minutes are said in, its figures all one width. */
+const LONGEST = minutesWordsOf(30);
+
 export function TimeRangeButton(props: {
 	range: TimeRange;
 	onRange: (range: TimeRange) => void;
@@ -64,7 +67,8 @@ export function TimeRangeButton(props: {
 				data-testid="time-range"
 				onClick={() => setOpen((was) => !was)}
 			>
-				<b>{words}</b> <span aria-hidden="true">▾</span>
+				<b data-room={minutes === undefined ? undefined : LONGEST}>{words}</b>{" "}
+				<span aria-hidden="true">▾</span>
 			</button>
 			{minutes !== undefined && (
 				<MinutesSteps

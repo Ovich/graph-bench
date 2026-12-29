@@ -25,9 +25,16 @@
 	align-items: center;
 }
 .pick:has(.pick-steps) .pick-b b {
-	min-width: 7.8em;
 	font-variant-numeric: tabular-nums;
 	text-align: left;
+}
+/* the room of the longest of them */
+.pick-b b[data-room]::after {
+	content: attr(data-room);
+	display: block;
+	height: 0;
+	overflow: hidden;
+	visibility: hidden;
 }
 .pick-steps {
 	display: inline-flex;
