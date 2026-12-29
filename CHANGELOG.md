@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.6
+
+### What changes
+
+- The Why of a which-is-better question is the judge's own words, under what A and B were for it: "A = original, B = v6". The versions' names were put into its sentence, so a judge that saw only A and B seemed to know them, and a sentence starting with "A" could be spoiled. Opened, a row says each judge's words, and that the second saw the two swapped. `gbench show` and the verdict say the same.
+- A comparison's setup, which names the two versions, is `compare-<n>.md` beside the judges' folder, no more `comparison.md` in it: nothing there says which version is judged.
+
 ## 0.4.5
 
 ### What changes

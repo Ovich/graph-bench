@@ -710,7 +710,7 @@ function versionAnswer(
 					`  "${name}": the person and its judge agree on ${same} of ${of} pairs`,
 					...(differ[name] ?? []).map(
 						(each) =>
-							`    ${each.case}: the person ${each.person}, its judge ${each.judge}${each.why ? `: "${each.why}"` : ""}`,
+							`    ${each.case}: the person ${each.person}, its judge ${each.judge}${each.why ? `: ${each.why}` : ""}`,
 					),
 				]),
 			].join("\n"),

@@ -6,6 +6,7 @@ import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
 	writeFileSync,
 } from "node:fs";
@@ -1039,10 +1040,9 @@ test("T55: judgments drawn through another reading than now are not counted: dra
 		again.setup.readTexts?.every(({ text }) => text.startsWith("read: ")),
 	).toBe(true);
 	expect(judgmentsNotCounted(bench, experiment, of)).toBe(0);
-	// the setup, readable beside the hand-outs
-	expect(
-		readFileSync(join(again.setup.folder, "comparison.md"), "utf8"),
-	).toContain(
+	// the setup, readable beside the judges' folder; nothing in the folder names a version to a judge
+	expect(readdirSync(again.setup.folder)).not.toContain("comparison.md");
+	expect(readFileSync(`${again.setup.folder}.md`, "utf8")).toContain(
 		`# compare-${again.n}: original against v2, the cases worked on, 6 replays\n\n- tone (judge, draft): read through the reader own`,
 	);
 });

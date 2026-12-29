@@ -852,8 +852,18 @@
 	display: block;
 	min-height: 1lh;
 }
+/* an open row says every reason whole under it: its own cell is not to say one again */
+.xp [aria-expanded="true"] .why-in-row {
+	display: none;
+}
+.xp .reason-of {
+	display: block;
+}
 .xp .reason {
 	white-space: pre-line;
+}
+.xp .reason:has(.reason-of) + .reason {
+	margin-top: 8px;
 }
 .xp-folds {
 	display: grid;

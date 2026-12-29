@@ -1,6 +1,6 @@
 // A yes or no question by its answers (runs-cases-waves#D30): how many of each side's replays are a yes, each counted
 // once, and `gbench show <version> --no`: the cases behind each no, a replay beside the other side's.
-import { EXIT, reasonInNames, type VerbAnswer } from "@graph-bench/contracts";
+import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { answersByPair } from "../compare";
 import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
@@ -48,7 +48,7 @@ export function yesAnswersOf(
 	records: Pick<Records, "comparisons">,
 	comparison: ComparisonRecord,
 ): YesAnswers[] {
-	const { criteria, pairs, a, b } = comparison.setup;
+	const { criteria, pairs } = comparison.setup;
 	const asked = criteria.filter(({ grader }) => grader === "yes or no");
 	if (!asked.length) return [];
 	const byPair = answersByPair(records, comparison);
@@ -58,7 +58,7 @@ export function yesAnswersOf(
 			for (const each of byPair.get(pair.id) ?? []) {
 				if (each.reading !== name || each.failed) continue;
 				const is = each.value === 1 ? "yes" : "no";
-				const why = each.why && reasonInNames(each.why, undefined, a, b);
+				const { why } = each;
 				for (const side of SIDES) {
 					if (each.side !== side && each.side !== "both") continue;
 					const before = of[side].get(pair[side]);

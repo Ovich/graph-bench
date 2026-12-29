@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { reasonInNames } from "@graph-bench/contracts";
+import { reasonWithLetters } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Answer } from "./calibration-screen";
 import { ReadableOutput } from "./readable-output";
@@ -81,12 +81,20 @@ test("an answer alone is read as it is: no role over it, nor the key it stands u
 	expect(long).not.toContain('data-testid="json-viewer"');
 });
 
-test("a pairwise reason in A/B terms reads in the versions' names for its order", () => {
+test("a pairwise reason is told in the judge's own words, after what A and B were in its order", () => {
 	expect(
-		reasonInNames("A calls the tool; B ignores it", "a", "original", "v2"),
-	).toBe("original calls the tool; v2 ignores it");
-	expect(reasonInNames("reply A ignores; B calls", "b", "original", "v2")).toBe(
-		"v2 ignores; original calls",
+		reasonWithLetters(
+			"A short line hides it; B is clear",
+			"a",
+			"original",
+			"v2",
+		),
+	).toBe('A = original, B = v2: "A short line hides it; B is clear"');
+	expect(reasonWithLetters("B calls", "b", "original", "v2")).toBe(
+		'A = v2, B = original: "B calls"',
+	);
+	expect(reasonWithLetters("4 of 4", undefined, "original", "v2")).toBe(
+		'"4 of 4"',
 	);
 });
 

@@ -323,20 +323,20 @@ export interface VersionDiff {
 	cut?: true;
 }
 
-/** A reason written in reply A / reply B terms, in the versions' names for the order it was shown in. */
-export const reasonInNames = (
+/** What A and B stood for in the order a judge of two was shown them, which it was never told: `A = original, B = v8`. */
+export const lettersOf = (
+	shownFirst: "a" | "b",
+	a: string,
+	b: string,
+): string => (shownFirst === "a" ? `A = ${a}, B = ${b}` : `A = ${b}, B = ${a}`);
+
+/** A judge's reason, quoted in its own words, never rewritten: with the versions' names in it, a blind judge would seem to know them. */
+export const reasonWithLetters = (
 	why: string,
 	shownFirst: "a" | "b" | undefined,
 	a: string,
 	b: string,
-): string => {
-	if (!shownFirst) return why;
-	const [first, second] = shownFirst === "a" ? [a, b] : [b, a];
-	return why.replace(
-		/\b(?:[Rr]eply |[Ss]ide |[Oo]utput )?([AB])\b/g,
-		(_, letter) => (letter === "A" ? first : second),
-	);
-};
+): string => `${shownFirst ? `${lettersOf(shownFirst, a, b)}: ` : ""}"${why}"`;
 
 /** A call with its place among those of its side. */
 interface PlacedCall<Call> {

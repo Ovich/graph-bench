@@ -199,8 +199,8 @@ export function scriptsOf(records: Records, experiment: number): Scripts {
 	};
 }
 
-/** Beside the hand-outs, for whoever reads the folder (T55): never handed to a judge, which reads `.txt` files. */
-const SETUP_FILE = "comparison.md";
+/** Beside the judges' folder, for whoever reads it (T55), never in it: it names the versions, which no judge is to know. */
+const setupFileOf = (folder: string): string => `${folder}.md`;
 
 const isWholeGraph = ({ samples }: Asked) =>
 	[...samples.a, ...samples.b].some(
@@ -297,7 +297,7 @@ function drawnFor({ records }: Context, asked: Asked, n: number) {
 	}
 	mkdirSync(drawn.setup.folder, { recursive: true });
 	writeFileSync(
-		join(drawn.setup.folder, SETUP_FILE),
+		setupFileOf(drawn.setup.folder),
 		// T16: the versions as `show` and the page name them, in the experiment's own numbering
 		versionNumbersOf(records, records.experiments.get(experiment.n)).shown(
 			setupText(n, drawn.setup, isWholeGraph(asked)),

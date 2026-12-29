@@ -21,7 +21,7 @@ import {
 	LEAST_PAIRS,
 	type Rubric,
 	type RubricCriterion,
-	reasonInNames,
+	reasonWithLetters,
 } from "@graph-bench/contracts";
 import type {
 	CalibrationPairRecord,
@@ -684,7 +684,7 @@ export function labelledOtherwise(
 							case: pair.case,
 							person: chosen[person],
 							judge: chosen[grader],
-							...(why ? { why: reasonInNames(why, "a", a, b) } : {}),
+							...(why ? { why: reasonWithLetters(why, "a", a, b) } : {}),
 						},
 					];
 				},

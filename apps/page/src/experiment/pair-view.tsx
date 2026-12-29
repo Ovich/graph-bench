@@ -3,12 +3,12 @@
 // the other, the case's input.
 import {
 	callsByStep,
+	lettersOf,
 	type PairDetail,
 	type PairJudgement,
 	type PairReadingSummary,
 	type ReadableText,
 	type RubricCriterion,
-	reasonInNames,
 	type SampleCallView,
 	type SampleView,
 } from "@graph-bench/contracts";
@@ -275,7 +275,8 @@ interface Answer extends Omit<PairAnswer, "short"> {
 	/** Its two judgments picked the same. */
 	isAgreed?: boolean;
 	/** Each reason, whose it is said before it. */
-	reasons: { of?: string; why: string }[];
+	/** Each judge's, in its own words; `isOfTwo`: a judge of the two, that knew them as A and B alone. */
+	reasons: { of?: string; why: string; isOfTwo?: boolean }[];
 }
 
 const TONE_OF: Record<PairAnswer["lean"], string> = {
@@ -297,14 +298,14 @@ const unaskedOf = (held: readonly PairJudgement[], a: string, b: string) => {
 	);
 };
 
-/** Whose reason it is: the output a judge was shown first, or the side it was given on. */
+/** Whose reason it is: what A and B stood for to a judge of two, or the side it was given on. */
 const saidOf = (
 	{ side, shownFirst }: PairJudgement,
 	a: string,
 	b: string,
 ): string | undefined =>
 	shownFirst
-		? `${shownFirst === "a" ? a : b} shown first`
+		? lettersOf(shownFirst, a, b)
 		: side === "a" || side === "b"
 			? { a, b }[side]
 			: undefined;
@@ -355,8 +356,9 @@ export function answersOf(
 				return why
 					? [
 							{
-								why: reasonInNames(why, shownFirst, a, b),
+								why,
 								...(of ? { of } : {}),
+								...(shownFirst ? { isOfTwo: true } : {}),
 							},
 						]
 					: [];
@@ -456,14 +458,57 @@ export const answerColumnsOf = (
 			fills: true,
 			least: 60,
 			isRead: true,
-			cell: ({ reasons }) => (
-				<span className="xp-mute">
-					{[...new Set(reasons.map(({ why }) => why))].join(" · ")}
-				</span>
-			),
+			cell: ({ reasons }) => <WhyInRow reasons={reasons} />,
 		},
 	];
 };
+
+/** The Why of a closed row: of the judges of two, the first one's words under what its A and B were. */
+function WhyInRow({ reasons }: Pick<Answer, "reasons">) {
+	const [first] = reasons;
+	return (
+		<span className="xp-mute why-in-row">
+			{first?.isOfTwo ? (
+				<>
+					<span className="xp-faint reason-of">{first.of}</span>
+					{first.why}
+				</>
+			) : (
+				[...new Set(reasons.map(({ why }) => why))].join(" · ")
+			)}
+		</span>
+	);
+}
+
+/** Every reason of an open row, whole, and whose it is. */
+function ReasonsWhole({ reasons }: Pick<Answer, "reasons">) {
+	const ofTwo = reasons.filter(({ isOfTwo }) => isOfTwo);
+	return (
+		<>
+			{reasons.map(({ of, why, isOfTwo }, at) => (
+				<p key={`${of} ${why}`} className="reason">
+					{isOfTwo ? (
+						<span className="xp-faint reason-of">
+							{ofTwo.length > 1 ? `${JUDGES[at] ?? "next"} judge · ` : ""}
+							{of}
+						</span>
+					) : (
+						of && <span className="xp-faint">{of} · </span>
+					)}
+					{why}
+				</p>
+			))}
+			{ofTwo.length > 0 && (
+				<p className="reason xp-faint">
+					Each judge saw only A and B, never which version is which.
+					{ofTwo.length > 1 && " The second saw them swapped."}
+				</p>
+			)}
+		</>
+	);
+}
+
+const JUDGES = ["first", "second"];
 
 /** The judges' words, a line a question; pressed, each reason whole and whose it is. */
 function JudgesWords(props: {
@@ -484,12 +529,7 @@ function JudgesWords(props: {
 				rowOf={({ reasons }) =>
 					reasons.length
 						? {
-								more: reasons.map(({ of, why }) => (
-									<p key={`${of} ${why}`} className="reason">
-										{of && <span className="xp-faint">{of} · </span>}
-										{why}
-									</p>
-								)),
+								more: <ReasonsWhole reasons={reasons} />,
 							}
 						: {}
 				}

@@ -118,8 +118,8 @@ test("the original's reasons are named, its comparison against itself at a pair 
 	expect(show(shop, "original/r1/2").text).toContain(
 		"\n  facts: replay 1 no (by rule) · replay 2 no (by rule)\n",
 	);
-	expect(show(shop, "original/r1").text).toContain(
-		"\n  kind: neither · by rule\n",
+	expect(show(shop, "original/r1").text).toMatch(
+		/\n {2}kind: neither · A = replay [12], B = replay [12]: "by rule" · A = replay [12], B = replay [12]: "by rule"\n/,
 	);
 	expect(show(shop, "original/r1/3").text).toContain(
 		"\n  facts: replay 3 no (by rule)\n",
