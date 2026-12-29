@@ -61,10 +61,10 @@ test("a moment is reached by a few more minutes where minutes are asked for, els
 	});
 });
 
-test("minutes of an address: by steps of five, at most an hour; the last hour of an old one is sixty", () => {
+test("minutes of an address: the step that holds them, at most an hour; the last hour of an old one is sixty", () => {
 	const read = (when: string) => rangeOfAddress(new URLSearchParams({ when }));
 	expect(read("last-10-minutes")).toEqual({ lastMinutes: 10 });
-	expect(read("last-7-minutes")).toEqual({ lastMinutes: 10 });
+	expect(read("last-17-minutes")).toEqual({ lastMinutes: 30 });
 	expect(read("last-0-minutes")).toEqual({ lastMinutes: 5 });
 	expect(read("last-900-minutes")).toEqual({ lastMinutes: 60 });
 	expect(read("last-hour")).toEqual({ lastMinutes: 60 });
@@ -107,6 +107,7 @@ test("a range in words", () => {
 	const words = (range: TimeRange) => rangeWordsOf(range, NOW);
 	expect(words({ when: "today" })).toBe("Today");
 	expect(words({ lastMinutes: 5 })).toBe("Last 5 minutes");
+	expect(words({ lastMinutes: 60 })).toBe("Last hour");
 	expect(words(DEC_24)).toBe("24 Dec 14:00 – 15:30");
 	expect(words(dayRangeOf(local(2026, 12, 24, 9), NOW))).toBe("24 Dec");
 	expect(words({ from: "2026-12-22T00:00", to: "2026-12-25T00:00" })).toBe(
@@ -123,7 +124,7 @@ test("a range in words", () => {
 test("the address says a range and reads it back", () => {
 	for (const range of [
 		{ when: "everything" } as const,
-		{ lastMinutes: 25 },
+		{ lastMinutes: 30 },
 		DEC_24,
 	])
 		expect(rangeOfAddress(new URLSearchParams(rangeInAddress(range)))).toEqual(

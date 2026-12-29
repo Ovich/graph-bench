@@ -17,15 +17,14 @@ export type TimeRange =
 	| { from: string; to: string };
 
 export const TODAY: TimeRange = { when: "today" };
-/** The last minutes go by steps of these, from one step to an hour. */
-export const MINUTES_STEP = 5;
-export const MINUTES_MOST = 60;
-/** So many minutes as the steps have them, none fewer. */
+/** How many of the last minutes can be shown, each a step from the next. */
+export const MINUTES = [5, 10, 15, 30, 60] as const;
+const MINUTES_MOST = 60;
+/** What the page opens on, asked for nothing else: what was just run, no more than is followed at a glance. */
+export const MINUTES_FIRST = 10;
+/** The step that holds so many minutes. */
 export const minutesHolding = (minutes: number): number =>
-	Math.min(
-		MINUTES_MOST,
-		Math.max(MINUTES_STEP, Math.ceil(minutes / MINUTES_STEP) * MINUTES_STEP),
-	);
+	MINUTES.find((step) => step >= minutes) ?? MINUTES_MOST;
 
 /** What the bench is asked: a run belongs to it when it started from `from` on and before `to` (ISO). */
 export interface RangeBounds {
@@ -133,8 +132,9 @@ const WORDS: Record<RangeWord, string> = {
 	everything: "Everything",
 };
 export const rangeWordOf = (when: RangeWord): string => WORDS[when];
+/** `Last 10 minutes`, `Last hour`. */
 export const minutesWordsOf = (minutes: number): string =>
-	`Last ${minutes} minutes`;
+	minutes === 60 ? "Last hour" : `Last ${minutes} minutes`;
 
 const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
 /** `24 Dec`, the year with it when it is not this one. */

@@ -6,8 +6,7 @@ import { keepMinutes, lastMinutes } from "./minutes-kept";
 import {
 	boundsOf,
 	localMinuteOf,
-	MINUTES_MOST,
-	MINUTES_STEP,
+	MINUTES,
 	minutesWordsOf,
 	RANGE_WORDS,
 	rangeOf,
@@ -108,28 +107,31 @@ export function TimeRangeButton(props: {
 const MinutesSteps = (props: {
 	minutes: number;
 	onMinutes: (minutes: number) => void;
-}) => (
-	<span className="pick-steps">
-		{(
-			[
-				["−", "fewer", props.minutes - MINUTES_STEP],
-				["+", "more", props.minutes + MINUTES_STEP],
-			] as const
-		).map(([sign, words, next]) => (
-			<button
-				key={words}
-				type="button"
-				title={`${MINUTES_STEP} minutes ${words}`}
-				aria-label={`${MINUTES_STEP} minutes ${words}`}
-				disabled={next < MINUTES_STEP || next > MINUTES_MOST}
-				data-testid={`minutes-${words}`}
-				onClick={() => props.onMinutes(next)}
-			>
-				{sign}
-			</button>
-		))}
-	</span>
-);
+}) => {
+	const at = MINUTES.findIndex((step) => step === props.minutes);
+	return (
+		<span className="pick-steps">
+			{(
+				[
+					["−", "fewer", MINUTES[at - 1]],
+					["+", "more", MINUTES[at + 1]],
+				] as const
+			).map(([sign, words, next]) => (
+				<button
+					key={words}
+					type="button"
+					title={next && minutesWordsOf(next)}
+					aria-label={next ? minutesWordsOf(next) : `no ${words} minutes`}
+					disabled={next === undefined}
+					data-testid={`minutes-${words}`}
+					onClick={() => next && props.onMinutes(next)}
+				>
+					{sign}
+				</button>
+			))}
+		</span>
+	);
+};
 
 /** From and to, each a date and a time: they begin at what is shown. */
 function FromTo(props: {

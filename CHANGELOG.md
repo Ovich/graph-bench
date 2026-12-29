@@ -4,7 +4,7 @@
 
 ### What changes
 
-- Runs opens on the last 5 minutes, no more the last hour. − and + beside the time go by steps of 5 minutes, up to an hour, and the page opens next time on what was last set there. It stays live: the time moves on each minute, and the list stays in view while it is read again.
+- Runs opens on the last 10 minutes, no more the last hour. − and + beside the time show fewer or more, 5, 10, 15, 30 minutes or an hour, and the page opens next time on what was last set there. It stays live: the time moves on each minute, and the list stays in view while it is read again.
 - With so short a time nothing goes while it is looked at: a run still under way as the minutes begin is shown whole, and stays once ended; the run you opened, or whose call you opened, stays until you close it.
 - Nothing in the last minutes: the page says how long ago the last run began, with one press that shows as many minutes as reach it.
 

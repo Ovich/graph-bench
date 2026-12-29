@@ -13,7 +13,8 @@ import type { RunsAsked } from "./history-place";
 
 /** `today`, `in the last 5 minutes`, `in 24 Dec 14:00 – 15:30`: a time within a sentence. */
 function inTimeWords(range: TimeRange, now: Date): string {
-	if ("lastMinutes" in range) return `in the last ${range.lastMinutes} minutes`;
+	if ("lastMinutes" in range)
+		return `in the ${rangeWordsOf(range, now).toLowerCase()}`;
 	if (!("when" in range)) return `in ${rangeWordsOf(range, now)}`;
 	switch (range.when) {
 		case "today":
