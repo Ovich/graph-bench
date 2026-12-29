@@ -852,6 +852,11 @@
 	display: block;
 	min-height: 1lh;
 }
+/* what A and B were, then the judge's words: as high before the judges answer */
+.xp .of-pick {
+	display: block;
+	min-height: 2lh;
+}
 /* an open row says every reason whole under it: its own cell is not to say one again */
 .xp [aria-expanded="true"] .reasoning-in-row {
 	display: none;

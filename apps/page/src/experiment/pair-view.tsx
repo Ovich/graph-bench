@@ -458,16 +458,19 @@ export const answerColumnsOf = (
 			fills: true,
 			least: 60,
 			isRead: true,
-			cell: ({ reasons }) => <ReasoningInRow reasons={reasons} />,
+			cell: (answer) => <ReasoningInRow {...answer} />,
 		},
 	];
 };
 
 /** The reasoning of a closed row: of the judges of two, the first one's words under what its A and B were. */
-function ReasoningInRow({ reasons }: Pick<Answer, "reasons">) {
+function ReasoningInRow({
+	reasons,
+	isPicked,
+}: Pick<Answer, "reasons" | "isPicked">) {
 	const [first] = reasons;
 	return (
-		<span className="xp-mute reasoning-in-row">
+		<span className={`xp-mute reasoning-in-row${isPicked ? " of-pick" : ""}`}>
 			{first?.isOfTwo ? (
 				<>
 					<span className="xp-faint reason-of">{first.of}</span>
