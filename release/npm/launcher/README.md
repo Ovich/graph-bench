@@ -20,13 +20,13 @@ For Claude Code, add the skill; it runs the bench at the version it was written 
 On its own, with Node 18 or newer. Pin the version you checked, never "latest":
 
 ```sh
-npx -y graph-bench@0.4.9 --version
+npx -y graph-bench@0.4.10 --version
 ```
 
 or install it once and run `gbench`:
 
 ```sh
-npm install -g graph-bench@0.4.9
+npm install -g graph-bench@0.4.10
 gbench --help
 ```
 
@@ -97,7 +97,7 @@ By default the bench records nothing of your model calls: it reads what the Agen
 What the bench can read and what could go wrong, plainly.
 
 - **The bench is a program you run as yourself.** `gbench` and its instance run with your user's permissions: a compromised build could read any file your user can. That is why the install is pinned, the binaries are checksummed and published with provenance, and the capture hook is readable before you install. The binary does not read a `.env` or `bunfig.toml` from your project, and its instance runs in `~/.graph-bench`, not in your project.
-- **Your API key.** `gbench resend` sends with `GBENCH_ANTHROPIC_API_KEY` from the environment of the shell that runs the send, carried with that send only. A call lab's Run on the page sends with your app's own `ANTHROPIC_API_KEY` (and `ANTHROPIC_BASE_URL`), read from the env file your `langgraph.json` names when the page asks whether Run can go and again at each press, and never kept. The bench writes neither to a file. Your server's own key stays in its env file: the hook redacts it from headers but sits inside the process that holds it.
+- **Your API key.** `gbench resend` sends with `GBENCH_ANTHROPIC_API_KEY` from the environment of the shell that runs the send, else from a `.env` you write yourself for the project in the bench's home (`gbench doctor`'s last line says where), carried with that send only. In that file the key is out of your repository and of the system's environment, which every process reads; an agent running as you can still open it, as it can your app's env file, so give it a key with a spending limit. A call lab's Run on the page sends with your app's own `ANTHROPIC_API_KEY` (and `ANTHROPIC_BASE_URL`), read from the env file your `langgraph.json` names when the page asks whether Run can go and again at each press, and never kept. The bench writes neither to a file. Your server's own key stays in its env file: the hook redacts it from headers but sits inside the process that holds it.
 - **What the hook can see.** Inside your server's process it sees every model call in full, request and response, and whatever your code puts in them: user messages, customer data, secrets pasted into a prompt. It writes the bodies as they are and the headers by allowlist. A hook is code running in your server: read it (a few short files), keep it to development, and turn it off with `gbench capture off`.
 - **What an agent or a judge reads leaves with it.** When a coding agent reads a call with `gbench show`, the prompt, the tool results and the answer become part of that agent's context, and so of whatever service the agent runs on. The same goes for an experiment's judges: each reads outputs of your graph, recorded or replayed, and what your reader adds to them. Capture a development server fed with data you would let that agent read, and `gbench purge` afterwards.
 - **Local files.** The records and captures are readable by your user only (mode `0700`/`0600` on POSIX; on Windows, your profile's own access rules). Anything else running as you can read them.
