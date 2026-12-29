@@ -393,6 +393,11 @@ function BlockCard(props: { startsOpen: boolean; children: React.ReactNode }) {
 		<details
 			className="xb"
 			open={open}
+			// closed from its title pinned over a long text: the reader stays at this block, not thrown into a later one
+			onToggle={({ currentTarget }) => {
+				if (!currentTarget.open)
+					currentTarget.scrollIntoView({ block: "nearest" });
+			}}
 			data-component="call-block"
 			data-testid="call-block"
 		>

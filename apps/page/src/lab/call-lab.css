@@ -176,6 +176,29 @@
 .clab .xc {
 	background: var(--card);
 }
+/* a block's title stays in sight while its text is read, shaded, and an open block ends in room of its own */
+.clab-context .xbh {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	background: var(--card);
+}
+.clab-context .xb[open] > .xbh {
+	background: var(--plain);
+	border-bottom-color: var(--line2);
+}
+.clab-context .xb[open]:not(:last-child) {
+	padding-bottom: 18px;
+}
+.clab-context .xb + .xb {
+	border-top-color: var(--line2);
+}
+.clab-context .xb:first-child > .xbh {
+	border-radius: var(--r) var(--r) 0 0;
+}
+.clab-context .xb:last-child:not([open]) > .xbh {
+	border-radius: 0 0 var(--r) var(--r);
+}
 .clab .xpcard {
 	margin: 0;
 }
@@ -361,6 +384,10 @@
 	display: none;
 }
 @media (max-width: 899px) {
+	/* the whole lab scrolls here: the block's title is what stays */
+	.clab.boxed .lab-crumbs {
+		position: static;
+	}
 	.clab-one + .clab-one > .clab-from {
 		margin-top: 28px;
 	}
