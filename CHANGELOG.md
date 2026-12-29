@@ -4,6 +4,7 @@
 
 ### What changes
 
+- `start`, `try` and `finish --confirm` no longer name the fields empty in all the cases (0.4.6). In the first real use, those it named were empty by design, and the one that made a comparison unfair was in no record at all: only the step's code tells it exists. The skill now says how to look for it.
 - In a call lab's context, each open block has a shaded title that stays in sight while you scroll through it, and room before the next one: in a long context you see where a block starts, where it ends, and which one you are in.
 - A call lab's Run finds your app's key whatever it is called: `{ "lab": { "key": "MY_API_KEY", "base url": "MY_BASE_URL" } }` in `gbench.json`, names only; `ANTHROPIC_API_KEY` and `ANTHROPIC_BASE_URL` where it says none. The key is still read from the app's env file at each press, and kept nowhere.
 - Two labs side by side show both calls from either one's address: the second's showed its call alone. `gbench lab … --beside <lab>` prints the page where both are seen.
