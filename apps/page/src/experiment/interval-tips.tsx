@@ -64,10 +64,30 @@ export const IntervalHead = (props: { on?: string; room?: string }) => (
 					title="Confidence interval"
 					facts={[
 						{
-							name: "the line",
-							says: "where more cases would likely put the result; an arrowhead where it runs past the end",
+							name: "the tick",
+							says: (
+								<>
+									the score, the average of the cases
+									<small>
+										Between two outputs, each pick counts +100 better, 0 tie,
+										−100 worse; a case is the average of its picks.
+									</small>
+								</>
+							),
 						},
-						{ name: "the tick", says: "the score, the result itself" },
+						{
+							name: "the line",
+							says: (
+								<>
+									where more cases would likely put the score; an arrowhead
+									where it runs past the end
+									<small>
+										A Student's t interval: longer when the cases differ,
+										shorter with more of them.
+									</small>
+								</>
+							),
+						},
 						{
 							name: "[ ]",
 							says: `the noise band. Between the two marks: ${BAND_TOLD}`,
