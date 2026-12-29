@@ -1,9 +1,11 @@
 // The script host: one process answers every script of a line; an edited script is loaded again; a script past its time
 // ends the host and the next call starts another.
 import { expect, test } from "bun:test";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { scriptMarkOf } from "../records/project-scripts";
 import {
 	probeScript,
 	runScript,
@@ -43,6 +45,31 @@ test("many scripts, many calls, one host; an edit is seen at once", () => {
 	});
 	// one, or none where another test's host was still there
 	expect(hostsStarted() - before).toBeLessThanOrEqual(1);
+}, 30_000);
+
+test("a file a script imports is part of it, beside it or in another folder: edited alone, the script answers anew and its mark is another", () => {
+	const at = join(folder, "readers");
+	mkdirSync(join(folder, "shared"), { recursive: true });
+	mkdirSync(at, { recursive: true });
+	const helper = join(folder, "shared", "words.mjs");
+	const own = join(at, "own.mjs");
+	writeFileSync(helper, 'export const word = "before";');
+	writeFileSync(
+		own,
+		'import { word } from "../shared/words.mjs";\nexport default () => word;',
+	);
+	expect(runScript(own, [input("1")], self)).toEqual({ answers: ["before"] });
+	const mark = scriptMarkOf(own);
+	writeFileSync(helper, 'export const word = "after";');
+	expect(runScript(own, [input("1")], self)).toEqual({ answers: ["after"] });
+	expect(scriptMarkOf(own)).not.toBe(mark as string);
+	// one that imports nothing keeps the mark of its own bytes: what was judged through it stands
+	const text = "export default () => 1;";
+	const alone = join(at, "alone.mjs");
+	writeFileSync(alone, text);
+	expect(scriptMarkOf(alone)).toBe(
+		createHash("sha256").update(text).digest("hex").slice(0, 8),
+	);
 }, 30_000);
 
 test("a script past its time ends the host, said; the next call starts another", () => {

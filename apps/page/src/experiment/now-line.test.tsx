@@ -371,3 +371,54 @@ test("a look at a commit on one case is said by its commit, with no count of rep
 	expect(textOf(look("replaying"))).toStartWith("Replaying on one case");
 	expect(textOf(look("replaying"))).not.toContain("undefined");
 });
+
+test("the original on a part of the cases, before any version: the line says it is a rehearsal, at work and at rest; on all of them it does not", () => {
+	const rehearsed = (stands: CaseStand[], now?: NowDoing) => ({
+		...listed(4, 4),
+		cases: 2,
+		nextToCome: "v1",
+		versions: [
+			versionNamed("original", {
+				stands,
+				stage: {
+					at: now?.what === "replaying" ? 1 : 3,
+					words: "",
+					times: [{ at: 1, name: "original replays", done: 6, of: 6 }],
+				},
+			}),
+		],
+		...(now ? { now } : {}),
+	});
+	const part: CaseStand[] = ["judged", "judged", "not tried", "not tried"];
+	const since = agoIso(75);
+	expect(
+		textOf(
+			rehearsed(part, {
+				what: "judging",
+				on: "original",
+				since,
+				done: 2,
+				of: 6,
+			}),
+		),
+	).toBe(
+		"Rehearsal: judging the original against itself: 2 of 6 replays for 1:15",
+	);
+	expect(
+		textOf(
+			rehearsed(part, {
+				what: "replaying",
+				on: "original",
+				since,
+				done: 2,
+				of: 6,
+			}),
+		),
+	).toStartWith("Rehearsal: replaying the original on 2 of 4 cases: 2 of 6");
+	expect(textOf(rehearsed(part))).toStartWith(
+		"Rehearsal: the original is judged against itself on 2 of 4 cases.",
+	);
+	expect(
+		textOf(rehearsed(["judged", "judged", "judged", "judged"])),
+	).not.toContain("Rehearsal");
+});

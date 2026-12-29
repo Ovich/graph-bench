@@ -6,6 +6,7 @@
 import { readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { StoreView } from "@graph-bench/contracts";
+import { scriptHash } from "./script-files";
 import { askHost, askHostAside, serveHost } from "./script-host";
 
 /** The nodes a script reads: their names, or every node (`"*"`). */
@@ -145,7 +146,7 @@ function askedOnce(
 }
 
 const keptAs = (file: string, input: string) =>
-	`${file}\n${Bun.hash(folderNow(file))}\n${Bun.hash(input)}`;
+	`${file}\n${scriptHash(file)}\n${Bun.hash(folderNow(file))}\n${Bun.hash(input)}`;
 
 function keepAnswer(
 	key: string,

@@ -26,6 +26,13 @@ export interface AskedOfVersion {
 	confirm?: Wave[];
 }
 
+interface StartedOver {
+	/** By case, the number of its last replay set aside. */
+	replays: Record<string, number>;
+	/** The last comparison set aside. */
+	comparison: number;
+}
+
 /** What an experiment is made of: its file as last taken, and what it holds. */
 export interface ExperimentSetup {
 	/** Where its file is, and what it said when it was last taken. */
@@ -36,6 +43,8 @@ export interface ExperimentSetup {
 	numbered?: string[];
 	/** Those stopped, counted in nothing, each with what was asked of it: shown apart, and taken up again as it was. */
 	stopped?: Record<string, AskedOfVersion>;
+	/** What was set aside before any version was tried: the comparisons on a rubric reworked since, and, reset (`try original --reset`), the original's replays. They count in nothing but what was spent. */
+	startedOver?: StartedOver;
 	/** What was asked of each version: the cases it has are those. The original aside, which runs on the cases of whatever is judged against it. */
 	asked?: Record<string, AskedOfVersion>;
 	/** The commit the original was when it started: what it is measured from, whatever was pinned since. */
@@ -136,6 +145,19 @@ export function isListedOf(
 	return row
 		? isListedIn({ cases: JSON.parse(row.cases ?? "{}") })
 		: () => true;
+}
+
+/** Where an experiment's original was last started over; none where it never was. */
+export function startedOverOf(
+	database: Database,
+	n: number,
+): StartedOver | undefined {
+	const row = database
+		.query<{ over: string | null }, [number]>(
+			"SELECT json_extract(setup, '$.startedOver') AS over FROM experiments WHERE n = ?",
+		)
+		.get(n);
+	return row?.over ? (JSON.parse(row.over) as StartedOver) : undefined;
 }
 
 /**
@@ -265,12 +287,17 @@ export function experimentReadsOf(database: Database) {
 						.map(({ place }) => place),
 				]),
 			],
-			/** The samples its rounds hold of the cases on its list, by case, version and k. */
+			/** The samples its rounds hold of the cases on its list, by case, version and k; those from before it was started over aside. */
 			held: (n: number): HeldSample[] => {
 				const isListed = isListedOf(database, n);
-				return heldEver(n).filter(({ caseName }) => isListed(caseName));
+				const { replays: before = {} } = startedOverOf(database, n) ?? {};
+				// it is started over with the original alone: a number up to there is one of its own, or of a version stopped
+				return heldEver(n).filter(
+					({ caseName, k }) =>
+						isListed(caseName) && k > (before[caseName] ?? 0),
+				);
 			},
-			/** Those of a case taken out of the list too: what was paid, and the numbers its replays took. */
+			/** Those of a case taken out of the list, and from before it was started over, too: what was paid, and the numbers its replays took. */
 			heldEver,
 			/** The names of the versions its rounds hold a sample of, those only looked at (`--only`) included. */
 			heldVersions: (n: number): string[] =>

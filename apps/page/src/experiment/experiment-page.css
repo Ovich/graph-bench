@@ -1060,8 +1060,13 @@
 /* VersionList before a first version: which it is, over what goes on */
 .version-name {
 	display: grid;
-	grid-template-columns: 66px minmax(0, 1fr);
+	grid-template-columns: 66px minmax(0, max-content) auto;
+	column-gap: 0;
+	justify-content: start;
 	align-items: baseline;
+}
+.version-name .tag {
+	margin-left: 8px;
 }
 .version-name code {
 	font-weight: 600;

@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### What changes
+
+- An experiment can be rehearsed before any version: the original against itself, on a few of the cases. It is `gbench try original --cases '<case>,<case>'`, as before; the page now says so, with "rehearsal" beside the original in the list and in the line on top, where it says what goes on. The skill says when to rehearse and what to check.
+- `gbench try original --reset`: the original starts again from nothing, while no version was tried. Its replays and their judging count no more, what they cost still does, and a case may take another run, which was refused once anything had run on it; replays set aside never come back, in a later experiment either. A criterion or a reader changed needs no reset: the same line judges again and sends nothing.
+- Until a version is tried, a rubric is reworked in place: change its criteria as often as it takes, no versions of it pile up. Only what changed is judged again, and what was judged before is still read by its address (`gbench show compare:<n>`).
+- A file that a reader or a check imports counts as part of it: changed, the outputs are judged again. The change was not seen, and the bench went on with the old one until it was started again. Where a reader or a check imports a file, its criterion says "earlier rubric" once after this update.
+- The original against itself: judges that say "tie" one way round and choose the other no longer contradict themselves, as two of its outputs are often as good as each other. Only opposite choices do, and `try` says how many were a tie against a choice.
+
 ## 0.4.8 (2026-12-29)
 
 ### What changes

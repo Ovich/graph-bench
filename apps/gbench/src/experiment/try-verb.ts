@@ -35,6 +35,7 @@ import {
 	unjudgedLines,
 } from "./original-alone";
 import { crashedText, replaysText } from "./replays-text";
+import { originalReset } from "./resetting";
 import { judgesLines, judgingAgentBeside, unreadTexts } from "./scored";
 import { caseData, caseOf, shownLines } from "./show-case";
 import { stepBackText } from "./step-back";
@@ -83,6 +84,7 @@ export const tryVerbOf =
 				"try takes the folder a version is committed in, or a version by its name",
 				["gbench try --help"],
 			);
+		if (flags.reset === true) return originalReset(context, typed);
 		if (flags.stop === true)
 			return versionStopped(
 				context,

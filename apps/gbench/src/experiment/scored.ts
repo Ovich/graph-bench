@@ -271,12 +271,23 @@ export function unreadTexts({ setup }: ComparisonRecord): string[] {
 /** How far the judges agree with themselves on the original: shown the other way round, or asked twice. */
 export function judgesLines(records: Records, n: number): string[] {
 	const said = (Compare.stateOf(records, n)?.verdicts ?? []).flatMap(
-		({ reading, selfCheck }) =>
-			selfCheck?.agreement?.of
-				? [
-						`${reading} ${selfCheck.agreement.count} of ${selfCheck.agreement.of}${selfCheck.agreement.same === undefined ? "" : ` within a point, ${selfCheck.agreement.same} the same grade`}${selfCheck.state === "fails" ? " (they contradict themselves: word it anew)" : ""}`,
-					]
-				: [],
+		({ reading, selfCheck }) => {
+			const agreement = selfCheck?.agreement;
+			if (!agreement?.of) return [];
+			const { count, of, same, opposite } = agreement;
+			const ties = opposite === undefined ? 0 : of - count - opposite;
+			return [
+				[
+					`${reading} ${count} of ${of}`,
+					same !== undefined && ` within a point, ${same} the same grade`,
+					ties > 0 && `, ${ties} a tie against a choice`,
+					selfCheck?.state === "fails" &&
+						" (they contradict themselves: word it anew)",
+				]
+					.filter(Boolean)
+					.join(""),
+			];
+		},
 	);
 	return said.length
 		? [`  the judges agree with themselves: ${said.join(" · ")}`]

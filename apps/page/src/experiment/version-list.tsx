@@ -18,6 +18,7 @@ import { Live } from "../lib/pulse";
 import {
 	budgetAwaited,
 	isBeforeFirstVersion,
+	isRehearsal,
 	NO_EXPERIMENT,
 	originalWordsOf,
 } from "./before-first-version";
@@ -295,10 +296,15 @@ interface Shown {
 }
 
 /** The original before a first version, over what goes on. */
-const VersionName = ({ version }: Pick<Shown, "version">) => (
+const VersionName = ({ experiment, version }: Shown) => (
 	<span className="version-name">
 		<code title={`Commit ${version.commit.slice(0, 7)}`}>{version.name}</code>
 		<WhatChanged version={version} />
+		{isRehearsal(experiment) && (
+			<Tag title="The original on a part of the cases: the experiment itself is tried before any version">
+				rehearsal
+			</Tag>
+		)}
 	</span>
 );
 
@@ -479,7 +485,11 @@ export function VersionList(props: {
 						testId: `version-${version.name}`,
 						isShown: version.name === props.shown,
 						...(isBeforeFirstVersion(experiment) && !version.isStoppedEarly
-							? { over: <VersionName version={version} /> }
+							? {
+									over: (
+										<VersionName experiment={experiment} version={version} />
+									),
+								}
 							: {}),
 						...(place
 							? {

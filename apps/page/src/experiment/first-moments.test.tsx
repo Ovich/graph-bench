@@ -1,7 +1,11 @@
 // The eight moments of an experiment before its first version (runs-cases-waves#D36): one screen, its line saying whose
 // turn it is or what goes on, each place empty until something comes there.
 import { expect, test } from "bun:test";
-import type { InstanceState } from "@graph-bench/contracts";
+import type {
+	CaseStand,
+	InstanceState,
+	OverviewExperiment,
+} from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NO_EXPERIMENT } from "./before-first-version";
 import { useCaseChoice } from "./case-list";
@@ -585,4 +589,40 @@ test("its cases: counted as they get their run, not replayed yet, in and not jud
 		"says-the-date judge being judged",
 	);
 	expect(wordsOf(htmlAt("ready"))).toContain("says-the-date judge 1 of 9 yes");
+});
+
+test("the original on a part of its cases, before any version, is a rehearsal and says so in the list; on all of them, or with none run, it is not", () => {
+	const saysIt = (
+		stands: CaseStand[],
+		more: Partial<OverviewExperiment> = {},
+	) =>
+		renderToStaticMarkup(
+			<VersionList
+				experiment={{
+					...NO_EXPERIMENT,
+					n: 1,
+					everyCase: stands.map((_, at) => ({
+						case: `c${at}`,
+						run: "r1",
+					})),
+					versions: [{ name: "original", original: true, commit: "a", stands }],
+					...more,
+				}}
+				onPlace={nothing}
+				onShown={nothing}
+			/>,
+		).includes(">rehearsal<");
+	expect(saysIt(["judged", "in this wave", "not tried"])).toBe(true);
+	expect(saysIt(["replayed", "not tried", "not tried"])).toBe(true);
+	expect(saysIt(["judged", "judged"])).toBe(false);
+	expect(saysIt(["not tried", "not tried"])).toBe(false);
+	expect(saysIt(["judged", "not tried"], { phase: "ended" })).toBe(false);
+	expect(
+		saysIt(["judged", "not tried"], {
+			versions: [
+				{ name: "original", original: true, commit: "a" },
+				{ name: "v1", original: false, commit: "b" },
+			],
+		}),
+	).toBe(false);
 });

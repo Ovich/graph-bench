@@ -340,6 +340,9 @@ function pairwiseVerdict(input: QuestionAnswers) {
 	const agreement = {
 		count: twice.filter(([first, second]) => first === second).length,
 		of: twice.length,
+		opposite: twice.filter(
+			([first = 0, second = 0]) => Math.abs(first - second) === 1,
+		).length,
 	};
 	return {
 		deltas,
@@ -348,7 +351,11 @@ function pairwiseVerdict(input: QuestionAnswers) {
 		selfCheck: {
 			measure: "position consistency" as const,
 			agreement,
-			state: agreementState(agreement, POSITION_CONSISTENT_LEAST),
+			// a tie against a choice is no contradiction: two outputs near equal have no right answer
+			state: agreementState(
+				{ count: agreement.of - agreement.opposite, of: agreement.of },
+				POSITION_CONSISTENT_LEAST,
+			),
 		},
 	};
 }

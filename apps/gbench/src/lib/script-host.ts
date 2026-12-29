@@ -3,7 +3,6 @@
 // its folder; its answer comes back as one JSON line on its stdout, a file the bench reads as it grows. A script is loaded
 // again whenever its content changed. A call past its time ends the host; the next call starts another.
 
-import { createHash } from "node:crypto";
 import {
 	closeSync,
 	existsSync,
@@ -21,6 +20,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { type Subprocess, spawn } from "bun";
 import { processIsAlive } from "./process-alive";
+import { scriptFiles, scriptHash } from "./script-files";
 
 /** The hidden verb the bench runs its script host under. */
 export const SCRIPT_HOST_VERB = "__script";
@@ -183,18 +183,20 @@ export function askHostAside(
 	return mine;
 }
 
-/** A script as last loaded, by its content: an edit loads it again, its helpers with it. */
+/** A script as last loaded, by its content and that of the files it imports: an edit of any loads them again. */
 const loaded = new Map<string, { hash: string; script: unknown }>();
 
 function scriptAt(file: string): unknown {
-	const hash = createHash("sha256").update(readFileSync(file)).digest("hex");
+	const hash = scriptHash(file) ?? "";
 	const held = loaded.get(file);
 	if (held?.hash === hash) return held.script;
-	// edited: loaded again, with the helpers beside or under it
-	if (held)
+	// edited, or a file it imports: loaded again, with the helpers beside or under it and those it names elsewhere
+	if (held) {
+		const named = scriptFiles(file);
 		for (const key of Object.keys(require.cache))
-			if (!relative(dirname(file), key).startsWith(".."))
+			if (named.has(key) || !relative(dirname(file), key).startsWith(".."))
 				delete require.cache[key];
+	}
 	const script = require(file);
 	loaded.set(file, { hash, script });
 	return script;
