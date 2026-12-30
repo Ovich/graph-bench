@@ -12,6 +12,7 @@ import { Records } from "../records";
 import { setupOf } from "../records/recorded-fixture";
 import { budgetBriefLine, budgetVerb } from "./budget-verb";
 import { CAP_LINE } from "./daily-budget";
+import { daysBeforeOf } from "./spend-log";
 import {
 	beforePurge,
 	capGate,
@@ -369,4 +370,15 @@ test("V1-53: a cap set says what it unblocks: the running experiment; with none,
 	const { n } = records.experiments.add("why", setup);
 	const running = await budget(["6"], "six dollars");
 	expect(running.next).toEqual([`gbench show exp:${n}`]);
+});
+
+test("a run of the day before counts on that day's line, and leaves it once deleted", () => {
+	const { records } = bench();
+	expect(daysBeforeOf(records)).toEqual([]);
+	benchRun(records, "r1", new Date(2026, 11, 29, 15).toISOString(), 100_000);
+	const [yesterday] = daysBeforeOf(records);
+	expect(yesterday?.day).toBe(new Date(2026, 11, 29).toISOString());
+	expect(yesterday?.dollars).toBeGreaterThan(0);
+	records.deleteRuns([{ graphId: "g", name: "r1", runId: "r1" }]);
+	expect(daysBeforeOf(records)).toEqual([]);
 });

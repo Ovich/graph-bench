@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.20 (2026-12-30)
+
+### What changes
+
+- **What the day's money went on**: pressing the budget's bar lists it, the newest first, a stretch of the same work a line (the experiment, its version and how many replays; a lab; a run), then what each of the last seven days cost. `gbench budget` says the same. Nothing at $0 is listed.
+- The budget says one amount, `$18.40 of $25`: the bar already splits the day's from its extension.
+
 ## 0.4.19 (2026-12-30)
 
 ### What changes

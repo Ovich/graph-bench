@@ -18,7 +18,7 @@ import { Cache } from "../cache";
 import { Calls } from "../calls";
 import { Capture } from "../capture";
 import { Client } from "../client";
-import { Cost, spendingOf } from "../cost";
+import { Cost, daysBeforeOf, spendingOf, spendLogOf } from "../cost";
 import type { AttachedGraphs } from "../discovery";
 import { Overview } from "../experiment";
 import { Lab } from "../lab";
@@ -361,7 +361,15 @@ function droppedOf(kept: string | undefined): ExperimentsDropped | undefined {
 /** The cap's spend (node-replay#D17): sums in the database, an ended run's dollars read once. */
 function spendingField(records: Records): Pick<InstanceState, "spending"> {
 	const spending = spendingOf(records);
-	return spending ? { spending } : {};
+	return spending
+		? {
+				spending: {
+					...spending,
+					log: spendLogOf(records, spending.spent),
+					daysBefore: daysBeforeOf(records),
+				},
+			}
+		: {};
 }
 
 /** `GET /api/runs?graph=<id>`: a graph's newest runs, each summed (the run's own tools read them). */

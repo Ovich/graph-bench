@@ -270,6 +270,36 @@ export function sampleReadsOf(database: Database) {
 						 WHERE s.at >= ? AND (c.usage IS NULL OR c.usage = 'null')`,
 					)
 					.get(since)?.calls ?? 0,
+			/** When each of those was made and its cost, alone: read off their index. */
+			dollarsSince: (since: string): { at: string; cost: number }[] =>
+				database
+					.query<{ at: string; cost: number }, [string]>(
+						"SELECT at, cost FROM samples WHERE at >= ?",
+					)
+					.all(since),
+			/** Each of those: its cost, its version and the first experiment that holds it, none for a look at one case. */
+			costsSince: (
+				since: string,
+			): {
+				at: string;
+				cost: number;
+				version: string;
+				experiment: number | null;
+			}[] =>
+				database
+					.query<
+						{
+							at: string;
+							cost: number;
+							version: string;
+							experiment: number | null;
+						},
+						[string]
+					>(
+						`SELECT s.at, s.cost, s.version, MIN(e.experiment) AS experiment FROM samples s INDEXED BY samples_spent
+						 LEFT JOIN experiment_samples e ON e.sample_id = s.id WHERE s.at >= ? GROUP BY s.id`,
+					)
+					.all(since),
 			/** Dollars the samples made at or after `since` cost. */
 			spentSince: (since: string): number =>
 				database
