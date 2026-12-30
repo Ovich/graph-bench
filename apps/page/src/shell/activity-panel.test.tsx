@@ -2,7 +2,8 @@
 import { expect, test } from "bun:test";
 import type { ActivityRow } from "@graph-bench/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ActivityPanel } from "./activity-panel";
+import { ActivityPanel, headOf } from "./activity-panel";
+import { CommandRow } from "./command-row";
 
 const footOf = (rows: ActivityRow[]) =>
 	renderToStaticMarkup(
@@ -79,4 +80,30 @@ test("D2-11: the foot's newest act is a description: one line, a long one may en
 		{ ...made(1), lab: undefined, text: long },
 	])
 		expect(html([row])).toMatch(/class="lastcmd"[^>]*data-long=""/);
+});
+
+test("a row says who ran the command: the agent, or the judging panel, whose tokens are not the agent's", () => {
+	const kept = {
+		id: "c",
+		at: "2026-12-14T10:00:00Z",
+		command: "gbench judge --exp 2",
+		exit: 0,
+		act: true,
+		tokens: 40,
+	};
+	const rowOf = (command: typeof kept & { by?: "panel" }) =>
+		renderToStaticMarkup(
+			<CommandRow
+				of={{ ...command, kept: command }}
+				time="10:00"
+				isLast={false}
+				onGo={() => {}}
+			/>,
+		);
+	const panels = { ...kept, by: "panel" as const };
+	expect(rowOf(kept)).toContain(">agent<");
+	expect(rowOf(panels)).toContain(">panel<");
+	expect(headOf([kept, panels])).toBe(
+		"1 command, ≈ 40 tokens read by the agent",
+	);
 });

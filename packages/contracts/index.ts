@@ -739,6 +739,8 @@ export interface AgentCommand
 	act: boolean;
 	/** About how many tokens the answer put in the agent's context, by its length. */
 	tokens: number;
+	/** Run by the project's judging panel; else by the agent. */
+	by?: "panel";
 }
 
 /** `GET /api/commands/:id`: all the agent saw. */

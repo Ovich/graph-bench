@@ -24,6 +24,8 @@ export interface KeptCommand {
 	/** What it speaks of: `gbench://<project>/<graph>/<run>`. */
 	address: string;
 	isAct: boolean;
+	/** Run by the project's judging panel; else by the agent. */
+	by?: "panel";
 }
 
 const COMMANDS_FILE = "commands.jsonl";

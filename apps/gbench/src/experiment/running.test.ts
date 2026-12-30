@@ -457,7 +457,7 @@ test("CLI decision 7: no judging panel asking is exit 4, the same line to go on 
 		: "gbench judge";
 	expect(alone.next[1]).toEndWith(`: ${judgeLine}`);
 	expect(said[0]).toBe(
-		`0   the judging panel, beside this line in a shell of its own: ${judgeLine}`,
+		`0   judged by the project's judging panel, started with this line`,
 	);
 	expect((await shop.judged(shop.tryIt("v1"))).exit).toBe(0);
 	expect(shop.sent).toHaveLength(36);

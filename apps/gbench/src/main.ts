@@ -10,7 +10,21 @@ import {
 	MalformedServerAddress,
 	refusedAddressNextOf,
 } from "./doctor";
-import { PANEL_ENDED, panelAnswer } from "./experiment";
+import {
+	endPanel,
+	nextRequestText,
+	ONLY_THE_PANEL,
+	PANEL_DONE,
+	PANEL_NEXT,
+	PANEL_PLACE_KEY,
+	PANEL_STOPPED,
+	PANEL_VERB,
+	PANEL_WAITING,
+	panelAnswer,
+	saidDone,
+	servePanel,
+	toldPanel,
+} from "./experiment";
 import {
 	HUB_SERVE_VERB,
 	Hub,
@@ -29,6 +43,7 @@ import {
 	launchSelf,
 	SERVE_VERB,
 	serveInstance,
+	spawnSelf,
 	stopAnswerOf,
 	verbFailureAnswer,
 } from "./instance";
@@ -506,24 +521,37 @@ async function answerOf(
 			flags.json ? console.error : console.log,
 		);
 	}
-	if (entry.verb === "judge" && flags.panel) {
+	const panelPlace = process.env[PANEL_PLACE_KEY];
+	const startPanel = () => void spawnSelf([PANEL_VERB, folder]);
+	if (entry.verb === "judge" && !panelPlace) {
+		if (!flags.panel)
+			return refusalAnswer(entry.verb, address, ONLY_THE_PANEL, [
+				"gbench judge --panel",
+			]);
 		// the bench up first, in this shell's environment: the panel's has no key
 		await Instance.startOrJoin(folder);
-		const exp = typeof flags.exp === "string" ? flags.exp : undefined;
-		const answer = await panelAnswer(
-			folder,
-			async (n) => {
-				const { data } = await Instance.call(folder, "judge", {
-					verb: "judge",
-					args: [],
-					flags: { [PANEL_ENDED]: true, exp: String(n) },
-					folder,
-				});
-				return (data as { files?: string[] }).files ?? [];
-			},
-			exp,
-		);
+		const answer = await panelAnswer(folder, startPanel);
 		if (answer) return answer;
+	}
+	if (entry.verb === "judge" && panelPlace) {
+		const answer = await instanceAnswer(command, folder, address, typed);
+		const stop = await toldPanel(panelPlace, Number(flags.exp), answer);
+		return stop
+			? { ...answer, text: stop, next: [], exit: EXIT.failed }
+			: answer;
+	}
+	// a line that judges has its panel; a run that leaves no process of its own (CI, the tests) starts none
+	if (
+		!hubSkipped() &&
+		!flags.stop &&
+		!flags.reset &&
+		!flags.only &&
+		(entry.verb === "try" || (entry.verb === "finish" && flags.confirm))
+	) {
+		await Instance.startOrJoin(folder);
+		// why it could not is said; the line's replays are worth having all the same
+		const answer = await panelAnswer(folder, startPanel);
+		if (answer?.exit) process.stderr.write(`${answer.text}\n`);
 	}
 	if (entry.answeredBy) return instanceAnswer(command, folder, address, typed);
 	if (entry.verb === "capture")
@@ -538,7 +566,9 @@ async function answerOf(
 			typeof flags.url === "string" ? flags.url : undefined,
 		);
 	return flags.stop
-		? stopAnswer(folder, address)
+		? stopAnswer(folder, address).finally(async () => {
+				if (!Instance.isUp(folder)) await endPanel(folder).catch(() => {});
+			})
 		: startOrJoinAnswer(folder, address, command.args[0]);
 }
 
@@ -596,6 +626,7 @@ function keepForPage(folder: string, answer: VerbAnswer, output: string): void {
 			address: answer.address,
 			isAct:
 				answer.kind !== "help" && Instance.isAct(typed[0] as VerbName, answer),
+			...(process.env[PANEL_PLACE_KEY] ? { by: "panel" as const } : {}),
 		});
 	} catch {}
 }
@@ -612,6 +643,37 @@ if (typed[0] === SERVE_VERB) {
 	runLoggedCommand(typed[1] ?? "", typed[2] ?? "");
 } else if (typed[0] === SCRIPT_HOST_VERB) {
 	await serveScripts(resolve(typed[1] ?? ""), Number(typed[2]));
+} else if (typed[0] === PANEL_VERB) {
+	const at = resolve(typed[1] ?? "");
+	const askBench = (flag: string, value: string | boolean, n?: number) =>
+		Instance.call(at, "judge", {
+			verb: "judge",
+			args: [],
+			flags: { [flag]: value, ...(n ? { exp: String(n) } : {}) },
+			folder: at,
+		});
+	await servePanel(at, {
+		waiting: async (isFirst) =>
+			Instance.isUp(at)
+				? (
+						(await askBench(PANEL_WAITING, isFirst ? "first" : "next"))
+							.data as {
+							experiments?: number[];
+						}
+					).experiments
+				: undefined,
+		stopped: (n, why) => askBench(PANEL_STOPPED, why, n),
+	});
+	process.exit();
+} else if (typed[0] === PANEL_NEXT) {
+	console.log(await nextRequestText(process.env[PANEL_PLACE_KEY] ?? ""));
+} else if (typed[0] === PANEL_DONE) {
+	await saidDone(
+		process.env[PANEL_PLACE_KEY] ?? "",
+		Number(typed[1]),
+		typed.slice(2).join(" "),
+	);
+	console.log("noted");
 } else if (typed[0] === LAUNCH_VERB) {
 	process.stdout.write(String(launchSelf(typed.slice(1))));
 } else if (tookEnvFile(process.cwd())) {

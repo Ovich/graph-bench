@@ -195,12 +195,18 @@ test("T99: doctor --url at a root of several servers runs in the folder that url
 test("what a command printed is kept as the agent saw it, a help text and a mistyped one too, for a project that has records only", () => {
 	const { main: folder } = scratchRepository();
 	const home = mkdtempSync(join(tmpdir(), "gbench-home-"));
+	let by: string | undefined;
 	const typed = (...words: string[]) =>
 		Bun.spawnSync(
 			["bun", NO_ENV_FILE, `${import.meta.dir}/main.ts`, ...words],
 			{
 				cwd: folder,
-				env: { ...process.env, GBENCH_HOME: home, GBENCH_NO_HUB: "1" },
+				env: {
+					...process.env,
+					GBENCH_HOME: home,
+					GBENCH_NO_HUB: "1",
+					GBENCH_PANEL: by,
+				},
 				windowsHide: true,
 			},
 		);
@@ -214,7 +220,18 @@ test("what a command printed is kept as the agent saw it, a help text and a mist
 	mkdirSync(recordsFolder, { recursive: true });
 	const help = typed("show", "--help");
 	const wrong = typed("shwo");
-	const [first, second] = Records.keptCommands(recordsFolder);
+	const refused = typed("judge");
+	by = "its place";
+	typed("show", "--help");
+	const [first, second, third, fourth] = Records.keptCommands(recordsFolder);
+	// who ran it: the judging panel's are told from the agent's, who is handed no file to judge
+	expect(refused.exitCode).toBe(2);
+	expect(third?.output).toContain("only the judging panel is handed files");
+	expect([first?.by, third?.by, fourth?.by]).toEqual([
+		undefined,
+		undefined,
+		"panel",
+	]);
 	expect(first).toMatchObject({
 		command: "gbench show --help",
 		exit: 0,

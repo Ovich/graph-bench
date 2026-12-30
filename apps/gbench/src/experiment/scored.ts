@@ -23,16 +23,18 @@ function judgingAgentLine(): string {
 
 /** T85, T116c: said once at the start of every line that judges (try, finish), as the agent launches it beside. */
 export const judgingAgentBeside = (): string =>
-	`  the judging panel, beside this line in a shell of its own: ${judgingAgentLine()}`;
+	`  judged by the project's judging panel, started with this line`;
 
 /**
  * C3-2-10: judge files asked for and never answered: what may be behind it, said by the line and `gbench judge` alike (and
  * so by the page's halt words, which show the line's cause), with the judging panel's line.
  */
-export function judgesUnheardWhy(): string {
+export function judgesUnheardWhy(records: Records): string {
+	const why = Work.panelStoppedWhy(records);
+	if (why) return why;
 	const home = benchHomeOf();
 	const command = `${isOwnHome(home) ? "" : `GBENCH_HOME=${home} `}${invokedCommand()} judge --panel`;
-	return `the judging panel may have ended, or can't launch judges; start one in a shell of its own: \`${command}\``;
+	return `the judging panel may have ended, or can't launch judges; start it again: \`${command}\``;
 }
 
 export interface JudgesWait {
@@ -188,6 +190,13 @@ export async function judged(
 			heardAt = Date.now();
 		}
 		Work.says(records, `${name}: ${plural(files.length, "file")} to judge`);
+		const stoppedWhy = Work.panelStoppedWhy(records);
+		if (stoppedWhy)
+			throw new Stopped(
+				`${plural(files.length, "file")} not judged, no result to read yet: ${stoppedWhy}. The same line goes on from there, what is judged kept`,
+				[againLine],
+				EXIT.noProgress,
+			);
 		const now = Date.now();
 		const isTaken = files.some(({ path }) => Compare.isOut(path, handed, now));
 		const askedAt = Work.judgeAskedAt(records);
@@ -208,15 +217,12 @@ export async function judged(
 		if (!isTaken && now - Math.max(heardAt, askedAt) > absentMostMs)
 			throw new Stopped(
 				`${plural(files.length, "file")} to judge and no judging panel asked for them in ${durationText(absentMostMs)}`,
-				[
-					againLine,
-					`start the judging panel beside the same line, in a shell of its own: ${judgingAgentLine()}`,
-				],
+				[againLine, `the judging panel, started again: ${judgingAgentLine()}`],
 				EXIT.noProgress,
 			);
 		if (isTaken && performance.now() - movedAt > wait.answerMs)
 			throw new Stopped(
-				`${plural(files.length, "file")} taken and not answered for ${Math.round(wait.answerMs / 60_000)} minutes: ${judgesUnheardWhy()}; then the same line`,
+				`${plural(files.length, "file")} taken and not answered for ${Math.round(wait.answerMs / 60_000)} minutes: ${judgesUnheardWhy(records)}; then the same line`,
 				[againLine],
 				EXIT.stillRunning,
 			);
@@ -233,7 +239,7 @@ const durationText = (ms: number): string =>
 
 /** A line's stop on judge files no agent asked for or answered (the two `judged` throws): over once none waits (SH3-3, V5-1). */
 export const isJudgesStop = (cause: string): boolean =>
-	/files? (to judge and no judging (?:panel|agent) asked|taken and not answered)/.test(
+	/files? (not judged, no result|to judge and no judging (?:panel|agent) asked|taken and not answered)/.test(
 		cause,
 	);
 

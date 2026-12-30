@@ -152,6 +152,20 @@ export const Work = {
 	/** When a judging panel last asked, epoch ms; 0 when none ever did. */
 	judgeAskedAt: (records: Records): number =>
 		Number(records.meta.get(LINE_MARKS.judgeAsked) ?? 0),
+	/** Why the panel stopped judging for the line at work, or that its judges are there again. */
+	panelStopped(records: Records, why: string | undefined): void {
+		records.meta.set(
+			LINE_MARKS.panelStopped,
+			why === undefined ? "" : JSON.stringify({ at: Date.now(), why }),
+		);
+	},
+	/** An earlier line's is over: this one asks the panel again. */
+	panelStoppedWhy: (records: Records): string | undefined => {
+		const kept = records.meta.get(LINE_MARKS.panelStopped);
+		if (!kept) return undefined;
+		const { at, why } = JSON.parse(kept) as { at: number; why: string };
+		return at < (Work.began(records)?.at ?? 0) ? undefined : why;
+	},
 	/** `gbench judge` told its agent to stop: an ask before it is no agent in its loop any more. */
 	judgeToldToEnd(records: Records): void {
 		records.meta.set(LINE_MARKS.judgeEnded, String(Date.now()));

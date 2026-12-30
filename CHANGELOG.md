@@ -4,11 +4,13 @@
 
 ### What changes
 
-- **Sealed judging**: `gbench judge --panel` starts the judging panel, one agent process of its own that has every waiting output judged by fresh judges and ends when nothing is left. An agent launched from the session that experiments is given the person's recent words, and so were the judges it launched; the panel starts with none of them, nor the project's rules. It runs beside `try` and `finish --confirm`, in an empty folder, `experiments/judging-panel`, and its session is named `judging panel · <project> · exp:<n>`.
-- The panel is Claude Code, on the plan it is logged in with, never on an API key it finds. Another agent can be it: `gbench.json` `{ "judges": { "command": "<command>" } }`, a command given its instructions on its standard input.
-- **Several experiments, several projects**: a panel is one experiment's, one at a time; a second for the same one waits for the first. With several open, `--exp <n>` says which, as the lines gbench prints already do.
-- A panel that ends before its files are judged says how many and exits 1; the next one is handed them at once. Judges are never launched another way in its place.
-- The judging agent is now the judging panel, in every line that names it. `gbench judge` alone still hands the files out.
+- **Sealed judging.** Outputs are judged by the project's judging panel, an agent process of its own that `gbench try` and `gbench finish --confirm` start by themselves. An agent launched from the session that experiments is given the person's recent words, and so were the judges it launched. The panel starts with none of them, nor with the project's rules, its commits or the person's settings: it works in `experiments/judging-panel`, under a `settings.json` of its own that keeps it from reading anything but the files to judge.
+- One panel a project, its session named `judging panel · <project>`. Each experiment with files waiting gets a judge orchestrator, several at once, which launches a fresh judge for each file. It runs only while there is something to judge, and ends with the bench.
+- `gbench judge` hands files to the panel alone: whoever experiments is refused. `gbench judge --panel` starts the panel by hand, or has it try again what it had stopped on.
+- When the panel stops short, the `try` or `finish` line ends at once with the reason, exit 4. The same line goes on from there, and what is judged is kept.
+- A file whose panel is gone is handed out again at once. It waited ten minutes.
+- The panel is Claude Code, on the plan it is logged in with, never on an API key it finds. Another agent can be it: `gbench.json` `{ "judges": { "command": "<command>" } }`, a command given its instructions on its standard input. Its shell is sandboxed where Claude Code can do it: macOS, Linux and WSL2, not Windows itself.
+- Activity says who ran each command: the agent, or the panel.
 
 ## 0.4.20 (2026-12-30)
 

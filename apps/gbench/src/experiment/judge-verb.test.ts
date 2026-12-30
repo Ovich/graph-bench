@@ -2,7 +2,7 @@
 // started beside was refused; an earlier line's refusal does not send it home.
 import { afterEach, expect, setSystemTime, test } from "bun:test";
 import type { VerbAnswer } from "@graph-bench/contracts";
-import { judgeVerbOf, PANEL_ENDED } from "./judge-verb";
+import { judgeVerbOf, PANEL_STOPPED, PANEL_WAITING } from "./judge-verb";
 import { judgingAgentBeside } from "./scored";
 import { answerJudgeFile, FILE, type Shop, shopWith } from "./shop.fixture";
 import { Work } from "./work";
@@ -11,7 +11,8 @@ import { working } from "./working";
 /** A version's line typed in an experiment just started: it replays, then has files to judge. */
 const trying = async (shop: Shop) => {
 	await shop.start();
-	return { line: shop.tryIt(shop.worktree("a", "Monday")) };
+	const worktree = shop.worktree("a", "Monday");
+	return { line: shop.tryIt(worktree), worktree };
 };
 
 afterEach(() => {
@@ -45,7 +46,7 @@ test("waits for files, is given each once, and ends when nothing is left", async
 	expect(ended.text).toContain("taken and not answered");
 	// C3-2-10: asked for and never answered: the likeliest why, and the judging panel's prompt from the main session
 	expect(ended.text).toContain(
-		`the judging panel may have ended, or can't launch judges; start one in a shell of its own: \``,
+		`the judging panel may have ended, or can't launch judges; start it again: \``,
 	);
 	for (const file of files) answerJudgeFile(file);
 	expect((await shop.judged(shop.tryIt("v1"))).exit).toBe(0);
@@ -65,7 +66,7 @@ test("C3-2-10: files handed out and unanswered past the judges' time: gbench jud
 	);
 	expect(unheard.exit).toBe(3);
 	expect(unheard.text).toContain(
-		`still with the judges; no judge answered in 6 min: the judging panel may have ended, or can't launch judges; start one in a shell of its own: \``,
+		`still with the judges; no judge answered in 6 min: the judging panel may have ended, or can't launch judges; start it again: \``,
 	);
 	expect(unheard.text).not.toContain("no judging panel asked");
 	await line;
@@ -415,20 +416,38 @@ test("J-1: files that appear while the judging panel is still in its loop (its j
 	expect(answer.exit).toBe(0);
 });
 
-test("a panel that ended with files unanswered: they are handed out again at once, that turn not counted", async () => {
+test("the panel is told of an experiment while its line has files no judge has; one stopped short stops the line with its reason, the same line goes on, those files free at once", async () => {
 	const shop = shopWith();
 	shop.ways.wait = { pollMs: 5, takenMs: 4_000, answerMs: 4_000 };
 	const judge = judgeVerbOf({ answerMs: 2_000, startMs: 100 });
-	const { line } = await trying(shop);
-	const filesOf = async (flags = {}) =>
-		((await judge(shop.context, { flags })).data as { files: string[] }).files;
-	const given = await filesOf();
-	const ended = { [PANEL_ENDED]: true };
-	for (let turn = 0; turn < 4; turn++) {
-		expect(await filesOf(ended)).toEqual(given);
-		expect(await filesOf()).toEqual(given);
-	}
-	for (const file of given) answerJudgeFile(file);
-	expect(await filesOf(ended)).toEqual([]);
-	await shop.judged(line);
+	const dataOf = async (flags = {}) =>
+		(await judge(shop.context, { flags })).data as {
+			files: string[];
+			experiments: number[];
+		};
+	const waiting = async () =>
+		(await dataOf({ [PANEL_WAITING]: true })).experiments;
+	const { line, worktree } = await trying(shop);
+	while (!(await waiting()).length) await Bun.sleep(5);
+	expect(await waiting()).toEqual([1]);
+	const { files } = await dataOf();
+	// all with the judges
+	expect(await waiting()).toEqual([]);
+	// the bench stopped with files out: the next panel, just started, has them at once
+	const { experiments } = await dataOf({ [PANEL_WAITING]: "first" });
+	expect(experiments).toEqual([1]);
+	expect((await dataOf()).files).toEqual(files);
+	await dataOf({ [PANEL_STOPPED]: "not logged in" });
+	const stopped = await line;
+	expect(stopped.exit).toBe(4);
+	expect(stopped.text).toContain(
+		"not judged, no result to read yet: not logged in",
+	);
+	// no line at work: what it left is asked of nobody
+	expect(await waiting()).toEqual([]);
+	const again = shop.tryIt(worktree);
+	while (!(await waiting()).length) await Bun.sleep(5);
+	expect((await dataOf()).files).toEqual(files);
+	for (const file of files) answerJudgeFile(file);
+	expect((await again).exit).toBe(0);
 });

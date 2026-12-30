@@ -27,6 +27,7 @@ export function CommandRow(props: {
 	const [isOpen, setOpen] = useState(false);
 	const answerId = useId();
 	const went = wentOf(of);
+	const by = of.kept?.by;
 	return (
 		<div className={isOpen ? "cmd on" : "cmd"} data-testid="command">
 			<button
@@ -38,14 +39,16 @@ export function CommandRow(props: {
 				onClick={() => setOpen((was) => !was)}
 			>
 				<span className="p">{props.time}</span>
-				<span className="ag">agent</span>
+				<span className={by === "panel" ? "ag panel" : "ag"}>
+					{by ?? "agent"}
+				</span>
 				<span className="line">{commandWords(of)}</span>
 				<span className="eff">
 					{went && <i className="cmd-bad">{went}</i>}
 					{of.kept && (
 						<span
 							className="cmd-size"
-							title="about how many tokens this answer put in the agent's context"
+							title={`about how many tokens this answer put in the ${by ?? "agent"}'s context`}
 						>
 							{aboutTokens(of.kept.tokens)}
 						</span>
