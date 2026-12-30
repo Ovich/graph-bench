@@ -1,6 +1,6 @@
 // The price table (cost-cache#D11, #D12): the one shipped in the binary, dated, with the project's own rows,
 // `prices` in its gbench.json, over it; a model's row found by its id, else by its id without a trailing date.
-import { readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { type PriceRow, Versions } from "../versions";
 import { DATED_MODEL_ID, OLD_PRICES_FILE } from "./consts";
@@ -23,19 +23,32 @@ export interface PriceTable {
 	rowOf(model: string | undefined): PriceRow | null;
 }
 
-/** The rows of `OLD_PRICES_FILE`, where prices stood before gbench.json held them; none that cannot be read. */
-function oldRowsOf(folder: string): Record<string, PriceRow> {
+/** The rows of `OLD_PRICES_FILE`, where prices stood before gbench.json held them, and what of it can't be read. */
+export function oldPricesOf(folder: string): {
+	models: Record<string, PriceRow>;
+	ignored?: string;
+} {
+	const file = join(folder, OLD_PRICES_FILE);
+	if (!existsSync(file)) return { models: {} };
 	try {
-		const { models } = JSON.parse(
-			readFileSync(join(folder, OLD_PRICES_FILE), "utf8"),
+		const { models } = JSON.parse(readFileSync(file, "utf8"));
+		if (typeof models !== "object" || models === null)
+			return { models: {}, ignored: 'no "models" object' };
+		const wrong = Object.keys(models).filter(
+			(model) => !Versions.isPriced(models[model]),
 		);
-		return Object.fromEntries(
-			Object.entries(models ?? {}).filter((each): each is [string, PriceRow] =>
-				Versions.isPriced(each[1]),
+		return {
+			models: Object.fromEntries(
+				Object.entries(models as Record<string, PriceRow>).filter(
+					([model]) => !wrong.includes(model),
+				),
 			),
-		);
-	} catch {
-		return {};
+			...(wrong.length
+				? { ignored: `${wrong.join(", ")}: not a whole price` }
+				: {}),
+		};
+	} catch (error) {
+		return { models: {}, ignored: (error as Error).message };
 	}
 }
 
@@ -45,7 +58,7 @@ function projectRowsOf(
 ): { models: Record<string, PriceRow> } | { ignored: string } | null {
 	try {
 		const models = {
-			...oldRowsOf(folder),
+			...oldPricesOf(folder).models,
 			...Versions.placeOf(folder).config.prices,
 		};
 		return Object.keys(models).length ? { models } : null;
@@ -97,7 +110,3 @@ export const projectPricesStampOf = (folder: string): string =>
 			return stat ? [`${stat.mtimeMs}:${stat.size}`] : [];
 		})
 		.join("|");
-
-/** Whether the project still has prices in the file they stood in before. */
-export const hasOldPrices = (folder: string): boolean =>
-	Object.keys(oldRowsOf(folder)).length > 0;

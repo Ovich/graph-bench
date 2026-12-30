@@ -75,6 +75,12 @@ test("prices: a model's row, whole and above 0, or refused by its name; those of
 	expect(table.rowOf("house-6")?.input).toBe(2);
 	expect(table.rowOf("house-5")).toBeNull();
 	expect(Cost.pricesLine(repo)).toContain('under "prices" in ');
+	expect(Cost.pricesLine(repo)).toContain("house-5: not a whole price");
+	const torn = repoWith("torn", {
+		"langgraph.json": jsGraph,
+		".graph-bench/prices.json": "{",
+	});
+	expect(Cost.pricesLine(torn)).toContain(".graph-bench/prices.json ignored: ");
 	const half = repoWith("half-priced", {
 		"langgraph.json": jsGraph,
 		"gbench.json": JSON.stringify({ prices: { "house-7": { input: 1 } } }),
