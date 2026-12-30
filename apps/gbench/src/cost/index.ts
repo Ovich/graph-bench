@@ -4,6 +4,7 @@ import type { CallCost, RunCost, VerbAnswer } from "@graph-bench/contracts";
 import { ChatUsage, type Usage } from "@graph-bench/langgraph";
 import { Calls } from "../calls";
 import type { CallRecord, RunRow } from "../records";
+import { Versions } from "../versions";
 import {
 	cacheEffectOf,
 	callCostOf,
@@ -14,9 +15,10 @@ import {
 	usageCostOf,
 	writeCostOf,
 } from "./call-pricing";
-import { PROJECT_PRICES_FILE } from "./consts";
+import { OLD_PRICES_FILE } from "./consts";
 import { type CostContext, costLensOf } from "./cost-lens";
 import {
+	hasOldPrices,
 	type PriceTable,
 	pricedModelOf,
 	priceTableOf,
@@ -118,8 +120,8 @@ function pricesLine(folder: string): string {
 	const shipped = `prices: shipped ${read.read} (${read.source})`;
 	if (!read.project) return shipped;
 	if ("ignored" in read.project)
-		return `${shipped}; ${PROJECT_PRICES_FILE} ignored: ${read.project.ignored}`;
-	return `${shipped}, ${read.project.models.length} models from ${PROJECT_PRICES_FILE}`;
+		return `${shipped}; the project's ignored: ${read.project.ignored}`;
+	return `${shipped}, the project's own for ${read.project.models.join(", ")}${hasOldPrices(folder) ? `; move those of ${OLD_PRICES_FILE} under "prices" in ${Versions.settingsFileOf(folder)}` : ""}`;
 }
 
 /** Answers whose model had no price when they came, priced by the table as it is now; what each one adds. */

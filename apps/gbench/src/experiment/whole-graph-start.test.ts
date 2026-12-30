@@ -161,7 +161,7 @@ test("19, the draft: start <graph> writes experiments/<graph>.yaml from what is 
 	const drafted = await start("intake");
 	expect(drafted.exit).toBe(EXIT.done);
 	expect(drafted.text.split("\n")[0]).toBe(
-		"drafted experiments/intake.yaml, untracked, in your checkout: graph intake (2 recorded), store touched (documents), may pay for claude-haiku-5-5",
+		"drafted experiments/intake.yaml, untracked, in your checkout: graph intake (2 recorded), store touched (documents)",
 	);
 	expect(drafted.text).toContain(
 		"fill: see, what the person wants to see, in five words at most",
@@ -175,9 +175,7 @@ test("19, the draft: start <graph> writes experiments/<graph>.yaml from what is 
 	expect(draft).toContain(
 		"agent:\n  work_on: intake\n  cases:  # each by a name, with what it should show; gbench case then names the run that fills it\n",
 	);
-	expect(draft).toContain(
-		"\n  may pay for: [claude-haiku-5-5]\n  safe to replay: all\n",
-	);
+	expect(draft).toContain("\n  safe to replay: all\n");
 	const dry = await start("experiments/intake.yaml");
 	expect(dry.exit).toBe(EXIT.refused);
 	expect(dry.text).toContain(
@@ -241,7 +239,7 @@ test("19, the draft: only the graph named is drafted, with nothing recorded of i
 	);
 	const path = join(folder, "experiments", "application.yaml");
 	const draft = readFileSync(path, "utf8");
-	expect(draft).toMatch(/\nagent:\n[\s\S]*\n {2}# may pay for: \[<model>, …\]/);
+	expect(draft).not.toContain("may pay for");
 	expect(existsSync(join(folder, "experiments", "intake.yaml"))).toBe(false);
 	writeFileSync(path, filled(draft, []));
 	const opened = await start("experiments/application.yaml");
@@ -300,7 +298,7 @@ test("18: each reason a replay won't reproduce a case is told before it is sent:
 	// CLI decision 5: outside traffic seen, so the draft leaves safe to replay to fill, and start refuses until then
 	writeFileSync(path, filled(readFileSync(path, "utf8"), ["r1", "r2"]));
 	expect((await start("experiments/intake.yaml")).text).toContain(
-		"line 10: fill: all, once replaying writes and sends nothing for real; reached outside: read → db.internal:5432",
+		"line 9: fill: all, once replaying writes and sends nothing for real; reached outside: read → db.internal:5432",
 	);
 	writeFileSync(
 		path,

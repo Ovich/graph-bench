@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.16 (2026-12-30)
+
+### What changes
+
+- **One settings file for a project, `gbench.json`**: a model's price goes there too, under `prices`. Those in `.graph-bench/prices.json` are still read, and `gbench doctor` says where to move them. Its new `settings` line gives the file, the sections it has, and any name the bench doesn't know.
+- **A version may call any model.** The experiment's `may pay for` list is gone, and ignored in a file that has it: the budget says what may be spent, whichever model spends it. A verdict says which model each side called when they aren't the same. A model with no price still stops the line, as the budget couldn't count it.
+
 ## 0.4.15 (2026-12-30)
 
 ### What changes

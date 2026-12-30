@@ -54,8 +54,6 @@ export interface ExperimentFile {
 	goodEnough?: string;
 	/** The branch or commit the versions are measured from; none: the checkout's when it starts. */
 	original?: string;
-	/** The models a replay may call. */
-	mayPayFor: string[];
 	/** The steps that write and send nothing for real; `all` for a whole graph whose store is private. */
 	safeToReplay: SafeToReplay;
 	/** The cases where it is unclear what is right: results are given with and without them. */

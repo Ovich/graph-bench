@@ -275,8 +275,8 @@ test("V1-35: a question added leaves the band of the older ones, against another
 	expect(Object.values(before)).not.toContain(undefined);
 	shop.write(
 		FILE.replace(
-			"  may pay for:",
-			"    facts: Which reply claims nothing of its own?\n  may pay for:",
+			"  safe to replay:",
+			"    facts: Which reply claims nothing of its own?\n  safe to replay:",
 		),
 	);
 	await shop.judged(shop.tryIt("v2", { against: "v1" }));

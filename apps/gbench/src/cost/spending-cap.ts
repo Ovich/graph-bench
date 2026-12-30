@@ -2,7 +2,6 @@
 // send asks `capGate` before it goes: an experiment's replays and questions, a lab's changed send, a run
 // gbench starts. Spent counts from when a cap was first set, split by where it went. Free sends never ask.
 import { createHash } from "node:crypto";
-import { join } from "node:path";
 import type { ProjectSpending } from "@graph-bench/contracts";
 import { EXIT } from "@graph-bench/contracts";
 import type { Usage } from "@graph-bench/langgraph";
@@ -21,8 +20,8 @@ import {
 	SPENT_ON_DROPPED_KEY,
 	SPENT_UNKEPT_KEY,
 } from "../records";
+import { Versions } from "../versions";
 import { runCostOf, usageCostOf } from "./call-pricing";
-import { PROJECT_PRICES_FILE } from "./consts";
 import {
 	type PriceTable,
 	priceTableOf,
@@ -396,7 +395,7 @@ export const priceItText = (
 	{ project }: Pick<Records, "project">,
 	model: string,
 ): string =>
-	`price it: add "${model}": { "input": <$ a million tokens>, "output": <$>, "cache_read": <$>, "write_5m": <$>, "write_1h": <$> } under "models" in ${join(project.folder, PROJECT_PRICES_FILE)}`;
+	`price it: add "${model}": { "input": <$ a million tokens>, "output": <$>, "cache_read": <$>, "write_5m": <$>, "write_1h": <$> } under "prices" in ${Versions.settingsFileOf(project.folder)}`;
 
 /** A send naming a model with no price, refused: it would pass the budget as $0 (node-replay T14, from T13). */
 function unpricedRefusal(

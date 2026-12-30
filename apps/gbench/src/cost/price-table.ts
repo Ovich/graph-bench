@@ -1,23 +1,10 @@
-// The price table (cost-cache#D11, #D12): the one shipped in the binary, dated, with the project's own rows from
-// `.graph-bench/prices.json` over it; a model's row found by its id, else by its id without a trailing date.
+// The price table (cost-cache#D11, #D12): the one shipped in the binary, dated, with the project's own rows,
+// `prices` in its gbench.json, over it; a model's row found by its id, else by its id without a trailing date.
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { DATED_MODEL_ID, PROJECT_PRICES_FILE } from "./consts";
+import { type PriceRow, Versions } from "../versions";
+import { DATED_MODEL_ID, OLD_PRICES_FILE } from "./consts";
 import shipped from "./price-table.json";
-
-/** $ per million tokens. */
-export interface PriceColumns {
-	input: number;
-	output: number;
-	cache_read: number;
-	write_5m: number;
-	write_1h: number;
-}
-
-interface PriceRow extends PriceColumns {
-	cache_min_tokens?: number;
-	tier2?: PriceColumns & { over: number };
-}
 
 interface PriceFile {
 	read: string;
@@ -36,47 +23,35 @@ export interface PriceTable {
 	rowOf(model: string | undefined): PriceRow | null;
 }
 
-const COLUMNS: (keyof PriceColumns)[] = [
-	"input",
-	"output",
-	"cache_read",
-	"write_5m",
-	"write_1h",
-];
-
-const isColumns = (value: unknown): value is PriceColumns =>
-	typeof value === "object" &&
-	value !== null &&
-	COLUMNS.every((column) => {
-		const price = (value as Record<string, unknown>)[column];
-		return typeof price === "number" && price > 0;
-	});
+/** The rows of `OLD_PRICES_FILE`, where prices stood before gbench.json held them; none that cannot be read. */
+function oldRowsOf(folder: string): Record<string, PriceRow> {
+	try {
+		const { models } = JSON.parse(
+			readFileSync(join(folder, OLD_PRICES_FILE), "utf8"),
+		);
+		return Object.fromEntries(
+			Object.entries(models ?? {}).filter((each): each is [string, PriceRow] =>
+				Versions.isPriced(each[1]),
+			),
+		);
+	} catch {
+		return {};
+	}
+}
 
 /** The project's rows, or why they cannot be read. */
 function projectRowsOf(
 	folder: string,
 ): { models: Record<string, PriceRow> } | { ignored: string } | null {
-	let text: string;
 	try {
-		text = readFileSync(join(folder, PROJECT_PRICES_FILE), "utf8");
-	} catch {
-		return null;
-	}
-	let parsed: unknown;
-	try {
-		parsed = JSON.parse(text);
+		const models = {
+			...oldRowsOf(folder),
+			...Versions.placeOf(folder).config.prices,
+		};
+		return Object.keys(models).length ? { models } : null;
 	} catch (error) {
 		return { ignored: (error as Error).message };
 	}
-	const models = (parsed as { models?: unknown } | null)?.models;
-	if (typeof models !== "object" || models === null)
-		return { ignored: 'no "models" object' };
-	const wrong = Object.entries(models).find(([, row]) => !isColumns(row));
-	if (wrong)
-		return {
-			ignored: `${wrong[0]} needs ${COLUMNS.join(", ")}, each a number above 0`,
-		};
-	return { models: models as Record<string, PriceRow> };
 }
 
 export function priceTableOf(
@@ -114,12 +89,15 @@ export function pricedModelOf(request: unknown): string | null {
 	return speed === "fast" ? `${model} fast` : model;
 }
 
-/** The project's price file as it stands, in one string (its mtime and size; empty when there is none): what a priced answer kept from before is checked against. */
-export function projectPricesStampOf(folder: string): string {
-	try {
-		const { mtimeMs, size } = statSync(join(folder, PROJECT_PRICES_FILE));
-		return `${mtimeMs}:${size}`;
-	} catch {
-		return "";
-	}
-}
+/** The files the project's prices stand in, in one string (each one's mtime and size; empty when there is none): what a priced answer kept from before is checked against. */
+export const projectPricesStampOf = (folder: string): string =>
+	[Versions.settingsFileOf(folder), join(folder, OLD_PRICES_FILE)]
+		.flatMap((file) => {
+			const stat = statSync(file, { throwIfNoEntry: false });
+			return stat ? [`${stat.mtimeMs}:${stat.size}`] : [];
+		})
+		.join("|");
+
+/** Whether the project still has prices in the file they stood in before. */
+export const hasOldPrices = (folder: string): boolean =>
+	Object.keys(oldRowsOf(folder)).length > 0;

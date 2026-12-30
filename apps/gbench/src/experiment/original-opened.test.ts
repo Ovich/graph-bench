@@ -9,13 +9,7 @@ import {
 	versionReplaysResponse,
 } from "../instance/comparison-route";
 import { Overview } from "./overview";
-import {
-	answerJudgeFile,
-	FILE,
-	MODEL,
-	type Shop,
-	shopWith,
-} from "./shop.fixture";
+import { answerJudgeFile, FILE, type Shop, shopWith } from "./shop.fixture";
 
 setDefaultTimeout(60_000);
 
@@ -140,7 +134,6 @@ const NO_QUESTION = `person:
   work_on: shop/write
 agent:
   cases: {}
-  may pay for: [${MODEL}]
   safe to replay: [write]
 `;
 /** The rows of each case, by the replays in them. */
@@ -438,7 +431,7 @@ const STANDS = {
 
 test("over a whole first experiment each case's square goes from no replay to in work to judged, never back: with no rubric yet, with no judge there, through a second wave (D37)", async () => {
 	const shop = await openedOnNothing(
-		FACTS.replace(/ {2}better:.*(?= {2}may pay for)/s, ""),
+		FACTS.replace(/ {2}better:.*(?= {2}safe to replay)/s, ""),
 	);
 	shop.record(5);
 	const squares = new Map<string, number[]>();

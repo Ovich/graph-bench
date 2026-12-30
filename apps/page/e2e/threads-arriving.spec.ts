@@ -8,7 +8,7 @@ const LISTED = [
 	"warehouse-reorganised-the-dock",
 ];
 const OPENED = `const names = ${JSON.stringify(LISTED)};
-const read = { see: "The reply says when", workOn: { graph: "support", step: "respond" }, cases: Object.fromEntries(names.map((name) => [name, { shows: "what " + name + " should show" }])), better: [], mustNotWorsen: [], mayPayFor: [], safeToReplay: ["respond"], disputed: [], by: { see: "person" } };
+const read = { see: "The reply says when", workOn: { graph: "support", step: "respond" }, cases: Object.fromEntries(names.map((name) => [name, { shows: "what " + name + " should show" }])), better: [], mustNotWorsen: [], safeToReplay: ["respond"], disputed: [], by: { see: "person" } };
 records.versions.put({ name: "original", ref: "HEAD", commit: "a41c9e2aaaa", worktree: process.cwd(), original: true });
 records.experiments.add(read.see, { file: { path: "experiment.yaml", read }, versions: ["original"], original: "a41c9e2aaaa", rubric: { criteria: [], at: new Date().toISOString() } });`;
 const ran = (graph: string, n: number, status = "success") =>

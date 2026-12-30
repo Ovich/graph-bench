@@ -9,7 +9,7 @@ import { Versions } from "../versions";
 import { everyCaseChecked } from "./cases-checked.fixture";
 import { permissionsMissing } from "./permissions";
 import { planOf } from "./plan";
-import { FILE, listOf, MODEL, shopWith } from "./shop.fixture";
+import { FILE, listOf, shopWith } from "./shop.fixture";
 import { startVerb } from "./start-verb";
 
 // each check of a file runs its readers and its checks, each in a process of its own
@@ -82,20 +82,15 @@ test("every fault at once and at its line; what only a case shows waits for the 
 		expect.stringContaining(
 			"line 23: must not worsen › length: check wordz: no",
 		),
-		expect.stringContaining("line 26: read: "),
+		expect.stringContaining("line 25: read: "),
 	]);
-	shop.write(
-		FILE.replace("[write, send]", "[send]").replace(MODEL, "claude-opus-5-5"),
-	);
+	shop.write(FILE.replace("[write, send]", "[send]"));
 	expect((await shop.start()).exit).toBe(0);
 	const tried = await shop.tryIt(shop.worktree("a", "Monday"));
 	expect(tried.exit).toBe(2);
 	expect(tried.text.split("\n").map((line) => line.trim())).toEqual([
-		"experiment.yaml: 2 faults",
-		expect.stringContaining(
-			`line 24: may pay for: write, send called ${MODEL}: list it if replays may`,
-		),
-		expect.stringContaining("line 25: safe to replay: write runs at every"),
+		"experiment.yaml: 1 fault",
+		expect.stringContaining("line 24: safe to replay: write runs at every"),
 	]);
 	expect(shop.sent).toEqual([]);
 	expect(shop.cases()).toEqual([]);
@@ -134,7 +129,7 @@ test("a graph, a run or a file that is not there says what there is", async () =
 		"line 8: cases › r99: there is no run shop/r99",
 	);
 	expect(await why(FILE.concat("  references: held.yaml\n"))).toContain(
-		"line 26: references: held.yaml: ",
+		"line 25: references: held.yaml: ",
 	);
 });
 
@@ -154,7 +149,7 @@ test("what versions are measured from is said; no such branch is a fault, and a 
 	const wrong = await shop.start();
 	expect(wrong.exit).toBe(2);
 	expect(wrong.text).toContain(
-		"line 26: original: no branch or commit no-such",
+		"line 25: original: no branch or commit no-such",
 	);
 	expect(shop.records.experiments.running()?.n).toBe(2);
 });
@@ -271,7 +266,7 @@ test("a check and a reader named by a path are files beside the experiment's, wh
 		`line 23: must not worsen › length: check ./checks/short.mjs: no file ${join(shop.folder, "checks", "short.mjs")}`,
 	);
 	expect(missing.text).toContain(
-		`line 26: read: reader ./readers/own.mjs: no file ${join(shop.folder, "readers", "own.mjs")}`,
+		`line 25: read: reader ./readers/own.mjs: no file ${join(shop.folder, "readers", "own.mjs")}`,
 	);
 	for (const folder of ["checks", "readers"])
 		mkdirSync(join(shop.folder, folder));
@@ -323,10 +318,10 @@ test("nothing recorded yet: every fault of the file is told all the same, and on
 		"experiment.yaml: 4 faults",
 		expect.stringContaining("line 10: must not worsen › length: check wordz"),
 		expect.stringContaining(
-			"line 13: read: reader none-such: name its file beside this one, ./readers/none-such.mjs",
+			"line 12: read: reader none-such: name its file beside this one, ./readers/none-such.mjs",
 		),
-		expect.stringContaining("line 14: references: held.yaml: what each case"),
-		expect.stringContaining("line 15: original: no branch or commit nowhere"),
+		expect.stringContaining("line 13: references: held.yaml: what each case"),
+		expect.stringContaining("line 14: original: no branch or commit nowhere"),
 	]);
 	shop.write(file);
 	const right = await shop.start();

@@ -62,7 +62,6 @@ export const setupOf = (
 			better: criteria,
 			mustNotWorsen: [],
 			disputed: [],
-			mayPayFor: [],
 			safeToReplay: [],
 			by: {},
 		},

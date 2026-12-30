@@ -8,13 +8,7 @@ import { recordVerb } from "../recording";
 import type { ExperimentRecord } from "../records";
 import { Overview } from "./overview";
 import { setupNoted } from "./setups";
-import {
-	FILE,
-	MODEL,
-	type Shop,
-	type ShopMade,
-	shopWith,
-} from "./shop.fixture";
+import { FILE, type Shop, type ShopMade, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 import { casesAskedOf } from "./waves";
 
@@ -36,7 +30,6 @@ const GOAL = `person:
   see: Customers learn when their order arrives
   work_on: shop/write
 agent:
-  may pay for: [${MODEL}]
   safe to replay: all
 `;
 const SOONER = "thank you, Monday it comes";

@@ -17,8 +17,8 @@ graph-bench is an independent project, not affiliated with or endorsed by LangCh
 Pin the version you checked: run the bench at an exact release, never at "latest". With Node ≥ 18, nothing else to install:
 
 ```sh
-npx -y graph-bench@0.4.15 --version
-npm install --global graph-bench@0.4.15   # then: gbench
+npx -y graph-bench@0.4.16 --version
+npm install --global graph-bench@0.4.16   # then: gbench
 ```
 
 npm installs `graph-bench` and only your machine's binary package, one of `@graph-bench/win32-x64`, `darwin-x64`, `darwin-arm64`, `linux-x64`, `linux-arm64` (glibc).
@@ -119,6 +119,10 @@ Python, `src/graph.py` exporting `graph`:
 The model key goes in the server's `.env` (`ANTHROPIC_API_KEY=...`), never in your agent's shell.
 
 The bench's instance stops itself once unused: no page open, no verb in progress, and its server silent and nothing asked for 2 minutes (or nothing attached and nothing asked for 10 minutes; a refused verb is asked for too, but a line lacking the person's `--ok` is refused before any instance starts). The servers it runs an experiment's versions on stay up between two lines, so the next `gbench try` starts at once; they stop ten minutes after the last line at work, when the experiment ends, or with the instance, which stays until then. `gbench --stop` also ends those a killed instance left. Records stay on disk; the next `gbench` starts afresh. A newer `gbench` restarts an older instance; an older one refuses a newer instance: `gbench --stop`, then again.
+
+### Settings
+
+One optional file for each project, `gbench.json`, beside your `langgraph.json`: how a version is installed and served, how many replays go at once, the price of a model the bench doesn't know (`prices`). `gbench doctor` says where it is and what it sets. The budget is `gbench budget`; a key's value never goes in it.
 
 ### Serving pitfalls
 

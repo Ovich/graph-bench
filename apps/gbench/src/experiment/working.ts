@@ -268,7 +268,6 @@ export async function withReplays(
 				versions,
 				replaysOf,
 				...(through ? { through } : {}),
-				mayPayFor: read.mayPayFor,
 				againLine,
 				atOnce: atOnceOf(context.folder),
 				...(rateLimitWaits ? { rateLimitWaits } : {}),

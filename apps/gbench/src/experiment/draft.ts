@@ -4,7 +4,6 @@
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
-import { Calls } from "../calls";
 import { gbenchLine, pathFromCaller } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
@@ -22,13 +21,9 @@ const draftsFolderOf = (folder: string) =>
 /** What the pool keeps of a graph, as a draft is written from it. */
 function keptOf(records: Records, graph: string) {
 	const pool = records.poolOf(graph);
-	const models = new Set<string>();
 	const touched = new Set<string>();
 	const outside = new Set<string>();
 	for (const entry of pool) {
-		const run = records.runs.get({ graphId: graph, name: entry.case });
-		for (const { record } of run ? Calls.read(records, run) : [])
-			if (record.kind === "model" && record.model) models.add(record.model);
 		const held = records.entries.get(entry.entry);
 		for (const namespace of held ? records.entries.seedOf(held).namespaces : [])
 			touched.add(namespace[0] ?? "");
@@ -37,7 +32,6 @@ function keptOf(records: Records, graph: string) {
 	}
 	return {
 		count: pool.length,
-		models: [...models],
 		touched: [...touched],
 		outside: [...outside],
 	};
@@ -174,7 +168,7 @@ export function drafted(
 		context,
 		"start",
 		[
-			`drafted ${shown}, untracked, in your checkout: graph ${graph}${ofGraph.count ? ` (${ofGraph.count} recorded)` : ""}${ofGraph.touched.length ? `, store touched (${ofGraph.touched.join(", ")})` : ""}${ofGraph.models.length ? `, may pay for ${ofGraph.models.join(", ")}` : ""}`,
+			`drafted ${shown}, untracked, in your checkout: graph ${graph}${ofGraph.count ? ` (${ofGraph.count} recorded)` : ""}${ofGraph.touched.length ? `, store touched (${ofGraph.touched.join(", ")})` : ""}`,
 			"its rubric, under better and must not worsen, can wait: it opens without",
 			goal
 				? "see: your goal stands under agent:, a proposal, until the person says it, under person: five words at most, clear at first glance"
@@ -193,11 +187,11 @@ export function drafted(
 
 /**
  * The file: the person's lines, then the agent's; every value left to write a `<fill: …>`. A goal the agent passed is
- * its proposal, under `agent:` (T85), as are the models recorded: `person:` holds the person's words alone.
+ * its proposal, under `agent:` (T85): `person:` holds the person's words alone.
  */
 function draftText(
 	graph: string,
-	{ models, outside }: ReturnType<typeof keptOf>,
+	{ outside }: ReturnType<typeof keptOf>,
 	goal: string,
 	shown: string,
 ): string {
@@ -217,9 +211,6 @@ function draftText(
 		`  work_on: ${graph}`,
 		"  cases:  # each by a name, with what it should show; gbench case then names the run that fills it",
 		'    # <name>: { shows: "…" }',
-		models.length
-			? `  may pay for: [${models.join(", ")}]`
-			: "  # may pay for: [<model>, …], the models its replays may call; gbench try names those its cases called",
 		`  safe to replay: ${outside.length ? quoted(placeholderOf(`all, once replaying writes and sends nothing for real; reached outside: ${outside.join(", ")}`)) : "all"}`,
 		"  better:",
 		`    ${quoted(placeholderOf("a name"))}: ${quoted(placeholderOf("which of two is better, a criterion in plain words"))}`,

@@ -31,7 +31,7 @@ const { goingOnIn } = (await import(
 };
 
 /** The goal and the step alone. */
-const GOAL = FILE.replace(/ {2}better:\n[\s\S]*?(?= {2}may pay for)/, "");
+const GOAL = FILE.replace(/ {2}better:\n[\s\S]*?(?= {2}safe to replay)/, "");
 const SOONER = "Monday it comes, thank you";
 
 /** What the page says at each answer from here on, the same said once; `nothing`: no line, or no word in the row. */

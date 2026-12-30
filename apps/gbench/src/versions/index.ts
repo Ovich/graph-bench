@@ -8,8 +8,11 @@ import {
 	benchFilesFolderOf,
 	HOOK_SETTINGS_FILE,
 	hookSettingsOf,
+	isPriced,
 	projectPlaceOf,
 	servedGraphIdsOf,
+	settingsFileOf,
+	settingsLineOf,
 	writeHookSettings,
 } from "./project-config";
 import { endedOnItsAddressFile, serverFailureLines } from "./server-failure";
@@ -139,8 +142,14 @@ export const Versions = {
 	workFolders: WorkFolders,
 	/** The project's gbench.json, read now: `store.seed`, `tags` among its keys. */
 	placeOf: projectPlaceOf,
+	/** Whether a value is a model's whole price. */
+	isPriced,
+	settingsFileOf,
+	settingsLineOf,
 	benchFilesFolderOf,
 	benchFileOf,
 	/** V1-51: what a run that failed on a bench server adds: its log's first error, how those servers get their environment. */
 	failureLinesOf: serverFailureLines,
 };
+
+export type { PriceColumns, PriceRow } from "./project-config";

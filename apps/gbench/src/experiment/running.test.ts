@@ -371,10 +371,6 @@ test("what stops a version, each told to the agent with the line to go on with",
 	expect(none.next).toEqual(["gbench start --help"]);
 	await shop.start();
 	const refusals = {
-		'which is not under "may pay for"': shop.worktree(
-			"dear",
-			"Monday by claude-opus-5-5",
-		),
 		// with no price, it would pass the budget as $0
 		"calls claude-haiku-5-5-next, with no price": shop.worktree(
 			"unpriced",
@@ -394,6 +390,20 @@ test("what stops a version, each told to the agent with the line to go on with",
 	}
 });
 
+test("a version may call any model the budget can count: its verdict says which, beside the original's", async () => {
+	const shop = shopWith();
+	await shop.start();
+	const same = await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
+	expect(same.text).not.toMatch(/^ {2}model /m);
+	const dearer = await shop.judged(
+		shop.tryIt(shop.worktree("b", "Monday it comes by claude-opus-5-5")),
+	);
+	expect(dearer.exit).toBe(0);
+	expect(dearer.text).toMatch(
+		/^ {2}model +v2 claude-opus-5-5, original claude-haiku-5-5$/m,
+	);
+});
+
 test("T48: a call the API refused stops nothing: not billed, $0, the line says so; the price advice only for a model no table prices", async () => {
 	const shop = shopWith();
 	await shop.start();
@@ -403,7 +413,7 @@ test("T48: a call the API refused stops nothing: not billed, $0, the line says s
 	);
 	const answer = await shop.tryIt(refused, { only: "r1" });
 	expect(answer.text).not.toContain("with no price");
-	expect(answer.text).not.toContain("prices.json");
+	expect(answer.text).not.toContain("price it");
 	expect(answer.text).toContain(
 		"never answered (refused by the API, or the run cut): not billed, $0",
 	);

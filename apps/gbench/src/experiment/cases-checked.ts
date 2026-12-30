@@ -3,7 +3,6 @@
 // replay of them lacks, the commit they ran on, the questions that find nothing in what they gave.
 import { existsSync, readFileSync } from "node:fs";
 import type { ExperimentFile, StepName } from "@graph-bench/contracts";
-import { Calls } from "../calls";
 import { Cases, graphReplayLacks } from "../cases";
 import { Compare } from "../compare";
 import { plural } from "../lib/plural";
@@ -22,7 +21,6 @@ import { questionsOf } from "./final-step";
 import { referencesNow } from "./plan";
 import { scriptPlacesOf } from "./question-programs";
 import { recordedSamples, stepsBetween } from "./recorded-steps";
-import { isAgreed } from "./replays";
 import { shortList } from "./short-list";
 import { Stopped } from "./stopped";
 import { emptyStoreRefusal } from "./store-plan";
@@ -82,7 +80,7 @@ function toldOf(
 	];
 }
 
-/** What replaying these cases runs for real, each step said safe, and the models it would pay for, each agreed to. */
+/** What replaying these cases runs for real, each step said safe. */
 function runFaults(
 	found: Faults,
 	read: ExperimentFile,
@@ -90,7 +88,7 @@ function runFaults(
 	outside: readonly string[],
 	records: Records,
 ): void {
-	const { workOn, final, mayPayFor } = read;
+	const { workOn, final } = read;
 	const { step } = workOn;
 	const runs = cases.flatMap(
 		({ graph, sourceRun }) =>
@@ -106,23 +104,6 @@ function runFaults(
 		step ? [step, ...(final ? through(final) : [])] : [workOn.graph],
 	);
 	safeToReplayFaults(found, read, steps, outside);
-	const models = new Set(
-		runs.flatMap((run) =>
-			Calls.read(records, run).flatMap(({ record }) =>
-				record.kind === "model" &&
-				record.model &&
-				(!step || steps.has(record.node))
-					? [record.model]
-					: [],
-			),
-		),
-	);
-	const unagreed = [...models].filter((model) => !isAgreed(model, mayPayFor));
-	if (unagreed.length)
-		found.at(
-			"may pay for",
-			`${[...steps].join(", ")} called ${unagreed.join(", ")}: list ${unagreed.length === 1 ? "it" : "them"} if replays may`,
-		);
 }
 
 /**

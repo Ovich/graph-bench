@@ -36,6 +36,7 @@ import { GBENCH_VERSION } from "../lib/version";
 import { type LangGraphJson, Project } from "../project";
 import { Recording } from "../recording";
 import { type GraphRow, Records, type ServerRow } from "../records";
+import { Versions } from "../versions";
 import { CALLS_CAPTURED_LINE, CALLS_NOT_SEEN_LINE } from "./consts";
 import { newerVersionLine, newerVersionOf } from "./newer-version";
 import {
@@ -119,6 +120,8 @@ export interface DoctorReport {
 	auth: string;
 	/** cost-cache#D11, #D34: the shipped table's date and source, the project's rows or why they were ignored. */
 	prices: string;
+	/** The project's settings file, and the sections it has. */
+	settings?: string;
 	instance: InstanceStanding | null;
 	/** key-per-send#1251: whether the shell running doctor has the key. */
 	labSends?: LabSendsWord;
@@ -488,6 +491,7 @@ export async function doctor(
 		servers,
 		auth,
 		prices: Cost.pricesLine(folder),
+		settings: Versions.settingsLineOf(folder),
 		instance,
 		labSends: labSendsOf(sendEnvOf(process.env, keyFile)),
 		keyFile,
@@ -714,6 +718,7 @@ export function doctorText(report: DoctorReport): string {
 		...(report.hookErrors ?? []),
 		report.auth,
 		keyRedactedLine(report.keyRedacted),
+		...(report.settings ? [report.settings] : []),
 		report.prices,
 		...instanceLines(report.instance),
 		...(report.newerVersion

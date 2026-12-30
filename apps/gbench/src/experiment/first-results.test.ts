@@ -36,7 +36,7 @@ const SOONER = "thank you, Monday it comes";
 const LATER = "it comes, thank you, on a Monday";
 const QUESTIONS = FILE.slice(
 	FILE.indexOf("  better:"),
-	FILE.indexOf("  may pay"),
+	FILE.indexOf("  safe to replay"),
 );
 /** The file with no question written yet, the draft's own left to fill. */
 const NO_QUESTION = FILE.replace(

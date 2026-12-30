@@ -59,7 +59,6 @@ agent:
   cases:
     greeting: { shows: a greeting }
     evening: { shows: a greeting late in the day }
-  may pay for: [claude-haiku-5-5]
   safe to replay: [${step}]
 `;
 			writeFileSync(file, goal);
