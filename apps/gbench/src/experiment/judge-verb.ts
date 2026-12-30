@@ -205,10 +205,13 @@ export const judgeVerbOf =
 				if (given.length && given.length === waiting.length)
 					return ends(said(givenUpText(given), ["gbench show"], EXIT.failed));
 				if (waiting.length)
-					return said(
+					return answerOf(
+						context,
+						"judge",
 						`${plural(waiting.length, "file")} still with the judges${unheardText(records, waiting, handed)}`,
 						[JUDGE_LINE],
 						EXIT.stillRunning,
+						{ files: [], withJudges: waiting.length },
 					);
 				// J-1: exit 3, its agent asks again: the line's next files may still come
 				const { text, next } = nextFilesAwaited(

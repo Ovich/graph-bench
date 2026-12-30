@@ -273,7 +273,12 @@ export async function toldPanel(
 	n: number,
 	{ exit, text, data }: VerbAnswer,
 ): Promise<string | undefined> {
-	const files = (data as { files?: string[] } | undefined)?.files?.length ?? 0;
+	const { files: given = [], withJudges = 0 } = (data ?? {}) as {
+		files?: string[];
+		withJudges?: number;
+	};
+	// a file a judge is still reading is work, however long the reading takes
+	const files = given.length || withJudges;
 	const says = await askPanel(place, { ask: "gave", n, files, exit, text });
 	return says?.isOver
 		? "no file came for a while: end here; its next files are another request"

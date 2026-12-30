@@ -281,3 +281,31 @@ test("gbench judge --panel: started once, up at once; no agent on the PATH, it s
 	place?.close();
 	shop.records.close();
 });
+
+test("judges reading for long are work; an experiment with nothing to give for long is let go, and is no failure", async () => {
+	const says = (n: number, withJudges: number) =>
+		`toldPanel(process.env.GBENCH_PANEL, ${n}, { exit: 3, text: "", data: { files: [], withJudges: ${withJudges} } })`;
+	const shop = project(
+		"slow",
+		`import { toldPanel } from ${JSON.stringify(join(import.meta.dir, "panel-process.ts"))};
+${agentThat(`const work = async (n) => {
+	const began = Date.now(); let stop;
+	while (!stop && Date.now() - began < 700) { await Bun.sleep(50); stop = n === 1 ? await ${says(1, 2)} : await ${says(2, 0)}; }
+	note(n + (stop ? "let-go" : "kept")); if (!stop) { await Bun.write("judged", ""); await Bun.sleep(150); await gave(n, 0); }
+};
+${TAKES}`)}`,
+	);
+	const waiting = new Set([1, 2]);
+	const stopped = await keptUp(shop, waiting, () => {
+		if (
+			existsSync(join(shop.at, "noted.txt")) &&
+			notedIn(shop.at).includes("2let-go")
+		)
+			waiting.delete(2);
+		if (existsSync(join(shop.at, "judged"))) waiting.delete(1);
+		return notedIn(shop.at).includes("1kept");
+	});
+	expect(notedIn(shop.at)).toContain("2let-go");
+	expect(stopped.size).toBe(0);
+	shop.records.close();
+}, 30_000);

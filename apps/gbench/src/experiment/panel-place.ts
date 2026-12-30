@@ -10,7 +10,7 @@ export type PanelAsk =
 	| { ask: "again" }
 	/** The panel's agent: the next request to give an orchestrator. */
 	| { ask: "next" }
-	/** What `gbench judge` just gave an orchestrator: files, a wait (exit 3), or its end. */
+	/** What `gbench judge` just told an orchestrator: files, given or still with its judges, a wait for more (exit 3), or its end. */
 	| { ask: "gave"; n: number; files: number; exit: number; text: string }
 	/** The panel's agent: that request's orchestrator came back; what stopped it, when something did. */
 	| { ask: "done"; id: number; why?: string }
