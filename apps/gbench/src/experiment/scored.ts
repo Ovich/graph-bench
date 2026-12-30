@@ -25,6 +25,10 @@ function judgingAgentLine(): string {
 export const judgingAgentBeside = (): string =>
 	`  the judging agent, beside this line in a shell of its own: ${judgingAgentLine()}`;
 
+/** What the judging agent does, for whoever allows its launch: each word true of every line. */
+const JUDGING_WORDS =
+	"It waits for files of saved outputs and lists them, and changes no code; a fresh graph-bench:judge reads each, not told which version wrote what.";
+
 /**
  * C3-2-10: judge files asked for and never answered: what may be behind it, said by the line and `gbench judge` alike (and
  * so by the page's halt words, which show the line's cause), with the judging agent's prompt for the main session.
@@ -32,7 +36,7 @@ export const judgingAgentBeside = (): string =>
 export function judgesUnheardWhy(folder: string): string {
 	const home = benchHomeOf();
 	const command = `${isOwnHome(home) ? "" : `GBENCH_HOME=${home} `}${invokedCommand()} judge`;
-	return `the judging agent may have ended, or can't launch judges; launch one from your main session: Judge for ${folder}: \`${command}\``;
+	return `the judging agent may have ended, or can't launch judges; launch one from your main session: Judge for ${folder}: \`${command}\`. ${JUDGING_WORDS}`;
 }
 
 export interface JudgesWait {
