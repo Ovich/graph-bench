@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.13 (2026-12-30)
+
+### What changes
+
+- An experiment's name on the page, the `see:` of its file, is asked for in five words at most, clear at first glance, by the file `gbench start <graph>` drafts and by `gbench start --help`. A longer one is still taken.
+
 ## 0.4.12 (2026-12-29)
 
 ### What changes

@@ -177,8 +177,8 @@ export function drafted(
 			`drafted ${shown}, untracked, in your checkout: graph ${graph}${ofGraph.count ? ` (${ofGraph.count} recorded)` : ""}${ofGraph.touched.length ? `, store touched (${ofGraph.touched.join(", ")})` : ""}${ofGraph.models.length ? `, may pay for ${ofGraph.models.join(", ")}` : ""}`,
 			"its rubric, under better and must not worsen, can wait: it opens without",
 			goal
-				? "see: your goal stands under agent:, a proposal, until the person says it in their words under person:"
-				: "fill: see, what the person wants to see, in their words",
+				? "see: your goal stands under agent:, a proposal, until the person says it, under person: five words at most, clear at first glance"
+				: "fill: see, what the person wants to see, in five words at most",
 			...(ofGraph.outside.length
 				? [
 						`fill: safe to replay, all once replaying writes and sends nothing for real; its recorded runs reached outside: ${ofGraph.outside.join(", ")}`,
@@ -206,10 +206,14 @@ function draftText(
 		`# drafted by gbench start ${graph}: write each value left to fill, then gbench start ${shown}`,
 		"person:",
 		goal
-			? "  # see: what the person wants to see, in their words, once they say it; the agent's proposal stands under agent: until then"
-			: `  see: ${quoted(placeholderOf("what the person wants to see, in their words"))}`,
+			? "  # see: what the person wants to see, five words at most, once they say it; the agent's proposal stands under agent: until then"
+			: `  see: ${quoted(placeholderOf("what the person wants to see, in five words at most"))}`,
 		"agent:",
-		...(goal ? [`  see: ${quoted(goal)}`] : []),
+		...(goal
+			? [
+					`  see: ${quoted(goal)}  # five words at most, clear at first glance: the experiment's name on the page`,
+				]
+			: []),
 		`  work_on: ${graph}`,
 		"  cases:  # each by a name, with what it should show; gbench case then names the run that fills it",
 		'    # <name>: { shows: "…" }',

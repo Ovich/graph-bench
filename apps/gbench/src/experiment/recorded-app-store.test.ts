@@ -113,7 +113,7 @@ async function appRecorded({ outputs = true } = {}) {
 const filled = (text: string, graph: string, run = "r1") =>
 	text
 		.replace(
-			'"<fill: what the person wants to see, in their words>"',
+			'"<fill: what the person wants to see, in five words at most>"',
 			"Profiles that say only what the notes say",
 		)
 		.replace(

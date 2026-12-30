@@ -88,7 +88,7 @@ const JSON_RULES = [
 
 /** An experiment's file, as `gbench start --help` shows it. */
 const FILE_FORM = `  person:                        # decided by the person; any line may stand under either, where it stands says who decided it
-    see: <what they want to see>
+    see: <what they want to see, five words at most, clear at first glance: its name on the page>
   agent:                         # decided by you; a line moves up when the person decides it
     final: <graph>/<step>        # optional: the step whose output they finally see
     work_on: <graph>/<step>      # the step to improve; <graph> alone: the whole graph, its final state judged

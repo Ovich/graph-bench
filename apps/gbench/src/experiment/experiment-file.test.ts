@@ -298,9 +298,9 @@ test("a whole graph: no step, its questions read the graph's final state, safe t
 test("a drafted line left as drafted is refused by its line, saying what to write", () => {
 	const drafted = WHOLE.replace(
 		"see: Customers learn when their order arrives",
-		'see: "<fill: what the person wants to see, in their words>"',
+		'see: "<fill: what the person wants to see, in five words at most>"',
 	);
 	expect(faultsIn(drafted)).toEqual([
-		"2: fill: what the person wants to see, in their words",
+		"2: fill: what the person wants to see, in five words at most",
 	]);
 });

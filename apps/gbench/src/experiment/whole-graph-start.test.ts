@@ -145,7 +145,7 @@ const filled = (text: string, runs = ["r1"]) =>
 	text
 		.replace(/ {2}cases: {2}#.*\n.*\n/, listOf(runs, "intake"))
 		.replace(
-			'"<fill: what the person wants to see, in their words>"',
+			'"<fill: what the person wants to see, in five words at most>"',
 			"Profiles that say only what the documents say",
 		)
 		.replace(
@@ -164,7 +164,7 @@ test("19, the draft: start <graph> writes experiments/<graph>.yaml from what is 
 		"drafted experiments/intake.yaml, untracked, in your checkout: graph intake (2 recorded), store touched (documents), may pay for claude-haiku-5-5",
 	);
 	expect(drafted.text).toContain(
-		"fill: see, what the person wants to see, in their words",
+		"fill: see, what the person wants to see, in five words at most",
 	);
 	expect(drafted.next).toEqual(["gbench start experiments/intake.yaml"]);
 	const draft = readFileSync(
@@ -181,7 +181,7 @@ test("19, the draft: start <graph> writes experiments/<graph>.yaml from what is 
 	const dry = await start("experiments/intake.yaml");
 	expect(dry.exit).toBe(EXIT.refused);
 	expect(dry.text).toContain(
-		"line 3: fill: what the person wants to see, in their words",
+		"line 3: fill: what the person wants to see, in five words at most",
 	);
 	// a question not written yet is none, never a fault before one was asked
 	expect(dry.text).not.toContain("line 12");
@@ -348,12 +348,12 @@ test("V1-12, V1-13: a graph's name comes from the shell as a path and is drafted
 	);
 	// T85: the agent's goal is its proposal, under agent:; the person's see is left for their words
 	expect(drafted.text).toContain(
-		"see: your goal stands under agent:, a proposal, until the person says it in their words under person:",
+		"see: your goal stands under agent:, a proposal, until the person says it, under person: five words at most, clear at first glance",
 	);
 	const path = join(folder, "experiments", "intake.yaml");
 	const draft = readFileSync(path, "utf8");
 	expect(draft).toContain(
-		'agent:\n  see: "Profiles true to documents"\n  work_on: intake\n',
+		'agent:\n  see: "Profiles true to documents"  # five words at most, clear at first glance: the experiment\u0027s name on the page\n  work_on: intake\n',
 	);
 	// the person's block holds its comment alone, and the file opens so
 	expect(draft).toMatch(/\nperson:\n {2}# see: [^\n]*\nagent:\n/);
