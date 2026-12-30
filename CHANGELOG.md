@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.15 (2026-12-30)
+
+### What changes
+
+- A judge is told to go by its file alone, and to say what else it saw. Claude Code can start an agent with a note on the conversation that launched it, and the latest commits: gbench hands over neither, and can't turn them off. What bears on a judgement comes back as a `saw:` line, passed on by the judging agent.
+- The line gbench prints to launch a judging agent says what that agent does.
+
 ## 0.4.14 (2026-12-30)
 
 ### What changes
