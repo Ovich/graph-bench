@@ -17,8 +17,8 @@ graph-bench is an independent project, not affiliated with or endorsed by LangCh
 Pin the version you checked: run the bench at an exact release, never at "latest". With Node ≥ 18, nothing else to install:
 
 ```sh
-npx -y graph-bench@0.4.13 --version
-npm install --global graph-bench@0.4.13   # then: gbench
+npx -y graph-bench@0.4.14 --version
+npm install --global graph-bench@0.4.14   # then: gbench
 ```
 
 npm installs `graph-bench` and only your machine's binary package, one of `@graph-bench/win32-x64`, `darwin-x64`, `darwin-arm64`, `linux-x64`, `linux-arm64` (glibc).
@@ -41,6 +41,8 @@ To build the tarballs from a checkout instead, see [Building from source](#build
 ## What capture records
 
 Every run of your graphs is kept, with nothing to switch on: on this machine alone, under `~/.graph-bench/projects/<hash>/`. `gbench projects` says how much each project takes; `gbench purge --older-than 30d` removes the runs older than that, each by its own age. A run that fills a case of an experiment stays whole under every purge, with its calls, the runs it called and the one that called it; `gbench purge --all` alone takes it, with everything else.
+
+The `gbench` commands typed in the project are kept there too, each with what it printed, for the page's Activity: the newest, 8 MB of them at most. `gbench purge --all` removes them; a run removed on its own stays in what they printed of it.
 
 By default the bench records nothing of your model calls: it reads what the Agent Server's API and streams give, which never carry a call's tools, `tool_choice`, thinking or effort. **Capture** is the opt-in that adds the exact calls. It is off until you run `gbench capture on` in your project's folder, which shows what it will write and asks yes or no first.
 

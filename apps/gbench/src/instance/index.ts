@@ -74,6 +74,7 @@ import {
 	VERB_HOLD_MARGIN_S,
 	WORK_HOLD_MS,
 } from "./consts";
+import { isAct } from "./control-api";
 import { freePortFrom, hashedPort, portIsFree } from "./folder-port";
 import { exitWithinBound } from "./instance-exit";
 import {
@@ -884,6 +885,7 @@ async function read(folder: string): Promise<InstanceStanding | null> {
 export const Instance = {
 	startOrJoin,
 	call,
+	isAct,
 	stop: (folder: string) => stop(folder),
 	read,
 	recordsRefusal,

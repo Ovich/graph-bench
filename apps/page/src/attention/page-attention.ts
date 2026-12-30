@@ -51,7 +51,9 @@ export interface PageState {
 }
 
 /** The place a row names: its lab, or its graph and run. */
-export function placeOf(row: ActivityRow): PageAddress | undefined {
+export function placeOf(
+	row: Pick<ActivityRow, "graphId" | "run" | "lab">,
+): PageAddress | undefined {
 	if (row.lab !== undefined) return { lab: row.lab };
 	return row.graphId === undefined
 		? undefined

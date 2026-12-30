@@ -714,6 +714,24 @@ export interface ActivityRow {
 	text: string;
 }
 
+/** A command as the agent typed it, and what its answer weighs (`GET /api/commands`, oldest first); the answer itself by its id. */
+export interface AgentCommand
+	extends Pick<ActivityRow, "graphId" | "run" | "lab"> {
+	id: string;
+	/** When it was answered. */
+	at: string;
+	command: string;
+	exit: number;
+	act: boolean;
+	/** About how many tokens the answer put in the agent's context, by its length. */
+	tokens: number;
+}
+
+/** `GET /api/commands/:id`: all the agent saw. */
+export interface AgentCommandOutput {
+	output: string;
+}
+
 /** A mark an Activity row sets on its graph, the strongest first (see-graph#D4). */
 export type ActivityMark = "interrupted" | "running" | "new";
 

@@ -209,40 +209,50 @@ export function statusNextOf(
 		: byKind.next;
 }
 
-/** Prints the answer's text, then its lines by kind (`linesByKind`); or the envelope with `--json`, and exits with its code. */
-export function printAnswer(given: VerbAnswer, typed: string[]): never {
-	const answer = afterDry(given, typed);
+/** The answer's text, then its lines by kind (`linesByKind`); or the envelope with `--json`. */
+function printedOf(answer: VerbAnswer, typed: string[]): string {
 	const { next, ...told } = linesByKind(answer, typed);
 	if (typed.includes("--json")) {
 		const pretty = typed.includes("--pretty") || process.stdout.isTTY === true;
-		console.log(
-			envelopeText(
-				answer,
-				next.map((each) => invokedLine(each)),
-				pretty,
-				Object.fromEntries(
-					Object.entries(told).map(([kind, lines]) => [
-						kind,
-						lines.map((each) => invokedLine(each)),
-					]),
-				),
+		return envelopeText(
+			answer,
+			next.map((each) => invokedLine(each)),
+			pretty,
+			Object.fromEntries(
+				Object.entries(told).map(([kind, lines]) => [
+					kind,
+					lines.map((each) => invokedLine(each)),
+				]),
 			),
 		);
-	} else {
-		const shown =
-			process.env.GBENCH_ASCII === "1" ? plainMarks : (text: string) => text;
-		// T15: every command printed in the form gbench was invoked with
-		const invoked = (text: string) =>
-			shown(
-				text
-					.split("\n")
-					.map((each) => invokedText(each))
-					.join("\n"),
-			);
-		console.log(invoked(printableText(answer.text)));
-		const shownNext = statusNextOf(answer, typed, { next, ...told });
-		for (const [kind, lines] of Object.entries({ ...told, next: shownNext }))
-			for (const line of lines) console.log(invoked(`${kind}: ${line}`));
 	}
-	process.exit(answer.exit);
+	const shown =
+		process.env.GBENCH_ASCII === "1" ? plainMarks : (text: string) => text;
+	// T15: every command printed in the form gbench was invoked with
+	const invoked = (text: string) =>
+		shown(
+			text
+				.split("\n")
+				.map((each) => invokedText(each))
+				.join("\n"),
+		);
+	const shownNext = statusNextOf(answer, typed, { next, ...told });
+	return [
+		invoked(printableText(answer.text)),
+		...Object.entries({ ...told, next: shownNext }).flatMap(([kind, lines]) =>
+			lines.map((line) => invoked(`${kind}: ${line}`)),
+		),
+	].join("\n");
+}
+
+/** Prints the answer and exits with its code; `keep` is handed what was printed, after it. */
+export function printAnswer(
+	given: VerbAnswer,
+	typed: string[],
+	keep: (printed: string) => void = () => undefined,
+): never {
+	const printed = printedOf(afterDry(given, typed), typed);
+	console.log(printed);
+	keep(printed);
+	process.exit(given.exit);
 }

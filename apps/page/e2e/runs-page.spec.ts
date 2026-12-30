@@ -574,7 +574,7 @@ const labAct: ActivityRow = {
 	lab: "a",
 };
 
-test("a fresh page lands on the newest act, a lab's, however late Activity answers; its line opens it again", async ({
+test("a fresh page lands on the newest act, a lab's, however late Activity answers; its command opened leads to it again", async ({
 	page,
 }) => {
 	const { url } = benchOver(TWO_DAYS);
@@ -592,9 +592,76 @@ test("a fresh page lands on the newest act, a lab's, however late Activity answe
 	await page
 		.getByTestId("activity-rows")
 		.getByRole("button")
-		.filter({ hasText: "sent" })
+		.filter({ hasText: "resend a" })
 		.click();
+	await expect(page.getByTestId("command-answer")).toContainText("sent");
+	await page.getByRole("button", { name: "open lab a" }).click();
 	await expect.poll(() => hashOf(page)).toBe("lab:a");
+});
+
+test("the Activity open: each command the agent typed, what it was answered under it on a press, its size, and the way to its run", async ({
+	page,
+	context,
+}) => {
+	await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+	const keep = (command: string, output: string, more = "") =>
+		`Records.keepCommand(records.project.recordsFolder, { command: ${JSON.stringify(command)}, output: ${JSON.stringify(output)}, exit: 0, address: "gbench://shop", isAct: false, ${more} });`;
+	const { url, seed } = benchOver(`${TWO_DAYS}
+${keep("gbench", "graph-bench\nnext: gbench show")}
+${keep("gbench shwo", "unknown verb shwo: did you mean show?\nnext: gbench show --help", "exit: 2")}
+${keep("gbench show intake/r2", "intake/r2 success\n".repeat(400), 'address: "gbench://shop/intake/r2"')}`);
+	await page.goto(`${url}#runs?tool=calls&when=today`);
+	await page.getByTestId("activity-toggle").click();
+	const commands = page.getByTestId("command");
+	// the last is the test's own, which started the bench
+	await expect(commands).toHaveCount(4);
+	await expect(page.getByTestId("activity-last")).toHaveText(
+		/^4 commands, ≈ [\d,]+ tokens read by the agent$/,
+	);
+	const [bare, mistyped, shown] = [0, 1, 2].map((n) => commands.nth(n));
+	if (!bare || !mistyped || !shown) throw new Error("three commands");
+	await expect(bare.locator(".line")).toHaveText("gbench");
+	await expect(mistyped.locator(".line")).toHaveText("shwo");
+	await expect(mistyped).toContainText("refused");
+	await expect(shown).toContainText("≈ 1,800");
+
+	// opened by the keyboard; the answer as the agent saw it, copied with the whole command
+	await mistyped.locator(".cl").focus();
+	await page.keyboard.press("Enter");
+	const answer = mistyped.getByTestId("command-answer");
+	await expect(answer.locator("pre")).toHaveText(
+		"unknown verb shwo: did you mean show?\nnext: gbench show --help",
+	);
+	await answer.getByRole("button", { name: "copy" }).click();
+	await expect(answer).toContainText("copied");
+	expect(
+		(await page.evaluate(() => navigator.clipboard.readText())).replaceAll(
+			"\r",
+			"",
+		),
+	).toBe(
+		"$ gbench shwo\nunknown verb shwo: did you mean show?\nnext: gbench show --help",
+	);
+
+	// one typed since comes in, and what is opened stays open
+	seed(keep("gbench show", "no experiment yet"));
+	await expect(commands).toHaveCount(5);
+	await expect(answer).toBeVisible();
+
+	// a long answer read to its end keeps its command in sight, and leads to its run
+	await shown.locator(".cl").click();
+	await expect(shown.locator("pre")).toContainText("intake/r2 success");
+	await page
+		.getByTestId("activity-rows")
+		.evaluate((list) => list.scrollBy(0, 2_000));
+	await expect(shown.locator(".cl")).toBeInViewport();
+	if (process.env.GBENCH_SHOT)
+		await page.screenshot({ path: process.env.GBENCH_SHOT });
+	await page
+		.getByTestId("activity-rows")
+		.evaluate((list) => list.scrollBy(0, -2_000));
+	await shown.getByRole("button", { name: "open intake/r2" }).click();
+	await expect.poll(() => hashOf(page)).toMatch(/^intake\/r2/);
 });
 
 test("an experiment's address holds no view; an address typed over another is read as at load, with Back after each", async ({

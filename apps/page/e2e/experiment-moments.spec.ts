@@ -641,6 +641,7 @@ test("the Activity open: the agent's acts in bold with the bar, a reading plain;
 	];
 	const rows = [...earlier, ...newest];
 	await openedOn(page, async (url) => {
+		await page.route("**/api/commands", (route) => route.fulfill({ json: [] }));
 		await page.route("**/api/activity*", (route) =>
 			route.fulfill({
 				json:

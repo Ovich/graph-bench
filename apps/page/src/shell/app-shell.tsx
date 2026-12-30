@@ -581,6 +581,7 @@ export function AppShell() {
 					newSeen={page.newSeen}
 					onGo={(place) => void goTo(place)}
 					onGoNewest={goToNewest}
+					liveSeq={liveSeq}
 					beat={beat}
 					stopped={disconnected}
 					address={

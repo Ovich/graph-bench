@@ -36,7 +36,7 @@ export function isAct(verb: VerbName, answer: VerbAnswer): boolean {
 }
 
 /** `gbench://<project>/lab:<name>` → its lab; `gbench://<project>/<graph_id>/<run>` → its graph and run, as far as it goes. */
-function addressedPlace(address: string): {
+export function addressedPlace(address: string): {
 	graphId?: string;
 	run?: string;
 	lab?: string;
