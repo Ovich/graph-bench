@@ -6,6 +6,7 @@ import { setDailyBudget } from "../cost/daily-budget";
 import { Halts } from "./halts";
 import { Overview } from "./overview";
 import { type Shop, type ShopMade, shopWith } from "./shop.fixture";
+import { beforeFirstVersion } from "./your-turn";
 
 // git runs several times a version
 setDefaultTimeout(60_000);
@@ -101,4 +102,47 @@ test("a version joined, or the experiment ended: no turn is said", async () => {
 	expect(yourTurn(shop)).toBeUndefined();
 	await shop.finish();
 	expect(yourTurn(shop)).toBeUndefined();
+});
+
+const nextOf = ({ context, records }: Shop) =>
+	beforeFirstVersion(
+		context,
+		records.experiments.running() as Parameters<typeof beforeFirstVersion>[1],
+	);
+
+test("the original goes first on three cases, two replays each; then on the rest, three each, once nothing is left to correct; then a version", async () => {
+	const shop = shopOf({ conversations: 5 });
+	await shop.start();
+	expect(nextOf(shop).line).toBe("gbench try original --cases 3 --replays 2");
+	expect(nextOf(shop).how).toContain("a rehearsal first");
+	await shop.judged(shop.tryIt("original", { cases: "3", replays: "2" }));
+	expect(shop.sent).toHaveLength(6);
+	expect(nextOf(shop)).toMatchObject({
+		line: "gbench try original --cases all",
+		how: expect.stringContaining("rehearsed on 3 of 5 cases"),
+	});
+	await shop.judged(shop.tryIt("original", { cases: "all" }));
+	expect(shop.sent).toHaveLength(15);
+	expect(nextOf(shop).line).toStartWith("git worktree add");
+});
+
+test("no rehearsal where a list is as short, or where programs alone decide", async () => {
+	const few = shopOf({ conversations: 3 });
+	await few.start();
+	expect(nextOf(few).line).toBe("gbench try original --cases all");
+	const checked = shopOf({ conversations: 5 });
+	await checked.start();
+	const opened = checked.records.experiments.running();
+	if (!opened) throw new Error("none open");
+	const { setup } = opened;
+	const criteria = setup.rubric.criteria.map((each) => ({
+		...each,
+		grader: "programmatic" as const,
+	}));
+	expect(
+		beforeFirstVersion(checked.context, {
+			...opened,
+			setup: { ...setup, rubric: { ...setup.rubric, criteria } },
+		}).line,
+	).toBe("gbench try original --cases all");
 });

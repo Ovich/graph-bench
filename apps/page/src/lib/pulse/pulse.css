@@ -47,6 +47,12 @@
 .pulse.live > i {
 	animation: pulse-ring 1.6s ease-out infinite;
 }
+.pulse.amber {
+	background: var(--wait);
+}
+.pulse.amber > i {
+	border-color: var(--wait);
+}
 @media (prefers-reduced-motion: reduce) {
 	/* still: the amber dot, or the accent one, says it */
 	.pulse.waits > i,

@@ -107,7 +107,7 @@ test("building on an older version is a branch in the same folder; a folder alre
 test("the folder start proposed, made and not tried yet, is the one to go on in: never a second one", async () => {
 	const shop = shopWith();
 	await shop.start();
-	await shop.judged(shop.tryIt("original", { cases: "2" }));
+	await shop.judged(shop.tryIt("original", { cases: "all" }));
 	const { line } = nextVersionOn(shop.context, "original");
 	const shown = () =>
 		showExperiment(shop.context, {

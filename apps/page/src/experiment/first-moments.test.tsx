@@ -591,7 +591,7 @@ test("its cases: counted as they get their run, not replayed yet, in and not jud
 	expect(wordsOf(htmlAt("ready"))).toContain("says-the-date judge 1 of 9 yes");
 });
 
-test("the original on a part of its cases, before any version, is a rehearsal and says so in the list; on all of them, or with none run, it is not", () => {
+test("the original on a part of its cases, before any version, is a rehearsal, its dot amber in the list, said on hover; on all of them, or with none run, it is not", () => {
 	const saysIt = (
 		stands: CaseStand[],
 		more: Partial<OverviewExperiment> = {},
@@ -611,7 +611,7 @@ test("the original on a part of its cases, before any version, is a rehearsal an
 				onPlace={nothing}
 				onShown={nothing}
 			/>,
-		).includes(">rehearsal<");
+		).includes('title="Rehearsal: ');
 	expect(saysIt(["judged", "in this wave", "not tried"])).toBe(true);
 	expect(saysIt(["replayed", "not tried", "not tried"])).toBe(true);
 	expect(saysIt(["judged", "judged"])).toBe(false);

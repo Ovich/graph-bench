@@ -25,6 +25,20 @@
 	font-size: var(--t2);
 	font-weight: 600;
 }
+/* the experiment itself is being tried */
+.xp .rehearsal {
+	flex: none;
+	padding: 1px 9px;
+	border-radius: 9px;
+	background: var(--wait-bg);
+	color: var(--wait);
+	font-size: var(--t2);
+	font-weight: 500;
+}
+/* on the band of the same amber */
+.xp .your-turn .rehearsal {
+	background: var(--bg);
+}
 .xp .now-figure {
 	display: inline-flex;
 	flex: none;

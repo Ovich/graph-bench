@@ -536,3 +536,127 @@ test("the daily budget: none given warns; a day's, its extension and all of it s
 		answerAt(() => moment),
 	);
 });
+
+test("a rehearsal: its chip in the band before the words, amber as its pulse, at work and at rest; gone once the original runs on the rest", async ({
+	page,
+}) => {
+	test.setTimeout(90_000);
+	const moment = firstMoment("replay");
+	const since = new Date().toISOString();
+	const stepsOn = [
+		{
+			name: "replaying",
+			stands: 1,
+			now: "replaying",
+			says: "Replaying the original on 1 of 3 cases",
+		},
+		{
+			name: "judging",
+			stands: 1,
+			now: "judging",
+			says: "Judging the original against itself",
+		},
+		{ name: "at-rest", stands: 1, now: undefined, says: "" },
+		{
+			name: "the-rest",
+			stands: 3,
+			now: "replaying",
+			says: "Replaying the original",
+		},
+	];
+	let step = stepsOn[0];
+	const asStepped = (): FirstMoment => {
+		const { overview, ...rest } = moment;
+		const [first, ...others] = overview.experiments;
+		if (!first) return moment;
+		const { now: _now, versions, ...its } = first;
+		return {
+			...rest,
+			overview: {
+				...overview,
+				experiments: [
+					{
+						...its,
+						versions: versions.map((each) => ({
+							...each,
+							stands: [0, 1, 2].map((nth) =>
+								nth < (step?.stands ?? 0) ? "in this wave" : "not tried",
+							),
+						})),
+						...(step?.now
+							? {
+									now: {
+										what: step.now as "replaying",
+										on: "original",
+										since,
+										done: 2,
+										of: 6,
+									},
+								}
+							: {}),
+					},
+					...others,
+				],
+			},
+		};
+	};
+	await openedOn(
+		page,
+		async (url) => {
+			await page.route("**/api/state", async (route) => {
+				const answer = await route.fetch();
+				await route.fulfill({
+					json: stateAt(await answer.json(), asStepped()),
+				});
+			});
+			for (const colorScheme of ["light", "dark"] as const)
+				for (const width of [1440, 390]) {
+					await page.emulateMedia({ colorScheme });
+					await page.setViewportSize({ width, height: 700 });
+					for (step of stepsOn) {
+						await page.goto("about:blank");
+						await page.goto(`${url}#exp:1/original`);
+						const band = page.getByTestId("now-line");
+						await expect(band).toContainText(step.says);
+						const chip = band.getByText("Rehearsal", { exact: true });
+						await expect(chip).toHaveCount(step.stands === 3 ? 0 : 1);
+						const pulse = band.locator(".pulse.live");
+						await expect(pulse).toHaveCount(step.now ? 1 : 0);
+						const dot = page.locator('[data-component="OriginalSays"] .pulse');
+						await expect(dot).toHaveCount(1);
+						await expect(dot).toHaveClass(
+							step.stands === 3
+								? "pulse live"
+								: step.now
+									? "pulse live amber"
+									: "pulse amber",
+						);
+						if (step.stands !== 3) {
+							const amber = await chip.evaluate(
+								(it) => getComputedStyle(it).color,
+							);
+							if (step.now)
+								expect(
+									await pulse.evaluate(
+										(it) => getComputedStyle(it).backgroundColor,
+									),
+								).toBe(amber);
+							const [its, words] = [
+								await chip.boundingBox(),
+								await band.locator("b").first().boundingBox(),
+							];
+							expect((its?.x ?? 0) + (its?.width ?? 0)).toBeLessThan(
+								words?.x ?? 0,
+							);
+						}
+						await page.screenshot({
+							path: pictureOf(`rehearsal-${step.name}-${width}-${colorScheme}`),
+							clip: { x: 0, y: 0, width, height: 330 },
+						});
+					}
+				}
+		},
+		undefined,
+		answerAt(asStepped),
+	);
+});

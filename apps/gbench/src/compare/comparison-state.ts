@@ -1,5 +1,6 @@
 // A comparison as it stands (node-replay §3 compare): its judges' answers read in, its verdicts, the lines that say it.
 // `show compare:<n>[/<pair>]`, the verdicts and the instance's judge watcher all read it here.
+import { dirname } from "node:path";
 import {
 	CONFIDENCE,
 	type ComparisonState,
@@ -539,7 +540,11 @@ export function comparisonLines(
 							`  ${file.path}  (${file.answered}/${file.items} answered)`,
 					),
 				]
-			: []),
+			: state.files[0]
+				? [
+						`  what each judge was given (.txt) and answered (.jsonl): ${dirname(state.files[0].path)}`,
+					]
+				: []),
 	];
 }
 

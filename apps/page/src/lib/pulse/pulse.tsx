@@ -12,6 +12,8 @@ export function Pulse(props: {
 	beat: number;
 	/** Nothing can be learnt: the dot is grey. */
 	off?: boolean;
+	/** What runs is itself being tried: amber, still when nothing runs. */
+	amber?: boolean;
 	title?: string;
 }) {
 	return (
@@ -21,9 +23,7 @@ export function Pulse(props: {
 					? "pulse off"
 					: props.waits
 						? "pulse waits"
-						: props.live
-							? "pulse live"
-							: "pulse"
+						: `pulse${props.live ? " live" : ""}${props.amber ? " amber" : ""}`
 			}
 			title={props.title}
 			data-testid="pulse"
@@ -42,6 +42,6 @@ export const Waits = (props: { title?: string }) => (
 );
 
 /** On what runs now: a run, a node executing, a call being answered, a recording on. */
-export const Live = (props: { title?: string }) => (
-	<Pulse live beat={0} title={props.title} />
+export const Live = (props: { title?: string; amber?: boolean }) => (
+	<Pulse live beat={0} title={props.title} amber={props.amber} />
 );
