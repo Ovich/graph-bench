@@ -39,7 +39,7 @@ test("a command is kept with all it printed, oldest first, and moves the mark", 
 test("a very long answer is cut, and says so; the oldest commands go as new ones come", () => {
 	const folder = folderMade();
 	const long = "x".repeat(300_000);
-	for (let n = 1; n <= 60; n++) {
+	for (let n = 1; n <= 65; n++) {
 		keepCommand(folder, typed(`gbench ${n}`, long));
 		dropOldCommands(folder);
 	}
@@ -48,7 +48,7 @@ test("a very long answer is cut, and says so; the oldest commands go as new ones
 		"… 100000 more characters, not kept here: the agent saw them",
 	);
 	expect(kept.at(-1)?.chars).toBe(300_000);
-	expect(kept.at(-1)?.command).toBe("gbench 60");
+	expect(kept.at(-1)?.command).toBe("gbench 65");
 	expect(kept.length).toBeGreaterThanOrEqual(20);
 	expect(kept.length).toBeLessThan(45);
 	expect(readdirSync(folder)).toHaveLength(2);
