@@ -58,7 +58,7 @@ test("T47: typed in a subfolder, the next version's lines name the work folder f
 	const shop = shopWith();
 	shop.context.callerFolder = join(shop.folder, "packages", "graph-server");
 	await shop.start();
-	await shop.judged(shop.tryIt("original", { cases: "2" }));
+	await shop.judged(shop.tryIt("original", { cases: "all" }));
 	// the original's outputs read, the first version is next, with how one is made
 	const read = showExperiment(shop.context, {
 		verb: "show",
