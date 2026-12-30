@@ -10,7 +10,7 @@
 - When the panel stops short, the `try` or `finish` line ends at once with the reason, exit 4. The same line goes on from there, and what is judged is kept.
 - A file whose panel is gone is handed out again at once. It waited ten minutes.
 - The panel is Claude Code, on the plan it is logged in with, never on an API key it finds. Another agent can be it: `gbench.json` `{ "judges": { "command": "<command>" } }`, a command given its instructions on its standard input. Its shell is sandboxed where Claude Code can do it: macOS, Linux and WSL2, not Windows itself.
-- Activity says who ran each command: the agent, or the panel.
+- Activity says who ran each command: the agent, or the panel. One typed with `--json` no longer shows twice.
 
 ## 0.4.20 (2026-12-30)
 

@@ -68,3 +68,12 @@ test("a command of before its answers were kept stands, with the line the record
 		"run support",
 	]);
 });
+
+test("one typed with --json is a row of its own alone, though the bench notes it without", () => {
+	expect(said([verb(2, "gbench")], [typed(3, "gbench --json")])).toEqual([
+		"--json",
+	]);
+	expect(
+		said([verb(2, "gbench show")], [typed(3, "gbench show --json --pretty")]),
+	).toEqual(["show --json --pretty"]);
+});
