@@ -495,26 +495,48 @@ test("what the text, the kinds and the graphs leave: how many of how many, and o
 	await expect(facts(page)).toContainText("40 runs");
 });
 
-test("older runs removed, the call of one open: said, the call closed, the runs left as they were", async ({
+test("a call older than the last minutes, opened by its address while newer runs are listed: closed, the list is at its run", async ({
 	page,
 }) => {
-	const { url, seed } = benchOver(`records.recordings.start();
-for (let n = 1; n <= 4; n++) addRun("intake", "r" + n, today(n / 41), { calls: 3 });
-for (let n = 5; n <= 40; n++) addRun("intake", "r" + n, today(n / 41), { calls: 3 });`);
+	const { url } = benchOver(`${AGO}
+for (let n = 1; n <= 40; n++) addRun("intake", "r" + n, ago(28 - n * 0.68), { calls: 3 });`);
 	await page.goto(`${url}#intake/r3/0002?tool=calls`);
 	await expect(page.getByTestId("call-view")).toBeVisible();
+	await expect(page.getByTestId("time-range")).toContainText("Last 30 minutes");
 	await expect(runLine(page, "intake/r3")).toBeInViewport();
-	seed(
-		'records.deleteRuns([1, 2, 3, 4].map((n) => ({ graphId: "intake", name: "r" + n, runId: "" })));',
-	);
-	await expect(page.getByTestId("address-problem")).toContainText(
-		"no run r3 in intake",
-	);
-	await expect(facts(page)).toContainText("36 runs");
-	await expect(runLine(page, "intake/r3")).toHaveCount(0);
+	// past the frames the list settles in
+	await page.waitForTimeout(500);
+	await page.getByRole("button", { name: "close" }).click();
 	await expect(page.getByTestId("call-view")).toHaveCount(0);
-	await expect(runLine(page, "intake/r5")).toBeInViewport();
+	await page.waitForTimeout(500);
+	await expect(runLine(page, "intake/r3")).toBeInViewport();
 });
+
+for (const [time, when] of [
+	["over the day", "today(n / 41)"],
+	["in the last half hour", "ago(28 - n * 0.68)"],
+] as const)
+	test(`older runs removed, ${time}, the call of one open: said, the call closed, the runs left as they were`, async ({
+		page,
+	}) => {
+		const { url, seed } = benchOver(`${AGO}
+records.recordings.start();
+for (let n = 1; n <= 4; n++) addRun("intake", "r" + n, ${when}, { calls: 3 });
+for (let n = 5; n <= 40; n++) addRun("intake", "r" + n, ${when}, { calls: 3 });`);
+		await page.goto(`${url}#intake/r3/0002?tool=calls`);
+		await expect(page.getByTestId("call-view")).toBeVisible();
+		await expect(runLine(page, "intake/r3")).toBeInViewport();
+		seed(
+			'records.deleteRuns([1, 2, 3, 4].map((n) => ({ graphId: "intake", name: "r" + n, runId: "" })));',
+		);
+		await expect(page.getByTestId("address-problem")).toContainText(
+			"no run r3 in intake",
+		);
+		await expect(facts(page)).toContainText("36 runs");
+		await expect(runLine(page, "intake/r3")).toHaveCount(0);
+		await expect(page.getByTestId("call-view")).toHaveCount(0);
+		await expect(runLine(page, "intake/r5")).toBeInViewport();
+	});
 
 test("a tool's row has nothing to open: no pointer, no hover, a click opens nothing; the arrows pass it, and a run's line", async ({
 	page,
@@ -591,10 +613,12 @@ records.experiments.add("Which plan is shorter?", {});`);
 		"aria-selected",
 		"true",
 	);
-	// the time that holds it: today, or the last hour soon after midnight
+	// the time that holds it: today, or the last minutes soon after midnight
 	await expect
 		.poll(() => hashOf(page))
-		.toMatch(/^intake\/r2\?tool=calls&when=(today|last-hour)$/);
+		.toMatch(
+			/^intake\/r2\?tool=calls&when=(today|last-\d+-minutes|last-hour)$/,
+		);
 	const run = await hashOf(page);
 	await page.goBack();
 	await expect.poll(() => hashOf(page)).toBe(experiment);

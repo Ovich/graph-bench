@@ -168,7 +168,7 @@ test.skipIf(!stub)(
 			file,
 			readFileSync(file, "utf8")
 				.replace(
-					'"<fill: what the person wants to see, in their words>"',
+					'"<fill: what the person wants to see, in five words at most>"',
 					"Profiles that say only what the documents say",
 				)
 				.replace(
