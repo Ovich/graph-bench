@@ -79,9 +79,7 @@ for (const example of servedExamples) {
 			const fourth = await session.gbench("resend", name, "--n", "1");
 			expect(fourth.code).toBe(2);
 			expect(fourth.out).toContain("no budget set");
-			expect(fourth.out).toContain(
-				"gbench budget <dollars> --ok '<their words>'",
-			);
+			expect(fourth.out).toContain("gbench budget 15 --ok '<their words>'");
 
 			changeSystemFile(folder, "Keep to the topic.");
 			const changed = await session.gbench("resend", name, "--n", "1");

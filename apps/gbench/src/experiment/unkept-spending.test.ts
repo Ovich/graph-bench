@@ -116,7 +116,7 @@ test("a replay's cost counts though it never came back; the others are judged, a
 	expect(shop.sent).toHaveLength(sentBefore + 3);
 });
 
-test("runs purged for their age still count on the budget; everything purged, in the person's words, starts it anew", async () => {
+test("what is purged still counts on its day, for its age or everything in the person's words", async () => {
 	const { records, context } = shopWith();
 	recordConversations(records, 3, { first: 20 });
 	records.recordings.stop();
@@ -131,7 +131,7 @@ test("runs purged for their age still count on the budget; everything purged, in
 	);
 	expect(spent()).toEqual(before);
 	expect((await purge({ all: true, ok: "delete it all" })).exit).toBe(0);
-	expect(spent()?.total).toBe(0);
+	expect(spent()?.total).toBeCloseTo(before?.total ?? 0, 10);
 });
 
 test("T48: a kept call answered with its counts but no cost is priced from the table when the budget is read; one estimated is said so", async () => {
@@ -187,6 +187,7 @@ test("T48: a kept call answered with its counts but no cost is priced from the t
 	const budget = await budgetVerb(shop.context, {
 		verb: "budget",
 		args: [],
+		flags: {},
 	} as never);
 	expect(budget.text).toContain(
 		"($0.50 estimated: calls answered without token counts)",
@@ -224,6 +225,7 @@ test("T53: a call the API refused (no usage) is said once in the budget: not bil
 	const budget = await budgetVerb(shop.context, {
 		verb: "budget",
 		args: [],
+		flags: {},
 	} as never);
 	expect(
 		budget.text.split(

@@ -10,12 +10,7 @@ import {
 } from "@graph-bench/contracts";
 import { Calls, type CapturedPurge, type StoreFilesPurge } from "../calls";
 import { Capture, type ProcessProbe } from "../capture";
-import {
-	countPurged,
-	countSpendFromNothing,
-	forgetEndedRunDollars,
-	spendingOf,
-} from "../cost";
+import { countPurged, spentToday } from "../cost";
 import { Discovery } from "../discovery";
 import { Experiment } from "../experiment";
 import { Lab } from "../lab";
@@ -81,7 +76,7 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 		return purgedRuns(context, graphId);
 	if (graphId === undefined) {
 		// T93: what the purged calls cost still counts, taken before they go
-		const spent = spendingOf(records)?.spent;
+		const spent = spentToday(records);
 		const purge = withWriters(
 			records,
 			Calls.captured.purgeOfEveryGraph(records),
@@ -115,7 +110,7 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 		records.runs.countOf(graphId) > 0;
 	if (!known)
 		return refused(context, "purge", `no graph ${graphId} here`, ["gbench"]);
-	const spent = spendingOf(records)?.spent;
+	const spent = spentToday(records);
 	const purge = withWriters(
 		records,
 		Calls.captured.purgeOfGraph(records, {
@@ -189,7 +184,7 @@ function purgedOlderThan(
 	const selected = records.runsBefore(cutoff);
 	const notRemoved: PurgeOlderData["notRemoved"] = [];
 	// T93: the budget's count before anything goes, its captured calls included
-	const spent = spendingOf(records)?.spent;
+	const spent = spentToday(records);
 	let liveFiles: string[] = [];
 	let callsOfNoRun = 0;
 	try {
@@ -285,7 +280,7 @@ function keptLines({
 
 /**
  * `purge exp:<n>` (T59b): one experiment, the only way one goes (never by age); a running one is ended first. What it
- * cost still counts on the budget.
+ * cost today still counts on its budget.
  */
 function purgedExperiment(context: Parameters<VerbHandler>[0], n: number) {
 	const { records } = context;
@@ -301,7 +296,7 @@ function purgedExperiment(context: Parameters<VerbHandler>[0], n: number) {
 			`exp:${n} is running: end it first (gbench finish ends it for free), then purge it`,
 			["gbench finish"],
 		);
-	const spent = spendingOf(records)?.spent;
+	const spent = spentToday(records);
 	// its replays' store first, while its samples still say which are its own (T95)
 	const store = Calls.captured.purgeStoreOf(records, { experiment: n });
 	const purged = Experiment.purge(records, n);
@@ -310,7 +305,7 @@ function purgedExperiment(context: Parameters<VerbHandler>[0], n: number) {
 		context,
 		"purge",
 		[
-			`purged exp:${n}: ${plural(purged.samples, "replay")}, ${plural(purged.comparisons, "comparison")} and what its judges wrote; its cases and versions stay, others share them; what it cost still counts on the budget`,
+			`purged exp:${n}: ${plural(purged.samples, "replay")}, ${plural(purged.comparisons, "comparison")} and what its judges wrote; its cases and versions stay, others share them; what it cost today still counts on its budget`,
 			...storeLines(store),
 			...purged.files.map((path) => `removed ${path}`),
 		].join("\n"),
@@ -376,7 +371,7 @@ function purgedRuns(context: Parameters<VerbHandler>[0], typed: string) {
 	const addressed = Runs.addressed(context, "purge", typed);
 	if ("exit" in addressed) return addressed;
 	const { address, runIds } = addressed;
-	const spent = spendingOf(context.records)?.spent;
+	const spent = spentToday(context.records);
 	const purge = Calls.captured.purgeOfRuns(context.records, runIds);
 	const kept = context.records.runsKeptForCases(runIds);
 	countPurged(context.records, spent);
@@ -513,6 +508,7 @@ async function purgedEverything(context: Parameters<VerbHandler>[0]) {
 	const { records } = context;
 	const runs = records.runs.list({ limit: Number.MAX_SAFE_INTEGER }).length;
 	const worktrees = await Versions.removeFolders(Versions.at(context));
+	const spent = spentToday(records);
 	const removal = removeRecordedFiles(records);
 	const { labs, labsFolder } = removal;
 	const purge = withWriters(records, removal.captured);
@@ -520,14 +516,14 @@ async function purgedEverything(context: Parameters<VerbHandler>[0]) {
 	Records.forgetCommands(records.project.recordsFolder);
 	// the runs to come are kept as before
 	records.recordings.start();
-	countSpendFromNothing(records, context.clock().toISOString());
-	forgetEndedRunDollars(records);
+	// a purge gives the day nothing to spend again
+	countPurged(records, spent);
 	Lab.forgetGone(records);
 	return answerOf(
 		context,
 		"purge",
 		[
-			`purged every record of this project, for every checkout: ${plural(runs, "run")}, ${plural(purge.calls, "captured call")}, the store of ${plural(purge.store.entries.length + purge.store.kept.entries, "invocation")} and the rest of what the bench kept; the attached servers stay`,
+			`purged every record of this project, for every checkout: ${plural(runs, "run")}, ${plural(purge.calls, "captured call")}, the store of ${plural(purge.store.entries.length + purge.store.kept.entries, "invocation")} and the rest of what the bench kept; the attached servers stay, and what today cost still counts on its budget`,
 			`removed ${plural(purge.files.removed.length, "capture file")} and ${plural(labs, "lab folder")} (${labsFolder})`,
 			...removal.upgradeCopies.map(
 				(path) =>

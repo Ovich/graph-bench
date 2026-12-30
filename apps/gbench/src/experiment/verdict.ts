@@ -596,11 +596,11 @@ const inEachReplayLines = (
 		return said.length ? [line(`${went} in`, said.join(" · "))] : [];
 	});
 
-/** `left $4.40`, of the project's budget. */
+/** `left today $4.40`, of the project's budget. */
 export function leftText(records: Records): string {
 	const spending = spendingOf(records);
 	if (!spending) return "no budget set";
-	return `left ${moneyText(spending.left)}`;
+	return `left today ${moneyText(spending.left)}`;
 }
 
 /** `kind: worse 6 · same 7 · better 11 · 24 replays · … · against v2: worse`. */

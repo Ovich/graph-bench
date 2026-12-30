@@ -32,7 +32,7 @@ const PLACES = {
 		// "all-projects-link" is this home's index alone (T121): the gate runs with GBENCH_NO_HUB, so none; its link is
 		// pinned in rail-capture.test.tsx
 		"experiments-nav",
-		"SpendingCap",
+		"DailyBudget",
 		"sources-status",
 		"MenuEdge",
 		"top-bar",
@@ -571,7 +571,7 @@ test("the keyboard: a tip on focus, what opened has the keys, the first j opens 
 	await showGraph(page, "agent_js");
 	await goTo(page, "agent_js/ok");
 	await page.getByTestId("tool-tab-state").click();
-	// D1-3: Tab from the page's top; the budget, the servers' line, a tool tab and the address bar say their words in a tip
+	// D1-3: Tab from the page's top; the servers' line, a tool tab and the address bar say their words in a tip
 	await page.locator("body").click({ position: { x: 600, y: 5 } });
 	const tipped = new Set<string>();
 	for (let stop = 0; stop < 80; stop++) {
@@ -591,12 +591,7 @@ test("the keyboard: a tip on focus, what opened has the keys, the first j opens 
 		if (reached.name && reached.tip) tipped.add(reached.name);
 	}
 	expect([...tipped]).toEqual(
-		expect.arrayContaining([
-			"SpendingCap",
-			"sources",
-			"tool-tab-calls",
-			"address-bar",
-		]),
+		expect.arrayContaining(["sources", "tool-tab-calls", "address-bar"]),
 	);
 	// a panel that scrolls elsewhere leaves the tip; what holds the control, scrolled, puts it away
 	const addressTip = page.getByRole("tooltip");

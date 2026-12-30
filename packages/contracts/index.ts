@@ -359,14 +359,14 @@ export interface ExperimentsDropped {
 
 /** The project's spending cap and what was spent against it since one was first set (node-replay#D17). */
 export interface ProjectSpending {
-	cap: {
-		dollars: number;
-		/** The person's words that set it. */
-		ok: string;
-		at: string;
-		/** When a cap was first set: what is spent counts from here. */
-		since: string;
-	};
+	/** The daily budget, in dollars. */
+	aDay: number;
+	/** Today's extension of it; 0 with none. */
+	extension: number;
+	/** The person's words that gave each; absent for an amount the settings file alone has. */
+	ok?: string;
+	extensionOk?: string;
+	/** Today's, from this machine's midnight. */
 	spent: {
 		total: number;
 		experiments: number;
@@ -374,12 +374,10 @@ export interface ProjectSpending {
 		/** Runs `gbench run` started. */
 		recordings: number;
 	};
-	/** What experiments' replays had cost before a cap was first set: in their own cost, in no count of the cap; absent at $0. */
-	before?: number;
-	/** The cap less what is spent; 0 at most. */
+	/** The day's budget and its extension less what is spent; 0 at least. */
 	left: number;
-	/** When `gbench purge --all` last counted the spend from nothing again, after the cap's `since`; absent while none did. */
-	countedFrom?: string;
+	/** The next midnight: the spend counts from nothing again, the extension is gone. */
+	startsAgainAt: string;
 }
 
 /** What the project's bench keeps while it runs: every run (`on`, always), and its capture hooks' errors. */

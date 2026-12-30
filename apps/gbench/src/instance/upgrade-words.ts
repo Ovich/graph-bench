@@ -35,7 +35,7 @@ export function upgradeLines(
 	const labs = Records.labsBeforeBlocksOf(dirname(path));
 	const until = statSync(path).mtimeMs + COPIES_KEPT_DAYS.upgrade * DAY_MS;
 	return [
-		`records upgraded, schema ${upgrade}${removed ? `: ${removed} made before it are removed` : ""}${experiments ? `; ${stay}what the experiments cost still counts on the budget` : ""}`,
+		`records upgraded, schema ${upgrade}${removed ? `: ${removed} made before it are removed` : ""}${experiments ? `; ${stay}what the experiments cost today still counts on its budget` : ""}`,
 		`the records as they were: ${path}${fromSchema < 8 && existsSync(labs) ? `, their lab folders: ${labs}` : ""}, kept until ${localTimeText(new Date(until).toISOString()).slice(0, 10)}`,
 	];
 }

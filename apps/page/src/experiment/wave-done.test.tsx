@@ -193,11 +193,11 @@ test("the head's line says it with what to tell the agent; what goes on comes fi
 	expect(
 		haltedBy(
 			"over the project's budget: 6 replays",
-			"gbench budget 2.40",
+			"gbench budget --extend 2.40",
 			"person",
 		),
 	).toContain(
-		"Your turn Tell your agent how much more it may spend. The next replays need a budget of $2.40.",
+		"Your turn Tell your agent how much more it may spend today. The next replays need an extension of $2.40 today.",
 	);
 	expect(
 		haltedBy("v3 stopped, its server left", "gbench try v3", "agent"),

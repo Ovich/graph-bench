@@ -3,7 +3,7 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
 import type { OverviewExperiment } from "@graph-bench/contracts";
-import { setCap } from "../cost/spending-cap";
+import { setDailyBudget } from "../cost/daily-budget";
 import { Halts } from "./halts";
 import { Overview } from "./overview";
 import { FILE, type Shop, type ShopMade, shopWith } from "./shop.fixture";
@@ -133,7 +133,7 @@ test("the budget spent part way: whose turn it is on the cases asked for; given,
 	shop.record(12);
 	await shop.start();
 	const capAt = (dollars: number, inMs = 0) =>
-		setCap(
+		setDailyBudget(
 			shop.records,
 			dollars,
 			"go on",

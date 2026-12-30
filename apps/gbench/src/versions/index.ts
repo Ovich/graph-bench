@@ -14,6 +14,7 @@ import {
 	servedGraphIdsOf,
 	settingsFileOf,
 	settingsLineOf,
+	writeDollarsADay,
 	writeHookSettings,
 } from "./project-config";
 import { endedOnItsAddressFile, serverFailureLines } from "./server-failure";
@@ -154,6 +155,7 @@ export const Versions = {
 	isPriced,
 	settingsFileOf,
 	settingsLineOf,
+	writeDollarsADay,
 	benchFilesFolderOf,
 	benchFileOf,
 	/** V1-51: what a run that failed on a bench server adds: its log's first error, how those servers get their environment. */

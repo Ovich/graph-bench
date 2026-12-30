@@ -7,8 +7,10 @@ import { basename, dirname, join } from "node:path";
 import type { Usage } from "@graph-bench/contracts";
 import { callLines, tagsOf } from "../calls/capture-fixture-files";
 import { CaptureIntake } from "../calls/capture-intake";
-import { setCap, spendingOf } from "../cost/spending-cap";
+import { spendingOf } from "../cost";
+import { setDailyBudget } from "../cost/daily-budget";
 import { MODEL, shopWith } from "../experiment/shop.fixture";
+import { localDayOf } from "../lib/local-time";
 import { Records } from "../records";
 import { setupOf } from "../records/recorded-fixture";
 import { projectsExperiments, runningExperimentOf } from "./experiments";
@@ -43,7 +45,7 @@ test("each project's experiments and budget, its bench off or its folder gone; r
 		home: home.userHome,
 		clock: () => new Date("2026-12-02T00:00:00Z"),
 	});
-	setCap(records, 5, "five", "2026-12-01T00:00:00Z");
+	setDailyBudget(records, 5, "five", "2026-12-01T00:00:00Z");
 	records.experiments.add("Warmer?", setupOf());
 	records.close();
 	const file = join(projectsFolder(home.benchHome), off.key, "records.sqlite");
@@ -61,7 +63,7 @@ test("each project's experiments and budget, its bench off or its folder gone; r
 					stage: { at: 1, words: "no version tried yet" },
 				},
 			],
-			budget: { spent: 0, dollars: 5 },
+			budget: { spent: 0, aDay: 5, extension: 0 },
 		},
 		[gone.key]: { experiments: [] },
 		[newer.key]: UNOPENED,
@@ -78,15 +80,15 @@ test("each project's experiments and budget, its bench off or its folder gone; r
 	expect(projectsExperiments(home.benchHome)[off.key]?.experiments).toEqual([]);
 });
 
-/** Long ended by now: what its calls cost is kept once worked out. */
-const AFTER_THE_CAP = "2026-12-20T10:00:00.000Z";
+/** Today, as the index reads the day off this machine's clock. */
+const AFTER_THE_CAP = localDayOf(new Date()).startedAt;
 
 /**
  * A stopped project as real use leaves it: a cap, runs ended since with calls streamed and captured, an experiment whose
  * version was judged against the original, and a replay's call that had no price yet.
  */
 async function stoppedShop() {
-	const shop = shopWith();
+	const shop = shopWith({ clockFrom: Date.parse(AFTER_THE_CAP) });
 	await shop.start();
 	await shop.judged(
 		shop.tryIt(shop.worktree("monday", "it comes Monday, thank you")),
@@ -180,10 +182,10 @@ test("F8: a stopped project with a cap, ended runs and a judged experiment: its 
 	const own = spendingOf(shop.records);
 	expect(shop.records.samples.unpricedCalls()).toHaveLength(0);
 	expect(own?.spent.recordings).toBeGreaterThan(0);
-	const budget = { spent: own?.spent.total, dollars: own?.cap.dollars };
+	const budget = { spent: own?.spent.total, aDay: own?.aDay };
 	shop.records.close();
 	expect(shown?.budget?.spent).toBeCloseTo(budget.spent as number, 10);
-	expect(shown?.budget?.dollars).toBe(50);
+	expect(shown?.budget?.aDay).toBe(budget.aDay as number);
 	expect(projectsExperiments(benchHome)[key]?.budget?.spent).toBeCloseTo(
 		budget.spent as number,
 		10,
@@ -192,7 +194,7 @@ test("F8: a stopped project with a cap, ended runs and a judged experiment: its 
 
 test("F8: a budget that can't be read is said so, its experiments still shown", async () => {
 	const { benchHome, key, written } = await stoppedShop();
-	written("UPDATE meta SET value = '{' WHERE key = 'spending_cap'");
+	written("UPDATE meta SET value = '{' WHERE key = 'daily_budget'");
 	const shown = projectsExperiments(benchHome)[key];
 	expect(shown?.unreadable).toEqual({ budget: expect.any(String) });
 	expect(shown?.budget).toBeUndefined();
@@ -204,7 +206,7 @@ test("F8: experiments that can't be read are said so, the budget still shown, an
 	written("UPDATE experiments SET setup = '{'");
 	const shown = projectsExperiments(benchHome)[key];
 	expect(shown?.unreadable).toEqual({ experiments: expect.any(String) });
-	expect(shown?.budget?.dollars).toBe(50);
+	expect(shown?.budget?.aDay).toBe(50);
 	expect(runningExperimentOf(benchHome, key)).toBeUndefined();
 });
 

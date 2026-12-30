@@ -483,7 +483,7 @@ test("T116d: the brief's status lines: the instance idle, the running experiment
 		"experiment exp:1 idle: no version tried yet",
 	]);
 	expect(budgetBriefLine(shop.records)).toBe(
-		"budget: $50.00 left of $50.00 · kept after purges",
+		"budget: $49.99 left today of $50.00",
 	);
 	// a version tried, its judges not back yet: the instance busy, the files waiting said
 	const trying = shop.tryIt(shop.worktree("a", SOONER));

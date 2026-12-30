@@ -223,10 +223,10 @@ test("the list by day, one lab, and two columns that stay level; the divider; a 
 
 		// refused, in the bench's words, where the price stood
 		bench.refused =
-			"3 runs could pass the budget: $0.01 left of $30. Tell your agent the new budget to go on.";
+			"3 runs could pass today's budget: $0.01 left of $30.00. Tell your agent how much more it may spend today.";
 		await columns.nth(1).locator(".go").click();
 		await expect(columns.nth(1).getByRole("status")).toContainText(
-			"could pass the budget",
+			"could pass today's budget",
 		);
 		await pictures("two-ran");
 
@@ -246,7 +246,7 @@ test("the list by day, one lab, and two columns that stay level; the divider; a 
 });
 
 const BUDGET_WORDS =
-	"3 runs could pass the budget: $0.01 left of $30. Tell your agent the new budget to go on.";
+	"3 runs could pass today's budget: $0.01 left of $30.00. Tell your agent how much more it may spend today.";
 const SENDING = { name: "run 2", status: "sending" as const, parts: [] };
 
 test("a long context: the title of the block being read stays in sight, shaded; closed from there, the reader stays at that block", async ({

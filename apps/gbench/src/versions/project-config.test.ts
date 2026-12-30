@@ -131,7 +131,7 @@ test("doctor's settings line: where the file is, its sections, and a name the be
 	});
 	const file = join(repo, "gbench.json");
 	expect(settingsLineOf(repo)).toBe(
-		`settings: ${file}: versions, replay; not read: price (its sections are versions, replay, prices, capture, lab, store, tags)`,
+		`settings: ${file}: versions, replay; not read: price (its sections are budget, versions, replay, prices, capture, lab, store, tags)`,
 	);
 	const none = repoWith("no-settings", { "langgraph.json": jsGraph });
 	expect(settingsLineOf(none)).toBe(

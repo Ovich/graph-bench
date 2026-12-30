@@ -18,7 +18,6 @@ import {
 	identicalOutputsWordsOf,
 	type OverviewVerdict,
 	type PairReadingSummary,
-	type ProjectSpending,
 	pythonStoreGapOf,
 	type RangeStoreTotals,
 	type RunDetail,
@@ -27,14 +26,13 @@ import {
 	type StoreLine,
 	type StoreOp,
 	type StoreView,
-	spendKeptWordsOf,
 } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { folderWith as folderWith2, NOW } from "../calls/capture-fixture-files";
 import { captureHookPaths } from "../capture";
 import { storeViewLines, storeViewOf } from "../compare";
-import { callCostText, costText } from "../cost";
-import { setCap } from "../cost/spending-cap";
+import { callCostText, costText, countUnkept } from "../cost";
+import { setDailyBudget } from "../cost/daily-budget";
 import { Discovery, notAgentServerNext } from "../discovery";
 import { doctor, doctorText } from "../doctor";
 import { Recording } from "../recording";
@@ -1344,31 +1342,32 @@ test("V3-2c parity: a server set for capture on this build's hook whose process 
 	}
 }, 60_000);
 
-test("final-walk parity: the budget's spend, kept after purges or counted from $0 since purge --all, said alike by bare gbench and the page (/api/state)", async () => {
+test("parity: what is left of the day's budget, said alike by bare gbench and the page (/api/state), purge --all or not", async () => {
 	const context = contextAt(folderWith());
-	setCap(context.records, 5, "five dollars", "2026-12-22T20:00:00.000Z");
-	const pageState = () =>
-		stateOf({
+	setDailyBudget(context.records, 5, "five", "2026-12-22T20:00:00.000Z");
+	countUnkept(context.records, "labs", 1.25);
+	const said = async () => {
+		const { lines } = await both(context);
+		const { spending } = stateOf({
 			records: context.records,
 			discovery: Discovery.open(context.records, context),
 			instance: { port: 0, startedAt: "", version: "" },
 		});
-	const said = async () => {
-		const { lines } = await both(context);
-		const { spending } = pageState();
-		const words = spendKeptWordsOf(spending as ProjectSpending);
-		parity(lines, "the budget's spend", words);
-		return words;
+		parity(
+			lines,
+			"the budget's left",
+			`$${spending?.left.toFixed(2)} left today of $${spending?.aDay.toFixed(2)}`,
+		);
+		return spending?.left;
 	};
-	expect(await said()).toBe("kept after purges");
+	expect(await said()).toBe(3.75);
 	await purgeVerb(context, {
 		verb: "purge",
 		args: [],
 		flags: { all: true, ok: "delete it all" },
 		folder: context.folder,
 	});
-	expect(pageState().spending?.countedFrom).toEqual(expect.any(String));
-	expect(await said()).toBe("counted from $0 since purge --all");
+	expect(await said()).toBe(3.75);
 });
 
 test("V5-4 parity: a result on five cases, said by show and on the page (/api/experiments) from the same numbers: how its replays went, its score and interval", async () => {

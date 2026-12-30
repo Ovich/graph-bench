@@ -3,7 +3,7 @@
 // Last run, Experiments, On disk; never the experiments' columns.
 import type { ProjectEntry, ProjectsExperiments } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
-import { budgetOf } from "../lib/amount-words";
+import { DayBar, dayWords } from "../cost/daily-budget";
 import { PathBreaks } from "../lib/path-breaks";
 import { agoWords, sizeWords } from "./index-words";
 
@@ -108,27 +108,24 @@ function experimentsWords(
 /** What a row says of what its records would not give: never "none" nor "no budget" (F8). */
 const UNREAD = "couldn't be read";
 
-/** In cents; a spend under one is said so, never as none (F15). */
-const spentOf = (dollars: number) =>
-	dollars > 0 && dollars < 0.01 ? "< $0.01" : budgetOf(dollars);
+type DaysBudget = NonNullable<ProjectsExperiments[string]["budget"]>;
 
 function Budget({
 	budget,
 	isUnread,
 }: {
-	budget?: { spent: number; dollars: number };
+	budget?: DaysBudget | undefined;
 	isUnread: boolean;
 }) {
 	if (!budget)
 		return <span className="hubbudget">{isUnread ? UNREAD : "no budget"}</span>;
-	const share =
-		budget.dollars > 0 ? Math.min(1, budget.spent / budget.dollars) : 1;
 	return (
-		<span className="hubbudget" title="Spent of the project's budget">
-			<i>
-				<b style={{ width: `${Math.round(share * 100)}%` }} />
-			</i>
-			{spentOf(budget.spent)} of {budgetOf(budget.dollars)}
+		<span
+			className="hubbudget"
+			title="Spent today of the project's daily budget"
+		>
+			<DayBar day={budget} />
+			{dayWords(budget)}
 		</span>
 	);
 }

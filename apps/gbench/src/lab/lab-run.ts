@@ -2,7 +2,7 @@
 // refusals of the budget and the same sends as a resend, answered once they are under way.
 
 import type { LabRunAnswer, LabRunAsk } from "@graph-bench/contracts";
-import { Cost, capOf, spendingOf } from "../cost";
+import { budgetWords, Cost, spendingOf } from "../cost";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
 import { appKeyOf, noKeyText } from "./app-key";
@@ -32,9 +32,8 @@ export function stopOf(
 	if (price === null)
 		return `No price is known for ${model}. Tell your agent to run it.`;
 	const spending = spendingOf(context.records);
-	if (!capOf(context.records) || !spending)
-		return "No budget yet. Tell your agent one to run more.";
-	return `${plural(n, "run")} could pass the budget: ${moneyText(spending.left)} left of ${moneyText(spending.cap.dollars)}. Tell your agent the new budget to go on.`;
+	if (!spending) return "No daily budget yet. Tell your agent one to run more.";
+	return `${plural(n, "run")} could pass today's budget: ${moneyText(spending.left)} left of ${budgetWords(spending)}. Tell your agent how much more it may spend today.`;
 }
 
 /** `POST /api/labs/:name/run`; null for no such lab. */

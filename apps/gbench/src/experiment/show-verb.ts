@@ -21,7 +21,7 @@ import {
 	labelledOtherwise,
 	storeViewLines,
 } from "../compare";
-import { raiseLine, spendingOf } from "../cost";
+import { dayBudgetOf, extendLine, limitOf } from "../cost";
 import { gbenchLine, pathFromCaller } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
@@ -361,7 +361,7 @@ function namingNothing(
 	};
 }
 
-/** V1-54: of a version the project's cap stopped, what goes on first: the person's yes while the cap is too low, then its line. */
+/** V1-54: of a version the day's budget stopped, what goes on first: the person's yes while that day's is too low, then its line. */
 function goingOnFromCap(
 	{ records }: VerbContext<Records>,
 	{ n, state }: ExperimentRecord,
@@ -370,9 +370,15 @@ function goingOnFromCap(
 ): VerbAnswer {
 	const stop = Halts.stopOf(records, n, version);
 	if (state === "ended" || stop?.needs === undefined) return answer;
-	const cap = spendingOf(records)?.cap.dollars ?? 0;
+	const budget = dayBudgetOf(records);
+	const isShort =
+		stop.at >= records.today().startedAt &&
+		(budget ? limitOf(budget) : 0) < stop.needs;
 	const tryLine = gbenchLine("try", version);
-	const first = [...(cap < stop.needs ? [raiseLine(stop.needs)] : []), tryLine];
+	const first = [
+		...(isShort ? [extendLine(records, stop.needs)] : []),
+		tryLine,
+	];
 	return {
 		...answer,
 		next: [...first, ...answer.next.filter((line) => line !== tryLine)],

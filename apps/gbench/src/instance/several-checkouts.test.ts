@@ -13,7 +13,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { callLines, tagsOf } from "../calls/capture-fixture-files";
-import { setCap } from "../cost/spending-cap";
+import { setDailyBudget } from "../cost/daily-budget";
 import { FILE, listOf, recordConversations } from "../experiment/shop.fixture";
 import { folderHash } from "../lib/folder-hash";
 import { git, scratchRepository } from "../lib/git-fixture";
@@ -568,7 +568,7 @@ test("T15b: the checkouts' earlier records gathered into the project at its firs
 	expect(shown.text).not.toContain("gathered");
 	const brief = await gbench(two);
 	expect(brief.text).toMatch(
-		/records of 2 checkouts gathered into this project on \d{4}-\d\d-\d\d \d\d:\d\d: (one|graph) kept, (one|graph) dropped \(their spend since the budget was set counted on it\); copies in /,
+		/records of 2 checkouts gathered into this project on \d{4}-\d\d-\d\d \d\d:\d\d: (one|graph) kept, (one|graph) dropped \(what they spent today counted on its budget\); copies in /,
 	);
 	expect(brief.text).toContain(
 		join(
@@ -615,7 +615,7 @@ test("a line on a version's files is out before the command ends; a worktree is 
 	const { gbench, start, record } = bench(scratch);
 	const held = Records.open(main, { home: scratch, clock: () => new Date() });
 	recordConversations(held, 6, { graph: "agent_js" });
-	setCap(held, 5, "go on", new Date().toISOString());
+	setDailyBudget(held, 5, "go on", new Date().toISOString());
 	held.close();
 	cpSync(
 		join(scratch, ".graph-bench", "projects"),

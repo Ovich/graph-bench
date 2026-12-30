@@ -1,8 +1,8 @@
-// The project's spending cap (node-replay#D17): set in the person's words, standing until raised, counting from the
-// first cap; a $0 send always goes, a paid one needs a cap and room under it.
+// The project's daily budget (node-replay#D17): set in the person's words, extended for a day, both counted from midnight; a
+// $0 send always goes, a paid one needs a budget and room in it.
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXIT } from "@graph-bench/contracts";
@@ -10,9 +10,9 @@ import { leftText } from "../experiment/verdict";
 import { moneyText } from "../lib/money-text";
 import { Records } from "../records";
 import { setupOf } from "../records/recorded-fixture";
-import { budgetVerb } from "./budget-verb";
+import { budgetBriefLine, budgetVerb } from "./budget-verb";
+import { CAP_LINE } from "./daily-budget";
 import {
-	CAP_LINE,
 	capGate,
 	countUnkept,
 	runEstimateOf,
@@ -20,25 +20,32 @@ import {
 	unpricedModelsOf,
 } from "./spending-cap";
 
+const NOON = new Date(2026, 11, 30, 12, 0);
+
+/** A project whose clock stands still at noon, until moved. */
 function bench() {
 	const home = mkdtempSync(join(tmpdir(), "gbench-cap-"));
 	const folder = join(home, "project");
 	mkdirSync(folder);
-	const records = Records.open(folder, { home, clock: () => new Date() });
-	const context = {
-		folder,
-		clock: () => new Date(),
-		authHeader: undefined,
-		records,
-	};
-	const budget = (args: string[], ok?: string) =>
+	let now = NOON;
+	const clock = () => now;
+	const records = Records.open(folder, { home, clock });
+	const context = { folder, clock, authHeader: undefined, records };
+	const budget = (args: string[], ok?: string, extend?: string) =>
 		budgetVerb(context, {
 			verb: "budget",
 			args,
-			flags: ok ? { ok } : {},
+			flags: { ...(ok ? { ok } : {}), ...(extend ? { extend } : {}) },
 			folder,
 		});
-	return { records, budget };
+	return {
+		records,
+		budget,
+		file: join(folder, "gbench.json"),
+		at: (hour: number, minute = 0, day = 30) => {
+			now = new Date(2026, 11, day, hour, minute);
+		},
+	};
 }
 
 test("no cap: a paid send refused with the line that sets one; a $0 send goes; budget alone says none is set", async () => {
@@ -69,7 +76,7 @@ test("a cap is dollars in the person's words; $0 refuses every priced send, a $0
 	expect((await budget(["lots"], "yes")).exit).toBe(EXIT.refused);
 	const zero = await budget(["$0"], "nothing paid yet");
 	expect(zero.exit).toBe(EXIT.done);
-	expect(zero.text).toContain("budget $0.00 · spent $0.00 · left $0.00");
+	expect(zero.text).toContain("today: spent $0.00 of $0.00 · left $0.00");
 	expect(capGate(records, 0.01, "a round")?.refused).toContain(
 		"over the project's budget",
 	);
@@ -79,61 +86,104 @@ test("a cap is dollars in the person's words; $0 refuses every priced send, a $0
 	expect(capGate(records, 0.05, "a round")).toBeUndefined();
 	const over = capGate(records, 0.06, "a round");
 	expect(over?.refused).toContain(
-		"passes the $0.050 budget, which only the person raises, to $0.06 for this; nothing sent",
+		"passes the day's $0.050, which only the person extends; it starts again at midnight; nothing sent",
 	);
-	expect(over?.next).toEqual(["gbench budget 0.06 --ok '<their words>'"]);
+	expect(over?.next).toEqual([
+		"gbench budget --extend 0.01 --ok '<their words>'",
+	]);
 });
 
-test("spent counts from the first cap, kept when it is raised, split by where it went", async () => {
-	const { records, budget } = bench();
-	await budget(["1"], "a dollar");
-	const first = spendingOf(records);
-	await Bun.sleep(5);
-	await budget(["2"], "two now");
-	const raised = spendingOf(records);
-	expect(raised?.cap).toMatchObject({
-		dollars: 2,
-		ok: "two now",
-		since: first?.cap.since,
+test("the day's spend starts again at midnight, and the extension goes with it; what was left isn't carried over", async () => {
+	const { records, budget, at } = bench();
+	await budget(["15"], "fifteen a day");
+	at(23, 50);
+	countUnkept(records, "experiments", 14);
+	expect(capGate(records, 2, "a round")?.next).toEqual([
+		"gbench budget --extend 1.00 --ok '<their words>'",
+	]);
+	const extended = await budget([], "ten more today", "10");
+	expect(extended.text).toContain(
+		"today: spent $14.00 of $15.00 + $10.00 extension · left $11.00 · starts again at midnight, in 10 min",
+	);
+	expect(extended.text).toContain('$10.00 more, today only: "ten more today"');
+	expect(capGate(records, 2, "a round")).toBeUndefined();
+	expect(capGate(records, 11.5, "a round")?.next).toEqual([
+		"gbench budget --extend 10.50 --ok '<their words>'",
+	]);
+	at(0, 0, 31);
+	expect(spendingOf(records)).toEqual({
+		aDay: 15,
+		extension: 0,
+		ok: "fifteen a day",
+		spent: { total: 0, experiments: 0, labs: 0, recordings: 0 },
+		left: 15,
+		startsAgainAt: new Date(2027, 0, 1).toISOString(),
 	});
-	expect(raised?.spent).toEqual({
-		total: 0,
-		experiments: 0,
-		labs: 0,
-		recordings: 0,
-	});
-	expect(raised?.left).toBe(2);
+	expect(capGate(records, 15, "a round")).toBeUndefined();
+	expect(capGate(records, 15.01, "a round")).toBeDefined();
 });
 
-test("replays kept before the budget was set are in no count of it, and said beside it: the experiment's own cost holds them", async () => {
+test("an extension is today's whole, in place of the one before; 0 takes it back; the person's words, and a daily budget first", async () => {
 	const { records, budget } = bench();
-	const replayed = async (n: number, cost: number) => {
-		await Bun.sleep(5);
-		records.samples.add({
-			id: `exp:1/r1/original/${n}`,
-			caseName: "r1",
-			version: "original",
-			commit: "",
-			nodes: [],
-			sources: {},
-			calls: [],
-			cost,
-			cache: { read: 0, write: 0 },
-			ms: 1,
-		});
-		await Bun.sleep(5);
-	};
-	await replayed(1, 0.25);
-	await budget(["2"], "two");
-	await replayed(2, 0.5);
-	expect(spendingOf(records)).toMatchObject({
-		spent: { experiments: 0.5 },
-		before: 0.25,
-		left: 1.5,
-	});
-	expect((await budget([])).text).toContain(
-		"experiments $0.50 ($0.25 more before the budget was set, not counted in it) · labs",
+	expect((await budget([], "ten more", "10")).text).toContain(
+		"no daily budget to extend",
 	);
+	await budget(["15"], "fifteen");
+	expect((await budget([], undefined, "10")).next).toEqual([
+		"gbench budget --extend 10 --ok '<their words>'",
+	]);
+	expect((await budget([], "yes", "lots")).exit).toBe(EXIT.refused);
+	await budget([], "ten more", "10");
+	await budget([], "twenty in all", "20");
+	expect(spendingOf(records)?.extension).toBe(20);
+	await budget([], "no more", "0");
+	expect(spendingOf(records)?.extension).toBe(0);
+	await budget(["20"], "twenty a day and five today", "5");
+	expect(spendingOf(records)).toMatchObject({ aDay: 20, extension: 5 });
+});
+
+test("the daily budget is written in gbench.json, the rest of it as it stood; written there by hand it counts as it is", async () => {
+	const { records, budget, file } = bench();
+	const said = await budget(["15"], "fifteen");
+	expect(said.text).toContain(`written in ${file}`);
+	expect(readFileSync(file, "utf8")).toBe(
+		'{\n  "budget": { "dollars a day": 15 }\n}\n',
+	);
+	const own = '{\n\t"replay": { "at once": 2 },\n\t"tags": "./t.mjs"\n}\n';
+	writeFileSync(file, own);
+	// a file that names none: the last one given
+	expect(spendingOf(records)?.aDay).toBe(15);
+	await budget(["2.5"], "less");
+	expect(readFileSync(file, "utf8")).toBe(
+		own.replace("{\n\t", '{\n\t"budget": { "dollars a day": 2.5 },\n\t'),
+	);
+	await budget(["30"], "thirty");
+	expect(readFileSync(file, "utf8")).toContain(
+		'"budget": { "dollars a day": 30 },\n\t"replay": { "at once": 2 },',
+	);
+	writeFileSync(file, '{ "budget": { "dollars a day": 7 } }');
+	expect(spendingOf(records)).toMatchObject({ aDay: 7, left: 7 });
+	expect(spendingOf(records)?.ok).toBeUndefined();
+	writeFileSync(file, '{ "budget": ');
+	const broken = await budget(["9"], "nine");
+	expect(broken.exit).toBe(EXIT.refused);
+	expect(broken.text).toContain("nothing changed: ");
+	expect(readFileSync(file, "utf8")).toBe('{ "budget": ');
+	expect(spendingOf(records)?.aDay).toBe(30);
+});
+
+test("a budget given with no end is a day's no more: nothing paid is sent, and why it is asked for again is said", async () => {
+	const { records, budget } = bench();
+	records.meta.set(
+		"spending_cap",
+		JSON.stringify({ dollars: 20, ok: "twenty", at: "", since: "" }),
+	);
+	const why = "the $20.00 given before had no end; a budget is a day's now";
+	expect(capGate(records, 0.02, "a run")?.refused).toContain(why);
+	expect((await budget([])).text).toContain(why);
+	expect(budgetBriefLine(records)).toContain(why);
+	await budget(["15"], "fifteen a day");
+	expect(budgetBriefLine(records)).toBe("budget: $15.00 left today of $15.00");
 });
 
 test("a send naming a model with no price is refused, naming it, until the person takes it as $0; a priced model passes as before", async () => {
@@ -216,7 +266,7 @@ function callOn(records: Records, name: string, input: number) {
 test("FIX10 NEW-11: a run's cost counts on the cap once its calls come in, even read at $0 at its end; the next run is gated by the last priced one", async () => {
 	const { records, budget } = bench();
 	await budget(["0.000001"], "next to nothing");
-	const since = spendingOf(records)?.cap.since as string;
+	const since = new Date(NOON.getTime() - 60_000).toISOString();
 	benchRun(records, "r1", since);
 	expect(spendingOf(records)?.spent.recordings).toBe(0);
 	callOn(records, "r1", 100_000);
@@ -251,9 +301,8 @@ test("T25: money spent is never forgotten: a schema drop carries the experiments
 		);
 		raw.close();
 	};
-	// the records as schema 10 left them: an earlier drop carried, replays and a question paid, a failed replay unkept
-	records.meta.set("spent_on_dropped", "0.84");
-	countUnkept(records, "experiments", 0.13);
+	// the records as schema 10 left them: replays and a question paid, what is not kept counted
+	countUnkept(records, "experiments", 0.97);
 	spend(1.25);
 	// what an earlier build kept of the questions asked of a replay's call
 	const earlier = new Database(path);
@@ -282,9 +331,7 @@ test("T25: money spent is never forgotten: a schema drop carries the experiments
 		{ folder, clock: () => new Date(), authHeader: undefined, records },
 		{ verb: "budget", args: [], flags: {}, folder },
 	);
-	expect(shown.text).toContain(
-		"experiments $2.72 ($2.59 carried from experiments an upgrade dropped)",
-	);
+	expect(shown.text).toContain("experiments $2.72 · labs");
 	// a later drop keeps it too: the ledger is the project's, not the experiments' tables
 	spend(0.4);
 	expect(upgrade()?.spent.total).toBeCloseTo(3.12, 2);
@@ -293,11 +340,10 @@ test("T25: money spent is never forgotten: a schema drop carries the experiments
 test("T15: one left figure: show and start (leftText), budget and the page (spendingOf) say the same, carried spend counted", async () => {
 	const { records, budget } = bench();
 	await budget(["30"], "thirty");
-	records.meta.set("spent_on_dropped", "4.13");
-	countUnkept(records, "experiments", 0.07);
+	countUnkept(records, "experiments", 4.2);
 	const left = `left ${moneyText(spendingOf(records)?.left ?? -1)}`;
 	expect(left).toBe("left $25.80");
-	expect(leftText(records)).toBe(left);
+	expect(leftText(records)).toBe("left today $25.80");
 	expect((await budget([])).text).toContain(`· ${left}`);
 });
 

@@ -26,7 +26,7 @@ test("free samples go with no cap; under one every send does only where it leave
 	const none = await bench.resend({ n: "1" }, ["c1x"]);
 	expect(none.exit).toBe(2);
 	expect(none.text).toContain("no budget set: a changed send of v:c1x");
-	expect(none.next).toEqual(["gbench budget <dollars> --ok '<their words>'"]);
+	expect(none.next).toEqual(["gbench budget 15 --ok '<their words>'"]);
 	await capped(bench, "0");
 	const zero = await bench.resend({ n: "1" }, ["c1x"]);
 	expect(zero.exit).toBe(2);

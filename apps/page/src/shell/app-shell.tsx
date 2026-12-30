@@ -18,7 +18,7 @@ import {
 import { CacheTool } from "../cache";
 import { type CallPlace, CallsTool } from "../calls";
 import { ClientTool, type StateWriteLink } from "../client";
-import { CostTool, SpendingCapLine } from "../cost";
+import { CostTool, DailyBudget } from "../cost";
 import { LABS_ADDRESS } from "../experiment";
 import { keyInAddress, useBrowserHistory } from "../lib/browser-history";
 import { CellOverflow } from "../lib/cell-overflow";
@@ -328,7 +328,7 @@ export function AppShell() {
 		opened.place === "graphs" && (tool === "graph" || !isRunsShown);
 	return (
 		<TopLineEndGiven
-			value={lastState && <SpendingCapLine spending={lastState.spending} />}
+			value={lastState && <DailyBudget spending={lastState.spending} />}
 		>
 			<div
 				className={rail.folded ? "app folded" : "app"}

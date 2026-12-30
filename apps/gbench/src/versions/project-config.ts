@@ -5,6 +5,7 @@
 
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, relative, resolve } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import type {
 	CaptureHookSettings,
 	ProjectSettings,
@@ -43,6 +44,8 @@ export interface GbenchJson extends ProjectSettings {
 	replayMinutesAtMost?: number;
 	/** `capture."keep days"`: how long captured calls of no kept run stay. */
 	captureKeepDays?: number;
+	/** `budget."dollars a day"`: what paid sends may cost from one midnight to the next. */
+	dollarsADay?: number;
 	/** `lab`: what the app's env file calls the key and the base URL a call lab's Run sends with; names, never values. */
 	lab?: { key?: string; baseUrl?: string };
 	/** `prices`: a model's, $ per million tokens, over the bench's own table. */
@@ -75,6 +78,7 @@ interface ProjectPlace {
 export const PROJECT_CONFIG_FILE = "gbench.json";
 /** Its sections, in the order the guide has them. */
 const SECTIONS = [
+	"budget",
 	"versions",
 	"replay",
 	"prices",
@@ -120,6 +124,51 @@ const serverFolderOf = (projectFolder: string): string =>
 /** The project's gbench.json, or where it would stand. */
 export const settingsFileOf = (projectFolder: string): string =>
 	join(benchFilesFolderOf(projectFolder), PROJECT_CONFIG_FILE);
+
+const DOLLARS_A_DAY = "dollars a day";
+
+/**
+ * Writes the daily budget in the project's gbench.json, the rest of the file as it stands, and gives its path; made where
+ * there is none. Refused where the file is no JSON.
+ */
+export function writeDollarsADay(
+	projectFolder: string,
+	dollars: number,
+): string {
+	const { file } = projectPlaceOf(projectFolder);
+	const path = file ?? settingsFileOf(projectFolder);
+	const text = file ? readFileSync(file, "utf8") : "{}\n";
+	const wanted = JSON.parse(text);
+	wanted.budget = { ...wanted.budget, [DOLLARS_A_DAY]: dollars };
+	const section = `"budget": { "${DOLLARS_A_DAY}": ${dollars} }`;
+	const isEmpty = /^\s*\{\s*\}\s*$/.test(text);
+	const edited = isEmpty
+		? `{\n  ${section}\n}\n`
+		: "budget" in JSON.parse(text)
+			? text.replace(
+					new RegExp(`("${DOLLARS_A_DAY}"\\s*:\\s*)[-+.\\deE]+`),
+					(_, before: string) => before + dollars,
+				)
+			: text.replace(
+					/\{(\s*)/,
+					(_, gap: string) => `{${gap}${section},${gap || " "}`,
+				);
+	// by its words where that says what is wanted, else written anew
+	const isAsWanted = isSameJson(edited, wanted);
+	writeFileSync(
+		path,
+		isAsWanted ? edited : `${JSON.stringify(wanted, null, 2)}\n`,
+	);
+	return path;
+}
+
+function isSameJson(text: string, wanted: unknown): boolean {
+	try {
+		return isDeepStrictEqual(JSON.parse(text), wanted);
+	} catch {
+		return false;
+	}
+}
 
 /** doctor's line: the settings file and what it says, a name the bench doesn't know told, or that there is none. */
 export function settingsLineOf(projectFolder: string): string {
@@ -420,6 +469,22 @@ function configOf(parsed: unknown, path: string): GbenchJson {
 				`fix ${path}: { "lab": { "key": "MY_API_KEY", "base url": "MY_BASE_URL" } }`,
 			],
 		);
+	const { "dollars a day": dollarsADay } = (config.budget ?? {}) as Record<
+		string,
+		unknown
+	>;
+	if (
+		dollarsADay !== undefined &&
+		!(
+			typeof dollarsADay === "number" &&
+			Number.isFinite(dollarsADay) &&
+			dollarsADay >= 0
+		)
+	)
+		throw new VersionRefused(
+			`${path}: budget."dollars a day" is a number, 0 or more`,
+			[`fix ${path}: { "budget": { "dollars a day": 15 } }`],
+		);
 	const {
 		"at once": atOnce,
 		"minutes at most": replayMinutes,
@@ -478,6 +543,9 @@ function configOf(parsed: unknown, path: string): GbenchJson {
 			? {}
 			: { replayMinutesAtMost: replayMinutes as number }),
 		...(keepDays === undefined ? {} : { captureKeepDays: keepDays as number }),
+		...(dollarsADay === undefined
+			? {}
+			: { dollarsADay: dollarsADay as number }),
 		...(config.prices === undefined
 			? {}
 			: { prices: prices as Record<string, PriceRow> }),

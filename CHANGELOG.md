@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.4.18 (2026-12-30)
+
+### What changes
+
+- **The budget is a day's.** `gbench budget 15 --ok '<your words>'` sets what a project may spend a day; it starts again at your machine's midnight, and what was left isn't carried over. `gbench budget --extend 10 --ok '<your words>'` allows so much more for today only, in place of any extension given before that day. Past them nothing paid is sent, as before.
+- The daily amount is written in the project's `gbench.json` (`"budget": { "dollars a day": 15 }`), and counts as it stands there when you change it by hand.
+- **A budget given before has no end, so it isn't carried over**: nothing paid is sent until you give a daily one. Your agent asks, and proposes $15.
+- The page shows the day as a bar, the budget then today's extension; press it for what is left, where it went and how long until midnight. The list of projects has the same bar. With none given, `No budget` stands as a warning.
+- No purge gives the day anything to spend again, `purge --all` included.
 
 ### What is fixed
 

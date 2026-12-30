@@ -1,5 +1,5 @@
 // Dollars and shares as both sides write them (cost-cache#D18, #D32, findings#2.7).
-import type { ProjectSpending, TryStatus } from "./index";
+import type { TryStatus } from "./index";
 
 /** The smallest amount written as digits, a hundredth of a cent; below it `< $0.0001` (T15, experience-fixes#D16). */
 export const DOLLARS_FLOOR = 0.0001;
@@ -60,11 +60,10 @@ export function tryCostWordsOf(
 		: money(held.cost);
 }
 
-/** What became of the spend on a purge, the budget line's words on the page and in the CLI alike (final-walk, v4). */
-export function spendKeptWordsOf(
-	spending: Pick<ProjectSpending, "countedFrom">,
-): string {
-	return spending.countedFrom
-		? "counted from $0 since purge --all"
-		: "kept after purges";
+/** `5 h 12 min`, `12 min`, `less than a minute`: how long until the budget starts again, on the page and in the CLI alike. */
+export function untilText(iso: string, now: number): string {
+	const minutes = Math.floor((Date.parse(iso) - now) / 60_000);
+	if (minutes < 1) return "less than a minute";
+	const hours = Math.floor(minutes / 60);
+	return `${hours ? `${hours} h ` : ""}${minutes % 60} min`;
 }

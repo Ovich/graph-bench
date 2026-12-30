@@ -18,7 +18,7 @@ import { git } from "../lib/git";
 import { localTimeText } from "../lib/local-time";
 import { processIsAlive } from "../lib/process-alive";
 import { checkoutOf } from "../lib/repository";
-import { RECORDS_BUSY_TIMEOUT_MS, SPENDING_CAP_KEY } from "./consts";
+import { DAILY_BUDGET_KEY, RECORDS_BUSY_TIMEOUT_MS } from "./consts";
 import { copyWhole } from "./copy-before-upgrade";
 import { CHECKOUT_COPIES, checkoutCopiesOf } from "./kept-copies";
 import { projectDisplayName } from "./project-name";
@@ -243,7 +243,7 @@ export function gatherCheckouts<R extends GatheredRecords>(
 	);
 	sayOnce(
 		homeAt(key),
-		`records of ${dropped.length + 1} checkouts gathered into this project on ${localTimeText(now.toISOString())}: ${basename(kept)} kept${dropped.length ? `, ${dropped.map((folder) => basename(folder)).join(", ")} dropped (their spend since the budget was set counted on it)` : ""}; copies in ${copies}`,
+		`records of ${dropped.length + 1} checkouts gathered into this project on ${localTimeText(now.toISOString())}: ${basename(kept)} kept${dropped.length ? `, ${dropped.map((folder) => basename(folder)).join(", ")} dropped (what they spent today counted on its budget)` : ""}; copies in ${copies}`,
 	);
 	return { kept, dropped, copies };
 }
@@ -272,7 +272,7 @@ function beginGather(
 	const journal: GatherJournal = { kept, dropped, carried: [] };
 	const cap = [kept, ...dropped]
 		.flatMap((folder) =>
-			metaAt(databaseAt(folder), "key = ?", SPENDING_CAP_KEY),
+			metaAt(databaseAt(folder), "key = ?", DAILY_BUDGET_KEY),
 		)
 		.at(0);
 	const marks =

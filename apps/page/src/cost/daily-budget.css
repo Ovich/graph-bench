@@ -1,0 +1,130 @@
+/* DailyBudget: the project's daily budget, at the right end of the top line */
+.budget {
+	position: relative;
+	flex: none;
+	margin-left: auto;
+}
+.budget-b {
+	display: inline-flex;
+	align-items: center;
+	gap: 9px;
+	height: 30px;
+	padding: 0 8px;
+	border: 0;
+	border-radius: var(--r);
+	background: none;
+	color: var(--mute);
+	font: var(--t2) var(--sans);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	cursor: pointer;
+}
+.budget-b:hover,
+.budget-b[aria-expanded="true"] {
+	background: var(--hov);
+}
+.budget-b.out {
+	color: var(--err);
+}
+/* none given: a warning, since nothing paid is sent */
+.budget-b.none {
+	height: 24px;
+	background: var(--wait-bg);
+	color: var(--wait);
+	font-weight: 500;
+}
+/* a day's budget, then its extension, sharing one width as their dollars do; what is spent fills them in turn */
+.daybar {
+	display: flex;
+	flex: none;
+	gap: 2px;
+	width: 110px;
+	height: 6px;
+}
+.daybar i {
+	flex-basis: 0;
+	min-width: 4px;
+	overflow: hidden;
+	background: var(--line2);
+}
+.daybar i:first-child {
+	border-radius: 4px 0 0 4px;
+}
+.daybar i:last-child {
+	border-radius: 0 4px 4px 0;
+}
+.daybar i:only-child {
+	border-radius: 4px;
+}
+.daybar b {
+	display: block;
+	height: 100%;
+	background: var(--acc);
+}
+.daybar i.ext {
+	background: var(--written-bg);
+	box-shadow: inset 0 0 0 1px var(--written);
+}
+.daybar i.ext b {
+	background: var(--written);
+}
+.budget-detail {
+	position: absolute;
+	z-index: 12;
+	top: 36px;
+	right: 0;
+	box-sizing: border-box;
+	width: 320px;
+	max-width: calc(100vw - 32px);
+	padding: 14px;
+	border: 1px solid var(--line2);
+	border-radius: var(--rc);
+	background: var(--card);
+	box-shadow: 0 12px 32px rgb(15 20 35 / 0.16);
+	color: var(--mute);
+	font: var(--t2) / 1.5 var(--sans);
+	font-variant-numeric: tabular-nums;
+	white-space: normal;
+}
+.budget-detail .fig {
+	display: flex;
+	align-items: baseline;
+	gap: 6px;
+	margin-bottom: 10px;
+}
+.budget-detail .fig strong {
+	color: var(--ink);
+	font-size: var(--t4);
+	font-weight: 600;
+}
+.budget-detail .fig .left {
+	margin-left: auto;
+}
+.budget-detail .daybar {
+	width: 100%;
+	height: 12px;
+}
+.budget-detail .ends {
+	display: flex;
+	justify-content: space-between;
+	margin-top: 5px;
+	color: var(--faint);
+	white-space: nowrap;
+}
+.budget-detail .ends .ext {
+	color: var(--wait);
+}
+.budget-detail dl {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	gap: 4px 12px;
+	margin: 12px 0;
+	padding: 12px 0;
+	border: solid var(--line);
+	border-width: 1px 0;
+}
+.budget-detail dd {
+	margin: 0;
+	color: var(--ink);
+	text-align: right;
+}

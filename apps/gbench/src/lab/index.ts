@@ -251,7 +251,7 @@ export const resendVerb: VerbHandler<Records> = whyMeasured(
 			return refused(
 				context,
 				"resend",
-				"the lab budget is gone: a changed send counts on the project's cap (gbench budget)",
+				"the lab budget is gone: a changed send counts on the project's daily budget (gbench budget)",
 				["gbench resend --help"],
 			);
 		const question = text(request.flags.ask);

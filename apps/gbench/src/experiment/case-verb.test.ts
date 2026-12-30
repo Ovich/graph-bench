@@ -195,7 +195,7 @@ test("a thread whose earlier run fills a case is told, though that run is from b
 
 test("every case filled, the next line is the page's step: a budget where none is set, else the original's replays", async () => {
 	for (const [dollars, line] of [
-		[0, "gbench budget <dollars> --ok '<their words>'"],
+		[0, "gbench budget 15 --ok '<their words>'"],
 		[50, "gbench try original --cases all"],
 	] as const) {
 		const shop = shopOf({ conversations: 2, dollars });

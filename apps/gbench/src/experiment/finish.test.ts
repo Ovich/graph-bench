@@ -3,7 +3,7 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { setCap } from "../cost/spending-cap";
+import { setDailyBudget } from "../cost/daily-budget";
 import { parseCommand, verbHelpText } from "../lib/verb-table";
 import type { Finished } from "./finished";
 import { Overview } from "./overview";
@@ -268,7 +268,7 @@ test("over the budget it is refused, with the line that raises it; the same line
 	const stopped = await shop.confirm(worktree, "8");
 	expect(stopped.exit).toBe(2);
 	expect(stopped.next[0]).toStartWith("gbench budget ");
-	setCap(shop.records, 5, "go on", "2026-12-19T12:00:00Z");
+	setDailyBudget(shop.records, 5, "go on", "2026-12-19T12:00:00Z");
 	expect((await shop.judged(shop.confirm(worktree, "8"))).exit).toBe(0);
 });
 

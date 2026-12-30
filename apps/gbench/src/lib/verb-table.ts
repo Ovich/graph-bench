@@ -321,20 +321,35 @@ const verbTable: VerbEntry[] = [
 		verb: "budget",
 		exits: [EXIT.done, EXIT.refused],
 		usage: [
-			"gbench budget <dollars> --ok '<their words>'   the project's one budget, in the person's words; no period, it stands until raised; 0 allowed",
-			"gbench budget   what it is, what is spent and left: experiments, labs, recordings",
+			"gbench budget <dollars> --ok '<their words>'   the project's daily budget, in the person's words, written in its gbench.json; 0 allowed; none yet: propose 15",
+			"gbench budget --extend <dollars> --ok '<their words>'   so much more today only, in place of any extension given before today; gone at midnight",
+			"gbench budget   what today's is, what is spent and left: experiments, labs, runs; the spend starts again at this machine's midnight, and what was left isn't carried over",
 			"  checked before every paid send: an experiment's replays, a lab's send, gbench run; none set, or an estimate over what is left: refused, nothing sent",
 			"  with none set, only these go: a lab's first 3 samples of its original context, and questions asked of a try (resend --ask). What is left pays for any experiment, with no new agreement",
 		].join("\n"),
-		flags: { ok: "text" },
+		flags: { ok: "text", extend: "text" },
 		answeredBy: "budget",
-		withoutOk: ([typed], flags) =>
-			typed === undefined || dollarsOf(typed) === undefined || isOkGiven(flags)
-				? undefined
-				: {
-						why: "a budget is the person's: --ok '<their words>' quotes them",
-						next: [askLine("budget", typed.replace(/^\$/, ""))],
-					},
+		withoutOk: ([typed], flags) => {
+			const { extend } = flags;
+			const asked = [typed, extend].filter((each) => each !== undefined);
+			if (
+				!asked.length ||
+				asked.some((each) => dollarsOf(String(each)) === undefined) ||
+				isOkGiven(flags)
+			)
+				return undefined;
+			const bare = (each: unknown) => String(each).replace(/^\$/, "");
+			return {
+				why: "a budget is the person's: --ok '<their words>' quotes them",
+				next: [
+					askLine(
+						"budget",
+						...(typed === undefined ? [] : [bare(typed)]),
+						...(extend === undefined ? [] : ["--extend", bare(extend)]),
+					),
+				],
+			};
+		},
 	},
 	{
 		verb: "",
@@ -551,8 +566,8 @@ const verbTable: VerbEntry[] = [
 			"  <graph_id>   only that graph's captured calls; a file that holds other graphs' calls too is rewritten without them, but a running server's file of today (below)",
 			"  exp:<n>   one ended experiment: its replays, comparisons, what its judges wrote, its report; its cases and versions stay. Experiments are the person's work: only purge exp:<n> or purge --all removes one, never by age",
 			"  <graph_id>/<run>   only that run's (`r4`, a label, `@last`); <graph_id>/thread:<id> every run of that thread's; the capture files are rewritten without them, but a running server's file of today, which keeps their lines until retention removes it (they never come back)",
-			`  --all --ok '<their words>'   only when the person asks for it, in their words: every record of this project, for every checkout, and what the budget counted (runs, calls, labs, experiments and what their judges wrote, captured calls), the copies an upgrade or a gather kept (each goes on its own at a start, a gather's ${COPIES_KEPT_DAYS.gather} days after it, an upgrade's ${COPIES_KEPT_DAYS.upgrade}), the replays' store seeds and the versions' worktrees the bench made included, each named; the attached servers stay; takes no target`,
-			"gbench purge --older-than <n>m|h|d|w   the runs older than that (`1d`, `36h`, `1w`), each by its own age: their calls, states, captured calls, the labs made from them; a captured call of no run by its own too; a run that fills a case stays, with the runs it called and the one that called it, their number said, and every experiment (only purge exp:<n> or purge --all removes one), and what they cost still counts on the budget; the files go first, best-effort, then the rows; takes no target and no --all",
+			`  --all --ok '<their words>'   only when the person asks for it, in their words: every record of this project, for every checkout (runs, calls, labs, experiments and what their judges wrote, captured calls); what today cost still counts on the day's budget, the copies an upgrade or a gather kept (each goes on its own at a start, a gather's ${COPIES_KEPT_DAYS.gather} days after it, an upgrade's ${COPIES_KEPT_DAYS.upgrade}), the replays' store seeds and the versions' worktrees the bench made included, each named; the attached servers stay; takes no target`,
+			"gbench purge --older-than <n>m|h|d|w   the runs older than that (`1d`, `36h`, `1w`), each by its own age: their calls, states, captured calls, the labs made from them; a captured call of no run by its own too; a run that fills a case stays, with the runs it called and the one that called it, their number said, and every experiment (only purge exp:<n> or purge --all removes one), and what they cost today still counts on its budget; the files go first, best-effort, then the rows; takes no target and no --all",
 			"gbench purge --versions   stop the version servers and remove the worktrees the bench made for versions from your repository (git worktree remove, each alone; never a prune of your other worktrees), saying the space freed; no record, spend or experiment goes, so no --ok; a replay makes its worktree again. Then gbench --stop, and a scratch home is a plain folder you can delete; takes no target and no --all",
 		].join("\n"),
 		flags: {
@@ -570,7 +585,7 @@ const verbTable: VerbEntry[] = [
 			isOkGiven(flags)
 				? undefined
 				: {
-						why: "purge --all deletes every record of this project, for every checkout, and what the budget counted as spent: it is the person's to ask for, in their words",
+						why: "purge --all deletes every record of this project, for every checkout: it is the person's to ask for, in their words",
 						next: [askLine("purge", "--all")],
 					},
 	},
