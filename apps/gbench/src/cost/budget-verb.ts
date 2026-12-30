@@ -7,7 +7,7 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { gbenchLine, pathFromCaller } from "../lib/command-lines";
-import { localTimeText } from "../lib/local-time";
+import { localTimeOfDayText, localTimeText } from "../lib/local-time";
 import { dollarsOf, moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
@@ -22,7 +22,11 @@ import {
 	setDailyBudget,
 	setExtension,
 } from "./daily-budget";
+import { daysBeforeOf, spendLogOf } from "./spend-log";
 import { budgetWords, spendingOf } from "./spending-cap";
+
+/** Lines of the day's log an answer holds. */
+const LOG_LINES = 12;
 
 /** The brief's line (T116d): `budget: $3.20 left today of $15.00`, or that none is set and so nothing paid is sent. */
 export function budgetBriefLine(records: Records): string {
@@ -48,6 +52,8 @@ function shownAnswer(context: VerbContext<Records>): VerbAnswer {
 	const { startedAt } = context.records.today();
 	const estimated = context.records.samples.estimatedSince(startedAt);
 	const unanswered = context.records.samples.unansweredSince(startedAt);
+	const log = spendLogOf(context.records, spent);
+	const daysBefore = daysBeforeOf(context.records);
 	const inWords = (words: string | undefined) =>
 		words === undefined ? "" : `: "${words}"`;
 	return answerOf(
@@ -60,10 +66,25 @@ function shownAnswer(context: VerbContext<Records>): VerbAnswer {
 			...(extension
 				? [`${moneyText(extension)} more, today only${inWords(extensionOk)}`]
 				: []),
+			...(log.length ? ["what it went on, the newest first:"] : []),
+			...log
+				.slice(0, LOG_LINES)
+				.map(
+					({ at, dollars, name, what }) =>
+						`  ${at ? localTimeOfDayText(at, context.clock().getTime()) : "     "}  ${moneyText(dollars)}  ${name} · ${what}`,
+				),
+			...(log.length > LOG_LINES
+				? [`  and ${log.length - LOG_LINES} earlier: --json has them all`]
+				: []),
+			...(daysBefore.length
+				? [
+						`the days before: ${daysBefore.map(({ day, dollars }) => `${localTimeText(day).slice(0, 10)} ${moneyText(dollars)}`).join(" · ")}`,
+					]
+				: []),
 		].join("\n"),
 		[],
 		EXIT.done,
-		spending,
+		{ ...spending, log, daysBefore },
 	);
 }
 

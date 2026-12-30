@@ -358,6 +358,18 @@ export interface ExperimentsDropped {
 }
 
 /** The project's spending cap and what was spent against it since one was first set (node-replay#D17). */
+/** What some of today's money went on: a stretch of the same work. */
+export interface SpendEntry {
+	/** When its last send went, ISO; none for what no record is left of. */
+	at?: string;
+	kind: "experiment" | "lab" | "run" | "unkept";
+	/** The experiment's name, the lab's, the graph's. */
+	name: string;
+	/** `exp:19 · original · 36 replays`. */
+	what: string;
+	dollars: number;
+}
+
 export interface ProjectSpending {
 	/** The daily budget, in dollars. */
 	aDay: number;
@@ -378,6 +390,10 @@ export interface ProjectSpending {
 	left: number;
 	/** The next midnight: the spend counts from nothing again, the extension is gone. */
 	startsAgainAt: string;
+	/** What it went on, the newest first; given to who shows it. */
+	log?: SpendEntry[];
+	/** The days before it that cost something, the newest first, a week back: each by its midnight, as the records still tell. */
+	daysBefore?: { day: string; dollars: number }[];
 }
 
 /** What the project's bench keeps while it runs: every run (`on`, always), and its capture hooks' errors. */

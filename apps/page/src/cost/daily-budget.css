@@ -75,8 +75,9 @@
 	top: 36px;
 	right: 0;
 	box-sizing: border-box;
-	width: 320px;
-	max-width: calc(100vw - 32px);
+	width: 360px;
+	/* beside the narrow menu of a phone */
+	max-width: calc(100vw - 72px);
 	padding: 14px;
 	border: 1px solid var(--line2);
 	border-radius: var(--rc);
@@ -108,7 +109,7 @@
 .budget-detail .ends {
 	display: flex;
 	justify-content: space-between;
-	margin-top: 5px;
+	margin: 5px 0 12px;
 	color: var(--faint);
 	white-space: nowrap;
 }
@@ -119,10 +120,46 @@
 	display: grid;
 	grid-template-columns: 1fr auto;
 	gap: 4px 12px;
-	margin: 12px 0;
+	margin: 0 0 12px;
 	padding: 12px 0;
 	border: solid var(--line);
 	border-width: 1px 0;
+}
+/* what it went on: the day's lines, their own scroll once they are many */
+.budget-detail .spend-log {
+	display: grid;
+	gap: 10px;
+	max-height: min(280px, 40vh);
+	margin: 0 -14px 12px 0;
+	padding: 0 14px 0 0;
+	overflow-y: auto;
+	list-style: none;
+}
+.spend-log li {
+	display: grid;
+	grid-template-columns: 40px minmax(0, 1fr) auto;
+	column-gap: 8px;
+}
+.spend-log time,
+.spend-log .what {
+	color: var(--faint);
+}
+.spend-log .of {
+	overflow: hidden;
+	color: var(--ink);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.spend-log .cost {
+	color: var(--ink);
+}
+/* a day before, whole */
+.spend-log .day {
+	grid-template-columns: 1fr auto;
+}
+.spend-log .what {
+	grid-column: 2 / -1;
+	overflow-wrap: anywhere;
 }
 .budget-detail dd {
 	margin: 0;

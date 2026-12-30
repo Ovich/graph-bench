@@ -445,6 +445,37 @@ test("the daily budget: none given warns; a day's, its extension and all of it s
 		extension,
 		spent: { total: spent, experiments: spent, labs: 0, recordings: 0 },
 		left: Math.max(0, aDay + extension - spent),
+		daysBefore: [1, 3].map((back) => ({
+			day: new Date(
+				new Date().setHours(0, 0, 0, 0) - back * 86_400_000,
+			).toISOString(),
+			dollars: 7 * back,
+		})),
+		// the newest first, the last with no record left
+		log: [
+			["Shorter answers", "exp:19 · v1 · 18 replays"],
+			["Shorter answers", "exp:19 · original · 24 replays"],
+			["support", "run r41"],
+			["late-order-tone", "lab:late-order-tone · 3 sends"],
+			[
+				"Replies say when orders arrive, and why they are late",
+				"exp:18 · v4 · 60 replays",
+			],
+			[
+				"Replies say when orders arrive, and why they are late",
+				"exp:18 · original · 48 replays",
+			],
+		]
+			.slice(0, spent > 10 ? 6 : 2)
+			.map(([name, what], nth, { length }) => ({
+				kind: "experiment",
+				name,
+				what,
+				dollars: spent / length,
+				...(nth === 5
+					? {}
+					: { at: new Date(Date.now() - nth * 1_500_000).toISOString() }),
+			})),
 	});
 	const days = [
 		{ name: "none", says: "No budget", tells: "Your agent proposes one." },
@@ -457,13 +488,13 @@ test("the daily budget: none given warns; a day's, its extension and all of it s
 		{
 			name: "extended",
 			spending: dayOf(18.4, 15, 10),
-			says: "$18.40 of $15 + $10",
+			says: "$18.40 of $25",
 			tells: "today's extension $10",
 		},
 		{
 			name: "out",
 			spending: dayOf(25, 15, 10),
-			says: "$25.00 of $15 + $10",
+			says: "$25.00 of $25",
 			tells: "nothing left",
 		},
 	];
@@ -514,16 +545,22 @@ test("the daily budget: none given warns; a day's, its extension and all of it s
 							);
 							const bar = await button.locator(".daybar").boundingBox();
 							lengths.add(Math.round(bar?.width ?? 0));
+							await expect(detail.getByRole("listitem")).toHaveCount(
+								day.spending.log.length + 2,
+							);
+							await expect(detail).not.toContainText("$0.00");
 						}
 						await expect(detail.locator("button, input, a")).toHaveCount(0);
 						const box = await detail.boundingBox();
-						expect(box?.x).toBeGreaterThanOrEqual(0);
+						const main = await page.getByRole("main").boundingBox();
+						expect(box?.x).toBeGreaterThanOrEqual(main?.x ?? 0);
 						expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(
 							width,
 						);
+						expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(700);
 						await page.screenshot({
 							path: pictureOf(`budget-${day.name}-${width}-${colorScheme}`),
-							clip: { x: 0, y: 0, width, height: 340 },
+							clip: { x: 0, y: 0, width, height: 620 },
 						});
 						await page.keyboard.press("Escape");
 						await expect(detail).toHaveCount(0);

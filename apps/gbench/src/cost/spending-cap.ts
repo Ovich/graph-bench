@@ -202,6 +202,12 @@ function repriceSamples(records: RecordsReader, since: string): number {
 	return unwritten;
 }
 
+/** The runs gbench started since then, each with its cost. */
+export const runDollarsSince = (records: RecordsReader, since: string) =>
+	records.runs
+		.byBenchSince(since)
+		.map((run) => ({ run, dollars: runDollars(records, run) }));
+
 /** What was spent today, by where it went. */
 export function spentToday(records: RecordsReader): Spent {
 	const { startedAt: since } = records.today();
@@ -210,12 +216,10 @@ export function spentToday(records: RecordsReader): Spent {
 	const experiments =
 		(unkept.experiments ?? 0) + records.samples.spentSince(since) + repriced;
 	const labs = (unkept.labs ?? 0) + records.tries.spentSince(Date.parse(since));
-	const recordings = records.runs
-		.byBenchSince(since)
-		.reduce(
-			(sum, run) => sum + runDollars(records, run),
-			unkept.recordings ?? 0,
-		);
+	const recordings = runDollarsSince(records, since).reduce(
+		(sum, { dollars }) => sum + dollars,
+		unkept.recordings ?? 0,
+	);
 	return {
 		total: experiments + labs + recordings,
 		experiments,
@@ -229,12 +233,15 @@ export function spendingOf(
 	records: RecordsReader,
 ): ProjectSpending | undefined {
 	// P-2: the poll and the experiments overview each read it; summed once per change of what it is read from
-	return records.keptUntilChanged(
-		"spending",
-		() => spendingNow(records),
-		() => spendMarkOf(records),
-	);
+	return spendKept(records, "spending", () => spendingNow(records));
 }
+
+/** Worked out once per change of what the spend is read from. */
+export const spendKept = <Value>(
+	records: RecordsReader,
+	name: string,
+	read: () => Value,
+): Value => records.keptUntilChanged(name, read, () => spendMarkOf(records));
 
 /**
  * G-2: what the spend is read from: its tables, the bench's runs since midnight, the settings file, and, while one of them may still take

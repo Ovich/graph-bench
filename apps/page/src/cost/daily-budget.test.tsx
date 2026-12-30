@@ -26,7 +26,7 @@ test("none given: a warning; a day's: spent of it, and of its extension beside i
 	expect(shown(spending(0.004, 2.5))).toContain("&lt; $0.01 of $2.50<");
 	expect(shown(spending(6.2))).not.toContain('class="ext"');
 	const extended = shown(spending(17.5, 15, 10));
-	expect(extended).toContain("$17.50 of $15 + $10<");
+	expect(extended).toContain("$17.50 of $25<");
 	expect(extended).toMatch(/width:100%.*class="ext".*width:25%/);
 	expect(extended).not.toContain("budget-b out");
 });

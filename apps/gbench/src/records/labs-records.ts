@@ -291,6 +291,16 @@ export function labReadsOf(database: Database) {
 						"SELECT variant, n FROM tries WHERE kind = 'try'",
 					)
 					.all(),
+			/** Each of those sent at or after `sinceMs`, with its lab and its cost. */
+			costsSince: (
+				sinceMs: number,
+			): { at: number; cost: number; lab: string }[] =>
+				database
+					.query<{ at: number; cost: number; lab: string }, [number]>(
+						`SELECT t.sent_ms AS at, t.cost, v.lab FROM tries t JOIN variants v ON v.name = t.variant
+						 WHERE t.sent_ms >= ? AND t.cost > 0`,
+					)
+					.all(sinceMs),
 			/** Dollars every try and ask sent at or after `sinceMs` (epoch ms) cost, those priced. */
 			spentSince: (sinceMs: number): number =>
 				database

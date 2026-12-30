@@ -35,6 +35,7 @@ export {
 } from "./cost-lens";
 export { CAP_LINE, dayBudgetOf, extendLine } from "./daily-budget";
 export type { PriceTable } from "./price-table";
+export { daysBeforeOf, spendLogOf } from "./spend-log";
 export {
 	beforePurge,
 	budgetWords,
