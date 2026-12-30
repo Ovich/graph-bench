@@ -517,6 +517,7 @@ async function purgedEverything(context: Parameters<VerbHandler>[0]) {
 	const { labs, labsFolder } = removal;
 	const purge = withWriters(records, removal.captured);
 	records.purgeEverything();
+	Records.forgetCommands(records.project.recordsFolder);
 	// the runs to come are kept as before
 	records.recordings.start();
 	countSpendFromNothing(records, context.clock().toISOString());

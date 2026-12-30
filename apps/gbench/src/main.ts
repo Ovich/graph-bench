@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import type { VerbAnswer, VerbRequest } from "@graph-bench/contracts";
+import type { VerbAnswer, VerbName, VerbRequest } from "@graph-bench/contracts";
 import { Capture, realCaptureServices, recordAppAnswer } from "./capture";
 import { discoveryOff, runningServers, serverFolderServing } from "./discovery";
 import {
@@ -551,6 +551,35 @@ function withPage(
 	};
 }
 
+/** What this command says on its way, before its answer: read by the agent too. */
+function heardOnStderr(): string[] {
+	const heard: string[] = [];
+	const write = process.stderr.write.bind(process.stderr);
+	process.stderr.write = ((chunk: string | Uint8Array, ...rest: []) => {
+		heard.push(
+			typeof chunk === "string" ? chunk : new TextDecoder().decode(chunk),
+		);
+		return write(chunk, ...rest);
+	}) as typeof process.stderr.write;
+	return heard;
+}
+
+/** The command and all it printed, for the page's Activity; one that can't be kept has answered all the same. */
+function keepForPage(folder: string, answer: VerbAnswer, output: string): void {
+	try {
+		Records.keepCommand(Records.recordsFolderOf(folder), {
+			command:
+				typedCommandLine(typed, process.cwd()) ??
+				["gbench", ...typed].join(" "),
+			output,
+			exit: answer.exit,
+			address: answer.address,
+			isAct:
+				answer.kind !== "help" && Instance.isAct(typed[0] as VerbName, answer),
+		});
+	} catch {}
+}
+
 // every process this one starts, whatever the verb, runs without the npm exec call that started gbench (V3-8)
 forgetOuterNpxCall();
 const typed = process.argv.slice(2);
@@ -571,6 +600,7 @@ if (typed[0] === SERVE_VERB) {
 	);
 	process.exitCode = EXIT.refused;
 } else {
+	const heard = heardOnStderr();
 	// node-replay T14: the project never depends on which of its folders the command runs in; said when not this one
 	const project = Project.opened(process.cwd(), Instance.wasStartedIn);
 	if (project.folder !== resolve(process.cwd()))
@@ -580,5 +610,10 @@ if (typed[0] === SERVE_VERB) {
 	);
 	// the hub's start, begun beside the verb, is done before the process ends (it never fails the verb)
 	const hub = await hubOnce.catch(() => null);
-	printAnswer(withPage(answer, hub, project.folder), gbenchWordsOf(typed));
+	printAnswer(
+		withPage(answer, hub, project.folder),
+		gbenchWordsOf(typed),
+		(printed) =>
+			keepForPage(project.folder, answer, `${heard.join("")}${printed}`),
+	);
 }

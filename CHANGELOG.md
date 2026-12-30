@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.14 (2026-12-30)
+
+### What changes
+
+- The Activity, open, lists each command the agent typed. Press one for all it was answered, as the agent saw it; `copy` takes both, and `open` leads to its run or lab. Beside each stands about how many tokens its answer put in the agent's context, and `refused` where it was; at the top, how many commands and tokens in all. A command repeated, a mistyped one and a `--help` are listed too. The bench keeps the newest, 8 MB of them at most, on this machine; those of before show the one line kept of them.
+
 ## 0.4.13 (2026-12-30)
 
 ### What changes

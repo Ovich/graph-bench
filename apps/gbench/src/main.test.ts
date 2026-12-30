@@ -2,12 +2,13 @@
 import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 // RELEASING.md: a release bumps only the root package.json's version
 import rootPackage from "../../../package.json" with { type: "json" };
 import { devServer } from "./instance/fixtures/dev-server-process";
 import { scratchRepository } from "./lib/git-fixture";
 import { NO_ENV_FILE } from "./lib/self-command";
+import { Records } from "./records";
 
 const ONE_SERVER = join(
 	import.meta.dir,
@@ -190,3 +191,39 @@ test("T99: doctor --url at a root of several servers runs in the folder that url
 		await server.stop();
 	}
 }, 60_000);
+
+test("what a command printed is kept as the agent saw it, a help text and a mistyped one too, for a project that has records only", () => {
+	const { main: folder } = scratchRepository();
+	const home = mkdtempSync(join(tmpdir(), "gbench-home-"));
+	const typed = (...words: string[]) =>
+		Bun.spawnSync(
+			["bun", NO_ENV_FILE, `${import.meta.dir}/main.ts`, ...words],
+			{
+				cwd: folder,
+				env: { ...process.env, GBENCH_HOME: home, GBENCH_NO_HUB: "1" },
+				windowsHide: true,
+			},
+		);
+	const recordsFolder = join(
+		home,
+		"projects",
+		basename(Records.recordsFolderOf(folder)),
+	);
+	typed("show", "--help");
+	expect(existsSync(recordsFolder)).toBe(false);
+	mkdirSync(recordsFolder, { recursive: true });
+	const help = typed("show", "--help");
+	const wrong = typed("shwo");
+	const [first, second] = Records.keptCommands(recordsFolder);
+	expect(first).toMatchObject({
+		command: "gbench show --help",
+		exit: 0,
+		isAct: false,
+		output: help.stdout.toString().trimEnd(),
+	});
+	expect(second).toMatchObject({
+		command: "gbench shwo",
+		exit: 2,
+		output: wrong.stdout.toString().trimEnd(),
+	});
+}, 30_000);

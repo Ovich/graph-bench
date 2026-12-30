@@ -2,6 +2,8 @@
 import { join } from "node:path";
 import type {
 	ActivityRow,
+	AgentCommand,
+	AgentCommandOutput,
 	ExperimentsDropped,
 	InstanceState,
 	LanggraphConfigState,
@@ -37,9 +39,11 @@ import { State } from "../state";
 import {
 	ACTIVITY_PAGE_MAX,
 	ACTIVITY_TAIL_SIZE,
+	COMMANDS_LISTED_MOST,
 	LIVE_CHECK_INTERVAL_MS,
 	NEWEST_RUNS_SIZE,
 } from "./consts";
+import { addressedPlace } from "./control-api";
 import { notAttachedOf, serversOfAll } from "./menu-servers";
 import { runCallsSummaryOf, runCostSummaryOf } from "./run-calls-summaries";
 import type { InstanceContext } from "./verb-routes";
@@ -592,6 +596,55 @@ export function placedRow(
 	return lab ? { ...rest, lab } : row;
 }
 
+/** A token is about so many characters of an answer. */
+const CHARS_A_TOKEN = 4;
+
+/** `GET /api/commands`: what the agent typed, each with where it leads and what its answer weighs. */
+export function commandsResponse({
+	records,
+}: Pick<InstanceContext, "records">): Response {
+	const commands = Records.keptCommands(records.project.recordsFolder)
+		.slice(-COMMANDS_LISTED_MOST)
+		.map(({ id, at, command, exit, address, isAct, chars }): AgentCommand => {
+			const { graphId, run, lab } = placedRow(
+				{ records },
+				{
+					seq: 0,
+					at,
+					kind: "verb",
+					act: isAct,
+					text: "",
+					...addressedPlace(address),
+				},
+			);
+			return {
+				id,
+				at,
+				command,
+				exit,
+				act: isAct,
+				tokens: Math.ceil(chars / CHARS_A_TOKEN),
+				...(graphId && { graphId }),
+				...(run && { run }),
+				...(lab !== undefined && { lab }),
+			};
+		});
+	return Response.json(commands);
+}
+
+/** `GET /api/commands/:id`: all the agent saw. */
+export function commandOutputResponse(
+	{ records }: Pick<InstanceContext, "records">,
+	id: string,
+): Response {
+	const kept = Records.keptCommands(records.project.recordsFolder).find(
+		(each) => each.id === id,
+	);
+	return kept
+		? Response.json({ output: kept.output } satisfies AgentCommandOutput)
+		: new Response("its answer is kept no more", { status: 404 });
+}
+
 /** `GET /api/live` (SSE): the newest seq, now and on every records change and version start (see-graph#D25, GUI-13). */
 export function liveResponse(
 	records: Records,
@@ -620,10 +673,12 @@ export function liveResponse(
 				);
 			};
 			// a line on an experiment that starts or ends may write no record, and what is under way shows: both move the feed
-			let lastMark = Overview.markOf(records);
+			const markNow = () =>
+				`${Overview.markOf(records)} ${Records.commandsMark(records.project.recordsFolder)}`;
+			let lastMark = markNow();
 			send();
 			timer = setInterval(() => {
-				const mark = Overview.markOf(records);
+				const mark = markNow();
 				if (mark === lastMark) return;
 				lastMark = mark;
 				writesSeen++;

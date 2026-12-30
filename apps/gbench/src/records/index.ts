@@ -87,6 +87,13 @@ export {
 } from "./experiments-records";
 
 import {
+	commandsMark,
+	dropOldCommands,
+	forgetCommands,
+	keepCommand,
+	keptCommands,
+} from "./commands-kept";
+import {
 	forExperiment,
 	inEveryPlace,
 	inPlace,
@@ -1920,6 +1927,11 @@ export const Records = {
 	/** T56, T59a, T151b: what the bench did on its own, said by the first bare gbench or doctor; undefined after. */
 	takeSaidByAnyAnswer,
 	takeSaidOnce,
+	keepCommand,
+	keptCommands,
+	commandsMark,
+	dropOldCommands,
+	forgetCommands,
 	sayOnce,
 	sayInActivity,
 	/** T151b: the page banner's notices of the last day, never taken. */

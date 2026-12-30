@@ -11,7 +11,7 @@ import { notRunnableLine, runnableLine } from "../lib/command-lines";
 import { instanceLogIn, logToInstance } from "../lib/instance-log";
 import { answerOf } from "../lib/verb-answers";
 import { goesOn } from "../lib/verb-table";
-import { isImportedWhy } from "../records";
+import { isImportedWhy, Records } from "../records";
 import { type InstanceContext, verbRoutes } from "./verb-routes";
 
 /** The verbs whose answer is an act (see-graph#D28) when it did not fail or refuse, read by its exit. */
@@ -36,7 +36,7 @@ export function isAct(verb: VerbName, answer: VerbAnswer): boolean {
 }
 
 /** `gbench://<project>/lab:<name>` → its lab; `gbench://<project>/<graph_id>/<run>` → its graph and run, as far as it goes. */
-function addressedPlace(address: string): {
+export function addressedPlace(address: string): {
 	graphId?: string;
 	run?: string;
 	lab?: string;
@@ -228,6 +228,7 @@ export async function answerVerb(
 			),
 	);
 	try {
+		Records.dropOldCommands(context.records.project.recordsFolder);
 		noteInActivity(
 			context,
 			verb,

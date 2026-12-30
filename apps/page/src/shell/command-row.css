@@ -1,0 +1,60 @@
+.cl .eff:has(.cmd-size) {
+	display: inline-flex;
+	gap: 14px;
+	justify-content: flex-end;
+}
+.cmd-bad {
+	color: var(--err);
+	font-style: normal;
+}
+.cmd-size {
+	min-width: 7ch;
+	text-align: right;
+}
+.cmd.on > button.cl {
+	position: sticky;
+	top: -4px;
+	z-index: 1;
+	background: var(--sel);
+}
+.cmd.on > button.cl .line {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.cmd-answer {
+	position: relative;
+	padding: 8px 14px 14px 142px;
+}
+.cmd-answer pre {
+	margin: 0;
+	padding-right: 190px;
+	font: var(--t2) / 20px var(--mono);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.cmd-tools {
+	position: absolute;
+	right: 14px;
+	top: 8px;
+	display: flex;
+	gap: 14px;
+}
+.cmd-tool {
+	padding: 0;
+	border: 0;
+	background: none;
+	font: var(--t2) / 20px var(--sans);
+	color: var(--acc);
+	cursor: pointer;
+}
+.cmd-tool:hover {
+	text-decoration: underline;
+}
+@media (max-width: 700px) {
+	.cmd-answer {
+		padding-left: 14px;
+	}
+	.cmd-answer pre {
+		padding: 22px 0 0;
+	}
+}

@@ -45,6 +45,8 @@ import {
 	callsResponse,
 	channelLogResponse,
 	clientResponse,
+	commandOutputResponse,
+	commandsResponse,
 	copyResponse,
 	costResponse,
 	labCopyResponse,
@@ -399,6 +401,10 @@ export function servePage(options: PageServerOptions) {
 			),
 			"/api/activity": forPage((request) =>
 				activityResponse(options.verbContext, new URL(request.url)),
+			),
+			"/api/commands": forPage(() => commandsResponse(options.verbContext)),
+			"/api/commands/:id": forPage(({ params }: Bun.BunRequest<string>) =>
+				commandOutputResponse(options.verbContext, params.id ?? ""),
 			),
 			"/api/live": forPage((live) => {
 				// graph-bench-connect#D8: every open feed is one page keeping the instance alive

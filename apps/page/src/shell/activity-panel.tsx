@@ -1,5 +1,6 @@
-// Activity (see-graph#D27, prototype v17's console): a line when closed; open, its rows: time, who, the line, its effect.
-import type { ActivityRow } from "@graph-bench/contracts";
+// Activity (see-graph#D27, prototype v17's console): a line when closed; open, its rows: the commands the agent typed, each
+// opened on what it was answered, and what the bench did on its own.
+import type { ActivityRow, AgentCommand } from "@graph-bench/contracts";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
 	ACTIVITY_KEY,
@@ -12,6 +13,10 @@ import { LineWithLinks } from "../lib/line-with-links";
 import { localTimeOf } from "../lib/local-time";
 import { isPageKey } from "../lib/page-key";
 import { Pulse } from "../lib/pulse";
+import { useReadJson } from "../lib/use-read-json";
+import { type ActivityLine, linesOf } from "./activity-lines";
+import { aboutTokens, CommandRow } from "./command-row";
+import { shownRowsOf } from "./command-rows";
 import { useCalm } from "./use-calm";
 import { FOLD_RAIL_KEY } from "./use-rail-folded";
 
@@ -46,104 +51,46 @@ function markLeftBy(
 	return left;
 }
 
-/** The line's outcome, once: its command's result, the mark the act left (v2-F2). */
-function outcomeOf(line: ActivityLine, newSeen: Record<string, true>): string {
-	return [
-		lookByKind[line.row.kind].result(line.row),
-		markLeftBy(line.alike, newSeen),
-	]
-		.filter(Boolean)
-		.join(" · ");
-}
-
-/** How a row of each kind reads, decided once by its kind (c1-F23): who wrote it and how its line is shown. */
-const lookByKind: Record<
-	ActivityRow["kind"],
-	{
-		who: string;
-		whoClass: string;
-		line: (row: ActivityRow) => ReactNode;
-		result: (row: ActivityRow) => string;
-	}
-> = {
-	// A verb row: what the agent's act gave, in results words; never its command (T26 item 4, V2-18).
-	verb: {
-		who: "agent",
-		whoClass: "ag",
-		line: wordsOf,
-		result: () => "",
-	},
-	event: {
-		who: "bench",
-		whoClass: "ag bench",
-		// T151b: what the bench said once (a gather's index address among it) stays here, its addresses links
-		line: (row) => <LineWithLinks line={row.text} />,
-		result: () => "",
-	},
-};
-
-/** One line of Activity: its first row, and the rows it stands for (itself and the alike events folded into it). */
-interface ActivityLine {
-	row: ActivityRow;
-	alike: ActivityRow[];
-}
-
-/** One line per act: a run's rows read as one line, and the bench's same event in the same second (one per graph of a server) too (experience-fixes#D16). */
-function linesOf(rows: ActivityRow[]): ActivityLine[] {
-	const lines: ActivityLine[] = [];
-	for (const row of rows) {
-		const previous = lines.at(-1);
-		if (previous && isSameAct(previous, row)) {
-			previous.alike.push(row);
-			// The agent's own line speaks for the act; else the newest event (v2-F2).
-			if (row.kind === "verb" || previous.row.kind !== "verb")
-				previous.row = row;
-		} else lines.push({ row, alike: [row] });
-	}
-	return lines;
-}
-
-/**
- * One act: an attach's per-graph rows and its verb, rows of one run (its start, its end, the agent's command), or the same event in the same second (v2-F2, v2-X4).
- * A line holds one command: a later verb on the same run (`show <run>/0001`) is its own act, never the run's (v2-F10).
- */
-function isSameAct(line: ActivityLine, row: ActivityRow): boolean {
-	const first = line.alike[0];
-	if (!first) return false;
-	if (isSameWork(line.row, row)) return true;
-	const hasCommand = line.alike.some((each) => each.kind === "verb");
-	if (row.kind === "verb" && hasCommand) return false;
-	// An attach's per-graph rows are said by the verb row that follows them: one line, the verb's (v2-F2 (b)).
-	if (first.saidByVerb)
-		return !hasCommand && (row.kind === "verb" || row.saidByVerb === true);
-	if (row.run !== undefined)
-		return first.run === row.run && first.graphId === row.graphId;
-	return (
-		row.kind === "event" &&
-		first.kind === "event" &&
-		first.run === undefined &&
-		first.text === row.text &&
-		first.at.slice(0, 19) === row.at.slice(0, 19)
-	);
-}
-
-const verbOf = (row: ActivityRow) => row.command?.split(" ")[1];
-
-/** The agent at one thing, act after act: the same command, a lab made or sent each time. */
-const isSameWork = (one: ActivityRow, next: ActivityRow): boolean =>
-	one.kind === "verb" &&
-	next.kind === "verb" &&
-	one.act &&
-	next.act &&
-	one.lab !== undefined &&
-	next.lab !== undefined &&
-	verbOf(one) === verbOf(next);
-
 /** `×30`, for the acts a line stands for; a line as long as the rows kept says it may be more. */
 function timesOf(line: ActivityLine, rows: ActivityRow[]): string {
 	const times = line.alike.filter((each) => each.kind === "verb").length;
 	if (times < 2) return "";
 	return `×${times}${line.alike[0] === rows[0] ? "+" : ""} `;
+}
+
+/** How much the agent asked, and what it had to read for it. */
+function headOf(commands: readonly AgentCommand[]): string {
+	if (commands.length === 0) return "";
+	const tokens = commands.reduce((sum, each) => sum + each.tokens, 0);
+	return `${countOf(commands.length, "command")}, ${aboutTokens(tokens)} tokens read by the agent`;
+}
+
+function BenchRow(props: {
+	line: ActivityLine;
+	isLast: boolean;
+	newSeen: Record<string, true>;
+	onGo: (place: PageAddress) => void;
+}) {
+	const { row, alike } = props.line;
+	const there = placeOf(row);
+	const Line = there ? "button" : "div";
+	return (
+		<Line
+			{...(there && {
+				type: "button",
+				onClick: () => props.onGo(there),
+			})}
+			className={`cl event${props.isLast ? " last" : ""}`}
+			data-act={alike.some((each) => each.act)}
+		>
+			<span className="p">{timeOf(row.at)}</span>
+			<span className="ag bench">bench</span>
+			<span className="line">
+				<LineWithLinks line={row.text} />
+			</span>
+			<span className="eff">{markLeftBy(alike, props.newSeen)}</span>
+		</Line>
+	);
 }
 
 /** The foot's line stands at least this long, however fast the agent acts. */
@@ -156,6 +103,8 @@ export function ActivityPanel(props: {
 	onGo: (place: PageAddress) => void;
 	/** `n`: the newest place (G-6), the newest line's when the shell knows none. */
 	onGoNewest: (newestLine: PageAddress | undefined) => void;
+	/** Moves with the records: the commands are read again. */
+	liveSeq: number;
 	/** A ring for each act the page learns of. */
 	beat: number;
 	stopped: boolean;
@@ -164,8 +113,17 @@ export function ActivityPanel(props: {
 }) {
 	const [open, setOpen] = useState(false);
 	const list = useRef<HTMLDivElement>(null);
-	const last = props.rows[props.rows.length - 1];
 	const lines = useMemo(() => linesOf(props.rows), [props.rows]);
+	// asked for only while the list is open
+	const reading = useReadJson<AgentCommand[]>(
+		open ? "/api/commands" : undefined,
+		props.liveSeq,
+	);
+	const commands = reading && "value" in reading ? reading.value : undefined;
+	const shown = useMemo(
+		() => (open && reading ? shownRowsOf(props.rows, commands ?? []) : []),
+		[open, reading, commands, props.rows],
+	);
 	const newest = useCalm(lines.at(-1), LINE_STANDS_MS);
 	const place = newest && placeOf(newest.row);
 	const go = useRef<() => void>(() => undefined);
@@ -186,7 +144,7 @@ export function ActivityPanel(props: {
 		if (!open) atEnd.current = true;
 		else if (atEnd.current)
 			list.current?.scrollTo({ top: list.current.scrollHeight });
-	}, [open, last?.seq]);
+	}, [open, shown.at(-1)?.key]);
 	return (
 		<footer
 			className={open ? "con open" : "con"}
@@ -219,11 +177,7 @@ export function ActivityPanel(props: {
 					</button>
 				) : (
 					<span className="lastcmd" data-long="" data-testid="activity-last">
-						{open
-							? countOf(lines.length, "line")
-							: newest
-								? wordsOf(newest.row)
-								: ""}
+						{open ? headOf(commands ?? []) : newest ? wordsOf(newest.row) : ""}
 					</span>
 				)}
 				{props.address}
@@ -249,31 +203,24 @@ export function ActivityPanel(props: {
 							at.scrollHeight - at.scrollTop - at.clientHeight < 24;
 					}}
 				>
-					{lines.map((line) => {
-						const { row, alike } = line;
-						const look = lookByKind[row.kind];
-						// an act is the line's accent, never words in its outcome (v2-F2)
-						const isAct = alike.some((each) => each.act);
-						const there = placeOf(row);
-						const Line = there ? "button" : "div";
-						return (
-							<Line
-								key={alike[0]?.seq}
-								{...(there && {
-									type: "button",
-									onClick: () => props.onGo(there),
-								})}
-								className={`cl ${row.kind}${isAct ? " act" : ""}${last && alike.includes(last) ? " last" : ""}`}
-								data-act={isAct}
-							>
-								<span className="p">{timeOf(row.at)}</span>
-								<span className={look.whoClass}>{look.who}</span>
-								<span className="line">
-									{timesOf(line, props.rows)}
-									{look.line(row)}
-								</span>
-								<span className="eff">{outcomeOf(line, props.newSeen)}</span>
-							</Line>
+					{shown.map((each, at) => {
+						const isLast = at === shown.length - 1;
+						return "line" in each ? (
+							<BenchRow
+								key={each.key}
+								line={each.line}
+								isLast={isLast}
+								newSeen={props.newSeen}
+								onGo={props.onGo}
+							/>
+						) : (
+							<CommandRow
+								key={each.key}
+								of={each.command}
+								time={timeOf(each.at)}
+								isLast={isLast}
+								onGo={props.onGo}
+							/>
 						);
 					})}
 				</div>
