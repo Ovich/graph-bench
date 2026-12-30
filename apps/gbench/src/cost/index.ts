@@ -36,6 +36,7 @@ export {
 export { CAP_LINE, dayBudgetOf, extendLine } from "./daily-budget";
 export type { PriceTable } from "./price-table";
 export {
+	beforePurge,
 	budgetWords,
 	type CapRefusal,
 	capGate,

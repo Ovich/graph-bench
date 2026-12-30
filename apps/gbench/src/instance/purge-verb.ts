@@ -10,7 +10,7 @@ import {
 } from "@graph-bench/contracts";
 import { Calls, type CapturedPurge, type StoreFilesPurge } from "../calls";
 import { Capture, type ProcessProbe } from "../capture";
-import { countPurged, spentToday } from "../cost";
+import { beforePurge, countPurged } from "../cost";
 import { Discovery } from "../discovery";
 import { Experiment } from "../experiment";
 import { Lab } from "../lab";
@@ -76,13 +76,13 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 		return purgedRuns(context, graphId);
 	if (graphId === undefined) {
 		// T93: what the purged calls cost still counts, taken before they go
-		const spent = spentToday(records);
+		const before = beforePurge(records);
 		const purge = withWriters(
 			records,
 			Calls.captured.purgeOfEveryGraph(records),
 		);
 		const kept = records.runsKeptForCases();
-		countPurged(records, spent);
+		countPurged(records, before);
 		records.reclaimSpace();
 		return answerOf(
 			context,
@@ -110,7 +110,7 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 		records.runs.countOf(graphId) > 0;
 	if (!known)
 		return refused(context, "purge", `no graph ${graphId} here`, ["gbench"]);
-	const spent = spentToday(records);
+	const before = beforePurge(records);
 	const purge = withWriters(
 		records,
 		Calls.captured.purgeOfGraph(records, {
@@ -123,7 +123,7 @@ export const purgeVerb: VerbHandler = async (context, request) => {
 			.list({ graphId, limit: Number.MAX_SAFE_INTEGER })
 			.map(({ runId }) => runId),
 	);
-	countPurged(records, spent);
+	countPurged(records, before);
 	records.reclaimSpace();
 	return answerOf(
 		context,
@@ -184,7 +184,7 @@ function purgedOlderThan(
 	const selected = records.runsBefore(cutoff);
 	const notRemoved: PurgeOlderData["notRemoved"] = [];
 	// T93: the budget's count before anything goes, its captured calls included
-	const spent = spentToday(records);
+	const before = beforePurge(records);
 	let liveFiles: string[] = [];
 	let callsOfNoRun = 0;
 	try {
@@ -210,7 +210,7 @@ function purgedOlderThan(
 			});
 		}
 	const deleted = records.deleteRuns(selected.runs);
-	countPurged(records, spent);
+	countPurged(records, before);
 	Lab.forgetGone(records);
 	const bytesAfter = folderSize(home);
 	const data: PurgeOlderData = {
@@ -296,11 +296,11 @@ function purgedExperiment(context: Parameters<VerbHandler>[0], n: number) {
 			`exp:${n} is running: end it first (gbench finish ends it for free), then purge it`,
 			["gbench finish"],
 		);
-	const spent = spentToday(records);
+	const before = beforePurge(records);
 	// its replays' store first, while its samples still say which are its own (T95)
 	const store = Calls.captured.purgeStoreOf(records, { experiment: n });
 	const purged = Experiment.purge(records, n);
-	countPurged(records, spent);
+	countPurged(records, before);
 	return answerOf(
 		context,
 		"purge",
@@ -371,10 +371,10 @@ function purgedRuns(context: Parameters<VerbHandler>[0], typed: string) {
 	const addressed = Runs.addressed(context, "purge", typed);
 	if ("exit" in addressed) return addressed;
 	const { address, runIds } = addressed;
-	const spent = spentToday(context.records);
+	const before = beforePurge(context.records);
 	const purge = Calls.captured.purgeOfRuns(context.records, runIds);
 	const kept = context.records.runsKeptForCases(runIds);
-	countPurged(context.records, spent);
+	countPurged(context.records, before);
 	context.records.reclaimSpace();
 	return answerOf(
 		context,
@@ -508,7 +508,7 @@ async function purgedEverything(context: Parameters<VerbHandler>[0]) {
 	const { records } = context;
 	const runs = records.runs.list({ limit: Number.MAX_SAFE_INTEGER }).length;
 	const worktrees = await Versions.removeFolders(Versions.at(context));
-	const spent = spentToday(records);
+	const before = beforePurge(records);
 	const removal = removeRecordedFiles(records);
 	const { labs, labsFolder } = removal;
 	const purge = withWriters(records, removal.captured);
@@ -517,7 +517,7 @@ async function purgedEverything(context: Parameters<VerbHandler>[0]) {
 	// the runs to come are kept as before
 	records.recordings.start();
 	// a purge gives the day nothing to spend again
-	countPurged(records, spent);
+	countPurged(records, before);
 	Lab.forgetGone(records);
 	return answerOf(
 		context,

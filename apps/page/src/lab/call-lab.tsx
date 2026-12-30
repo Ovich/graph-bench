@@ -106,7 +106,7 @@ function useKeptFocus(name: string | undefined) {
 			wanted.current =
 				name === undefined
 					? `[data-testid="lab-row-${CSS.escape(was ?? "")}"]`
-					: ".lab-crumbs button";
+					: ".lab-crumbs .lab-link";
 		}
 		if (!wanted.current) return;
 		const target = screen.current?.querySelector<HTMLElement>(wanted.current);

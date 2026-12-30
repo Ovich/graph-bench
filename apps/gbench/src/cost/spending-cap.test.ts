@@ -13,7 +13,9 @@ import { setupOf } from "../records/recorded-fixture";
 import { budgetBriefLine, budgetVerb } from "./budget-verb";
 import { CAP_LINE } from "./daily-budget";
 import {
+	beforePurge,
 	capGate,
+	countPurged,
 	countUnkept,
 	runEstimateOf,
 	spendingOf,
@@ -121,6 +123,18 @@ test("the day's spend starts again at midnight, and the extension goes with it; 
 	});
 	expect(capGate(records, 15, "a round")).toBeUndefined();
 	expect(capGate(records, 15.01, "a round")).toBeDefined();
+});
+
+test("a purge under way at midnight leaves the new day its own count, nothing of the day before", async () => {
+	const { records, budget, at } = bench();
+	await budget(["15"], "fifteen");
+	at(23, 59);
+	countUnkept(records, "labs", 4);
+	const before = beforePurge(records);
+	at(0, 1, 31);
+	countUnkept(records, "labs", 1);
+	countPurged(records, before);
+	expect(spendingOf(records)?.spent.labs).toBe(1);
 });
 
 test("an extension is today's whole, in place of the one before; 0 takes it back; the person's words, and a daily budget first", async () => {

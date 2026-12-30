@@ -2,7 +2,8 @@
 .budget {
 	position: relative;
 	flex: none;
-	margin-left: auto;
+	/* in a thin line too, as tall as its words: it never makes the line taller */
+	margin: -6px 0 -6px auto;
 }
 .budget-b {
 	display: inline-flex;

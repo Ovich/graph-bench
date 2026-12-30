@@ -320,11 +320,11 @@ test("the run count is what was typed; a Run's line never moves the answers; the
 		const row = page.getByTestId("lab-row-lighthouse");
 		await row.focus();
 		await page.keyboard.press("Enter");
-		await expect(page.locator(".lab-crumbs button")).toBeFocused();
+		await expect(page.locator(".lab-crumbs .lab-link")).toBeFocused();
 		await page.keyboard.press("Enter");
 		await expect(row).toBeFocused();
 		await page.keyboard.press("Enter");
-		await expect(page.locator(".lab-crumbs button")).toBeFocused();
+		await expect(page.locator(".lab-crumbs .lab-link")).toBeFocused();
 
 		// the count: cleared and typed again, it is what was typed
 		const field = page.getByLabel("how many times");

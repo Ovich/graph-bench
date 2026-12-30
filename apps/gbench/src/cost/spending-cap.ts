@@ -142,12 +142,22 @@ export function countUnkept(
 	);
 }
 
-/** Records deleted, what they cost today still counted: `before`, the day's count taken before any delete. */
-export function countPurged(records: Records, before: Spent): void {
+/** The day's count before a delete, for `countPurged`. */
+export const beforePurge = (records: Records) => ({
+	day: records.today().startedAt,
+	spent: spentToday(records),
+});
+
+/** Records deleted, what they cost today still counted; a midnight passed meanwhile, that day is over with its count. */
+export function countPurged(
+	records: Records,
+	{ day, spent }: ReturnType<typeof beforePurge>,
+): void {
 	forgetEndedRunDollars(records);
+	if (day !== records.today().startedAt) return;
 	const left = spentToday(records);
 	for (const where of ["experiments", "labs", "recordings"] as const)
-		countUnkept(records, where, before[where] - left[where]);
+		countUnkept(records, where, spent[where] - left[where]);
 }
 
 /**
