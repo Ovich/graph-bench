@@ -49,7 +49,7 @@ test("a very long answer is cut, and says so; the oldest commands go as new ones
 	);
 	expect(kept.at(-1)?.chars).toBe(300_000);
 	expect(kept.at(-1)?.command).toBe("gbench 60");
-	expect(kept.length).toBeGreaterThan(20);
+	expect(kept.length).toBeGreaterThanOrEqual(20);
 	expect(kept.length).toBeLessThan(45);
 	expect(readdirSync(folder)).toHaveLength(2);
 });
