@@ -1,12 +1,11 @@
-// The project's spending cap (node-replay#D17): one cap the person sets, no period, standing until raised; every paid
-// send asks `capGate` before it goes: an experiment's replays and questions, a lab's changed send, a run
-// gbench starts. Spent counts from when a cap was first set, split by where it went. Free sends never ask.
+// What the project spent today and whether a paid send may go (node-replay#D17): every one asks `capGate` first, an
+// experiment's replays and questions, a lab's changed send, a run gbench starts. Spent counts from the day's midnight,
+// split by where it went. Free sends never ask.
 import { createHash } from "node:crypto";
 import type { ProjectSpending } from "@graph-bench/contracts";
 import { EXIT } from "@graph-bench/contracts";
 import type { Usage } from "@graph-bench/langgraph";
 import { Calls } from "../calls";
-import { askLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import {
 	type CallRecord,
@@ -15,40 +14,21 @@ import {
 	type RecordsReader,
 	type RunFacts,
 	type RunRow,
-	SPEND_RESET_KEY,
-	SPENDING_CAP_KEY,
-	SPENT_ON_DROPPED_KEY,
 	SPENT_UNKEPT_KEY,
 } from "../records";
 import { Versions } from "../versions";
 import { runCostOf, usageCostOf } from "./call-pricing";
 import {
+	CAP_LINE,
+	dayBudgetOf,
+	extendLine,
+	oldBudgetWords,
+} from "./daily-budget";
+import {
 	type PriceTable,
 	priceTableOf,
 	projectPricesStampOf,
 } from "./price-table";
-
-/** The line that sets a cap, as the refusals give it. */
-export const CAP_LINE = "gbench budget <dollars> --ok '<their words>'";
-
-type Cap = ProjectSpending["cap"];
-
-export function capOf(records: Pick<RecordsReader, "meta">): Cap | undefined {
-	const kept = records.meta.get(SPENDING_CAP_KEY);
-	return kept ? (JSON.parse(kept) as Cap) : undefined;
-}
-
-/** Sets the cap; what was spent keeps counting from the first cap's time. */
-export function setCap(
-	records: Pick<Records, "meta">,
-	dollars: number,
-	ok: string,
-	at: string,
-): Cap {
-	const cap: Cap = { dollars, ok, at, since: capOf(records)?.since ?? at };
-	records.meta.set(SPENDING_CAP_KEY, JSON.stringify(cap));
-	return cap;
-}
 
 const ENDED_RUN_DOLLARS = (records: Pick<Records, "project">) =>
 	`ended run dollars ${records.project.folder}`;
@@ -133,35 +113,56 @@ function runDollars(records: RecordsReader, run: RunFacts): number {
 type Spent = ProjectSpending["spent"];
 type Unkept = Partial<Omit<Spent, "total">>;
 
-const unkeptOf = ({ meta }: Pick<RecordsReader, "meta">): Unkept =>
-	JSON.parse(meta.get(SPENT_UNKEPT_KEY) ?? "{}") as Unkept;
+/** Those of today: a day's go with it. */
+function unkeptOf({
+	meta,
+	today,
+}: Pick<RecordsReader, "meta" | "today">): Unkept {
+	const { day, ...unkept } = JSON.parse(
+		meta.get(SPENT_UNKEPT_KEY) ?? "{}",
+	) as Unkept & { day?: string };
+	return day === today().startedAt ? unkept : {};
+}
 
-/** Dollars paid with nothing of it kept, counted on the cap from when one is set. */
+/** Dollars paid today with nothing of it kept, counted on the day still. */
 export function countUnkept(
-	records: Pick<Records, "meta">,
+	records: Pick<Records, "meta" | "today">,
 	where: keyof Unkept,
 	dollars: number,
 ): void {
-	if (!dollars || !capOf(records)) return;
+	if (!dollars) return;
 	const unkept = unkeptOf(records);
 	records.meta.set(
 		SPENT_UNKEPT_KEY,
-		JSON.stringify({ ...unkept, [where]: (unkept[where] ?? 0) + dollars }),
+		JSON.stringify({
+			...unkept,
+			[where]: (unkept[where] ?? 0) + dollars,
+			day: records.today().startedAt,
+		}),
 	);
 }
 
-/** Records deleted, what they cost still counted: `before`, the budget's count taken before any delete. */
-export function countPurged(records: Records, before: Spent | undefined): void {
+/** The day's count before a delete, for `countPurged`. */
+export const beforePurge = (records: Records) => ({
+	day: records.today().startedAt,
+	spent: spentToday(records),
+});
+
+/** Records deleted, what they cost today still counted; a midnight passed meanwhile, that day is over with its count. */
+export function countPurged(
+	records: Records,
+	{ day, spent }: ReturnType<typeof beforePurge>,
+): void {
 	forgetEndedRunDollars(records);
-	const left = spendingOf(records)?.spent;
-	if (!before || !left) return;
+	if (day !== records.today().startedAt) return;
+	const left = spentToday(records);
 	for (const where of ["experiments", "labs", "recordings"] as const)
-		countUnkept(records, where, before[where] - left[where]);
+		countUnkept(records, where, spent[where] - left[where]);
 }
 
 /**
- * T71, money never lost: the seeded runs kept before they were the bench's, made so at a start; what they cost since
- * the cap now on its recordings, said once.
+ * T71, money never lost: the seeded runs kept before they were the bench's, made so at a start; what they cost today
+ * now on its recordings, said once.
  */
 export function recountSeededRuns(records: Records): void {
 	const candidates = records.runs.unmarkedOfVersionPids();
@@ -172,9 +173,9 @@ export function recountSeededRuns(records: Records): void {
 		candidates.flatMap(({ runId }) => (seeded.has(runId) ? [runId] : [])),
 	);
 	if (!marked.length) return;
-	const since = capOf(records)?.since;
+	const { startedAt } = records.today();
 	const dollars = marked
-		.filter((run) => since !== undefined && run.startedAt >= since)
+		.filter((run) => run.startedAt >= startedAt)
 		.reduce((sum, run) => sum + runDollars(records, run), 0);
 	RecordsOf.sayOnce(
 		records.project.recordsFolder,
@@ -201,18 +202,13 @@ function repriceSamples(records: RecordsReader, since: string): number {
 	return unwritten;
 }
 
-/** What was spent since `since`, by where it went. */
-function spentSince(
-	records: RecordsReader,
-	since: string,
-): ProjectSpending["spent"] {
+/** What was spent today, by where it went. */
+export function spentToday(records: RecordsReader): Spent {
+	const { startedAt: since } = records.today();
 	const repriced = repriceSamples(records, since);
 	const unkept = unkeptOf(records);
 	const experiments =
-		(unkept.experiments ?? 0) +
-		records.samples.spentSince(since) +
-		repriced +
-		Number(records.meta.get(SPENT_ON_DROPPED_KEY) ?? 0);
+		(unkept.experiments ?? 0) + records.samples.spentSince(since) + repriced;
 	const labs = (unkept.labs ?? 0) + records.tries.spentSince(Date.parse(since));
 	const recordings = records.runs
 		.byBenchSince(since)
@@ -228,7 +224,7 @@ function spentSince(
 	};
 }
 
-/** The cap and its spend; undefined while no cap is set. */
+/** Today's budget and its spend; undefined while none is set. */
 export function spendingOf(
 	records: RecordsReader,
 ): ProjectSpending | undefined {
@@ -241,11 +237,11 @@ export function spendingOf(
 }
 
 /**
- * G-2: what the spend is read from: its tables, the bench's runs since the cap, and, while one of them may still take
+ * G-2: what the spend is read from: its tables, the bench's runs since midnight, the settings file, and, while one of them may still take
  * calls (open, or its captures not yet settled), every write; a recording of the app's runs moves none of it.
  */
 function spendMarkOf(records: RecordsReader): string {
-	const since = capOf(records)?.since ?? "";
+	const { startedAt: since } = records.today();
 	const bench = records.runs.benchRunsSince(since);
 	const isSettling =
 		bench.open > 0 ||
@@ -255,37 +251,28 @@ function spendMarkOf(records: RecordsReader): string {
 }
 
 function spendingNow(records: RecordsReader): ProjectSpending | undefined {
-	const cap = capOf(records);
-	if (!cap) return undefined;
-	const spent = spentSince(records, cap.since);
-	const before = records.samples.spentBefore(cap.since);
-	const resetAt = records.meta.get(SPEND_RESET_KEY);
+	const budget = dayBudgetOf(records);
+	if (!budget) return undefined;
+	const { at: _at, ...given } = budget;
+	const spent = spentToday(records);
 	return {
-		cap,
+		...given,
 		spent,
-		...(before > 0 ? { before } : {}),
-		left: Math.max(0, cap.dollars - spent.total),
-		...(resetAt && resetAt > cap.since ? { countedFrom: resetAt } : {}),
+		left: Math.max(0, limitOf(budget) - spent.total),
+		startsAgainAt: records.today().endsAt,
 	};
 }
 
-/** `purge --all` deleted what was spent with every record: the budget counts from nothing from `at`, said so. */
-export function countSpendFromNothing(
-	records: Pick<Records, "meta">,
-	at: string,
-): void {
-	records.meta.set(SPEND_RESET_KEY, at);
-}
+/** What may be spent today in all: `$0.70` and `$1.40` are `$2.10`, never a hair under it. */
+export const limitOf = ({
+	aDay,
+	extension,
+}: Pick<ProjectSpending, "aDay" | "extension">): number =>
+	Math.round((aDay + extension) * 1e6) / 1e6;
 
-/**
- * A checkout's records dropped into the project's (T15b): what they spent since the project's cap counted on it, by
- * where it went; their cap taken where the project has none.
- */
+/** A checkout's records dropped into the project's (T15b): what they spent today counted on it, by where it went. */
 export function carrySpend(from: Records, into: Records): void {
-	const cap = capOf(into) ?? capOf(from);
-	if (!cap) return;
-	into.meta.set(SPENDING_CAP_KEY, JSON.stringify(cap));
-	const spent = spentSince(from, cap.since);
+	const spent = spentToday(from);
 	for (const where of ["experiments", "labs", "recordings"] as const)
 		countUnkept(into, where, spent[where]);
 }
@@ -351,16 +338,19 @@ function heldDollarsOf(records: Records): number {
 	return dollars;
 }
 
-/** The person's yes to a cap of so much, asked for. */
-export const raiseLine = (dollars: number): string =>
-	askLine("budget", dollars.toFixed(2));
+/** `$15.00`, `$15.00 + $10.00 extension`. */
+export const budgetWords = ({
+	aDay,
+	extension,
+}: Pick<ProjectSpending, "aDay" | "extension">): string =>
+	`${moneyText(aDay)}${extension ? ` + ${moneyText(extension)} extension` : ""}`;
 
 /** A paid send the cap stops: why, in one line, and the line that sets or raises it. */
 export interface CapRefusal {
 	refused: string;
 	next: string[];
 	exit: typeof EXIT.refused;
-	/** The cap that would let it go, in whole cents; none where no figure is known. */
+	/** The dollars today's budget would have to be in all to let it go, in whole cents; none where none is set. */
 	needs?: number;
 }
 
@@ -438,20 +428,22 @@ export function capGate(
 	const spending = spendingOf(records);
 	if (!spending)
 		return {
-			refused: `no budget set: ${what} (${estimateWords}) is paid, and nothing paid is sent before the person sets one`,
+			refused: `no budget set: ${what} (${estimateWords}) is paid, and nothing paid is sent before the person gives a daily one${oldBudgetWords(records)}`,
 			next: [CAP_LINE],
 			exit: EXIT.refused,
 		};
 	const held = heldDollarsOf(records);
 	const left = spending.left - held;
 	if (estimate === null ? left > 0 : estimate <= left) return undefined;
-	const needs =
-		Math.ceil((spending.spent.total + held + most) * 100) / 100 || 1;
+	const limit = limitOf(spending);
+	const cents = Math.ceil((spending.spent.total + held + most) * 100) / 100;
+	const needs = estimate === null ? Math.max(cents, limit + 1) : cents;
+	const next = extendLine(records, needs);
 	const heldWords =
 		held > 0 ? ` and ${moneyText(held)} held by runs under way` : "";
 	return {
-		refused: `over the project's budget: ${what} (${estimateWords}) with ${moneyText(spending.spent.total)} spent${heldWords} passes the ${moneyText(spending.cap.dollars)} budget, which only the person raises, to $${needs.toFixed(2)} for this; nothing sent`,
-		next: [raiseLine(needs)],
+		refused: `over the project's budget: ${what} (${estimateWords}) with ${moneyText(spending.spent.total)} spent today${heldWords} passes the day's ${budgetWords(spending)}, which only the person extends; it starts again at midnight; nothing sent`,
+		next: [next],
 		exit: EXIT.refused,
 		needs,
 	};

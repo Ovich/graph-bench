@@ -14,7 +14,7 @@ import { join } from "node:path";
 import type { LabColumn, LabPage } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { callLines, tagsOf } from "../calls/capture-fixture-files";
-import { setCap } from "../cost/spending-cap";
+import { setDailyBudget } from "../cost/daily-budget";
 import { labVerb } from "../lab";
 import { appKeyOf, noKeyText } from "../lab/app-key";
 import { freeLoopbackPort } from "../lib/free-port";
@@ -433,7 +433,7 @@ test("Copy takes every kind of block, up to and with it, adding nothing before t
 });
 
 test("a Run sends one column alone: the recorded one moves no file and no base, the edit moves the base", async () => {
-	setCap(records, 5, "yes", clock().toISOString());
+	setDailyBudget(records, 5, "yes", clock().toISOString());
 	await made("ran");
 	const system = join(labFolder("ran"), "system[0].system.md");
 	writeFileSync(system, "You count syllables.");
@@ -488,21 +488,21 @@ test("each stop: the budget, no budget, a model with no price, no key", async ()
 	await made("stopped");
 	expect(await stopOfPage("stopped")).toBeUndefined();
 
-	setCap(records, 0.000001, "yes", clock().toISOString());
+	setDailyBudget(records, 0.000001, "yes", clock().toISOString());
 	expect(await stopOfPage("stopped")).toMatch(
-		/^3 runs could pass the budget: .+ left of .+\. Tell your agent the new budget to go on\.$/,
+		/^3 runs could pass today's budget: .+ left of .+\. Tell your agent how much more it may spend today\.$/,
 	);
 	const posted = await run("stopped", "recorded", 7);
 	expect(posted.status).toBe(409);
 	expect((posted.body as { stop: string }).stop).toStartWith("7 runs could");
 
-	records.meta.set("spending_cap", "");
+	records.meta.set("daily_budget", "");
 	expect(await stopOfPage("stopped")).toBeUndefined();
 	expect((await run("stopped", "recorded", 7)).body).toEqual({
-		stop: "No budget yet. Tell your agent one to run more.",
+		stop: "No daily budget yet. Tell your agent one to run more.",
 	});
 
-	setCap(records, 5, "yes", clock().toISOString());
+	setDailyBudget(records, 5, "yes", clock().toISOString());
 	const params = join(labFolder("stopped"), "params.json");
 	writeFileSync(
 		params,
@@ -668,7 +668,7 @@ test("an edit undone is gone: a half-saved file then shows the last request read
 });
 
 test("a Run whose first sample fails says how many were not sent", async () => {
-	setCap(records, 5, "yes", clock().toISOString());
+	setDailyBudget(records, 5, "yes", clock().toISOString());
 	await made("unsent");
 	sent.length = 0;
 	refuses = true;

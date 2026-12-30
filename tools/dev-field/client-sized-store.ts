@@ -7,7 +7,7 @@
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setCap } from "../../apps/gbench/src/cost/spending-cap";
+import { setDailyBudget } from "../../apps/gbench/src/cost/daily-budget";
 import {
 	type ComparisonSetup,
 	Records,
@@ -96,7 +96,7 @@ function buildClientSizedStore(): ClientSizedStore {
 	const folder = join(home, "project");
 	mkdirSync(folder);
 	const records = Records.open(folder, { home, clock });
-	setCap(records, 500, "ok", isoAt(0));
+	setDailyBudget(records, 500, "ok", isoAt(0));
 	for (const [graphId] of RUNS_BY_GRAPH)
 		records.graphs.upsert({
 			graphId,

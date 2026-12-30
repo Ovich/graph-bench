@@ -17,6 +17,7 @@ import type {
 } from "@graph-bench/contracts";
 import { benchHomeOf } from "../lib/bench-home";
 import { folderHash } from "../lib/folder-hash";
+import { localDayOf } from "../lib/local-time";
 import { restrictToOwner } from "../lib/owner-only-access";
 import { checkoutOf, mainFolderOf } from "../lib/repository";
 import { type Blocks, blocksOf, forgetRecentBlocks } from "./blocks";
@@ -56,8 +57,6 @@ import {
 	RECORDS_BUSY_TIMEOUT_MS,
 	RECORDS_READ_FROM_SCHEMA,
 	RECORDS_SCHEMA_VERSION,
-	SPENDING_CAP_KEY,
-	SPENT_ON_DROPPED_KEY,
 	SPENT_UNKEPT_KEY,
 } from "./consts";
 import {
@@ -206,11 +205,11 @@ export type {
 } from "./comparisons-records";
 export { DRAWN_ANSWER_SOURCES } from "./comparisons-records";
 export {
+	BUDGET_EXTENSION_KEY,
+	DAILY_BUDGET_KEY,
 	EXPERIMENTS_DROPPED_KEY,
 	LINE_MARKS,
-	SPEND_RESET_KEY,
 	SPENDING_CAP_KEY,
-	SPENT_ON_DROPPED_KEY,
 	SPENT_UNKEPT_KEY,
 } from "./consts";
 export { RecordsNotCopied, type UpgradeCopy } from "./copy-before-upgrade";
@@ -452,16 +451,10 @@ const copyBeforeUpgradeOf = (
 ): UpgradeCopy | undefined =>
 	copyBeforeUpgrade(recordsPath(folder, options.home), lostFrom);
 
-/** What the dropped replays and questions cost since a cap was first set, kept as a sum: the cap counts it still. */
-function keepWhatWasSpent(database: Database): void {
+/** What the dropped replays and questions cost since `day` began, kept as a sum: the day's budget counts it still. */
+function keepWhatWasSpent(database: Database, day: string): void {
 	const isThere = (table: string) =>
 		database.query(`PRAGMA table_info(${table})`).all().length > 0;
-	const cap = database
-		.query<{ since: string }, [string]>(
-			"SELECT json_extract(value, '$.since') AS since FROM meta WHERE key = ?",
-		)
-		.get(SPENDING_CAP_KEY);
-	if (!cap) return;
 	const dollars = ["samples", "sample_questions"]
 		.filter(isThere)
 		.reduce(
@@ -471,14 +464,26 @@ function keepWhatWasSpent(database: Database): void {
 					.query<{ dollars: number }, [string]>(
 						`SELECT TOTAL(cost) AS dollars FROM ${table} WHERE at >= ?`,
 					)
-					.get(cap.since)?.dollars ?? 0),
+					.get(day)?.dollars ?? 0),
 			0,
 		);
-	// added to what earlier drops carried (T25); one transaction with the drop, so a rerun finds none of them
-	database.run(
-		"INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = CAST(value AS REAL) + excluded.value",
-		[SPENT_ON_DROPPED_KEY, String(dollars)],
+	if (!dollars) return;
+	const kept = JSON.parse(
+		database
+			.query<{ value: string }, [string]>(
+				"SELECT value FROM meta WHERE key = ?",
+			)
+			.get(SPENT_UNKEPT_KEY)?.value ?? "{}",
 	);
+	const today = kept.day === day ? kept : { day };
+	// added to what was counted already (T25); one transaction with the drop, so a rerun finds none of them
+	database.run("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", [
+		SPENT_UNKEPT_KEY,
+		JSON.stringify({
+			...today,
+			experiments: (today.experiments ?? 0) + dollars,
+		}),
+	]);
 }
 
 /** The last number a table gave its rows, whatever became of them; none for one that numbers nothing. */
@@ -511,7 +516,7 @@ function dropOlderExperiments(
 	database: Database,
 	upgrade: Omit<ExperimentsDropped, "count">,
 ): void {
-	keepWhatWasSpent(database);
+	keepWhatWasSpent(database, localDayOf(new Date(upgrade.at)).startedAt);
 	// what was dropped is said where one of them was open (the page's gone notice)
 	const count = database
 		.query<{ name: string }, []>(
@@ -821,7 +826,12 @@ const runChangeColumns: Record<keyof RunChange, string> = {
 };
 const jsonChanges = new Set<keyof RunChange>(["interrupt", "values"]);
 
-function readsOf(database: Database, at: CheckoutOf, path: string) {
+function readsOf(
+	database: Database,
+	at: CheckoutOf,
+	path: string,
+	clock: () => Date = () => new Date(),
+) {
 	const folder = at.project;
 	const blocks = blocksOf(database);
 	const entryReads = entryReadsOf(database);
@@ -1379,6 +1389,8 @@ function readsOf(database: Database, at: CheckoutOf, path: string) {
 			tail: (limit: number): ActivityRow[] =>
 				activitySince(Math.max(0, newestSeq() - limit), limit),
 		},
+		/** The day the budget counts on, by this machine's midnight. */
+		today: () => localDayOf(clock()),
 		/** The newest Activity seq, 0 when none. */
 		seq: newestSeq,
 		/** Changes on every write, this connection's (`total_changes()`) or another's (`PRAGMA data_version`): the live feed's trigger (see-graph#D25). */
@@ -1493,7 +1505,12 @@ function open(folder: string, options: RecordsOptions) {
 		})();
 	if (clearedBeforeBlocks) reclaimSpace(database);
 	const blocks = blocksOf(database);
-	const reads = readsOf(database, { checkout: folder, project: folder }, path);
+	const reads = readsOf(
+		database,
+		{ checkout: folder, project: folder },
+		path,
+		options.clock,
+	);
 	const capturedWrites = capturedCallWritesOf(database);
 	/** What each checkout writes as its own; every other write is the project's. */
 	const writesAt = (checkout: string) => {
@@ -1669,11 +1686,6 @@ function open(folder: string, options: RecordsOptions) {
 				.transaction(() => {
 					for (const table of [...RECORDS_PURGED_TABLES, ...STORE_TABLES])
 						database.run(`DELETE FROM ${table}`);
-					// with what they cost, the sums of it too: the budget counts from nothing again
-					database.run("DELETE FROM meta WHERE key IN (?, ?)", [
-						SPENT_ON_DROPPED_KEY,
-						SPENT_UNKEPT_KEY,
-					]);
 					blocks.sweep();
 				})
 				.immediate();

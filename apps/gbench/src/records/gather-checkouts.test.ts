@@ -11,14 +11,14 @@ import {
 } from "node:fs";
 import { basename, join } from "node:path";
 import { carrySpend, countUnkept, spendingOf } from "../cost";
-import { setCap } from "../cost/spending-cap";
+import { setDailyBudget } from "../cost/daily-budget";
 import { folderHash } from "../lib/folder-hash";
 import { git, scratchRepository } from "../lib/git-fixture";
 import { localTimeText } from "../lib/local-time";
 import { Project } from "../project";
 import { Recording } from "../recording";
 import { Versions } from "../versions";
-import { Records, SPENT_ON_DROPPED_KEY } from ".";
+import { Records } from ".";
 import { HOME_PATH_COLUMNS, NEVER_HOME_PATHS } from "./gather-checkouts";
 
 const clock = () => new Date("2026-12-01T00:00:00Z");
@@ -43,7 +43,7 @@ function scratchHome(scratch: string) {
 		open: (folder: string) => Records.open(folder, { home, clock }),
 		/**
 		 * A project as an earlier build left it: named by its own folder, its instance recorded (`pid` a bench still
-		 * running), `dollars` spent on labs, `carried` from experiments an upgrade dropped.
+		 * running), `dollars` spent on labs, `carried` on experiments an upgrade dropped.
 		 */
 		earlier(
 			folder: string,
@@ -53,9 +53,9 @@ function scratchHome(scratch: string) {
 			{ pid = null as number | null, carried = 0, cap = true } = {},
 		) {
 			const records = Records.open(folder, { home, clock });
-			if (cap) setCap(records, 100, "ok", "2026-11-01T00:00:00.000Z");
+			if (cap) setDailyBudget(records, 100, "ok", "2026-11-01T00:00:00.000Z");
 			countUnkept(records, "labs", dollars);
-			if (carried) records.meta.set(SPENT_ON_DROPPED_KEY, String(carried));
+			countUnkept(records, "experiments", carried);
 			for (let n = 1; n <= runs; n++)
 				records.runs.create({
 					graphId: "agent",
@@ -158,7 +158,7 @@ test("the client's home: its repository's projects gathered by git's common dir,
 	records.close();
 	// T56: what it did kept in the project's home, said by the first reader only
 	expect(Records.takeSaidOnce(homeOf(main))).toBe(
-		`records of 4 checkouts gathered into this project on ${localTimeText(clock().toISOString())}: draft-fixtures kept, two, graph, ${basename(main)} dropped (their spend since the budget was set counted on it); copies in ${join(homeOf(main), "checkout-copies")}`,
+		`records of 4 checkouts gathered into this project on ${localTimeText(clock().toISOString())}: draft-fixtures kept, two, graph, ${basename(main)} dropped (what they spent today counted on its budget); copies in ${join(homeOf(main), "checkout-copies")}`,
 	);
 	expect(Records.takeSaidOnce(homeOf(main))).toBeUndefined();
 	// the checkouts' capture folders stay, retired (no switch, no hook.json); their records and instance records go
@@ -248,7 +248,7 @@ test("T63: the homes a person loses nothing with go at a start, said once; one w
 	}
 	earlier(ran, 1, 0, 1_000_000);
 	const spending = Records.open(spent, { home, clock });
-	setCap(spending, 5, "ok", "2026-11-01T00:00:00.000Z");
+	setDailyBudget(spending, 5, "ok", "2026-11-01T00:00:00.000Z");
 	spending.close();
 	instance(spent, null);
 	mkdirSync(join(homeOf(captured), "capture"), { recursive: true });
@@ -371,12 +371,12 @@ test("T68, the round-from-zero fork: a gbench.json added beside the server keeps
 	// budget 3 set with the person's words, on the repository's project
 	expect(keyFrom(server)).toBe(main);
 	const before = open(main);
-	setCap(before, 3, "30$", "2026-11-01T00:00:00.000Z");
+	setDailyBudget(before, 3, "30$", "2026-11-01T00:00:00.000Z");
 	before.close();
 	writeFileSync(join(server, "gbench.json"), '{ "tags": "./case-tags.mjs" }');
 	for (const from of [main, server]) expect(keyFrom(from)).toBe(main);
 	const same = open(main);
-	expect(spendingOf(same)?.cap.dollars).toBe(3);
+	expect(spendingOf(same)?.aDay).toBe(3);
 	same.close();
 	// the gbench.json is read from the server's folder, the project's root unchanged
 	expect(Versions.placeOf(main)).toMatchObject({
@@ -403,7 +403,7 @@ test("T92: a key holding only a cap and spend is copied and dropped, its spend c
 	const { homeOf, gather, open, earlier } = scratchHome(scratch);
 	const two = worktree("two");
 	const own = open(main);
-	setCap(own, 7, "mine", "2026-11-01T00:00:00.000Z");
+	setDailyBudget(own, 7, "mine", "2026-11-01T00:00:00.000Z");
 	countUnkept(own, "labs", 1.5);
 	own.close();
 	utimesSync(
@@ -414,8 +414,8 @@ test("T92: a key holding only a cap and spend is copied and dropped, its spend c
 	earlier(two, 1, 2, 2_000_000, { cap: false });
 	expect(gather(main)).toMatchObject({ kept: two, dropped: [main] });
 	const records = open(main);
-	expect(spendingOf(records)?.cap).toMatchObject({ dollars: 7, ok: "mine" });
-	expect(spendingOf(records)?.spent.total).toBe(1.5);
+	expect(spendingOf(records)).toMatchObject({ aDay: 7, ok: "mine" });
+	expect(spendingOf(records)?.spent.total).toBe(3.5);
 	expect(records.runs.countOf("agent")).toBe(1);
 	records.close();
 	expect(

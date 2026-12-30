@@ -6,8 +6,9 @@ import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { VerbAnswer } from "@graph-bench/contracts";
-import { setCap } from "../cost/spending-cap";
+import { setDailyBudget } from "../cost/daily-budget";
 import { git } from "../lib/git-fixture";
+import { localDayOf } from "../lib/local-time";
 import type { VerbContext } from "../lib/verb-handler";
 import { type CaseRecord, Records, type SampleRecord } from "../records";
 import { ReplayEnded } from "../replay";
@@ -221,12 +222,18 @@ export function shopWith({
 	}
 	let second = 0;
 	const clock = clockGiven ?? (() => new Date(clockFrom + second++ * 1000));
-	let records = Records.open(folder, { home: root, clock });
+	/** The day read off its clock, never a tick of it: what is timed by the clock's ticks stays so. */
+	const opened = () =>
+		Object.assign(Records.open(folder, { home: root, clock }), {
+			today: () =>
+				localDayOf(clockGiven?.() ?? new Date(clockFrom + second * 1000)),
+		});
+	let records: Records = opened();
 	recordConversations(records, conversations, {
 		silent,
 		threadOf,
 	});
-	if (dollars) setCap(records, dollars, "go on", clock().toISOString());
+	if (dollars) setDailyBudget(records, dollars, "go on", clock().toISOString());
 	const path = join(folder, "experiment.yaml");
 	const listed = runsFrom(1, conversations).filter(
 		(run) => !silent.some((n) => run === `r${n}`),
@@ -294,7 +301,7 @@ export function shopWith({
 			const { recordsFolder } = records.project;
 			records.close();
 			change(join(recordsFolder, "records.sqlite"));
-			records = Records.open(folder, { home: root, clock });
+			records = opened();
 			context.records = records;
 		},
 		path,

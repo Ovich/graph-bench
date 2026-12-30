@@ -5,16 +5,16 @@ export const RECORDS_READ_FROM_SCHEMA = 12;
 /** How long a read-only reader waits on the writer's lock. */
 export const RECORDS_BUSY_TIMEOUT_MS = 2_000;
 
-/** Where the project's spending cap is kept, in `meta`; `cost/` reads and sets it. */
+/** The daily budget last given, in `meta`, beside the settings file's; `cost/` reads and sets it. */
+export const DAILY_BUDGET_KEY = "daily_budget";
+/** The last extension of a day. */
+export const BUDGET_EXTENSION_KEY = "budget_extension";
+/** The budget with no end given before 0.4.18: read to say why a daily one is asked for. */
 export const SPENDING_CAP_KEY = "spending_cap";
-/** Beside it: the dollars spent on experiments an upgrade dropped, which still count. */
-export const SPENT_ON_DROPPED_KEY = "spent_on_dropped";
 /** The last upgrade that dropped the experiments made before it: when, formats, how many, the copy (ExperimentsDropped). */
 export const EXPERIMENTS_DROPPED_KEY = "experiments_dropped";
-/** And those paid with nothing kept: replays that failed. */
+/** What the day it names cost with nothing kept of it: replays that failed, records purged. */
 export const SPENT_UNKEPT_KEY = "spent_unkept";
-/** When `purge --all` last counted the budget's spend from nothing again. */
-export const SPEND_RESET_KEY = "spend_reset";
 /** What the last line of an experiment left in `meta`: `experiment/` writes and reads it, an upgrade that drops the experiments clears it. */
 export const LINE_MARKS = {
 	/** What last stopped a line (T50). */

@@ -4,7 +4,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setCap } from "../cost/spending-cap";
+import { setDailyBudget } from "../cost/daily-budget";
 import { Records } from "../records";
 import { paidSendRefusal } from "./free-sends";
 import type { LabContext } from "./lab-context";
@@ -14,7 +14,8 @@ function labContext(more: Partial<LabContext> = {}, dollars = 1): LabContext {
 	const folder = join(home, "project");
 	mkdirSync(folder);
 	const records = Records.open(folder, { home, clock: () => new Date() });
-	if (dollars) setCap(records, dollars, "go on", new Date().toISOString());
+	if (dollars)
+		setDailyBudget(records, dollars, "go on", new Date().toISOString());
 	return {
 		folder,
 		clock: () => new Date(),

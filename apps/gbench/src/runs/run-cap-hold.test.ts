@@ -1,12 +1,13 @@
 // T93: a run's estimate is held on the cap from its gate until its own cost is in, so two runs started at once can never
 // pass the cap together.
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
+import { setDailyBudget } from "../cost/daily-budget";
 import {
 	capGate,
 	holdRunEstimate,
 	runEstimateOf,
-	setCap,
 	spendingOf,
+	spentToday,
 } from "../cost/spending-cap";
 import { shopWith } from "../experiment/shop.fixture";
 import { resumeVerb, runVerb } from "./run-verbs";
@@ -72,15 +73,22 @@ const server = Bun.serve({
 afterAll(() => server.stop(true));
 const url = `http://127.0.0.1:${server.port}`;
 
+const spent = (records: Parameters<typeof spentToday>[0]) =>
+	spentToday(records).total;
+
 test("T93: two runs started at once near the cap: the first goes, the second is refused for the first's held estimate", async () => {
 	const { records, context } = shopWith({ dollars: 0 });
 	records.servers.upsert({ url, language: "js", state: "up" });
 	records.graphs.upsert({ graphId: "shop", url, language: "js", state: "up" });
 	const { dollars } = runEstimateOf(records, "shop");
 	expect(dollars).toBeGreaterThan(0);
-	// room for one run and a half, nothing spent since the cap
-	setCap(records, dollars * 1.5, "one run", new Date().toISOString());
-	expect(spendingOf(records)?.spent.total).toBe(0);
+	// room for one run and a half more today
+	setDailyBudget(
+		records,
+		spent(records) + dollars * 1.5,
+		"one run",
+		new Date().toISOString(),
+	);
 	const run = (label: string) =>
 		runVerb(context, {
 			verb: "run",
@@ -97,7 +105,7 @@ test("T93: two runs started at once near the cap: the first goes, the second is 
 
 test("T93: a hold goes when released, when its run never came, and when its run's cost is in", async () => {
 	const { records } = shopWith({ dollars: 0 });
-	setCap(records, 1, "a dollar", new Date().toISOString());
+	setDailyBudget(records, 1, "a dollar", new Date().toISOString());
 	const released = holdRunEstimate(records, 0.8);
 	expect(capGate(records, 0.5, "a run")?.refused).toContain(
 		"$0.80 held by runs under way",
@@ -125,7 +133,12 @@ test("T93: a run holds its estimate until its cost is counted at its end: the ne
 	records.graphs.upsert({ graphId: "shop", url, language: "js", state: "up" });
 	const { dollars } = runEstimateOf(records, "shop");
 	expect(dollars).toBeGreaterThan(0);
-	setCap(records, dollars * 1.5, "one run", new Date().toISOString());
+	setDailyBudget(
+		records,
+		spent(records) + dollars * 1.5,
+		"one run",
+		new Date().toISOString(),
+	);
 	const run = () =>
 		runVerb(context, {
 			verb: "run",
@@ -162,13 +175,23 @@ test("T110: a resume over the cap is refused, nothing sent; two at once near it:
 	records.graphs.upsert({ graphId: "shop", url, language: "js", state: "up" });
 	const { dollars } = runEstimateOf(records, "shop");
 	expect(dollars).toBeGreaterThan(0);
-	setCap(records, dollars / 2, "half a run", new Date().toISOString());
+	setDailyBudget(
+		records,
+		spent(records) + dollars / 2,
+		"half a run",
+		new Date().toISOString(),
+	);
 	const asked = streamsAsked;
 	const over = await resume(context);
 	expect(over.exit).toBe(2);
 	expect(over.text).toContain("over the project's budget");
 	expect(streamsAsked).toBe(asked);
-	setCap(records, dollars * 1.5, "one run", new Date().toISOString());
+	setDailyBudget(
+		records,
+		spent(records) + dollars * 1.5,
+		"one run",
+		new Date().toISOString(),
+	);
 	const [first, second] = await Promise.all([resume(context), resume(context)]);
 	expect([first.exit, second.exit].filter((exit) => exit === 2)).toHaveLength(
 		1,
@@ -184,7 +207,7 @@ test("T110: a graph's first run under a cap holds nothing, no price known: said 
 	records.servers.upsert({ url, language: "js", state: "up" });
 	records.graphs.upsert({ graphId: "fresh", url, language: "js", state: "up" });
 	expect(runEstimateOf(records, "fresh").isFirst).toBe(true);
-	setCap(records, 1, "a dollar", new Date().toISOString());
+	setDailyBudget(records, 1, "a dollar", new Date().toISOString());
 	const run = () =>
 		runVerb(context, {
 			verb: "run",
@@ -203,7 +226,7 @@ test("T117d: a first run that never started leaves the cap's line to the next on
 	const { records, context } = shopWith({ dollars: 0 });
 	records.servers.upsert({ url, language: "js", state: "up" });
 	records.graphs.upsert({ graphId: "fresh", url, language: "js", state: "up" });
-	setCap(records, 1, "a dollar", new Date().toISOString());
+	setDailyBudget(records, 1, "a dollar", new Date().toISOString());
 	const run = () =>
 		runVerb(context, {
 			verb: "run",

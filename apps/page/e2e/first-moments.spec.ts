@@ -48,7 +48,9 @@ const stateAt = (
 		...(spending
 			? {
 					spending: {
-						cap: { dollars: spending.dollars, ok: "", at: "", since: "" },
+						aDay: spending.dollars,
+						extension: 0,
+						startsAgainAt: new Date(Date.now() + 3_600_000).toISOString(),
 						spent: {
 							total: spending.spent,
 							experiments: spending.spent,
@@ -190,7 +192,7 @@ const statesOnTheWay = (): {
 			is: withExperiment(firstMoment("budget"), { yourTurn: undefined }),
 			says: "Next: the original's replays",
 		},
-		moment("budget", "Tell your agent how much it may spend."),
+		moment("budget", "Tell your agent how much it may spend a day."),
 		moment("replay", "Replaying the original"),
 		{
 			at: "stopped",
@@ -427,6 +429,108 @@ test("the screen left open since install becomes the first experiment's as it st
 			seq = 4;
 			await page.waitForTimeout(600);
 			await expect(page.getByTestId("experiment-line-1")).toBeVisible();
+		},
+		undefined,
+		answerAt(() => moment),
+	);
+});
+
+test("the daily budget: none given warns; a day's, its extension and all of it spent; its detail opens and closes by the keyboard, and has nothing to press", async ({
+	page,
+}) => {
+	test.setTimeout(90_000);
+	const moment = firstMoment("installed");
+	const dayOf = (spent: number, aDay: number, extension: number) => ({
+		aDay,
+		extension,
+		spent: { total: spent, experiments: spent, labs: 0, recordings: 0 },
+		left: Math.max(0, aDay + extension - spent),
+	});
+	const days = [
+		{ name: "none", says: "No budget", tells: "Your agent proposes one." },
+		{
+			name: "normal",
+			spending: dayOf(6.2, 15, 0),
+			says: "$6.20 of $15",
+			tells: "$8.80 left",
+		},
+		{
+			name: "extended",
+			spending: dayOf(18.4, 15, 10),
+			says: "$18.40 of $15 + $10",
+			tells: "today's extension $10",
+		},
+		{
+			name: "out",
+			spending: dayOf(25, 15, 10),
+			says: "$25.00 of $15 + $10",
+			tells: "nothing left",
+		},
+	];
+	let day = days[0];
+	await openedOn(
+		page,
+		async (url) => {
+			await page.route("**/api/state", async (route) => {
+				const answer = await route.fetch();
+				const { spending: _none, ...state } = stateAt(
+					await answer.json(),
+					moment,
+				);
+				await route.fulfill({
+					json: {
+						...state,
+						...(day?.spending
+							? {
+									spending: {
+										...day.spending,
+										startsAgainAt: new Date(
+											Date.now() + 3 * 3_600_000 + 90_000,
+										).toISOString(),
+									},
+								}
+							: {}),
+					},
+				});
+			});
+			for (const colorScheme of ["light", "dark"] as const)
+				for (const width of [1440, 820, 390]) {
+					await page.emulateMedia({ colorScheme });
+					await page.setViewportSize({ width, height: 700 });
+					const lengths = new Set<number>();
+					for (day of days) {
+						await page.goto("about:blank");
+						await page.goto(`${url}#experiments`);
+						const budget = page.locator('[data-component="DailyBudget"]');
+						const button = budget.getByRole("button");
+						await expect(button).toHaveText(day.says);
+						await button.focus();
+						await page.keyboard.press("Enter");
+						const detail = budget.getByRole("region");
+						await expect(detail).toContainText(day.tells);
+						if (day.spending) {
+							await expect(detail).toContainText(
+								"Starts again at midnight, in 3 h 1 min",
+							);
+							const bar = await button.locator(".daybar").boundingBox();
+							lengths.add(Math.round(bar?.width ?? 0));
+						}
+						await expect(detail.locator("button, input, a")).toHaveCount(0);
+						const box = await detail.boundingBox();
+						expect(box?.x).toBeGreaterThanOrEqual(0);
+						expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(
+							width,
+						);
+						await page.screenshot({
+							path: pictureOf(`budget-${day.name}-${width}-${colorScheme}`),
+							clip: { x: 0, y: 0, width, height: 340 },
+						});
+						await page.keyboard.press("Escape");
+						await expect(detail).toHaveCount(0);
+					}
+					// one width, whatever the day holds
+					expect([...lengths]).toEqual([110]);
+				}
 		},
 		undefined,
 		answerAt(() => moment),

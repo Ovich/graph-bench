@@ -101,7 +101,7 @@ test("purge: every graph's, one graph's, everything; what a purge removed does n
 	const unasked = await purgeVerb(context, purgeRequest([], { all: true }));
 	expect(unasked.exit).toBe(EXIT.refused);
 	expect(unasked.text).toStartWith(
-		"purge --all deletes every record of this project, for every checkout, and what the budget counted as spent: it is the person's to ask for, in their words",
+		"purge --all deletes every record of this project, for every checkout: it is the person's to ask for, in their words",
 	);
 	expect(unasked.next).toEqual(["gbench purge --all --ok '<their words>'"]);
 	expect(records.runs.countOf("agent")).toBe(1);

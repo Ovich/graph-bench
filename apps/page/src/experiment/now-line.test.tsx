@@ -253,7 +253,7 @@ test("the turn to give a budget is said the moment the replays stop", () => {
 		yourTurn: { kind: "budget" as const, cases: 2, dollars: 0.4 },
 	};
 	expect(textOf(its)).toStartWith(
-		"Your turn Tell your agent how much it may spend.",
+		"Your turn Tell your agent how much it may spend a day.",
 	);
 });
 

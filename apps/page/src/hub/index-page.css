@@ -263,18 +263,9 @@ body:has(.hubidx) {
 	align-items: center;
 	color: var(--faint);
 }
-.hubbudget i {
-	position: relative;
+.hubbudget .daybar {
 	width: 70px;
 	height: 4px;
-	border-radius: 2px;
-	background: var(--line2);
-}
-.hubbudget b {
-	position: absolute;
-	inset: 0 auto 0 0;
-	border-radius: 2px;
-	background: var(--acc);
 }
 @media (max-width: 760px) {
 	.hubrow {

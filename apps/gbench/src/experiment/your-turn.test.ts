@@ -2,7 +2,7 @@
 // original's replays would cost, told from what the bench holds already.
 import { Database } from "bun:sqlite";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
-import { setCap } from "../cost/spending-cap";
+import { setDailyBudget } from "../cost/daily-budget";
 import { Halts } from "./halts";
 import { Overview } from "./overview";
 import { type Shop, type ShopMade, shopWith } from "./shop.fixture";
@@ -26,7 +26,7 @@ const capAt = (
 	{ records }: Shop,
 	dollars: number,
 	at = "2026-12-19T11:00:00Z",
-) => setCap(records, dollars, "go on", at);
+) => setDailyBudget(records, dollars, "go on", at);
 
 test("no budget set: how many cases wait for one and what their replays cost, three each; set, it is nobody's turn", async () => {
 	const shop = shopOf({ conversations: 4, dollars: 0 });
@@ -82,7 +82,7 @@ test("the first version's line refused for want of a budget, the original judged
 	expect(experiment()?.nextToCome).toBe("v1");
 	expect(experiment()?.stage?.halt).toMatchObject({
 		who: "person",
-		next: expect.stringMatching(/budget \d/),
+		next: expect.stringMatching(/budget --extend \d/),
 	});
 	expect(experiment()?.versions.map(({ stage }) => stage?.halt)).toEqual([
 		undefined,
@@ -97,7 +97,7 @@ test("a version joined, or the experiment ended: no turn is said", async () => {
 	await shop.judged(
 		shop.tryIt(shop.worktree("a", "Monday it comes, thank you")),
 	);
-	shop.records.meta.set("spending_cap", "");
+	shop.records.meta.set("daily_budget", "");
 	expect(yourTurn(shop)).toBeUndefined();
 	await shop.finish();
 	expect(yourTurn(shop)).toBeUndefined();

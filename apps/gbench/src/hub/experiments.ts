@@ -4,7 +4,7 @@
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { ProjectsExperiments } from "@graph-bench/contracts";
-import { spendingOf } from "../cost";
+import { Cost, spendingOf } from "../cost";
 import { Overview } from "../experiment";
 import { Records, type RecordsReader } from "../records";
 import { projectKeys, projectsFolder, readListedRecord } from "./projects";
@@ -35,7 +35,8 @@ function shownOf(records: RecordsReader): Shown {
 			? {
 					budget: {
 						spent: spending.spent.total,
-						dollars: spending.cap.dollars,
+						aDay: spending.aDay,
+						extension: spending.extension,
 					},
 				}
 			: {}),
@@ -75,7 +76,8 @@ function experimentsAt(homeDir: string, folder: string): Shown | undefined {
 	if (!records)
 		return unopened("an earlier gbench's, or damaged: only its bench opens it");
 	try {
-		const mark = filesMarkOf(homeDir);
+		// the settings file and the day too: the budget is read from both
+		const mark = `${filesMarkOf(homeDir)}|${Cost.pricesStamp(folder)}|${records.today().startedAt}`;
 		const before = kept.get(homeDir);
 		if (before?.mark === mark) return before.shown;
 		const shown = shownOf(records);

@@ -33,24 +33,25 @@ export {
 	costText,
 	dollarsByKindText,
 } from "./cost-lens";
+export { CAP_LINE, dayBudgetOf, extendLine } from "./daily-budget";
 export type { PriceTable } from "./price-table";
 export {
-	CAP_LINE,
+	beforePurge,
+	budgetWords,
 	type CapRefusal,
 	capGate,
-	capOf,
 	carrySpend,
 	countPurged,
-	countSpendFromNothing,
 	countUnkept,
 	forgetEndedRunDollars,
 	holdRunEstimate,
+	limitOf,
 	priceItText,
 	type RunHold,
-	raiseLine,
 	recountSeededRuns,
 	runEstimateOf,
 	spendingOf,
+	spentToday,
 	type UnpricedModels,
 	unpricedModelsOf,
 } from "./spending-cap";

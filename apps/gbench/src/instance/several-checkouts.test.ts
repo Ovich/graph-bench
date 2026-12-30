@@ -13,7 +13,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { callLines, tagsOf } from "../calls/capture-fixture-files";
-import { setCap } from "../cost/spending-cap";
+import { setDailyBudget } from "../cost/daily-budget";
 import { FILE, listOf, recordConversations } from "../experiment/shop.fixture";
 import { folderHash } from "../lib/folder-hash";
 import { git, scratchRepository } from "../lib/git-fixture";
@@ -467,7 +467,7 @@ test("the command that upgrades older records says where they are kept; one that
 	expect(refused.exit).toBe(2);
 	expect(refused.text).toContain("records not opened, nothing changed");
 	rmSync(`${copy}.partial`, { recursive: true });
-	const line = `records upgraded, schema 9 → 13: 3 experiments made before it are removed; runs, calls, recordings and labs stay, and what the experiments cost still counts on the budget\nthe records as they were: ${copy}, kept until `;
+	const line = `records upgraded, schema 9 → 13: 3 experiments made before it are removed; runs, calls, recordings and labs stay, and what the experiments cost today still counts on its budget\nthe records as they were: ${copy}, kept until `;
 	// a verb says it as the bare command does, once
 	expect((await gbench(here, "record")).text).toContain(line);
 	expect((await gbench(here)).text).not.toContain("as they were");
@@ -568,7 +568,7 @@ test("T15b: the checkouts' earlier records gathered into the project at its firs
 	expect(shown.text).not.toContain("gathered");
 	const brief = await gbench(two);
 	expect(brief.text).toMatch(
-		/records of 2 checkouts gathered into this project on \d{4}-\d\d-\d\d \d\d:\d\d: (one|graph) kept, (one|graph) dropped \(their spend since the budget was set counted on it\); copies in /,
+		/records of 2 checkouts gathered into this project on \d{4}-\d\d-\d\d \d\d:\d\d: (one|graph) kept, (one|graph) dropped \(what they spent today counted on its budget\); copies in /,
 	);
 	expect(brief.text).toContain(
 		join(
@@ -615,7 +615,7 @@ test("a line on a version's files is out before the command ends; a worktree is 
 	const { gbench, start, record } = bench(scratch);
 	const held = Records.open(main, { home: scratch, clock: () => new Date() });
 	recordConversations(held, 6, { graph: "agent_js" });
-	setCap(held, 5, "go on", new Date().toISOString());
+	setDailyBudget(held, 5, "go on", new Date().toISOString());
 	held.close();
 	cpSync(
 		join(scratch, ".graph-bench", "projects"),

@@ -4,7 +4,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { setCap } from "../cost/spending-cap";
+import { setDailyBudget } from "../cost/daily-budget";
 import { FILE, listOf, recordConversations } from "../experiment/shop.fixture";
 import { git, scratchRepository } from "../lib/git-fixture";
 import { Records } from "../records";
@@ -30,7 +30,7 @@ function project() {
 		clock: () => new Date(),
 	});
 	recordConversations(records, 6, { graph: "agent_js" });
-	setCap(records, 5, "go on", new Date().toISOString());
+	setDailyBudget(records, 5, "go on", new Date().toISOString());
 	const { recordsFolder } = records.project;
 	records.close();
 	writeFileSync(

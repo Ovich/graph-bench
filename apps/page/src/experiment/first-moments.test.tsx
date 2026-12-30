@@ -90,7 +90,7 @@ test("the head's line: the person's turn with what to say to the agent, what goe
 		goal: "Next: a run for each case 3 cases in the list, no run yet.",
 		runs: "Next: a run for each case 2 of 3 cases have one. No run yet: new-address.",
 		budget:
-			"Your turn Tell your agent how much it may spend. Replays run your app again and cost money: about $0.02 for these 3 cases. copy for your agent",
+			"Your turn Tell your agent how much it may spend a day. Replays run your app again and cost money: about $0.02 for these 3 cases. copy for your agent",
 		replay: "Replaying the original: 5 of 9 replays for 0:20",
 		ask: "Next: the rubric Your agent writes the criteria from the outputs below. You can read them and change them.",
 		judge: "Judging: 4 of 9 replays for 0:14",
@@ -99,7 +99,7 @@ test("the head's line: the person's turn with what to say to the agent, what goe
 	});
 	// how much is the person's to say, never the bench's
 	expect(htmlAt("budget")).toContain(
-		'title="You may spend up to $… to replay the original: gbench://shop-bot/exp:1"',
+		'title="You may spend up to $… a day: gbench://shop-bot/exp:1"',
 	);
 });
 
@@ -372,7 +372,7 @@ test("the budget spent part way: the strip keeps the count and says what the res
 	// its line refused: the same two lines in its box, so none of what is under it moves, and v1 waits for none of it
 	const halt = {
 		cause: "over the project's budget: 2 replays to go",
-		next: "gbench budget 0.10",
+		next: "gbench budget --extend 0.10",
 		who: "person" as const,
 	};
 	const refused = {
@@ -406,21 +406,21 @@ test("the first version's line stopped for the person: their turn, in the same l
 	const saidOf = (at: typeof experiment) => goingOnIn(at);
 	const refused = stoppedBy(
 		"over the project's budget: 6 replays (est. $0.060); nothing sent",
-		"gbench budget 2.40 --ok '<their words>'",
+		"gbench budget --extend 2.40 --ok '<their words>'",
 	);
 	expect(saidOf(refused)).toEqual({
 		isYourTurn: true,
-		what: "Tell your agent how much more it may spend.",
-		far: "v1 waits: its replays need a budget of $2.40.",
-		ask: { sentence: "You may spend up to $… to try v1" },
+		what: "Tell your agent how much more it may spend today.",
+		far: "v1 waits: its replays need an extension of $2.40 today.",
+		ask: { sentence: "You may spend $… more today, to try v1" },
 		row: "judged on 3 of 3 cases",
 		turnOf: "v1",
 	});
 	expect(
-		saidOf(stoppedBy("no budget set", "gbench budget <dollars> --ok ''")),
+		saidOf(stoppedBy("no budget set", "gbench budget 15 --ok ''")),
 	).toMatchObject({
-		what: "Tell your agent how much it may spend.",
-		far: "v1 waits: its replays need a budget.",
+		what: "Tell your agent how much it may spend a day.",
+		far: "v1 waits: its replays need a daily budget.",
 	});
 	expect(
 		saidOf(stoppedBy("a model with no price", "gbench try a --ok ''")),

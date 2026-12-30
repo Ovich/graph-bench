@@ -3,7 +3,7 @@
 // again at its turn; one row per lab, counted from the records.
 
 import { EXIT, type ExitCode, type VerbAnswer } from "@graph-bench/contracts";
-import { Cost, capOf } from "../cost";
+import { Cost, dayBudgetOf } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
@@ -472,7 +472,7 @@ function agreedOrRefused(
 	// node-replay#D17: the batch's changed sends, together, within the project's cap
 	const counted = labs.filter(
 		(each) =>
-			capOf(context.records) !== undefined ||
+			dayBudgetOf(context.records) !== undefined ||
 			sendKindOf(context, each.plan, each.tries) === "counted",
 	);
 	if (counted.length) {

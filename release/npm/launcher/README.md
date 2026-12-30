@@ -20,13 +20,13 @@ For Claude Code, add the skill; it runs the bench at the version it was written 
 On its own, with Node 18 or newer. Pin the version you checked, never "latest":
 
 ```sh
-npx -y graph-bench@0.4.16 --version
+npx -y graph-bench@0.4.18 --version
 ```
 
 or install it once and run `gbench`:
 
 ```sh
-npm install -g graph-bench@0.4.16
+npm install -g graph-bench@0.4.18
 gbench --help
 ```
 
@@ -69,7 +69,7 @@ gbench finish v2 --confirm --cases 8 # check it on cases no version was tried on
 gbench finish                        # end it, and write the report
 ```
 
-`experiment.yaml` says what you want to see, which graph or step to improve, and, once you have read outputs, what to ask of them; `gbench start --help` shows one whole. The bench serves each version itself, from a copy of its commit with the packages of your lockfile, so your folder is never touched. The judges are fresh Claude agents that the skill launches, on your Claude subscription. The replays call your models with your project's own key, within the budget you set: `gbench budget 5 --ok 'up to $5'`.
+`experiment.yaml` says what you want to see, which graph or step to improve, and, once you have read outputs, what to ask of them; `gbench start --help` shows one whole. The bench serves each version itself, from a copy of its commit with the packages of your lockfile, so your folder is never touched. The judges are fresh Claude agents that the skill launches, on your Claude subscription. The replays call your models with your project's own key, within the daily budget you set: `gbench budget 15 --ok 'up to $15 a day'`.
 
 ## An app with no Agent Server
 

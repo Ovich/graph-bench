@@ -10,11 +10,8 @@ import {
 	NOW,
 	tagsOf,
 } from "../calls/capture-fixture-files";
-import {
-	forgetEndedRunDollars,
-	setCap,
-	spendingOf,
-} from "../cost/spending-cap";
+import { setDailyBudget } from "../cost/daily-budget";
+import { forgetEndedRunDollars, spendingOf } from "../cost/spending-cap";
 import { purgeVerb } from "./purge-verb";
 
 /** A pid no live process has, so its capture file is an ended process's. */
@@ -24,7 +21,12 @@ const PRICED = '{"model":"claude-haiku-5-5"}';
 /** A capped project with one ended run gbench started, its two model calls captured by the hook. */
 function benchWithCapturedRun() {
 	const { records, intake, file, folder } = folderWith();
-	setCap(records, 5, "five dollars", new Date(NOW - 86_400_000).toISOString());
+	setDailyBudget(
+		records,
+		5,
+		"five dollars",
+		new Date(NOW - 86_400_000).toISOString(),
+	);
 	records.recordings.start();
 	const run = { graphId: "agent", name: "r1" };
 	records.runs.create({

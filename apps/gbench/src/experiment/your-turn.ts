@@ -3,7 +3,7 @@
 import { REPLAYS, type YourTurn } from "@graph-bench/contracts";
 import { Capture } from "../capture";
 import { Cases } from "../cases";
-import { CAP_LINE, Cost, capOf, spendingOf } from "../cost";
+import { CAP_LINE, Cost, spendingOf } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
 import type { VerbContext } from "../lib/verb-handler";
 import { type ExperimentRecord, Records } from "../records";
@@ -42,7 +42,7 @@ export function beforeFirstVersion(
 	if (turnNow(records, experiment)?.kind === "budget")
 		return {
 			line: CAP_LINE,
-			how: "a replay costs money: the person says how much may be spent",
+			how: "a replay costs money: the person says how much may be spent a day",
 		};
 	return samplesOf(records, experiment.n, original).length
 		? nextVersionOn(context, original)
@@ -85,7 +85,7 @@ function turnNow(
 			Capture.isOffFor(records, workOn.graph)
 			? { kind: "capture" }
 			: undefined;
-	const left = capOf(records) ? spendingOf(records)?.left : undefined;
+	const left = spendingOf(records)?.left;
 	const isRefused = isRefusedByBudget(records, experiment);
 	// nothing asked yet, the agent takes as many cases as the budget holds: one spent whole, or a line it refused, needs the
 	// person

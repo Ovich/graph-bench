@@ -8,7 +8,7 @@ import {
 	type VerbRequest,
 	type VersionStop,
 } from "@graph-bench/contracts";
-import { capOf } from "../cost";
+import { dayBudgetOf } from "../cost";
 import { gbenchLine, lineKindOf } from "../lib/command-lines";
 import { LINE_MARKS, type Records, type RecordsReader } from "../records";
 import { Work } from "./work";
@@ -35,11 +35,11 @@ const stopKeyOf = (n: number, version: string) => `exp:${n}/${version}`;
 const goesOn = (exit: VerbAnswer["exit"]) =>
 	exit === EXIT.done || exit === EXIT.stillRunning;
 
-/** `stopped · over the project's budget, a budget of $2.20 takes it to its end`: what stopped a version, and the cap it needs. */
+/** `stopped · over the project's budget, a day's of $17.20 in all takes it to its end`: what stopped a version, and what the day needs. */
 export const stopTextOf = ({ words, needs }: VersionStop): string =>
 	needs === undefined
 		? words
-		: `${words}, a budget of $${needs.toFixed(2)} takes it to its end`;
+		: `${words}, a day's of $${needs.toFixed(2)} in all takes it to its end`;
 
 export const Halts = {
 	/**
@@ -76,11 +76,12 @@ export const Halts = {
 	/** The budget refused it. */
 	isBudgets: ({ next }: Pick<Halt, "next">): boolean =>
 		next?.startsWith(gbenchLine("budget")) === true,
-	/** The budget refused it, and none was given since. */
+	/** The budget refused it, and since then none was given and no new day began. */
 	waitsForBudget: (
-		records: Pick<RecordsReader, "meta">,
+		records: Pick<RecordsReader, "meta" | "project" | "today">,
 		halt: Pick<Halt, "next" | "at">,
-	): boolean => Halts.isBudgets(halt) && halt.at >= (capOf(records)?.at ?? ""),
+	): boolean =>
+		Halts.isBudgets(halt) && halt.at >= (dayBudgetOf(records)?.at ?? ""),
 	/** A version's replays stopped its line. */
 	versionStopped(
 		records: Records,

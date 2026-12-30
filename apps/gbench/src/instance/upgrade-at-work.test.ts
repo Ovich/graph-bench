@@ -105,7 +105,7 @@ const cutOffAfter = async (folder: string, ms: number) =>
 	);
 
 const REMOVED =
-	"records upgraded, schema 11 → 13: 2 experiments and 1 draft made before it are removed; runs, calls, recordings and labs stay, and what the experiments cost still counts on the budget";
+	"records upgraded, schema 11 → 13: 2 experiments and 1 draft made before it are removed; runs, calls, recordings and labs stay, and what the experiments cost today still counts on its budget";
 
 test("UP-1: two commands during an upgrade say it is at work and for how long; one that waits longer is answered", async () => {
 	const { folder, copy } = olderRecords({ experiments: 2, drafts: 1 }, 9_000);

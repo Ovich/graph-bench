@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spendingOf } from "../cost";
-import { setCap } from "../cost/spending-cap";
+import { setDailyBudget } from "../cost/daily-budget";
 import { LINE_MARKS, Records } from ".";
 import { setupOf } from "./recorded-fixture";
 
@@ -28,7 +28,7 @@ test("schema 11 with an experiment at work and a draft: none of them on 12, the 
 		worktree: "",
 		commit: "",
 	});
-	setCap(before, 20, "go on", clock().toISOString());
+	setDailyBudget(before, 20, "go on", clock().toISOString());
 	before.meta.set("a setting", "kept");
 	before.experiments.add("Warmer?", setupOf([]));
 	const atWork = before.experiments.add("Sooner?", setupOf([]));

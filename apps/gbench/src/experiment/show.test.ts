@@ -55,7 +55,7 @@ test("the goal, each version with one word a question, what was sent and what is
 		"  asks says when, kind, length",
 		"  v1 · it says: Monday it comes, thank you · better says when · same kind, length · partial · 6 of 12 cases",
 		"  v2 · it says: it comes · worse says when, kind · same length · partial · 6 of 12 cases",
-		"  54 replays · $0.54 · left $49.46",
+		"  54 replays · $0.54 · left today $49.45",
 		"  original replays · done · <took> · from <hh:mm>",
 		"  v2 replays · done · <took> · from <hh:mm>",
 		"  judging · done · <took> · from <hh:mm>",

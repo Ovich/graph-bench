@@ -4,7 +4,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { relative } from "node:path";
 import type { ExperimentSetup } from "@graph-bench/contracts";
-import { spendingOf } from "../cost";
+import { dayBudgetOf } from "../cost";
 import type { Records } from "../records";
 import { readExperimentFile } from "./experiment-file";
 import { questionsOf } from "./final-step";
@@ -42,7 +42,7 @@ export const setupsHeld = (records: Records) =>
 
 /** The setups, newest first: ready to start once the person gave a budget. */
 export function setupsOf(records: Records): ExperimentSetup[] {
-	const hasBudget = spendingOf(records)?.cap.dollars !== undefined;
+	const hasBudget = dayBudgetOf(records) !== undefined;
 	return setupsHeld(records).map(({ path: _path, ...setup }) =>
 		setup.done === 2 && hasBudget ? { ...setup, done: 3 } : setup,
 	);

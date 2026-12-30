@@ -13,9 +13,10 @@ import { join } from "node:path";
 import { EXIT } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { callLines, folderWith, NOW } from "../calls/capture-fixture-files";
+import { recountSeededRuns, spendingOf } from "../cost";
 import { runCostOf } from "../cost/call-pricing";
+import { setDailyBudget } from "../cost/daily-budget";
 import { priceTableOf } from "../cost/price-table";
-import { recountSeededRuns, setCap, spendingOf } from "../cost/spending-cap";
 import { git } from "../lib/git-fixture";
 import { moneyText } from "../lib/money-text";
 import { Recording } from "../recording";
@@ -419,7 +420,12 @@ test("CLI decision 10: run --seed starts the original's hooked server, writes th
 function twelveSeededRuns(keptAsBench: boolean) {
 	const made = folderWith();
 	const { records } = made;
-	setCap(records, 3, "three dollars", new Date(NOW - 86_400_000).toISOString());
+	setDailyBudget(
+		records,
+		3,
+		"three dollars",
+		new Date(NOW - 86_400_000).toISOString(),
+	);
 	const intake = {
 		...made.intake,
 		keptCall: (call: Parameters<typeof Runs.keepAppRun>[2]) =>

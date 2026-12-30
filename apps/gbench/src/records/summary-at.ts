@@ -8,9 +8,9 @@ import { folderHash } from "../lib/folder-hash";
 import { keyFileOf } from "../lib/send-key";
 import { hasCheckoutTables } from "./checkout-records";
 import {
+	DAILY_BUDGET_KEY,
 	RECORDS_SCHEMA_VERSION,
 	SPENDING_CAP_KEY,
-	SPENT_ON_DROPPED_KEY,
 	SPENT_UNKEPT_KEY,
 } from "./consts";
 import { copyFoldersIn } from "./kept-copies";
@@ -127,8 +127,8 @@ export function recordsHeldAt(homeDir: string): number | "nothing" | "unread" {
 			(tables.has("meta") &&
 				holds(
 					"SELECT EXISTS (SELECT 1 FROM meta WHERE key IN (?1, ?2, ?3)) AS held",
+					DAILY_BUDGET_KEY,
 					SPENDING_CAP_KEY,
-					SPENT_ON_DROPPED_KEY,
 					SPENT_UNKEPT_KEY,
 				))
 			? schema

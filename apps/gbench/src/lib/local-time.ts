@@ -16,3 +16,19 @@ export function localTimeOfDayText(iso: string, now = Date.now()): string {
 		? said.slice(11)
 		: said;
 }
+
+/** A day of this machine's: from its midnight to the next one, as moments. */
+export interface LocalDay {
+	startedAt: string;
+	endsAt: string;
+}
+
+export function localDayOf(now: Date): LocalDay {
+	const midnight = (days: number) =>
+		new Date(
+			now.getFullYear(),
+			now.getMonth(),
+			now.getDate() + days,
+		).toISOString();
+	return { startedAt: midnight(0), endsAt: midnight(1) };
+}

@@ -474,7 +474,7 @@ export type ProjectsExperiments = Record<
 	string,
 	{
 		experiments: ExperimentLine[];
-		budget?: { spent: number; dollars: number };
+		budget?: { spent: number; aDay: number; extension: number };
 		/** What its records could not say, and why: its experiments are then not none, nor is its cap (F8). */
 		unreadable?: Partial<Record<"budget" | "experiments", string>>;
 	}

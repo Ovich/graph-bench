@@ -182,15 +182,19 @@ function personsTurn(
 	const { isSpent } = yourTurn;
 	return {
 		isYourTurn: true,
-		what: `Tell your agent how much ${isSpent ? "more " : ""}it may spend.`,
+		what: `Tell your agent how much ${isSpent ? "more it may spend today" : "it may spend a day"}.`,
 		far: `Replays run your app again and cost money${pricedWords(yourTurn)}.`,
 		// how much is the person's to write
-		ask: { sentence: "You may spend up to $… to replay the original" },
+		ask: {
+			sentence: isSpent
+				? "You may spend $… more today, to replay the original"
+				: "You may spend up to $… a day",
+		},
 		row: `${waiting}, waiting for a budget`,
 	};
 }
 
-/** The budget a version's line was refused for want of, `$2.40` where the bench says how much; none where the original's own
+/** The budget a version's line was refused for want of, `$2.40` where it is today's extension; none where the original's own
  * replays wait for it. */
 export function budgetAwaited({
 	stage,
@@ -199,7 +203,7 @@ export function budgetAwaited({
 	if (yourTurn) return undefined;
 	const { who, next = "" } = stage?.halt ?? {};
 	const found =
-		who === "person" ? /\bbudget (?:(\d[\d.]*)|<)/.exec(next) : null;
+		who === "person" ? /\bbudget (?:--extend (\d[\d.]*)|\d)/.exec(next) : null;
 	return found ? (found[1] ? { dollars: `$${found[1]}` } : {}) : undefined;
 }
 
@@ -230,20 +234,29 @@ export function personsTurnIn(
 			row: "waiting for your yes",
 		};
 	const { dollars } = budget;
-	const needs = `a budget${dollars ? ` of ${dollars}` : ""}`;
+	const what = `Tell your agent how much ${dollars ? "more it may spend today" : "it may spend a day"}.`;
+	const needs = dollars ? `an extension of ${dollars} today` : "a daily budget";
 	if (!isBeforeFirstVersion(experiment))
 		return {
 			isYourTurn: true,
-			what: `Tell your agent how much ${dollars ? "more " : ""}it may spend.`,
+			what,
 			far: `The next replays need ${needs}.`,
-			ask: { sentence: "You may spend up to $… to go on" },
+			ask: {
+				sentence: dollars
+					? "You may spend $… more today, to go on"
+					: "You may spend up to $… a day",
+			},
 		};
 	const { nextToCome = "v1" } = experiment;
 	return {
 		isYourTurn: true,
-		what: `Tell your agent how much ${dollars ? "more " : ""}it may spend.`,
+		what,
 		far: `${nextToCome} waits: its replays need ${needs}.`,
-		ask: { sentence: `You may spend up to $… to try ${nextToCome}` },
+		ask: {
+			sentence: dollars
+				? `You may spend $… more today, to try ${nextToCome}`
+				: "You may spend up to $… a day",
+		},
 		// the turn is v1's, on its own row
 		row: judgedWordsOf(experiment),
 		turnOf: nextToCome,
