@@ -605,7 +605,7 @@ export function commandsResponse({
 }: Pick<InstanceContext, "records">): Response {
 	const commands = Records.keptCommands(records.project.recordsFolder)
 		.slice(-COMMANDS_LISTED_MOST)
-		.map(({ id, at, command, exit, address, isAct, output }): AgentCommand => {
+		.map(({ id, at, command, exit, address, isAct, chars }): AgentCommand => {
 			const { graphId, run, lab } = placedRow(
 				{ records },
 				{
@@ -623,7 +623,7 @@ export function commandsResponse({
 				command,
 				exit,
 				act: isAct,
-				tokens: Math.ceil(output.length / CHARS_A_TOKEN),
+				tokens: Math.ceil(chars / CHARS_A_TOKEN),
 				...(graphId && { graphId }),
 				...(run && { run }),
 				...(lab !== undefined && { lab }),

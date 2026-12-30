@@ -11,7 +11,7 @@ import { notRunnableLine, runnableLine } from "../lib/command-lines";
 import { instanceLogIn, logToInstance } from "../lib/instance-log";
 import { answerOf } from "../lib/verb-answers";
 import { goesOn } from "../lib/verb-table";
-import { isImportedWhy } from "../records";
+import { isImportedWhy, Records } from "../records";
 import { type InstanceContext, verbRoutes } from "./verb-routes";
 
 /** The verbs whose answer is an act (see-graph#D28) when it did not fail or refuse, read by its exit. */
@@ -228,6 +228,7 @@ export async function answerVerb(
 			),
 	);
 	try {
+		Records.dropOldCommands(context.records.project.recordsFolder);
 		noteInActivity(
 			context,
 			verb,

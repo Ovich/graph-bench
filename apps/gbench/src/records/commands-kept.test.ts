@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
 	commandsMark,
+	dropOldCommands,
 	forgetCommands,
 	keepCommand,
 	keptCommands,
@@ -38,11 +39,15 @@ test("a command is kept with all it printed, oldest first, and moves the mark", 
 test("a very long answer is cut, and says so; the oldest commands go as new ones come", () => {
 	const folder = folderMade();
 	const long = "x".repeat(300_000);
-	for (let n = 1; n <= 60; n++) keepCommand(folder, typed(`gbench ${n}`, long));
+	for (let n = 1; n <= 60; n++) {
+		keepCommand(folder, typed(`gbench ${n}`, long));
+		dropOldCommands(folder);
+	}
 	const kept = keptCommands(folder);
 	expect(kept.at(-1)?.output).toEndWith(
 		"… 100000 more characters, not kept here: the agent saw them",
 	);
+	expect(kept.at(-1)?.chars).toBe(300_000);
 	expect(kept.at(-1)?.command).toBe("gbench 60");
 	expect(kept.length).toBeGreaterThan(20);
 	expect(kept.length).toBeLessThan(45);

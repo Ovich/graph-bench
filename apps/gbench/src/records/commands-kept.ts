@@ -16,8 +16,10 @@ export interface KeptCommand {
 	at: string;
 	/** As typed, quoted to run again. */
 	command: string;
-	/** All it printed. */
+	/** All it printed, a very long one cut. */
 	output: string;
+	/** How long it was, uncut. */
+	chars: number;
 	exit: number;
 	/** What it speaks of: `gbench://<project>/<graph>/<run>`. */
 	address: string;
@@ -38,22 +40,30 @@ const statOf = (path: string) => statSync(path, { throwIfNoEntry: false });
 /** Kept for a project that has records only: a command never makes one. */
 export function keepCommand(
 	recordsFolder: string,
-	given: Omit<KeptCommand, "id" | "at">,
+	given: Omit<KeptCommand, "id" | "at" | "chars">,
 ): void {
 	if (!existsSync(recordsFolder)) return;
-	const [before = "", path = ""] = filesOf(recordsFolder);
-	if ((statOf(path)?.size ?? 0) > FILE_BYTES_MOST) renameSync(path, before);
 	const { output } = given;
 	const kept: KeptCommand = {
 		...given,
 		id: crypto.randomUUID(),
 		at: new Date().toISOString(),
+		chars: output.length,
 		output:
 			output.length > OUTPUT_CHARS_MOST
 				? `${output.slice(0, OUTPUT_CHARS_MOST)}\n… ${output.length - OUTPUT_CHARS_MOST} more characters, not kept here: the agent saw them`
 				: output,
 	};
-	appendFileSync(path, `${JSON.stringify(kept)}\n`);
+	appendFileSync(
+		join(recordsFolder, COMMANDS_FILE),
+		`${JSON.stringify(kept)}\n`,
+	);
+}
+
+/** The oldest go once there are too many: the instance's alone, one for a project, so no command adding its line loses one. */
+export function dropOldCommands(recordsFolder: string): void {
+	const [before = "", path = ""] = filesOf(recordsFolder);
+	if ((statOf(path)?.size ?? 0) > FILE_BYTES_MOST) renameSync(path, before);
 }
 
 /** Moves with each command kept. */

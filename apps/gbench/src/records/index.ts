@@ -88,6 +88,7 @@ export {
 
 import {
 	commandsMark,
+	dropOldCommands,
 	forgetCommands,
 	keepCommand,
 	keptCommands,
@@ -1929,6 +1930,7 @@ export const Records = {
 	keepCommand,
 	keptCommands,
 	commandsMark,
+	dropOldCommands,
 	forgetCommands,
 	sayOnce,
 	sayInActivity,
