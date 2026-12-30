@@ -402,7 +402,7 @@ test("the original on a part of the cases, before any version: the line says it 
 			}),
 		),
 	).toBe(
-		"Rehearsal: judging the original against itself: 2 of 6 replays for 1:15",
+		"Rehearsal Judging the original against itself: 2 of 6 replays for 1:15",
 	);
 	expect(
 		textOf(
@@ -414,9 +414,9 @@ test("the original on a part of the cases, before any version: the line says it 
 				of: 6,
 			}),
 		),
-	).toStartWith("Rehearsal: replaying the original on 2 of 4 cases: 2 of 6");
+	).toStartWith("Rehearsal Replaying the original on 2 of 4 cases: 2 of 6");
 	expect(textOf(rehearsed(part))).toStartWith(
-		"Rehearsal: the original is judged against itself on 2 of 4 cases.",
+		"Rehearsal The original is judged against itself on 2 of 4 cases.",
 	);
 	expect(
 		textOf(rehearsed(["judged", "judged", "judged", "judged"])),

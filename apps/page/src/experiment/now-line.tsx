@@ -95,7 +95,7 @@ function atWork(experiment: OverviewExperiment): GoingOn | undefined {
 			...its,
 			// before a version there is the original alone to judge
 			what: isRehearsing
-				? `Rehearsal: judging the original against itself: ${replaysOf(now)}`
+				? `Judging the original against itself: ${replaysOf(now)}`
 				: `Judging${name && !isBeforeFirstVersion(experiment) ? ` ${name}` : ""}${version?.judgedAnew ? " on the new rubric" : ""}: ${replaysOf(now)}`,
 			far: "",
 			row: `judging: ${replaysOf(now)}`,
@@ -128,7 +128,7 @@ function atWork(experiment: OverviewExperiment): GoingOn | undefined {
 	return {
 		...its,
 		what: isRehearsing
-			? `Rehearsal: replaying the original${rehearsedOn(experiment)}: ${far}`
+			? `Replaying the original${rehearsedOn(experiment)}: ${far}`
 			: `${at === 4 ? "Confirming" : "Replaying"} ${name}${version && at !== 4 ? casesRunOf(version, experiment) : ""}: ${far}`,
 		...(version && !version.original && at !== 4
 			? { fromAnother: `${name} has started: ${far}` }
@@ -182,6 +182,16 @@ export function goingOnIn(experiment: OverviewExperiment): GoingOn {
 	);
 }
 
+export const REHEARSAL =
+	"Rehearsal: the original on a few cases first. Your agent has the cases, the criteria and the judging checked, and corrects them, before the rest runs";
+
+/** The experiment itself is being tried, whatever goes on in it, until the original runs on the rest of its cases. */
+const Rehearsal = () => (
+	<span className="rehearsal" title={REHEARSAL}>
+		Rehearsal
+	</span>
+);
+
 export const YourTurn = () => <span className="turn">Your turn</span>;
 
 interface NowLineProps {
@@ -210,6 +220,7 @@ function GoingOnWords(props: NowLineProps & { now: number }) {
 	const { offered, shown, next } = props;
 	const goingOn = goingOnIn(props.experiment);
 	const { far, since, isYourTurn, ask, version: spokenOf } = goingOn;
+	const isRehearsing = isRehearsal(props.experiment);
 	const other = offered ?? (shown && spokenOf !== shown ? spokenOf : undefined);
 	// said once, the way to it beside its count and its clock
 	const isAboutOther = other !== undefined && other === spokenOf;
@@ -221,7 +232,8 @@ function GoingOnWords(props: NowLineProps & { now: number }) {
 			data-testid="now-line"
 		>
 			{isYourTurn && <YourTurn />}
-			{since && <Live />}
+			{since && <Live amber={isRehearsing} />}
+			{isRehearsing && <Rehearsal />}
 			{goingOn.figures ? (
 				<Figures ended={props.experiment.phase !== "running"}>
 					{goingOn.figures}

@@ -319,8 +319,8 @@ export function beforeFirstResult(experiment: OverviewExperiment): GoingOn {
 		};
 	if (nextToCome && isRehearsal(experiment) && areOriginalReplaysIn(experiment))
 		return {
-			what: `Rehearsal: the original is judged against itself${rehearsedOn(experiment)}.`,
-			far: "Your agent checks the cases, the criteria and what the judges see.",
+			what: `The original is judged against itself${rehearsedOn(experiment)}.`,
+			far: "Your agent has the cases, the criteria and the judging checked, and corrects them.",
 			row: judgedWordsOf(experiment),
 		};
 	if (nextToCome)

@@ -14,7 +14,7 @@ import {
 import { useState } from "react";
 import { countOf, dollarsOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn, type GridGroup } from "../lib/data-grid";
-import { Live } from "../lib/pulse";
+import { Live, Pulse } from "../lib/pulse";
 import {
 	budgetAwaited,
 	isBeforeFirstVersion,
@@ -27,7 +27,7 @@ import { everyVersionOf } from "./every-version";
 import type { ExperimentPlace } from "./experiment-places";
 import { listedWordsOf, standsOnRuns } from "./listed-cases";
 import { workIn } from "./now-doing";
-import { goingOnIn, YourTurn } from "./now-line";
+import { goingOnIn, REHEARSAL, YourTurn } from "./now-line";
 import { Rubric } from "./question-grid";
 import { Shadow } from "./shadow";
 import { StageTrack } from "./stage";
@@ -267,12 +267,19 @@ function OriginalSays({ experiment, version }: Shown) {
 	const { everyCase } = experiment;
 	const goingOn = goingOnIn(experiment);
 	const stands = version.stands ?? everyCase.map(() => "not tried" as const);
+	const isRehearsing = isRehearsal(experiment);
 	return (
-		<span className="original-says" data-component="OriginalSays">
+		<span
+			className="original-says"
+			data-component="OriginalSays"
+			title={isRehearsing ? REHEARSAL : undefined}
+		>
 			{stands.length > 0 && (
 				<CaseCover version="original" stands={stands} cases={everyCase} />
 			)}
-			{goingOn.since && <Live />}
+			{(goingOn.since || isRehearsing) && (
+				<Pulse live={!!goingOn.since} amber={isRehearsing} beat={0} />
+			)}
 			{goingOn.isYourTurn && !goingOn.turnOf && <YourTurn />}
 			<b>{goingOn.row}</b>
 		</span>
@@ -296,15 +303,10 @@ interface Shown {
 }
 
 /** The original before a first version, over what goes on. */
-const VersionName = ({ experiment, version }: Shown) => (
+const VersionName = ({ version }: Pick<Shown, "version">) => (
 	<span className="version-name">
 		<code title={`Commit ${version.commit.slice(0, 7)}`}>{version.name}</code>
 		<WhatChanged version={version} />
-		{isRehearsal(experiment) && (
-			<Tag title="The original on a part of the cases: the experiment itself is tried before any version">
-				rehearsal
-			</Tag>
-		)}
 	</span>
 );
 
@@ -486,9 +488,7 @@ export function VersionList(props: {
 						isShown: version.name === props.shown,
 						...(isBeforeFirstVersion(experiment) && !version.isStoppedEarly
 							? {
-									over: (
-										<VersionName experiment={experiment} version={version} />
-									),
+									over: <VersionName version={version} />,
 								}
 							: {}),
 						...(place

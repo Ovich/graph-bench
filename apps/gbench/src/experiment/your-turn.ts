@@ -19,7 +19,7 @@ import { Work } from "./work";
 import { type NextVersion, nextVersionOn } from "./work-folder";
 
 /** With no version yet and cases there: a run for each one still empty, the budget where the original waits for one, the
- * original's replays, then a folder for the first version. */
+ * original on a few cases (the rehearsal), then on the rest, then a folder for the first version. */
 export function beforeFirstVersion(
 	context: VerbContext<Records>,
 	experiment: ExperimentRecord,
@@ -44,13 +44,45 @@ export function beforeFirstVersion(
 			line: CAP_LINE,
 			how: "a replay costs money: the person says how much may be spent a day",
 		};
-	return samplesOf(records, experiment.n, original).length
-		? nextVersionOn(context, original)
+	const replayed = new Set(
+		samplesOf(records, experiment.n, original).map(({ caseName }) => caseName),
+	);
+	const isOnAll = there.order.every((name) => replayed.has(name));
+	if (replayed.size && isOnAll) return nextVersionOn(context, original);
+	if (replayed.size)
+		return {
+			line: gbenchLine("try", original, "--cases", "all"),
+			how: `rehearsed on ${replayed.size} of ${there.order.length} cases: when nothing is left to correct in the cases, the criteria and what the judges see, the original on the rest, then the first version`,
+		};
+	return isWorthRehearsing(experiment, there.order.length)
+		? {
+				line: gbenchLine(
+					"try",
+					original,
+					"--cases",
+					String(REHEARSED.cases),
+					"--replays",
+					String(REHEARSED.replays),
+				),
+				how: `a rehearsal first, on ${REHEARSED.cases} of the ${there.order.length} cases (--cases '<name>,<name>' takes those most unlike): it tries the cases, the criteria and the judges before anything rests on them`,
+			}
 		: {
 				line: gbenchLine("try", original, "--cases", "all"),
 				how: "the original is replayed first: read its outputs before any change",
 			};
 }
+
+/** What the original runs on before the rest: enough to find what is wrong with the experiment itself. */
+const REHEARSED = { cases: 3, replays: 2 };
+
+/** Programs alone decide nothing a judge could get wrong; a list as short is run whole at once. */
+const isWorthRehearsing = (
+	{ setup }: ExperimentRecord,
+	cases: number,
+): boolean =>
+	cases > REHEARSED.cases &&
+	(!setup.rubric.criteria.length ||
+		setup.rubric.criteria.some(({ grader }) => grader !== "programmatic"));
 
 export function yourTurnOf(
 	records: Records,

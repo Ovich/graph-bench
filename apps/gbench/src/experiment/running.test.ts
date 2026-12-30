@@ -30,7 +30,7 @@ test("from the file to a verdict: replays and judges, what is better and what ca
 	const started = await shop.start();
 	expect(started.exit).toBe(0);
 	expect(started.text).toStartWith("exp:1 opened · measured from ");
-	expect(started.next).toEqual(["gbench try original --cases all"]);
+	expect(started.next).toEqual(["gbench try original --cases 3 --replays 2"]);
 	const answer = await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));
 	expect(answer.exit).toBe(0);
 	expect(saysOf(answer)).toEqual({
