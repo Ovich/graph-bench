@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### What is fixed
+
+- With the bench stopped, the Runs page no longer asks for its last minutes again as they move on: it waits until the bench answers.
+
 ## 0.4.16 (2026-12-30)
 
 ### What changes

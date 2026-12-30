@@ -140,7 +140,8 @@ export function openRange<View extends RangeView>(
 		moveTo(next) {
 			if (next.from === asked.from && next.to === asked.to) return;
 			asked = next;
-			void tick();
+			// the bench away: read from there once it is heard
+			if (held.problem === undefined) void tick();
 		},
 		tick: () => void tick(),
 		heard: () => void (held.problem !== undefined && !isReading && tick()),

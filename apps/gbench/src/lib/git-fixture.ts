@@ -29,6 +29,8 @@ export function scratchRepository() {
 	const main = join(scratch, "app");
 	mkdirSync(join(main, "packages", "graph"), { recursive: true });
 	git(main, "init", "-q", "-b", "main");
+	// a file checked out is the one committed, whatever line endings this machine's git writes
+	git(main, "config", "core.autocrlf", "false");
 	writeFileSync(join(main, "packages", "graph", "readme.md"), "graph\n");
 	git(main, "add", ".");
 	git(main, "commit", "-qm", "first");
