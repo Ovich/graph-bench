@@ -137,32 +137,29 @@ export function spendLogOf(
 }
 
 /** What each of the last days cost, today aside: a day's count starts from nothing, its money stays told. */
-export const daysBeforeOf = (
+export function daysBeforeOf(
 	records: RecordsReader,
-): NonNullable<ProjectSpending["daysBefore"]> =>
-	spendKept(records, "spending, the days before", () => {
-		const { startedAt } = records.today();
-		const back = new Date(startedAt);
-		back.setDate(back.getDate() - DAYS_BACK);
+): NonNullable<ProjectSpending["daysBefore"]> {
+	const { startedAt } = records.today();
+	const back = new Date(startedAt);
+	back.setDate(back.getDate() - DAYS_BACK);
+	const since = back.toISOString();
+	const read = () => {
 		const days = new Map<string, number>();
-		const since = back.toISOString();
-		for (const { at, dollars } of [
-			...records.samples
-				.dollarsSince(since)
-				.map(({ at, cost }) => ({ at, dollars: cost })),
-			...records.tries
-				.costsSince(back.getTime())
-				.map(({ at, cost }) => ({ at, dollars: cost })),
+		for (const { at, cost } of [
+			...records.samples.dollarsSince(since),
+			...records.tries.costsSince(back.getTime()),
 			...runDollarsSince(records, since).map(({ run, dollars }) => ({
 				at: run.startedAt,
-				dollars,
+				cost: dollars,
 			})),
 		]) {
-			if (!dollars) continue;
 			const day = localDayOf(new Date(at)).startedAt;
-			if (day < startedAt) days.set(day, (days.get(day) ?? 0) + dollars);
+			if (cost && day < startedAt) days.set(day, (days.get(day) ?? 0) + cost);
 		}
 		return [...days]
 			.map(([day, dollars]) => ({ day, dollars }))
 			.toSorted((a, b) => b.day.localeCompare(a.day));
-	});
+	};
+	return spendKept(records, "spending, the days before", read, since);
+}

@@ -241,15 +241,21 @@ export const spendKept = <Value>(
 	records: RecordsReader,
 	name: string,
 	read: () => Value,
-): Value => records.keptUntilChanged(name, read, () => spendMarkOf(records));
+	/** Its runs count from here on; today's alone unless told. */
+	from?: string,
+): Value =>
+	records.keptUntilChanged(name, read, () => spendMarkOf(records, from));
 
 /**
- * G-2: what the spend is read from: its tables, the bench's runs since midnight, the settings file, and, while one of them may still take
+ * G-2: what the spend is read from: its tables, the bench's runs since midnight or `from`, the settings file, and, while one of them may still take
  * calls (open, or its captures not yet settled), every write; a recording of the app's runs moves none of it.
  */
-function spendMarkOf(records: RecordsReader): string {
+function spendMarkOf(
+	records: RecordsReader,
+	from = records.today().startedAt,
+): string {
 	const { startedAt: since } = records.today();
-	const bench = records.runs.benchRunsSince(since);
+	const bench = records.runs.benchRunsSince(from);
 	const isSettling =
 		bench.open > 0 ||
 		(bench.lastEndedAt !== undefined &&
