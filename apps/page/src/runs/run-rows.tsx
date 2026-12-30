@@ -173,12 +173,20 @@ export function RunRows<Row>(props: {
 	};
 	const toEnd = () => scrollTo(Number.MAX_SAFE_INTEGER);
 
+	const { takenHere, listMoved } = useOpenedRow(scroller, props.opened);
+	/** What was listed at the last change. */
+	const listed = useRef({ runs, layout });
+
 	const wentNewest = useRef(place.toNewest);
 	// before it is painted: what a change must not move is where it was
 	// biome-ignore lint/correctness/useExhaustiveDependencies: at each change of what is listed, and each place asked for.
 	useLayoutEffect(() => {
 		const seen = place.seen.current;
 		const stands = standsAt(runs, place);
+		const was = listed.current;
+		listed.current = { runs, layout };
+		if (was.layout !== layout)
+			listMoved((top) => topAmong(was, { runs, layout }, top));
 		if (wentNewest.current !== place.toNewest) {
 			wentNewest.current = place.toNewest;
 			arrived.current = place.arrival;
@@ -191,6 +199,7 @@ export function RunRows<Row>(props: {
 					) ?? 0)
 				: 0;
 			scrollTo((layout.tops[stands] ?? 0) + Math.max(0, row) * ROW);
+			takenHere();
 		} else if (arrived.current !== place.arrival && place.at && hasEarlier)
 			place.readEarlier?.();
 		else {
@@ -241,7 +250,6 @@ export function RunRows<Row>(props: {
 			resized.disconnect();
 		};
 	}, []);
-	useOpenedRow(scroller, props.opened);
 
 	// near its top, the part before is asked for
 	const isNearTop = drawn.top === 0 && !drawn.atEnd;
@@ -618,4 +626,21 @@ function TopStrip<Row>(props: {
 			}}
 		/>
 	);
+}
+
+interface Listed {
+	runs: readonly ListedRun<unknown>[];
+	layout: RunLayout;
+}
+
+/** Where the run at `top` is among those listed now, or the next one begins when it is there no more. */
+function topAmong(was: Listed, now: Listed, top: number): number {
+	const first = runAt(was.layout, top);
+	const at = was.runs[first]?.run;
+	if (!at) return top;
+	const same = now.runs.findIndex(({ run }) => run.address === at.address);
+	if (same >= 0)
+		return (now.layout.tops[same] ?? 0) + top - (was.layout.tops[first] ?? 0);
+	const next = now.runs.findIndex(({ run }) => run.startedAt >= at.startedAt);
+	return next < 0 ? now.layout.height : (now.layout.tops[next] ?? 0);
 }

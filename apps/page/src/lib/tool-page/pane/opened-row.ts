@@ -8,7 +8,12 @@ const FRAMES_MAX = 20;
 export function useOpenedRow(
 	scroller: RefObject<HTMLElement | null>,
 	opened: string | undefined,
-) {
+): {
+	/** The list was taken to a place: closing leaves it there, whatever was listed before. */
+	takenHere: () => void;
+	/** What is listed changed: where closing goes back to is elsewhere now. */
+	listMoved: (to: (scrollTop: number) => number) => void;
+} {
 	const before = useRef<{ opened?: string; scrollTop: number }>({
 		scrollTop: 0,
 	});
@@ -50,6 +55,15 @@ export function useOpenedRow(
 		frame = requestAnimationFrame(settle);
 		return () => cancelAnimationFrame(frame);
 	}, [opened, scroller]);
+	return {
+		takenHere() {
+			before.current = { scrollTop: scroller.current?.scrollTop ?? 0 };
+		},
+		listMoved(to) {
+			const { scrollTop, ...rest } = before.current;
+			before.current = { ...rest, scrollTop: to(scrollTop) };
+		},
+	};
 }
 
 function keepInView(root: HTMLElement, row: HTMLElement | null) {
