@@ -14,7 +14,7 @@ setDefaultTimeout(30_000);
 
 const FIRST = "Monday it comes, thank you";
 
-/** The files a judging agent is handed now. */
+/** The files a judging panel is handed now. */
 const handed = async (shop: ReturnType<typeof shopWith>): Promise<string[]> => {
 	const { data } = await judgeVerbOf({ answerMs: 3_000, startMs: 100 })(
 		shop.context,

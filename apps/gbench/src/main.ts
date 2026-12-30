@@ -10,6 +10,7 @@ import {
 	MalformedServerAddress,
 	refusedAddressNextOf,
 } from "./doctor";
+import { PANEL_ENDED, panelAnswer } from "./experiment";
 import {
 	HUB_SERVE_VERB,
 	Hub,
@@ -504,6 +505,25 @@ async function answerOf(
 			// the first line at once, before the app's own; out of a `--json` envelope's way
 			flags.json ? console.error : console.log,
 		);
+	}
+	if (entry.verb === "judge" && flags.panel) {
+		// the bench up first, in this shell's environment: the panel's has no key
+		await Instance.startOrJoin(folder);
+		const exp = typeof flags.exp === "string" ? flags.exp : undefined;
+		const answer = await panelAnswer(
+			folder,
+			async (n) => {
+				const { data } = await Instance.call(folder, "judge", {
+					verb: "judge",
+					args: [],
+					flags: { [PANEL_ENDED]: true, exp: String(n) },
+					folder,
+				});
+				return (data as { files?: string[] }).files ?? [];
+			},
+			exp,
+		);
+		if (answer) return answer;
 	}
 	if (entry.answeredBy) return instanceAnswer(command, folder, address, typed);
 	if (entry.verb === "capture")

@@ -185,16 +185,16 @@ test("V9-1: an --only look that fails keeps its failure to the look: the experim
 test("D2-2: a line stopped with its judge files waiting: the halted version's stage says them, as the experiment's does, its next `gbench judge`", async () => {
 	const shop = shopWith({ conversations: 24 });
 	await shop.start();
-	// no judging agent beside it: the line stops, its files left waiting
+	// no judging panel beside it: the line stops, its files left waiting
 	const stopped = await shop.tryIt(shop.worktree("a", SOONER));
 	expect(stopped.exit).toBe(4);
 	Halts.note(shop.records, "try", stopped);
 	const experiment = seen(shop);
 	expect(experiment.stage?.waiting).toMatch(
-		/^\d+ judge files? waiting(?: \(.*\))?: gbench judge$/,
+		/^\d+ judge files? waiting(?: \(.*\))?: gbench judge --panel$/,
 	);
 	const halted = versionIn(shop, "v1")?.stage;
-	expect(halted?.halt?.cause).toContain("no judging agent asked");
+	expect(halted?.halt?.cause).toContain("no judging panel asked");
 	expect(halted?.waiting).toBe(experiment.stage?.waiting);
 }, 60_000);
 
@@ -209,7 +209,7 @@ test("D3-4: a version replayed, its judge files waiting and no line under way no
 	expect(judging).toMatchObject({ at: 3, done: 0, unit: "replays judged" });
 	expect(judging?.waiting).toBe(experiment.stage?.waiting);
 	expect(judging?.waiting).toMatch(
-		/^\d+ judge files? waiting(?: \(.*\))?: gbench judge$/,
+		/^\d+ judge files? waiting(?: \(.*\))?: gbench judge --panel$/,
 	);
 }, 60_000);
 
@@ -504,7 +504,7 @@ test("T116d: the brief's status lines: the instance idle, the running experiment
 	expect(waiting[0]).toBe("instance: busy · exp:1, below");
 	// T150: no estimate before 2 are in; T149: the time so far since its judge files were drawn
 	expect(waiting[1]).toMatch(
-		/^experiment exp:1 running: judging v1 · 0 of 18 replays judged, estimating… · (under a minute|\d+ min|\d+ h( \d+ min)?) so far · 8 judge files waiting \(4 of original, 4 of v1\): gbench judge$/,
+		/^experiment exp:1 running: judging v1 · 0 of 18 replays judged, estimating… · (under a minute|\d+ min|\d+ h( \d+ min)?) so far · 8 judge files waiting \(4 of original, 4 of v1\): gbench judge --panel$/,
 	);
 	expect(waiting).toHaveLength(2);
 	await shop.judged(trying);
@@ -514,12 +514,12 @@ test("V5-m12: bare gbench's experiment line says stopped once: in its state word
 	const shop = await shopStarted();
 	Halts.note(shop.records, "try", {
 		exit: EXIT.failed,
-		text: "2 judge files and no judging agent asked",
+		text: "2 judge files and no judging panel asked",
 		next: ["gbench judge"],
 	});
 	const [, line = ""] = Overview.briefLines(shop.records);
 	expect(line).toBe(
-		"experiment exp:1 stopped: no version tried yet · 2 judge files and no judging agent asked",
+		"experiment exp:1 stopped: no version tried yet · 2 judge files and no judging panel asked",
 	);
 	expect(line.match(/stopped/g)).toHaveLength(1);
 });
@@ -527,12 +527,12 @@ test("V5-m12: bare gbench's experiment line says stopped once: in its state word
 test("D4-9: judge files of several versions waiting say how many each, so a stopped line's own count is found in them", async () => {
 	const { judgeFilesWaitingWords } = await import("./overview");
 	expect(judgeFilesWaitingWords([{ version: "v2", files: 4 }])).toBe(
-		"4 judge files waiting: gbench judge",
+		"4 judge files waiting: gbench judge --panel",
 	);
 	expect(
 		judgeFilesWaitingWords([
 			{ version: "v2", files: 92 },
 			{ version: "v1", files: 3 },
 		]),
-	).toBe("95 judge files waiting (92 of v2, 3 of v1): gbench judge");
+	).toBe("95 judge files waiting (92 of v2, 3 of v1): gbench judge --panel");
 });

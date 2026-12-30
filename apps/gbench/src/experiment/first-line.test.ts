@@ -118,7 +118,7 @@ test("left part way: what stopped it, a version tried before any rubric, then it
 	shop.write(FILE);
 	await page.during(shop.start());
 	expect(page.pause()).toBe("Next: judging v1 Not judged on this rubric yet.");
-	// no judging agent beside it
+	// no judging panel beside it
 	shop.ways.wait = { pollMs: 5, takenMs: 100, answerMs: 60_000 };
 	Halts.note(shop.records, "try", await page.during(shop.tryIt("v1")));
 	expect(page.pause()).toStartWith("Waiting for a judge ");

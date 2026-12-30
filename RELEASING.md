@@ -85,7 +85,7 @@ A tag that is not `v` + the root version fails `pack`; a `prove` failed, cancell
 
 ## The skill
 
-The skill that drives the bench lives in its own repository, `Ovich/graph-bench-skills` (a Claude Code plugin marketplace: plugin `graph-bench`, skill `graph-bench`). It pins the bench exactly: `npx -y graph-bench@<version>`, in two files of `plugins/graph-bench/skills/graph-bench/`: `SKILL.md`, and `references/experiments.md`, whose line is handed to the judging agent, which never reads `SKILL.md`.
+The skill that drives the bench lives in its own repository, `Ovich/graph-bench-skills` (a Claude Code plugin marketplace: plugin `graph-bench`, skill `graph-bench`). It pins the bench exactly: `npx -y graph-bench@<version>`, in three files of `plugins/graph-bench/skills/graph-bench/`: `SKILL.md`, `references/judging.md` and `references/rehearsal.md`, whose line is handed to an agent that never reads `SKILL.md`.
 
 - **After a bench release**: in one pull request of the skills repository, set the pin in both files to the new version (`git grep graph-bench@` finds them all) and `plugins/graph-bench/.claude-plugin/plugin.json`'s `version` to the same number.
 - **A skill-only change**: bump `plugin.json`'s `version` alone (the next patch); the pin stays. The two versions are kept loosely: equal when both release, the pin is what pairs them.

@@ -43,7 +43,7 @@ const agentHomeOf = (configFolder: string): string | undefined =>
 	basename(configFolder) === ".claude" ? dirname(configFolder) : undefined;
 
 /** The same, shorter under the agent's home: `~/…`. */
-function ruleOf(folder: string, home: string | undefined): string {
+export function ruleOf(folder: string, home: string | undefined): string {
 	const rule = wholeRuleOf(folder);
 	const under = home && wholeRuleOf(home);
 	return under && rule.startsWith(`${under}/`)

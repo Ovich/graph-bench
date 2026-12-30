@@ -1,8 +1,8 @@
-// The judging agent's side: it is given each file once, ends by itself when nothing is left, and is told when the line it was
+// The judging panel's side: it is given each file once, ends by itself when nothing is left, and is told when the line it was
 // started beside was refused; an earlier line's refusal does not send it home.
 import { afterEach, expect, setSystemTime, test } from "bun:test";
 import type { VerbAnswer } from "@graph-bench/contracts";
-import { judgeVerbOf } from "./judge-verb";
+import { judgeVerbOf, PANEL_ENDED } from "./judge-verb";
 import { judgingAgentBeside } from "./scored";
 import { answerJudgeFile, FILE, type Shop, shopWith } from "./shop.fixture";
 import { Work } from "./work";
@@ -32,7 +32,7 @@ test("waits for files, is given each once, and ends when nothing is left", async
 	expect(given.said).toBe(
 		`${files.length} ${files.length === 1 ? "set" : "sets"} of answers handed to the judges`,
 	);
-	// those are out: another judging agent is given none of them
+	// those are out: another judging panel is given none of them
 	const other = await judgeVerbOf({ answerMs: 50, startMs: 100 })(shop.context);
 	expect(other.exit).toBe(3);
 	expect(other.text).toContain("still with the judges");
@@ -43,9 +43,9 @@ test("waits for files, is given each once, and ends when nothing is left", async
 	const ended = await line;
 	expect(ended.exit).toBe(3);
 	expect(ended.text).toContain("taken and not answered");
-	// C3-2-10: asked for and never answered: the likeliest why, and the judging agent's prompt from the main session
+	// C3-2-10: asked for and never answered: the likeliest why, and the judging panel's prompt from the main session
 	expect(ended.text).toContain(
-		`the judging agent may have ended, or can't launch judges; launch one from your main session: Judge for ${shop.folder}: \``,
+		`the judging panel may have ended, or can't launch judges; start one in a shell of its own: \``,
 	);
 	for (const file of files) answerJudgeFile(file);
 	expect((await shop.judged(shop.tryIt("v1"))).exit).toBe(0);
@@ -65,9 +65,9 @@ test("C3-2-10: files handed out and unanswered past the judges' time: gbench jud
 	);
 	expect(unheard.exit).toBe(3);
 	expect(unheard.text).toContain(
-		`still with the judges; no judge answered in 6 min: the judging agent may have ended, or can't launch judges; launch one from your main session: Judge for ${shop.folder}: \``,
+		`still with the judges; no judge answered in 6 min: the judging panel may have ended, or can't launch judges; start one in a shell of its own: \``,
 	);
-	expect(unheard.text).not.toContain("no judging agent asked");
+	expect(unheard.text).not.toContain("no judging panel asked");
 	await line;
 });
 
@@ -147,7 +147,7 @@ test("T116c: a judge started before its line has files waits for them, then judg
 	expect(ended).not.toHaveProperty("unsaid");
 });
 
-test("D2-11: a judging agent beside a line that handed out no file ends with nothing left, and no Activity row says so", async () => {
+test("D2-11: a judging panel beside a line that handed out no file ends with nothing left, and no Activity row says so", async () => {
 	const shop = shopWith();
 	const idle = await judgeVerbOf({ answerMs: 2_000, startMs: 50 })(
 		shop.context,
@@ -159,7 +159,7 @@ test("D2-11: a judging agent beside a line that handed out no file ends with not
 	});
 });
 
-test("T116c: every line that judges says the judging agent's line once at its start, the same line again too", async () => {
+test("T116c: every line that judges says the judging panel's line once at its start, the same line again too", async () => {
 	const shop = shopWith();
 	const said: string[] = [];
 	shop.context.say = (line) => said.push(line);
@@ -175,7 +175,7 @@ test("T116c: every line that judges says the judging agent's line once at its st
 	expect(count()).toBe(3);
 });
 
-test("files no judge answers are handed out three times, ten minutes apart, then given up by name: the line answers on what is in, saying so, and the judging agent ends, exit 1", async () => {
+test("files no judge answers are handed out three times, ten minutes apart, then given up by name: the line answers on what is in, saying so, and the judging panel ends, exit 1", async () => {
 	const shop = shopWith();
 	const judge = judgeVerbOf({ answerMs: 2_000, startMs: 100 });
 	shop.context.notes = [];
@@ -212,7 +212,7 @@ test("an experiment finished and judged: nothing left to judge, the bench starte
 	).toMatchObject({ exit: 0, text: "nothing left to judge" });
 });
 
-test("T47: the line the judging agent waits for is the line as typed, never with the key that tells it apart", async () => {
+test("T47: the line the judging panel waits for is the line as typed, never with the key that tells it apart", async () => {
 	const shop = shopWith();
 	const refused: VerbAnswer = {
 		kind: "finish",
@@ -259,16 +259,16 @@ test("m3: judge answers within its own bound, never a poll past it", async () =>
 	await held;
 });
 
-test("V5-1: the line stopped for no judging agent, its files answered afterwards: judge says nothing is left, exit 0, at once", async () => {
+test("V5-1: the line stopped for no judging panel, its files answered afterwards: judge says nothing is left, exit 0, at once", async () => {
 	const { Compare } = await import("../compare");
 	const shop = shopWith({ conversations: 24 });
 	await shop.start();
-	// no judging agent beside it: the line stops, exit 4
+	// no judging panel beside it: the line stops, exit 4
 	const stopped = await shop.tryIt(
 		shop.worktree("a", "Monday it comes, thank you"),
 	);
 	expect(stopped.exit).toBe(4);
-	expect(stopped.text).toContain("no judging agent asked");
+	expect(stopped.text).toContain("no judging panel asked");
 	const judge = judgeVerbOf({ answerMs: 3_000, startMs: 100 });
 	const handed = await judge(shop.context);
 	for (const file of (handed.data as { files?: string[] }).files ?? [])
@@ -281,16 +281,16 @@ test("V5-1: the line stopped for no judging agent, its files answered afterwards
 	expect(performance.now() - began).toBeLessThan(2_000);
 }, 60_000);
 
-test("C3-4: a judging agent that asked during the line, slow to ask again, is never taken for none: the line waits for it", async () => {
+test("C3-4: a judging panel that asked during the line, slow to ask again, is never taken for none: the line waits for it", async () => {
 	const shop = shopWith();
 	shop.ways.wait = { pollMs: 5, takenMs: 300, answerMs: 4_000 };
 	const { line } = await trying(shop);
 	await Bun.sleep(20);
-	// the judging agent asked at the line's start, then is busy (its judges of an earlier set coming back) past the 60 s
+	// the judging panel asked at the line's start, then is busy (its judges of an earlier set coming back) past the 60 s
 	Work.judgeAsked(shop.records);
 	await Bun.sleep(700);
 	const answer = await shop.judged(line);
-	expect(answer.text).not.toContain("no judging agent asked");
+	expect(answer.text).not.toContain("no judging panel asked");
 	expect(answer.exit).toBe(0);
 });
 
@@ -389,7 +389,7 @@ test("J-1: the bench ends mid-line, wave 1 answered: judge waits for the line ru
 	});
 	release();
 	await cut;
-	// run again with a question asked anew: its files, wave 2, go to the judging agent still in its loop
+	// run again with a question asked anew: its files, wave 2, go to the judging panel still in its loop
 	shop.write(FILE.replace("would you rather receive", "would you rather get"));
 	await shop.start();
 	const again = shop.tryIt("v1");
@@ -402,7 +402,7 @@ test("J-1: the bench ends mid-line, wave 1 answered: judge waits for the line ru
 	expect((await shop.judged(again)).exit).toBe(0);
 }, 60_000);
 
-test("J-1: files that appear while the judging agent is still in its loop (its judges of the last wave out) never stop the line for no agent", async () => {
+test("J-1: files that appear while the judging panel is still in its loop (its judges of the last wave out) never stop the line for no agent", async () => {
 	const shop = shopWith();
 	shop.ways.wait = { pollMs: 5, takenMs: 300, answerMs: 4_000 };
 	// it asked before this line began, and was never told nothing is left
@@ -411,6 +411,24 @@ test("J-1: files that appear while the judging agent is still in its loop (its j
 	const { line } = await trying(shop);
 	await Bun.sleep(700);
 	const answer = await shop.judged(line);
-	expect(answer.text).not.toContain("no judging agent asked");
+	expect(answer.text).not.toContain("no judging panel asked");
 	expect(answer.exit).toBe(0);
+});
+
+test("a panel that ended with files unanswered: they are handed out again at once, that turn not counted", async () => {
+	const shop = shopWith();
+	shop.ways.wait = { pollMs: 5, takenMs: 4_000, answerMs: 4_000 };
+	const judge = judgeVerbOf({ answerMs: 2_000, startMs: 100 });
+	const { line } = await trying(shop);
+	const filesOf = async (flags = {}) =>
+		((await judge(shop.context, { flags })).data as { files: string[] }).files;
+	const given = await filesOf();
+	const ended = { [PANEL_ENDED]: true };
+	for (let turn = 0; turn < 4; turn++) {
+		expect(await filesOf(ended)).toEqual(given);
+		expect(await filesOf()).toEqual(given);
+	}
+	for (const file of given) answerJudgeFile(file);
+	expect(await filesOf(ended)).toEqual([]);
+	await shop.judged(line);
 });

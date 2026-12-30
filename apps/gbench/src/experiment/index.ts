@@ -19,7 +19,8 @@ import { Work } from "./work";
 
 export { caseVerb } from "./case-verb";
 export { finishVerbOf } from "./finish-verb";
-export { judgeVerbOf } from "./judge-verb";
+export { judgeVerbOf, PANEL_ENDED } from "./judge-verb";
+export { panelAnswer } from "./judging-panel";
 export { type ExperimentShown, Overview } from "./overview";
 export { withSentOfPair } from "./sent-changes";
 export { isExperimentAddress, showExperiment } from "./show-verb";

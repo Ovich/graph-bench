@@ -37,7 +37,7 @@ import {
 	judgesFolderOf,
 	judgesHomeOf,
 } from "./judge-files";
-import { handOut, isGivenUp, isOut } from "./judge-turns";
+import { handBack, handOut, isGivenUp, isOut } from "./judge-turns";
 import {
 	comparisonsToJudge,
 	filesToJudge,
@@ -169,6 +169,7 @@ export const Compare = {
 	comparisonsToJudge,
 	filesToJudge,
 	filesToJudgeByVersion,
+	handBack,
 	handOut,
 	isGivenUp,
 	judgeFilesOf,

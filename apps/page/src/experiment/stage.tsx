@@ -441,7 +441,7 @@ const nextWordsOf = (
 	isJudgeAwaited: boolean | undefined,
 ) =>
 	isJudgeAwaited
-		? "your agent has the rest judged, with gbench judge."
+		? "your agent has the rest judged, with gbench judge --panel."
 		: WHO[who];
 
 /** The words that name a log and its path, the path up to the next `; `, `, ending:` or the end. */

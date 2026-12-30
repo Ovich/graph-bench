@@ -342,7 +342,7 @@ async function confirmed(
 		},
 	);
 	context.say?.(
-		`to confirm it: ${replaysText(done)}; its outputs wait for the judging agent`,
+		`to confirm it: ${replaysText(done)}; its outputs wait for the judging panel`,
 	);
 	await scored(
 		context,

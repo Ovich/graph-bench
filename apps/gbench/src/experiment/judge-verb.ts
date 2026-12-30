@@ -1,7 +1,11 @@
-// `gbench judge`: what the judging agent runs, again and again: it waits for judge files, hands each out once, and ends by
+// `gbench judge`: what the judging panel runs, again and again: it waits for judge files, hands each out once, and ends by
 // itself when nothing is left to judge, or at once when the line it was started for was refused (V5-10b). Nothing is left
 // only once the line has finished handing files out, never because the list is empty now (J-1).
-import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
+import {
+	EXIT,
+	type VerbAnswer,
+	type VerbRequest,
+} from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import { plural } from "../lib/plural";
 import { answerOf } from "../lib/verb-answers";
@@ -43,8 +47,27 @@ const refusalNext = ({ line, next }: { line: string; next: string[] }) => {
 	return handedOn.length ? handedOn : ["gbench show"];
 };
 
+/** Asked by `gbench judge --panel` once its panel ended, never typed. */
+export const PANEL_ENDED = "panel-ended";
+
+/** The files its panel left with no answer, free again for the next one. */
+function leftByPanel(context: VerbContext<Records>): VerbAnswer {
+	const { records } = context;
+	const running = records.experiments.running();
+	const files = running
+		? Compare.filesToJudge(records, running.n, Work.judgedFor(records))
+		: [];
+	Compare.handBack(files, Work.handed(records), Date.now());
+	if (files.length) Work.keepHanded(records);
+	Work.judgeToldToEnd(records);
+	return {
+		...answerOf(context, "judge", "", [], EXIT.done, { files }),
+		unsaid: true,
+	};
+}
+
 interface JudgeWaits {
-	/** How long one answer is waited for: the judging agent asks again. */
+	/** How long one answer is waited for: the judging panel asks again. */
 	answerMs: number;
 	/** How long nothing may be under way before it ends: the line it was started beside may still be on its way. */
 	startMs: number;
@@ -54,7 +77,10 @@ interface JudgeWaits {
 
 export const judgeVerbOf =
 	(waits: JudgeWaits = { answerMs: 90_000, startMs: 15_000 }) =>
-	async (context: VerbContext<Records>): Promise<VerbAnswer> => {
+	async (
+		context: VerbContext<Records>,
+		request?: Pick<VerbRequest, "flags">,
+	): Promise<VerbAnswer> => {
 		const { records } = context;
 		const said = (text: string, next: string[], exit: VerbAnswer["exit"]) =>
 			answerOf(context, "judge", text, next, exit);
@@ -63,6 +89,7 @@ export const judgeVerbOf =
 			Work.judgeToldToEnd(records);
 			return answer;
 		};
+		if (request?.flags[PANEL_ENDED]) return leftByPanel(context);
 		const began = performance.now();
 		let idleSince = began;
 		for (;;) {
@@ -207,5 +234,5 @@ function unheardText(
 	const unheardMs = Date.now() - Math.max(...handedAt);
 	return unheardMs < JUDGES_UNHEARD_MS
 		? ""
-		: `; no judge answered in ${Math.floor(unheardMs / 60_000)} min: ${judgesUnheardWhy(records.project.folder)}`;
+		: `; no judge answered in ${Math.floor(unheardMs / 60_000)} min: ${judgesUnheardWhy()}`;
 }

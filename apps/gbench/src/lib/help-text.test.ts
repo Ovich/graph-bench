@@ -105,7 +105,7 @@ test("finish's help says that ending with no version is free (T16)", () => {
 	);
 });
 
-test("V1-49: start, try and finish name exit 4, a judging agent that never came (CLI decision 7)", () => {
+test("V1-49: start, try and finish name exit 4, a judging panel that never came (CLI decision 7)", () => {
 	for (const verb of ["start", "try", "finish"]) {
 		const parsed = parseCommand([verb, "--help"]);
 		expect("entry" in parsed && verbHelpText(parsed.entry)).toContain(

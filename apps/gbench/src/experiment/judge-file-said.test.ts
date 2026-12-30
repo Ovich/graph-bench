@@ -39,7 +39,7 @@ test("the first files of an experiment: one of them is named, as it stands, befo
 	const [path = ""] = paths;
 	expect(existsSync(path)).toBe(true);
 	expect(readFileSync(path, "utf8")).toContain("You judge outputs");
-	// reading it is no turn of it: the judging agent was handed it, once
+	// reading it is no turn of it: the judging panel was handed it, once
 	expect(given.filter((each) => each === path)).toHaveLength(1);
 	// it names no version
 	expect(path).not.toMatch(/original|v1/);

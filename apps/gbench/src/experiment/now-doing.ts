@@ -21,7 +21,7 @@ import { Work } from "./work";
 type Shown = Pick<OverviewExperiment, "versions">;
 type Unfinished = NonNullable<NowDoing["replays"]>[number];
 
-/** How long after a judging agent last asked it is still there: it asks every half second, or is reading its next line. */
+/** How long after a judging panel last asked it is still there: it asks every half second, or is reading its next line. */
 export const ASKED_LATELY_MS = 30_000;
 
 const iso = (at: number): string => new Date(at).toISOString();

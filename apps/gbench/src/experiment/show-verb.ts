@@ -689,7 +689,7 @@ function versionAnswer(
 			? gbenchLine("finish")
 			: undefined;
 	const next = isWaiting
-		? ["gbench judge"]
+		? ["gbench judge --panel"]
 		: over
 			? [
 					over,

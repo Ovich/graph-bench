@@ -99,7 +99,7 @@ test("started too soon, stopped mid-replay: its caller is answered, nothing more
 	expect(left.text).toStartWith("stopped, as gbench try --stop asked");
 	expect(Work.isUnderway(shop.records)).toBe(false);
 	expect(shownOf(shop)).toEqual(before);
-	// its judging agent has nothing to wait for
+	// its judging panel has nothing to wait for
 	expect(
 		await judgeVerbOf({ answerMs: 2_000, startMs: 50 })(shop.context),
 	).toMatchObject({ exit: EXIT.done, text: "nothing left to judge" });

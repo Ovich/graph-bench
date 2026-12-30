@@ -99,9 +99,9 @@ test("the original's reasons are named, its comparison against itself at a pair 
 	await shop.tryIt("original");
 	const before = show(shop, "original", { no: true });
 	expect(before.text).toBe(
-		"original is not judged yet\n6 judge files waiting: gbench judge",
+		"original is not judged yet\n6 judge files waiting: gbench judge --panel",
 	);
-	expect(before.next).toEqual(["gbench show original", "gbench judge"]);
+	expect(before.next).toEqual(["gbench show original", "gbench judge --panel"]);
 	const tried = await shop.judged(shop.tryIt("original"));
 	const [itself] = shop.records.comparisons.newest(1);
 	const pair = `compare:${itself?.n}/p1`;
@@ -214,15 +214,18 @@ test("while more of the original's cases are judged, --no names what is judged, 
 	);
 	const all = show(shop, "original", { no: true });
 	expect(all.text).toBe(
-		`the original is judged against itself, its reasons in ${pairOf(first)}: --no reads a version\n6 judge files waiting: gbench judge`,
+		`the original is judged against itself, its reasons in ${pairOf(first)}: --no reads a version\n6 judge files waiting: gbench judge --panel`,
 	);
-	expect(all.next).toEqual([`gbench show ${pairOf(first)}`, "gbench judge"]);
+	expect(all.next).toEqual([
+		`gbench show ${pairOf(first)}`,
+		"gbench judge --panel",
+	]);
 	expect(show(shop, `original/${second}`, { no: true }).next).toContain(
 		`gbench show ${pairOf(second)}`,
 	);
 	const waiting = show(shop, `original/${last}`, { no: true });
 	expect(waiting.text).toBe(
-		`original/${last} is not judged yet\n6 judge files waiting: gbench judge`,
+		`original/${last} is not judged yet\n6 judge files waiting: gbench judge --panel`,
 	);
 	const [asked] = shop.records.comparisons.newest(1);
 	const handed = Work.handed(shop.records);
@@ -252,7 +255,7 @@ test("a judging cut short is not judged yet, its next the line that goes on; not
 		'  v1/r1/1 not judged yet  |  original/r1/1 no: "by rule"',
 	);
 	expect(cut.text).not.toContain("not answered");
-	expect(cut.next[0]).toBe("gbench judge");
+	expect(cut.next[0]).toBe("gbench judge --panel");
 	// its case says the same words
 	expect(show(shop, "v1/r1").text).toContain(
 		"\n  facts: original no (by rule) · v1 not judged yet\n",

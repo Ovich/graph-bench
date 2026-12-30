@@ -172,7 +172,7 @@ test("D2-2: a line stopped with its judge files waiting has a judge as its next"
 	const said = renderToStaticMarkup(
 		<HaltWords
 			halt={{
-				cause: "12 files to judge and no judging agent asked for them in 60 s",
+				cause: "12 files to judge and no judging panel asked for them in 60 s",
 				who: "agent",
 			}}
 			isJudgeAwaited
@@ -182,7 +182,7 @@ test("D2-2: a line stopped with its judge files waiting has a judge as its next"
 		.replaceAll(/\s+/g, " ")
 		.trim();
 	expect(said).toBe(
-		"12 files to judge and no judging agent asked for them in 60 s Next: your agent has the rest judged, with gbench judge.",
+		"12 files to judge and no judging panel asked for them in 60 s Next: your agent has the rest judged, with gbench judge --panel.",
 	);
 });
 

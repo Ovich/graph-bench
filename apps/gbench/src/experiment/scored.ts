@@ -13,35 +13,31 @@ import { Stopped } from "./stopped";
 import { Work } from "./work";
 
 /**
- * T72: the judging agent's line in the environment this bench runs in: the bench as the agent invoked it (`gbench-dev`,
+ * T72: the judging panel's line in the environment this bench runs in: the bench as the agent invoked it (`gbench-dev`,
  * `npx -y graph-bench@…`), and its home where it is not the person's, which a fresh agent's shell would not have.
  */
 function judgingAgentLine(): string {
 	const home = benchHomeOf();
-	return `${invokedCommand()} judge${isOwnHome(home) ? "" : `, with GBENCH_HOME=${home} in its environment`}`;
+	return `${invokedCommand()} judge --panel${isOwnHome(home) ? "" : `, with GBENCH_HOME=${home} in its environment`}`;
 }
 
 /** T85, T116c: said once at the start of every line that judges (try, finish), as the agent launches it beside. */
 export const judgingAgentBeside = (): string =>
-	`  the judging agent, beside this line in a shell of its own: ${judgingAgentLine()}`;
-
-/** What the judging agent does, for whoever allows its launch: each word true of every line. */
-const JUDGING_WORDS =
-	"It waits for files of saved outputs and lists them, and changes no code; a fresh graph-bench:judge reads each, not told which version wrote what.";
+	`  the judging panel, beside this line in a shell of its own: ${judgingAgentLine()}`;
 
 /**
  * C3-2-10: judge files asked for and never answered: what may be behind it, said by the line and `gbench judge` alike (and
- * so by the page's halt words, which show the line's cause), with the judging agent's prompt for the main session.
+ * so by the page's halt words, which show the line's cause), with the judging panel's line.
  */
-export function judgesUnheardWhy(folder: string): string {
+export function judgesUnheardWhy(): string {
 	const home = benchHomeOf();
-	const command = `${isOwnHome(home) ? "" : `GBENCH_HOME=${home} `}${invokedCommand()} judge`;
-	return `the judging agent may have ended, or can't launch judges; launch one from your main session: Judge for ${folder}: \`${command}\`. ${JUDGING_WORDS}`;
+	const command = `${isOwnHome(home) ? "" : `GBENCH_HOME=${home} `}${invokedCommand()} judge --panel`;
+	return `the judging panel may have ended, or can't launch judges; start one in a shell of its own: \`${command}\``;
 }
 
 export interface JudgesWait {
 	pollMs: number;
-	/** No `gbench judge` asked for so long while files wait untaken: no judging agent is there (CLI decision 7). */
+	/** No `gbench judge` asked for so long while files wait untaken: no judging panel is there (CLI decision 7). */
 	takenMs: number;
 	/** No answer came for so long. */
 	answerMs: number;
@@ -159,7 +155,7 @@ export async function judged(
 	if (saidBefore.length) Work.keepHanded(records);
 	let left = Number.POSITIVE_INFINITY;
 	let movedAt = performance.now();
-	// a judging agent is there while it asks for files or its answers come in
+	// a judging panel is there while it asks for files or its answers come in
 	let heardAt = Date.now();
 	for (;;) {
 		const files = drawn.flatMap((record) =>
@@ -211,16 +207,16 @@ export async function judged(
 		const absentMostMs = isHeardInLine ? wait.answerMs : wait.takenMs;
 		if (!isTaken && now - Math.max(heardAt, askedAt) > absentMostMs)
 			throw new Stopped(
-				`${plural(files.length, "file")} to judge and no judging agent asked for them in ${durationText(absentMostMs)}`,
+				`${plural(files.length, "file")} to judge and no judging panel asked for them in ${durationText(absentMostMs)}`,
 				[
 					againLine,
-					`start the judging agent beside the same line, in a shell of its own: ${judgingAgentLine()}`,
+					`start the judging panel beside the same line, in a shell of its own: ${judgingAgentLine()}`,
 				],
 				EXIT.noProgress,
 			);
 		if (isTaken && performance.now() - movedAt > wait.answerMs)
 			throw new Stopped(
-				`${plural(files.length, "file")} taken and not answered for ${Math.round(wait.answerMs / 60_000)} minutes: ${judgesUnheardWhy(records.project.folder)}; then the same line`,
+				`${plural(files.length, "file")} taken and not answered for ${Math.round(wait.answerMs / 60_000)} minutes: ${judgesUnheardWhy()}; then the same line`,
 				[againLine],
 				EXIT.stillRunning,
 			);
@@ -237,7 +233,7 @@ const durationText = (ms: number): string =>
 
 /** A line's stop on judge files no agent asked for or answered (the two `judged` throws): over once none waits (SH3-3, V5-1). */
 export const isJudgesStop = (cause: string): boolean =>
-	/files? (to judge and no judging agent asked|taken and not answered)/.test(
+	/files? (to judge and no judging (?:panel|agent) asked|taken and not answered)/.test(
 		cause,
 	);
 

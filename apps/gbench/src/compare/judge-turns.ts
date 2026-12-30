@@ -43,6 +43,17 @@ export function handOut(
 	return free;
 }
 
+/** The files out handed back, their judges gone without an answer: free at once, that turn not counted. */
+export function handBack(
+	files: readonly string[],
+	handed: HandedOut,
+	now: number,
+): void {
+	for (const path of files)
+		if (isOut(path, handed, now))
+			handed.set(path, { at: 0, times: (handed.get(path)?.times ?? 1) - 1 });
+}
+
 /** Whether a judge has it now: handed out, and its judge's time not over. A lease past it is free, whoever took it. */
 export const isOut = (
 	path: string,

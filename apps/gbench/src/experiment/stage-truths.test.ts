@@ -23,7 +23,7 @@ test("V2-28, V2-29: the original's replays all in, its own judgments are counted
 	expect(original?.stage?.words).toStartWith("judging original · 0 of ");
 	expect(experiment?.stage?.words).toStartWith("judging v1 · 0 of ");
 	expect(experiment?.stage?.waiting).toMatch(
-		/^\d+ judge files waiting \(.*\): gbench judge$/,
+		/^\d+ judge files waiting \(.*\): gbench judge --panel$/,
 	);
 	// the brief's line is the stage's words and its waiting, one source
 	expect(Overview.briefLines(shop.records).join("\n")).toContain(
@@ -48,7 +48,7 @@ test("V2-20: after finish confirms a version, its confirmation says what it came
 	expect(v1?.stage?.done).toBe(v1?.stage?.of);
 }, 60_000);
 
-test("SH3-3: a stop for no judging agent is gone once the files are answered and judge finds nothing left; the brief in the experiment's own numbering", async () => {
+test("SH3-3: a stop for no judging panel is gone once the files are answered and judge finds nothing left; the brief in the experiment's own numbering", async () => {
 	const { judgeVerbOf } = await import("./judge-verb");
 	const { join } = await import("node:path");
 	const shop = shopWith({ conversations: 24 });
@@ -59,14 +59,14 @@ test("SH3-3: a stop for no judging agent is gone once the files are answered and
 	shop.write((await import("./shop.fixture")).FILE, other);
 	await shop.start({}, other);
 	const tried = shop.tryIt(shop.worktree("b", "it comes Monday, thanks"));
-	// no judging agent: the line stops after the shop's wait, exit 4
+	// no judging panel: the line stops after the shop's wait, exit 4
 	const stopped = await tried;
 	expect(stopped.exit).toBe(4);
 	// as the instance's route notes each line's answer
 	(await import("./halts")).Halts.note(shop.records, "try", stopped);
 	const said = () => Overview.briefLines(shop.records).join("\n");
-	expect(said()).toContain("no judging agent asked");
-	// a judging agent comes afterwards: the files handed out and answered, read in
+	expect(said()).toContain("no judging panel asked");
+	// a judging panel comes afterwards: the files handed out and answered, read in
 	const { answerJudgeFile } = await import("./shop.fixture");
 	const handed = await judgeVerbOf({ answerMs: 500, startMs: 100 })(
 		shop.context,
