@@ -6,6 +6,8 @@
 
 - **An experiment starts with a rehearsal.** With more than three cases, the line the bench gives first is `gbench try original --cases 3 --replays 2`: the original on a few cases, to try the cases, the criteria and the judges. The next one, `gbench try original --cases all`, is for when nothing is left to correct. A list of three or fewer, or criteria that programs alone decide, starts on every case as before. Nothing is refused: `--cases all` can still be the first.
 - The page shows it: an amber `Rehearsal` before the words of the band, whatever goes on, and an amber dot in the band and beside the original in the list, until the original runs on the rest of the cases.
+- **An experiment's name is short.** `gbench start` no longer opens one whose `see:` has more than eight words: five at most are asked for, the whole sentence going in a comment. One already open goes on, its long name said; edit the line, then the same `gbench start <file>`: its replays stay.
+- `gbench show compare:<n>` says, once its judges are done too, the folder of what each was given and answered.
 
 ## 0.4.18 (2026-12-30)
 

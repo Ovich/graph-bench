@@ -725,3 +725,33 @@ test("C3-2-13: a version whose outputs are the original's on every case says so:
 		"the version's outputs are identical to the original's on 6 of 6 cases: the change did not reach the output",
 	);
 });
+
+test("a sentence for a name opens nothing; one already open goes on, told, and is renamed with its replays kept", async () => {
+	const shop = shopWith();
+	const nameIt = (see: string) =>
+		shop.write(FILE.replace(/see: .*/, `see: ${see}`));
+	const long = "customers learn at once when their order arrives, and why";
+	nameIt(long);
+	const refused = await shop.start();
+	expect(refused.exit).toBe(EXIT.refused);
+	expect(refused.text).toContain("this one has 10 words: say it in five");
+	expect(shop.records.experiments.list()).toEqual([]);
+	nameIt("Replies say when orders arrive");
+	expect((await shop.start()).exit).toBe(EXIT.done);
+	await shop.judged(shop.tryIt("original", { cases: "2" }));
+	const kept = shop.sent.length;
+	nameIt(long);
+	const goesOn = await shop.start();
+	expect(goesOn.exit).toBe(EXIT.done);
+	expect(goesOn.text).toContain("this one has 10 words");
+	nameIt("Arrival day said first");
+	expect((await shop.start()).text).not.toContain("words: say it");
+	expect(shop.records.experiments.list()).toHaveLength(1);
+	expect(
+		stateOf(
+			shop.records,
+			shop.records.experiments.list()[0] as ExperimentRecord,
+		).question,
+	).toBe("Arrival day said first");
+	expect(shop.records.experiments.held(1)).toHaveLength(kept);
+});

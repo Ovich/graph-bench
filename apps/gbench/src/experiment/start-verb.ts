@@ -5,6 +5,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import {
 	EXIT,
+	type ExperimentFile,
 	judgedTakenOutWords,
 	type RubricChange,
 	type VerbAnswer,
@@ -147,6 +148,9 @@ async function started(
 		);
 	}
 	const { plan } = planned;
+	const long = longNameText(plan.read);
+	// one that goes on keeps its replays: told, never held up
+	if (long && !held) return refused(context, "start", long, [again]);
 	const { experiment, changes, ended } = held
 		? { ...(await takenAgain(context, held, plan)), ended: undefined }
 		: await begun(context, plan);
@@ -198,6 +202,7 @@ async function started(
 				: []),
 			...(dropped.length ? [`  asked no more: ${dropped.join(", ")}`] : []),
 			...plan.told.map((each) => `  ${each}`),
+			...(long ? [`  ${long}`] : []),
 			...(hasRuns && !newest && !left ? [`  ${first.how}`] : []),
 		].join("\n"),
 		[
@@ -217,6 +222,17 @@ async function started(
 				page: `${pageUrl}#${experimentAddress(experiment.n)}`,
 			}
 		: answer;
+}
+
+/** Five words are asked for; from here on it is a sentence, no name. */
+const LONG_NAME = 9;
+
+/** An experiment's name is read in a list and over every page of it. */
+function longNameText({ see }: ExperimentFile): string | undefined {
+	const count = see.trim().split(/\s+/).length;
+	return count >= LONG_NAME
+		? `see: is the experiment's name on the page, and this one has ${count} words: say it in five at most, such as "Replies say when orders arrive"; the whole sentence goes in a comment over it`
+		: undefined;
 }
 
 /** `measured from 9b81f20, 12 commits ago`; the commit alone where this folder's branch doesn't hold it. */

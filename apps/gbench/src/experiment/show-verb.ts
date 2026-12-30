@@ -981,7 +981,9 @@ function caseAnswer(
 	}
 	const next =
 		experiment.state === "running"
-			? nextVersionOn(context, version)
+			? experiment.setup.versions.length === 1
+				? beforeFirstVersion(context, experiment)
+				: nextVersionOn(context, version)
 			: undefined;
 	const lines = shownLines(records, shown, experiment);
 	if (isUnjudged)
@@ -992,7 +994,7 @@ function caseAnswer(
 			"show",
 			[
 				...lines,
-				// the original's outputs read, a first version comes: how one is made
+				// the original's outputs read: the rest of its cases, or how a first version is made
 				...(next && experiment.setup.versions.length === 1
 					? [`  ${next.how}`]
 					: []),
