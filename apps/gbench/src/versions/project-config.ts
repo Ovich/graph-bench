@@ -33,10 +33,16 @@ export interface GbenchJson extends ProjectSettings {
 		serve?: string;
 		/** Files or folders of the main checkout, relative, copied byte for byte into a version's folder. */
 		copy?: string[];
+		/** `"minutes at most"`: an install, then a server's start, each. */
+		minutesAtMost?: number;
 	};
 	replay?: Record<string, { requires?: string[] }>;
 	/** `replay."at once"`: replays in flight at most, the account's rate limit being the organization's (T45); sent 4 at first under it (T148). */
 	replayAtOnce?: number;
+	/** `replay."minutes at most"`: one replay, from its start. */
+	replayMinutesAtMost?: number;
+	/** `capture."keep days"`: how long captured calls of no kept run stay. */
+	captureKeepDays?: number;
 	/** `lab`: what the app's env file calls the key and the base URL a call lab's Run sends with; names, never values. */
 	lab?: { key?: string; baseUrl?: string };
 	/** `prices`: a model's, $ per million tokens, over the bench's own table. */
@@ -68,7 +74,15 @@ interface ProjectPlace {
 
 export const PROJECT_CONFIG_FILE = "gbench.json";
 /** Its sections, in the order the guide has them. */
-const SECTIONS = ["versions", "replay", "prices", "lab", "store", "tags"];
+const SECTIONS = [
+	"versions",
+	"replay",
+	"prices",
+	"capture",
+	"lab",
+	"store",
+	"tags",
+];
 const LANGGRAPH_FILE = "langgraph.json";
 /** What the capture hook reads in its folder (store-capture §5). */
 export const HOOK_SETTINGS_FILE = "hook.json";
@@ -290,10 +304,11 @@ export function writeHookSettings(
 /** What the hook reads in a capture folder (`hook.json`, store-capture §5): a folder's served ids and its gbench.json. */
 export function hookSettingsOf(folder: string): CaptureHookSettings {
 	const place = projectPlaceOf(folder);
-	const { store } = place.config;
+	const { store, captureKeepDays } = place.config;
 	return {
 		servedGraphs: servedGraphsOf(place.folder),
 		...(store?.seed ? { seed: store.seed } : {}),
+		...(captureKeepDays === undefined ? {} : { keepDays: captureKeepDays }),
 	};
 }
 
@@ -334,7 +349,7 @@ function configOf(parsed: unknown, path: string): GbenchJson {
 			`rename "version" to "versions" in ${path}`,
 		]);
 	const versions = (config.versions ?? {}) as Record<string, unknown>;
-	const { install, serve, copy } = versions;
+	const { install, serve, copy, "minutes at most": minutes } = versions;
 	if (
 		serve !== undefined &&
 		!(typeof serve === "string" && serve.includes("{port}"))
@@ -405,18 +420,44 @@ function configOf(parsed: unknown, path: string): GbenchJson {
 				`fix ${path}: { "lab": { "key": "MY_API_KEY", "base url": "MY_BASE_URL" } }`,
 			],
 		);
-	const { "at once": atOnce, ...replay } = (config.replay ?? {}) as Record<
+	const {
+		"at once": atOnce,
+		"minutes at most": replayMinutes,
+		...replay
+	} = (config.replay ?? {}) as Record<string, unknown>;
+	const { "keep days": keepDays } = (config.capture ?? {}) as Record<
 		string,
 		unknown
 	>;
-	if (
-		atOnce !== undefined &&
-		!(Number.isInteger(atOnce) && Number(atOnce) >= 1)
-	)
-		throw new VersionRefused(
-			`${path}: replay."at once" is how many replays are sent at once, 1 or more`,
-			[`fix ${path}: { "replay": { "at once": 2 } }`],
-		);
+	for (const [section, key, value, says, example] of [
+		[
+			"versions",
+			"minutes at most",
+			minutes,
+			"how long an install, then a start, may each take",
+			10,
+		],
+		["replay", "at once", atOnce, "how many replays are sent at once", 2],
+		[
+			"replay",
+			"minutes at most",
+			replayMinutes,
+			"how long one replay may run",
+			10,
+		],
+		[
+			"capture",
+			"keep days",
+			keepDays,
+			"how many days captured calls are kept",
+			14,
+		],
+	] as const)
+		if (value !== undefined && !(Number.isInteger(value) && Number(value) >= 1))
+			throw new VersionRefused(
+				`${path}: ${section}."${key}" is ${says}, a whole number, 1 or more`,
+				[`fix ${path}: { "${section}": { "${key}": ${example} } }`],
+			);
 	return {
 		...(seed === undefined ? {} : { store: { seed: seed as string[][] } }),
 		...(tags === undefined ? {} : { tags }),
@@ -427,11 +468,16 @@ function configOf(parsed: unknown, path: string): GbenchJson {
 				? {}
 				: { install: install === false ? NO_INSTALL : (install as string) }),
 			...(copy === undefined ? {} : { copy: copy as string[] }),
+			...(minutes === undefined ? {} : { minutesAtMost: minutes as number }),
 		},
 		...(config.replay === undefined
 			? {}
 			: { replay: replay as GbenchJson["replay"] }),
 		...(atOnce === undefined ? {} : { replayAtOnce: atOnce as number }),
+		...(replayMinutes === undefined
+			? {}
+			: { replayMinutesAtMost: replayMinutes as number }),
+		...(keepDays === undefined ? {} : { captureKeepDays: keepDays as number }),
 		...(config.prices === undefined
 			? {}
 			: { prices: prices as Record<string, PriceRow> }),

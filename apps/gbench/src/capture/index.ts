@@ -159,15 +159,6 @@ const refusal = (
 	next: string[],
 ): VerbAnswer => answerOf(request, EXIT.refused, why, { refused: why }, next);
 
-/** `--retention <days>` as a whole number of days from 1 up, or why it is not. */
-function retentionDaysGiven(
-	given: string | boolean | undefined,
-): number | undefined | "invalid" {
-	if (given === undefined) return undefined;
-	const days = typeof given === "string" ? Number(given) : Number.NaN;
-	return Number.isInteger(days) && days >= 1 && days <= 3650 ? days : "invalid";
-}
-
 /** The self test in the project's own language, the Python one in the environment found for it. */
 async function selfTestOf(
 	config: LangGraphJson,
@@ -227,17 +218,6 @@ function portHoldersOf(
 		...holder,
 		command: shortCommand(commands.get(holder.pid) ?? "") || null,
 	}));
-}
-
-/** Sets the retention the human gave, and says so; a dry run sets nothing. */
-function retentionLines(
-	captureFolder: string,
-	days: number | undefined,
-	dryRun: boolean,
-): string[] {
-	if (days === undefined || dryRun) return [];
-	Calls.captured.writeRetentionDays(captureFolder, days);
-	return [`retention: ${days} days, applied when the bench starts`];
 }
 
 function sourcesFor(folder: string, services: CaptureServices): PlanSources {
@@ -506,7 +486,7 @@ export const Capture = {
 	/** The live processes of the app a `gbench record` of this folder's project runs, by their load marks (T84). */
 	recordedAppPids: (folder: string, home?: string): number[] =>
 		recordedAppPids(captureFolderOf(folder, home)),
-	/** The `capture` verb: its status, `on`, `off`, `--dry-run`, `--retention`. */
+	/** The `capture` verb: its status, `on`, `off`, `--dry-run`. */
 	async answer(
 		request: CaptureRequest,
 		services: CaptureServices,
@@ -521,12 +501,11 @@ export const Capture = {
 				`capture takes on or off, not ${request.args.join(" ")}`,
 				["gbench capture --help"],
 			);
-		const days = retentionDaysGiven(request.flags.retention);
-		if (days === "invalid")
+		if (request.flags.retention !== undefined)
 			return refusal(
 				request,
-				"--retention takes a whole number of days, 1 or more",
-				["gbench capture --retention 7"],
+				`how long captures are kept is a setting now: { "capture": { "keep days": <n> } } in ${Versions.settingsFileOf(request.folder)}`,
+				["gbench capture"],
 			);
 		const config = Project.find(request.folder, {
 			from: request.from ?? request.folder,
@@ -543,9 +522,7 @@ export const Capture = {
 		if (!config) return await appCaptureAnswer({ ...request, mode }, services);
 		const dryRun = request.flags["dry-run"] === true;
 		const sources = sourcesFor(request.folder, services);
-		const retention = retentionLines(sources.captureFolder, days, dryRun);
-		if (mode === "off")
-			return withLines(offAnswer(request, config, sources, dryRun), retention);
+		if (mode === "off") return offAnswer(request, config, sources, dryRun);
 		if (mode === undefined && !dryRun) {
 			const on = isCaptureOn(config, sources);
 			return answerOf(
@@ -554,21 +531,13 @@ export const Capture = {
 				[
 					`capture: ${on ? "on" : "off"} (${config.language}, ${config.configFile})`,
 					`records: ${sources.captureFolder}`,
-					// a retention just given is said once, as set (V1-42)
-					...(retention.length
-						? retention
-						: [
-								`retention: ${Calls.captured.retentionDaysOf(sources.captureFolder)} days`,
-							]),
+					`retention: ${Calls.captured.retentionDaysOf(sources.captureFolder)} days`,
 				].join("\n"),
 				{ on, captureFolder: sources.captureFolder },
 				[on ? "gbench doctor" : "gbench capture on"],
 			);
 		}
-		return withLines(
-			await onAnswer(request, services, config, sources, dryRun),
-			retention,
-		);
+		return onAnswer(request, services, config, sources, dryRun);
 	},
 
 	/**
@@ -691,8 +660,3 @@ export const Capture = {
 		return selfTestOf(config, writePinnedHook());
 	},
 };
-
-const withLines = (answer: VerbAnswer, lines: string[]): VerbAnswer =>
-	lines.length === 0
-		? answer
-		: { ...answer, text: [answer.text, ...lines].join("\n") };

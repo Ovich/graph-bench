@@ -80,6 +80,7 @@ export function replaySender(
 				id,
 				...(through ? { through } : {}),
 				safe,
+				minutesAtMost: Versions.replayMinutesOf(at.folder),
 				priceOf: (model, usage) => Cost.ofUsage({ records }, model, usage).cost,
 				capturedOf: Replay.capturedOf(records),
 				storeOf: Replay.storeOf(records),

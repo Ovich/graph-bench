@@ -245,6 +245,8 @@ export interface CaptureHookSettings {
 	servedGraphs: string[];
 	/** `gbench.json`'s `store.seed`. */
 	seed?: string[][];
+	/** Its `capture."keep days"`. */
+	keepDays?: number;
 }
 
 // ---------- the project's gbench.json, its store part (store-capture §4, §11) ----------

@@ -6,6 +6,7 @@ import {
 	existsSync,
 	mkdtempSync,
 	readFileSync,
+	rmSync,
 	utimesSync,
 	writeFileSync,
 } from "node:fs";
@@ -253,6 +254,13 @@ describe.each(hooks)("the %s hook", (hook) => {
 			expect(await left()).toEqual(["3.2026-01-03.jsonl", "notes.jsonl"]);
 			aged("1.2026-01-01.jsonl", 200);
 			aged("retention-days", 0, "365\n");
+			expect(await left()).toEqual([
+				"1.2026-01-01.jsonl",
+				"3.2026-01-03.jsonl",
+				"notes.jsonl",
+			]);
+			rmSync(join(folder, "retention-days"));
+			aged("hook.json", 0, '{ "servedGraphs": [], "keepDays": 365 }');
 			expect(await left()).toEqual([
 				"1.2026-01-01.jsonl",
 				"3.2026-01-03.jsonl",

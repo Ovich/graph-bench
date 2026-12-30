@@ -3,10 +3,10 @@ export const FORBIDDEN_PORT = 2024;
 export const FREE_PORT_TRIES = 20;
 /** How long a version's server has to answer `/ok` by default: a cold start takes 30 s and more. */
 export const READY_LIMIT_DEFAULT_S = 300;
-/** How long an install may run (AGENTS rule 5). */
+/** How long an install may run (AGENTS rule 5) by default. */
 export const INSTALL_LIMIT_S = 300;
-/** How long the replays out on a server are waited for before it is stopped: twice a replay's run limit. */
-export const BACK_LIMIT_MS = 10 * 60_000;
+/** How long one replay may run by default. */
+export const REPLAY_MINUTES_DEFAULT = 5;
 /** One `/ok` probe, one connect. */
 export const READY_PROBE_LIMIT_MS = 2_000;
 /** How long a stopped server's port has to come free. */

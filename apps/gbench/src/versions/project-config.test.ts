@@ -84,6 +84,36 @@ test("prices: a model's row, whole and above 0, or refused by its name; those of
 	expect(priceTableOf(half).rowOf("claude-haiku-5-5")).not.toBeNull();
 });
 
+test("the limits a project sets: a whole number, 1 or more, or refused by its name; the graphs' own keys stay apart", () => {
+	const repo = repoWith("limits", {
+		"langgraph.json": jsGraph,
+		"gbench.json": JSON.stringify({
+			versions: { "minutes at most": 20 },
+			replay: { "at once": 2, "minutes at most": 12, agent: { requires: [] } },
+			capture: { "keep days": 14 },
+		}),
+	});
+	expect(projectPlaceOf(repo).config).toEqual({
+		versions: { minutesAtMost: 20 },
+		replay: { agent: { requires: [] } },
+		replayAtOnce: 2,
+		replayMinutesAtMost: 12,
+		captureKeepDays: 14,
+	});
+	for (const [section, key] of [
+		["versions", "minutes at most"],
+		["replay", "minutes at most"],
+		["replay", "at once"],
+		["capture", "keep days"],
+	] as const) {
+		const wrong = repoWith("wrong-limit", {
+			"langgraph.json": jsGraph,
+			"gbench.json": JSON.stringify({ [section]: { [key]: 0 } }),
+		});
+		expect(() => projectPlaceOf(wrong)).toThrow(`${section}."${key}" is`);
+	}
+});
+
 test("doctor's settings line: where the file is, its sections, and a name the bench doesn't know", () => {
 	const repo = repoWith("settings", {
 		"langgraph.json": jsGraph,
@@ -95,7 +125,7 @@ test("doctor's settings line: where the file is, its sections, and a name the be
 	});
 	const file = join(repo, "gbench.json");
 	expect(settingsLineOf(repo)).toBe(
-		`settings: ${file}: versions, replay; not read: price (its sections are versions, replay, prices, lab, store, tags)`,
+		`settings: ${file}: versions, replay; not read: price (its sections are versions, replay, prices, capture, lab, store, tags)`,
 	);
 	const none = repoWith("no-settings", { "langgraph.json": jsGraph });
 	expect(settingsLineOf(none)).toBe(

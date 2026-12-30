@@ -3,6 +3,7 @@
 // Imports only lib/, records/ and packages/*.
 import { join } from "node:path";
 import type { Records } from "../records";
+import { REPLAY_MINUTES_DEFAULT } from "./consts";
 import {
 	benchFileOf,
 	benchFilesFolderOf,
@@ -61,7 +62,11 @@ import {
 } from "./version-server";
 import { WorkFolders } from "./work-folder-owner";
 
-export { SEEDED_RUN_PREFIX, VERSIONS_CAPTURE_FOLDER } from "./consts";
+export {
+	REPLAY_MINUTES_DEFAULT,
+	SEEDED_RUN_PREFIX,
+	VERSIONS_CAPTURE_FOLDER,
+} from "./consts";
 export { answeredErrorIn, logSizeOf } from "./server-failure";
 export type {
 	Committed,
@@ -142,6 +147,9 @@ export const Versions = {
 	workFolders: WorkFolders,
 	/** The project's gbench.json, read now: `store.seed`, `tags` among its keys. */
 	placeOf: projectPlaceOf,
+	/** How long one of the project's replays may run, in minutes. */
+	replayMinutesOf: (folder: string): number =>
+		projectPlaceOf(folder).config.replayMinutesAtMost ?? REPLAY_MINUTES_DEFAULT,
 	/** Whether a value is a model's whole price. */
 	isPriced,
 	settingsFileOf,

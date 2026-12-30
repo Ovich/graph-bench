@@ -27,8 +27,8 @@ import type {
 	Records,
 	SampleRecord,
 } from "../records";
-import { Versions } from "../versions";
-import { CAPTURE_SETTLE_MS, REPLAY_RUN_LIMIT_S } from "./consts";
+import { REPLAY_MINUTES_DEFAULT, Versions } from "../versions";
+import { CAPTURE_SETTLE_MS } from "./consts";
 import { lostCauseOf, rateLimitOf } from "./failure-cause";
 import type { ReplayTarget } from "./replay-check";
 import { ReplayEnded } from "./replay-ended";
@@ -66,6 +66,7 @@ export async function replayOnce(
 		id,
 		through,
 		safe = [],
+		minutesAtMost = REPLAY_MINUTES_DEFAULT,
 		priceOf,
 		capturedOf,
 		storeOf,
@@ -74,6 +75,8 @@ export async function replayOnce(
 		/** The later step it runs on to, stopping before any step not under `safe`. */
 		through?: string;
 		safe?: readonly string[];
+		/** How long it may run: the project's `replay."minutes at most"`. */
+		minutesAtMost?: number;
 		priceOf: PriceOfCall;
 		capturedOf?: CapturedOfRun;
 		storeOf?: StoreOfReplay;
@@ -90,7 +93,7 @@ export async function replayOnce(
 		: await threadAtNode(target, found, id);
 	const fold = new SampleFold(priceOf);
 	const startedMs = performance.now();
-	const signal = AbortSignal.timeout(REPLAY_RUN_LIMIT_S * 1000);
+	const signal = AbortSignal.timeout(minutesAtMost * 60_000);
 	const parts: AsyncIterable<StreamPart> = RunStream.start(
 		connection,
 		threadId,
@@ -139,7 +142,12 @@ export async function replayOnce(
 			);
 	}
 	if (signal.aborted)
-		throw paid(neverCameBack(id, `it ran past ${REPLAY_RUN_LIMIT_S} s`));
+		throw paid(
+			neverCameBack(
+				id,
+				`it ran past ${minutesAtMost} min, the most a replay may: "replay": { "minutes at most": <n> } in the project's gbench.json gives it longer`,
+			),
+		);
 	// a nested node's subgraph ran on to its end: only the node's own output is kept, every call still is (node-replay#D6)
 	const parentNode = found.parent?.node;
 	const folded = fold.sample((node, namespace) =>

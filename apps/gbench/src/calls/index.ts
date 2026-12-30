@@ -45,7 +45,7 @@ import {
 	purgeCapturedOlder,
 	purgeStoreOf,
 } from "./capture-purge";
-import { retentionDaysOf, writeRetentionDays } from "./capture-retention";
+import { retentionDaysOf } from "./capture-retention";
 import { joinedCallsOf } from "./captured-join";
 import { capturedReplyOf } from "./captured-reply";
 import { apiErrorOf, readCallsOf } from "./read-calls";
@@ -172,9 +172,8 @@ export const Calls = {
 		checkoutOf: checkoutOfCaptureFile,
 		/** The hook files of a capture folder by pid, each pid's days in order (T59b). */
 		filesByPid: captureFilesByPid,
-		/** The days a capture folder keeps its calls, and `gbench capture --retention`'s write of them. */
+		/** The days a capture folder keeps its calls. */
 		retentionDaysOf,
-		writeRetentionDays,
 	},
 	/** The run's records as every reader reads them: each model call overlaid by its capture, then the calls only the hook saw (capture-hook#D8). */
 	read: readCallsOf,

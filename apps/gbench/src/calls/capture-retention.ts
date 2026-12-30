@@ -1,27 +1,30 @@
-// A folder's capture retention in days (capture-hook#D14, US9): `gbench capture --retention <days>` writes it, as a plain
-// number, beside the capture files; the instance reads it at its start, so the CLI writes nothing into the records.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+// How many days a capture folder keeps the calls of no kept run (capture-hook#D14, US9): the project's gbench.json says it,
+// `capture."keep days"`, through the settings the bench writes for the hook; read at the instance's start.
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { Versions } from "../versions";
 import { CAPTURE_RETENTION_DAYS_DEFAULT } from "./consts";
 
-const RETENTION_FILE = "retention-days";
+/** Where a flag of the capture verb wrote it before gbench.json held it: still read, under it. */
+const OLD_RETENTION_FILE = "retention-days";
 
-/** The days the folder set, as the intake applies them (0 or a fraction written by hand too); the default (US9) when it
- * set none or the file holds no number. */
-export function retentionDaysOf(captureFolder: string): number {
+const readIn = <T>(folder: string, file: string, read: (text: string) => T) => {
 	try {
-		const days = Number(
-			readFileSync(join(captureFolder, RETENTION_FILE), "utf8").trim(),
-		);
-		return Number.isFinite(days) && days >= 0
-			? days
-			: CAPTURE_RETENTION_DAYS_DEFAULT;
+		return read(readFileSync(join(folder, file), "utf8"));
 	} catch {
-		return CAPTURE_RETENTION_DAYS_DEFAULT;
+		return undefined;
 	}
-}
+};
 
-export function writeRetentionDays(captureFolder: string, days: number): void {
-	mkdirSync(captureFolder, { recursive: true });
-	writeFileSync(join(captureFolder, RETENTION_FILE), `${days}\n`);
+export function retentionDaysOf(captureFolder: string): number {
+	const said =
+		readIn(
+			captureFolder,
+			Versions.HOOK_SETTINGS_FILE,
+			(text) => JSON.parse(text).keepDays,
+		) ??
+		readIn(captureFolder, OLD_RETENTION_FILE, (text) => Number(text.trim()));
+	return typeof said === "number" && Number.isFinite(said) && said >= 0
+		? said
+		: CAPTURE_RETENTION_DAYS_DEFAULT;
 }
