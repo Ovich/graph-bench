@@ -55,7 +55,8 @@ function stretchesOf(spends: Spend[]): Stretch[] {
 /** How far back the days before are told. */
 const DAYS_BACK = 7;
 
-function spendsSince(records: RecordsReader, since: string): Spend[] {
+function spendsToday(records: RecordsReader): Spend[] {
+	const { startedAt: since } = records.today();
 	return [
 		...records.samples.costsSince(since).map(
 			({ at, cost, experiment, version }): Spend => ({
@@ -116,7 +117,7 @@ export function spendLogOf(
 	spent: ProjectSpending["spent"],
 ): SpendEntry[] {
 	const stretches = spendKept(records, "spending, line by line", () =>
-		stretchesOf(spendsSince(records, records.today().startedAt)),
+		stretchesOf(spendsToday(records)),
 	);
 	const rest =
 		spent.total - stretches.reduce((sum, { dollars }) => sum + dollars, 0);
@@ -144,7 +145,20 @@ export const daysBeforeOf = (
 		const back = new Date(startedAt);
 		back.setDate(back.getDate() - DAYS_BACK);
 		const days = new Map<string, number>();
-		for (const { at, dollars } of spendsSince(records, back.toISOString())) {
+		const since = back.toISOString();
+		for (const { at, dollars } of [
+			...records.samples
+				.dollarsSince(since)
+				.map(({ at, cost }) => ({ at, dollars: cost })),
+			...records.tries
+				.costsSince(back.getTime())
+				.map(({ at, cost }) => ({ at, dollars: cost })),
+			...runDollarsSince(records, since).map(({ run, dollars }) => ({
+				at: run.startedAt,
+				dollars,
+			})),
+		]) {
+			if (!dollars) continue;
 			const day = localDayOf(new Date(at)).startedAt;
 			if (day < startedAt) days.set(day, (days.get(day) ?? 0) + dollars);
 		}
