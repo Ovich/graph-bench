@@ -43,7 +43,6 @@ const LINES = [
 	"read",
 	"references",
 	"good enough",
-	"may pay for",
 	"safe to replay",
 	"disputed",
 ] as const;
@@ -191,6 +190,8 @@ class FileReader {
 				continue;
 			}
 			for (const [line, value] of Object.entries(lines)) {
+				// a file written before: the budget alone says what may be paid
+				if (line === "may pay for") continue;
 				if (!LINES.includes(line as Line)) {
 					this.fault(
 						[section, line],
@@ -274,7 +275,6 @@ class FileReader {
 				text,
 			),
 		};
-		const mayPayFor = one("may pay for", "[<model>, …]", texts) ?? [];
 		const safeToReplay =
 			one("safe to replay", "all, or [<step>, …]", (value) =>
 				value === "all" ? ("all" as const) : texts(value),
@@ -308,7 +308,6 @@ class FileReader {
 			...Object.fromEntries(
 				Object.entries(optional).filter(([, value]) => value !== undefined),
 			),
-			mayPayFor,
 			safeToReplay,
 			disputed,
 			by,

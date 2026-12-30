@@ -8,14 +8,14 @@ import { processIsAlive } from "../lib/process-alive";
 import type { VerbContext } from "../lib/verb-handler";
 import { Records, type VersionRecord } from "../records";
 import {
-	BACK_LIMIT_MS,
 	INSTALL_LIMIT_S,
 	ORIGINAL_NAME,
 	READY_LIMIT_DEFAULT_S,
+	REPLAY_MINUTES_DEFAULT,
 } from "./consts";
 import { type CopySource, copySourceOf } from "./copied-files";
 import { packagesInCommit } from "./packages";
-import { projectPlaceOf } from "./project-config";
+import { type GbenchJson, projectPlaceOf } from "./project-config";
 import {
 	checkoutOf,
 	codeOf,
@@ -179,7 +179,7 @@ export async function pinOriginal(
 	if (held) {
 		await untilNoneOut(runFolderOf(at.records, held), ORIGINAL_NAME, {
 			say: (line) => at.say?.(line),
-			backLimitMs: BACK_LIMIT_MS,
+			backLimitMs: backLimitOf(servedPlaceOf(at).place.config),
 		});
 		await stopVersion(at.records, held);
 		if (held.worktree.startsWith(at.records.project.recordsFolder))
@@ -213,13 +213,17 @@ function servedPlaceOf({ records, folder }: VersionsAt) {
 	return { repoRoot: repoRootOf(owner), place: projectPlaceOf(owner) };
 }
 
+/** How long the replays out on a server are waited for before it is stopped: twice what one may run. */
+const backLimitOf = (config: GbenchJson): number =>
+	2 * (config.replayMinutesAtMost ?? REPLAY_MINUTES_DEFAULT) * 60_000;
+
 /** Its server up with the store hook, reused when it answers; installed and given its copies first. */
 export async function serve(
 	at: VersionsAt,
 	name: string,
 	{
 		hook,
-		readyLimitS = READY_LIMIT_DEFAULT_S,
+		readyLimitS,
 		left,
 		until,
 	}: {
@@ -237,6 +241,8 @@ export async function serve(
 		at.say?.(line);
 	};
 	at.source ??= copySourceOf(place.config, place.folder);
+	const { minutesAtMost } = place.config.versions;
+	const givenS = minutesAtMost && minutesAtMost * 60;
 	return serveVersion(at.records, version, {
 		config: place.config,
 		source: at.source,
@@ -244,10 +250,10 @@ export async function serve(
 		say,
 		inRepo: relative(repoRoot, place.folder).replaceAll("\\", "/"),
 		logsFolder: versionLogsOf(at.records),
-		installLimitMs: INSTALL_LIMIT_S * 1000,
-		readyLimitMs: readyLimitS * 1000,
+		installLimitMs: (givenS ?? INSTALL_LIMIT_S) * 1000,
+		readyLimitMs: (readyLimitS ?? givenS ?? READY_LIMIT_DEFAULT_S) * 1000,
 		hook,
-		backLimitMs: BACK_LIMIT_MS,
+		backLimitMs: backLimitOf(place.config),
 		...(left ? { left } : {}),
 		...(until ? { until } : {}),
 	});

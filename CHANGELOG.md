@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.16 (2026-12-30)
+
+### What changes
+
+- **One settings file for a project, `gbench.json`**: a model's price goes there too, under `prices`. Those in `.graph-bench/prices.json` are still read, and `gbench doctor` says where to move them. How long one replay may run (`replay`, `"minutes at most"`, 5), an install and a start (`versions`, `"minutes at most"`, 5 each) and how many days captured calls stay (`capture`, `"keep days"`, 7) are set there too; `gbench capture --retention` is gone, what it set still counts. Doctor's new `settings` line gives the file, the sections it has, and any name the bench doesn't know.
+- **A version may call any model.** The experiment's `may pay for` list is gone, and ignored in a file that has it: the budget says what may be spent, whichever model spends it. A verdict says which model each side called when they aren't the same. A model with no price still stops the line, as the budget couldn't count it.
+
 ## 0.4.15 (2026-12-30)
 
 ### What changes

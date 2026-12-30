@@ -5,7 +5,7 @@ import type { CaseRecord } from "../records";
 import { Replay, type ReplayTarget } from ".";
 import { recursionWords } from "./replay-once";
 
-function serverAnswering(stream: string) {
+function serverAnswering(stream: string, { staysOpen = false } = {}) {
 	const bodies: unknown[] = [];
 	const server = Bun.serve({
 		hostname: "127.0.0.1",
@@ -17,7 +17,10 @@ function serverAnswering(stream: string) {
 				return Response.json({ values: { done: true } });
 			if (path.endsWith("/runs/stream")) {
 				bodies.push(await request.json());
-				return new Response(stream, {
+				const open = new ReadableStream({
+					start: (sent) => sent.enqueue(new TextEncoder().encode(stream)),
+				});
+				return new Response(staysOpen ? open : stream, {
 					headers: { "content-type": "text/event-stream" },
 				});
 			}
@@ -44,6 +47,24 @@ const found = {
 	seed: { namespaces: [], items: [] },
 	recursionLimit: 60,
 } as unknown as CaseRecord;
+
+test("a replay past the minutes its project gives is ended, and says which setting gives it longer", async () => {
+	const { server, target } = serverAnswering(
+		`event: metadata\ndata: ${JSON.stringify({ run_id: "run-1" })}\n\n`,
+		{ staysOpen: true },
+	);
+	try {
+		await expect(
+			Replay.replayOnce(target, found, {
+				id: "exp:1/r1/v1/1",
+				minutesAtMost: 0.005,
+				priceOf: () => 0,
+			}),
+		).rejects.toThrow('"minutes at most"');
+	} finally {
+		server.stop(true);
+	}
+});
 
 test("T139: a whole graph's replay sends the recursion limit its case was recorded with", async () => {
 	const { server, target, bodies } = serverAnswering(

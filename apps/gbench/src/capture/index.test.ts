@@ -5,12 +5,14 @@ import {
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
+	rmSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXIT } from "@graph-bench/contracts";
 import { lineKindOf } from "../lib/command-lines";
+import { Versions } from "../versions";
 import { Capture, type CaptureServices } from "./index";
 import type { PythonEnvironment } from "./python-environment";
 
@@ -224,15 +226,28 @@ test("--dry-run says so when the hook's own redaction leaked or could not run", 
 	expect(notRun.text).toContain("not tested (node not found)");
 });
 
-test("--retention sets the days beside the capture files, on its own or with off; a bad number is refused", async () => {
+test("how long captures stay is gbench.json's capture.\"keep days\", else what an earlier bench's flag wrote; the flag says where it goes now", async () => {
 	makeProject("js");
-	const set = await ask([], { retention: "3" });
-	expect(set.text).toContain("retention: 3 days");
-	const folder = (set.data as { captureFolder: string }).captureFolder;
-	expect(readFileSync(join(folder, "retention-days"), "utf8").trim()).toBe("3");
+	const first = await ask([]);
+	expect(first.text).toContain("retention: 7 days");
+	const folder = (first.data as { captureFolder: string }).captureFolder;
+	mkdirSync(folder, { recursive: true });
+	writeFileSync(join(folder, "retention-days"), "3\n");
 	expect((await ask([])).text).toContain("retention: 3 days");
-	expect((await ask([], { retention: "0" })).exit).toBe(EXIT.refused);
-	expect((await ask([], { retention: "soon" })).exit).toBe(EXIT.refused);
+	const file = join(project, "gbench.json");
+	const says = (days: unknown) =>
+		writeFileSync(file, JSON.stringify({ capture: { "keep days": days } }));
+	says(14);
+	Versions.writeHookSettings(folder, [project]);
+	expect((await ask([])).text).toContain("retention: 14 days");
+	// the setting taken out: nothing of it stays
+	rmSync(file);
+	Versions.writeHookSettings(folder, [project]);
+	expect((await ask([])).text).toContain("retention: 3 days");
+	const typed = await ask([], { retention: "5" });
+	expect(typed.exit).toBe(EXIT.refused);
+	expect(typed.text).toContain('"keep days"');
+	expect(typed.text).toContain("gbench.json");
 });
 
 test("no langgraph.json: an app folder gets the hook's start line, any other folder is refused; a word other than on or off is refused", async () => {

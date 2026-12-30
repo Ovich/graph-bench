@@ -79,7 +79,6 @@ function writeExperiment() {
 		cases: Object.fromEntries(caseNames.map((name) => [name, {}])),
 		better: asked,
 		mustNotWorsen: [],
-		mayPayFor: [],
 		safeToReplay: ["callModel"],
 		disputed: [],
 		by: { see: "person", clear: "agent" },

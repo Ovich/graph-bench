@@ -47,7 +47,6 @@ test("every line read; a question in each of its four forms, on the step worked 
 		read: "reply-with-question",
 		references: "references.yaml",
 		goodEnough: "the day in 9 replies of 10",
-		mayPayFor: ["claude-haiku-5-5"],
 		safeToReplay: ["write_reply", "send_reply"],
 		disputed: ["r4"],
 	});

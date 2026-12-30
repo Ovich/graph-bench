@@ -33,7 +33,6 @@ agent:
   must not worsen:
     kind: Which reply would you rather receive?
     length: { check: words 2-12 }
-  may pay for: [${MODEL}]
   safe to replay: [write, send]
 `;
 

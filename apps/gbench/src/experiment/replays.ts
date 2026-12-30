@@ -80,6 +80,7 @@ export function replaySender(
 				id,
 				...(through ? { through } : {}),
 				safe,
+				minutesAtMost: Versions.replayMinutesOf(at.folder),
 				priceOf: (model, usage) => Cost.ofUsage({ records }, model, usage).cost,
 				capturedOf: Replay.capturedOf(records),
 				storeOf: Replay.storeOf(records),
@@ -118,7 +119,6 @@ export interface ReplaysAsked {
 	through?: string;
 	/** Told once every case has its first replay back. */
 	onFirstOfEach?: () => void;
-	mayPayFor: readonly string[];
 	/** The line that asked, run again to go on. */
 	againLine: string;
 	/** Replays in flight at most (`atOnceOf`). */
@@ -162,7 +162,7 @@ export function replaysMissing(
 		versions,
 		replaysOf,
 		through,
-	}: Omit<ReplaysAsked, "mayPayFor" | "againLine" | "atOnce">,
+	}: Omit<ReplaysAsked, "againLine" | "atOnce">,
 ): ToReplay[] {
 	const held = records.experiments.heldEver(n);
 	const startedOver = records.experiments.get(n)?.setup.startedOver?.replays;
@@ -525,8 +525,7 @@ export async function replayed(
 						[gbenchLine("show", `${each.version}/${each.found.name}`)],
 					);
 				else inARow.delete(each.version);
-				stopped ??=
-					unagreedModel(sample, asked) ?? unpricedCall(records, sample);
+				stopped ??= unpricedCall(records, sample);
 				if (!stopped && isPastCap(records, asked.n, queue, sender))
 					isOverCap = true;
 			} finally {
@@ -570,25 +569,6 @@ export async function replayed(
 		stopped ?? (isOverCap ? overCapAtEnd(records, asked, sender) : undefined);
 	if (stop) throw stop;
 	return done;
-}
-
-/** A model named by its family is agreed under every date of it. */
-export const isAgreed = (model: string, mayPayFor: readonly string[]) =>
-	mayPayFor.some((each) => model === each || model.startsWith(`${each}-`));
-
-function unagreedModel(
-	{ calls, version }: Omit<SampleRecord, "at">,
-	{ mayPayFor }: ReplaysAsked,
-): Stopped | undefined {
-	const found = calls.find(
-		({ model }) => model && !isAgreed(model, mayPayFor),
-	)?.model;
-	return found
-		? new Stopped(
-				`${version} calls ${found}, which is not under "may pay for" in the file; nothing more is sent`,
-				[],
-			)
-		: undefined;
 }
 
 /** A call priced at nothing would pass the budget as $0 (T48): only a model with no price in the bench's table nor the

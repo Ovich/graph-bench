@@ -4,6 +4,7 @@ import type { CallCost, RunCost, VerbAnswer } from "@graph-bench/contracts";
 import { ChatUsage, type Usage } from "@graph-bench/langgraph";
 import { Calls } from "../calls";
 import type { CallRecord, RunRow } from "../records";
+import { Versions } from "../versions";
 import {
 	cacheEffectOf,
 	callCostOf,
@@ -14,9 +15,10 @@ import {
 	usageCostOf,
 	writeCostOf,
 } from "./call-pricing";
-import { PROJECT_PRICES_FILE } from "./consts";
+import { OLD_PRICES_FILE } from "./consts";
 import { type CostContext, costLensOf } from "./cost-lens";
 import {
+	oldPricesOf,
 	type PriceTable,
 	pricedModelOf,
 	priceTableOf,
@@ -115,11 +117,23 @@ function pricer(context: { records: { project: { folder: string } } }) {
 /** doctor's line (cost-cache#D11, #D34): the shipped table's date and source, the project's rows or why ignored. */
 function pricesLine(folder: string): string {
 	const read = table({ records: { project: { folder } } });
-	const shipped = `prices: shipped ${read.read} (${read.source})`;
-	if (!read.project) return shipped;
-	if ("ignored" in read.project)
-		return `${shipped}; ${PROJECT_PRICES_FILE} ignored: ${read.project.ignored}`;
-	return `${shipped}, ${read.project.models.length} models from ${PROJECT_PRICES_FILE}`;
+	const old = oldPricesOf(folder);
+	return [
+		`prices: shipped ${read.read} (${read.source})`,
+		...(read.project
+			? [
+					"ignored" in read.project
+						? `the project's ignored: ${read.project.ignored}`
+						: `the project's own for ${read.project.models.join(", ")}`,
+				]
+			: []),
+		...(old.ignored ? [`${OLD_PRICES_FILE} ignored: ${old.ignored}`] : []),
+		...(old.ignored || Object.keys(old.models).length
+			? [
+					`move what ${OLD_PRICES_FILE} holds under "prices" in ${Versions.settingsFileOf(folder)}`,
+				]
+			: []),
+	].join("; ");
 }
 
 /** Answers whose model had no price when they came, priced by the table as it is now; what each one adds. */

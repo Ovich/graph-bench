@@ -176,7 +176,7 @@ test("a version finished with: both outputs of the final step; replays made to c
 		reader,
 		`export default ({ nodes }) => \`as sent: \${JSON.stringify(nodes.at(-1).output)}\`;`,
 	);
-	shop.write(FILE.replace("  may pay for:", `${atFinal}  may pay for:`));
+	shop.write(FILE.replace("  safe to replay:", `${atFinal}  safe to replay:`));
 	await shop.start();
 	// no judging agent beside it: its replays are in, its judge files wait
 	shop.ways.wait = { pollMs: 5, takenMs: 100, answerMs: 60_000 };
@@ -184,8 +184,8 @@ test("a version finished with: both outputs of the final step; replays made to c
 	await shop.tryIt(made);
 	shop.write(
 		FILE.replace("rather receive", "rather get").replace(
-			"  may pay for:",
-			`${atFinal}  may pay for:`,
+			"  safe to replay:",
+			`${atFinal}  safe to replay:`,
 		),
 	);
 	await shop.start();

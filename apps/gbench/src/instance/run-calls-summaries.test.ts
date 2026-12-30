@@ -1,6 +1,6 @@
 // A settled run's calls summary is kept until its row, its calls, its captured calls or the price file move (field-019#D19).
 import { expect, test } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { folderWith } from "../calls/capture-fixture-files";
 import { runCallsSummaryOf } from "./run-calls-summaries";
@@ -64,11 +64,10 @@ test("a call completed in place, a run's end and a price file edit each read the
 	const ended = runCallsSummaryOf(records, run());
 	expect(ended).not.toBe(completed);
 
-	mkdirSync(join(folder, ".graph-bench"), { recursive: true });
 	writeFileSync(
-		join(folder, ".graph-bench", "prices.json"),
+		join(folder, "gbench.json"),
 		JSON.stringify({
-			models: {
+			prices: {
 				"claude-sonnet-5-5": {
 					input: 1,
 					output: 1,

@@ -125,15 +125,15 @@ test("V1-16: a line refused before it sent anything marks nothing: no stop, its 
 		expect(refused.exit).toBe(EXIT.refused);
 		expect(JSON.stringify(seen(shop))).toBe(before);
 	}
-	// its first replay sent, a model nobody agreed to pay for
+	// its first replay sent, a model with no price
 	await inOwnNumbers(tryVerbOf(shop.ways))(shop.context, {
 		verb: "try",
-		args: [shop.worktree("b", `${LATER} by claude-opus-5-5`)],
+		args: [shop.worktree("b", `${LATER} by claude-haiku-5-5-next`)],
 		flags: {},
 		folder: shop.folder,
 	});
 	expect(versionSeen(shop, "v2")?.stage?.halt?.cause).toContain(
-		"calls claude-opus-5-5",
+		"calls claude-haiku-5-5-next, with no price",
 	);
 });
 

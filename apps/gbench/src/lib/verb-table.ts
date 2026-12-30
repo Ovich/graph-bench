@@ -111,7 +111,6 @@ const FILE_FORM = `  person:                        # decided by the person; any
     how it gets there: <how a change at work_on is seen at final, where try finds no case using it>
     disputed: [<case>, …]        # where it is unclear what is right: results with and without them
     original: <branch or commit> # optional: what versions are measured from; else this checkout's HEAD
-    may pay for: [<model>, …]    # the models its replays may call
     safe to replay: [<step>, …]  # those that write and send nothing for real; a whole graph: all
   a check: words <10-45> | numbers-in-sources, the bench's own, or a script of yours, a file beside this one; what follows its path is its arg (check: ./checks/days.mjs 2):
     export const nodes = ["<step>"]; export default ({ nodes: [{ node, output }], sources, arg, reference }) => ({ pass, why }) or ({ right, of, why }), null for nothing to read
@@ -373,14 +372,15 @@ const verbTable: VerbEntry[] = [
 		verb: "capture",
 		exits: [EXIT.done, EXIT.refused],
 		usage: [
-			"gbench capture [on|off] [--dry-run] [--ok '<their words>'] [--retention <days>]   exact capture of every model call: its status; on, shown and asked first; off, taking out what on wrote",
+			"gbench capture [on|off] [--dry-run] [--ok '<their words>']   exact capture of every model call: its status; on, shown and asked first; off, taking out what on wrote",
 			"  --dry-run   what on would write, and a fake-key call as the hook would store it; nothing written",
 			"  --ok '<their words>'   answer the question: only with the human's own words",
-			"  --retention <days>   how long the capture files, and the captured calls of no kept run, are kept (default 7); a kept run's calls and store capture go with the run",
+			"  captured calls of no kept run stay 7 days, or gbench.json's capture.\"keep days\"; a kept run's calls and store capture go with the run",
 		].join("\n"),
 		flags: {
 			"dry-run": "switch",
 			ok: "text",
+			// a setting now: refused with where it goes
 			retention: "text",
 		},
 	},

@@ -214,6 +214,16 @@ export function sampleReadsOf(database: Database) {
 					)
 					.all(text.toLowerCase(), most)
 					.map((row) => ({ id: row.id, nodes: JSON.parse(row.nodes) })),
+			/** The models these samples called, by name. */
+			modelsOf: (ids: string[]): string[] =>
+				ids.length
+					? database
+							.query<{ model: string }, string[]>(
+								`SELECT DISTINCT model FROM sample_calls WHERE model IS NOT NULL AND sample_id IN (${ids.map(() => "?").join(", ")}) ORDER BY model`,
+							)
+							.all(...ids)
+							.map(({ model }) => model)
+					: [],
 			/** Calls answered with their counts but kept with no cost (T48): their model was priced after, or not then. */
 			unpricedCalls: (): {
 				sampleId: string;

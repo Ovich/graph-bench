@@ -126,6 +126,8 @@ export interface VersionVerdict {
 	identical: string[];
 	/** What its replays cost. */
 	cost: number;
+	/** What each side called, where not the same: `v2 claude-sonnet-5-6, original claude-haiku-5-5`. */
+	models?: string;
 }
 
 /** The cases a version runs on that what it is judged against does not; the original is given them, never short. */
@@ -401,17 +403,20 @@ export function verdictOf(
 	const without = withoutCases(records, comparison, disputed);
 	const finalStep = finalStepOf(experiment.setup.file.read);
 	const use = finalUseOf(records, experiment);
+	const samplesOf = (name: string) =>
+		records.experiments
+			.held(experiment.n)
+			.filter((each) => each.version === name)
+			.map(({ sampleId }) => sampleId);
 	const cost = records.samples
-		.headsNamed(
-			records.experiments
-				.held(experiment.n)
-				.filter((each) => each.version === version)
-				.map(({ sampleId }) => sampleId),
-		)
+		.headsNamed(samplesOf(version))
 		.reduce((sum, each) => sum + each.cost, 0);
 	const what = records.versions.get(version)?.why;
 	const reasonOf = questionReasonsOf(records, comparison);
 	const { a, b } = comparison.setup;
+	const [called, calledThere] = [version, a].map((name) =>
+		records.samples.modelsOf(samplesOf(name)).join(" and "),
+	);
 	const yesOf = new Map(
 		yesAnswersOf(records, comparison).map((each) => [each.question, each]),
 	);
@@ -466,6 +471,9 @@ export function verdictOf(
 		...(goodEnough ? { goodEnough } : {}),
 		...(use?.doubt ? { finalUse: use } : {}),
 		cost,
+		...(called && calledThere && called !== calledThere
+			? { models: `${version} ${called}, ${a} ${calledThere}` }
+			: {}),
 	};
 }
 
@@ -700,7 +708,8 @@ export function verdictLines(
 	verdict: VersionVerdict,
 	{ isUnderHeld = false } = {},
 ): string[] {
-	const { beside, questions, lost, finalUse, goodEnough, cost } = verdict;
+	const { beside, questions, lost, finalUse, goodEnough, cost, models } =
+		verdict;
 	const experiment = records.experiments.get(
 		verdict.experiment,
 	) as ExperimentRecord;
@@ -761,6 +770,7 @@ export function verdictLines(
 			? [line("look at", toLookAt(lost).map(lostText).join(" · "))]
 			: []),
 		...(goodEnough ? [line("good enough", goodEnough)] : []),
+		...(models ? [line("model", models)] : []),
 		line("cost", `${moneyText(cost)} · ${leftText(records)}`),
 	];
 }

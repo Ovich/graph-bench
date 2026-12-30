@@ -1,5 +1,5 @@
-/** The project's own prices, at the folder's root, the shipped table's shape (cost-cache#D11). */
-export const PROJECT_PRICES_FILE = ".graph-bench/prices.json";
+/** Where the project's own prices stood before its gbench.json held them: still read, under it. */
+export const OLD_PRICES_FILE = ".graph-bench/prices.json";
 /** A model id's trailing date, `-20251001`: a dated id is priced by its undated row (cost-cache §3 cost). */
 export const DATED_MODEL_ID = /-\d{8}$/;
 /** Prices are per million tokens. */

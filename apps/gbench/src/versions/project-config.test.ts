@@ -4,11 +4,14 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Cost } from "../cost";
+import { priceTableOf } from "../cost/price-table";
 import {
 	benchFilesFolderOf,
 	copyPathsOf,
 	projectPlaceOf,
 	serveCommandOf,
+	settingsLineOf,
 } from "./project-config";
 
 const root = mkdtempSync(join(tmpdir(), "gbench-project-config-"));
@@ -45,6 +48,95 @@ test("no gbench.json: nothing installed, no copy but the env file langgraph.json
 	expect(copyPathsOf(place.config, place.folder)).toEqual([".env"]);
 	const noEnv = repoWith("absent-no-env", { "langgraph.json": pyGraph });
 	expect(copyPathsOf(projectPlaceOf(noEnv).config, noEnv)).toEqual([]);
+});
+
+const PRICE = {
+	input: 2,
+	output: 10,
+	cache_read: 0.2,
+	write_5m: 2.5,
+	write_1h: 4,
+};
+
+test("prices: a model's row, whole and above 0, or refused by its name; those of the file they stood in before are still read, under it", () => {
+	const repo = repoWith("priced", {
+		"langgraph.json": jsGraph,
+		"gbench.json": JSON.stringify({ prices: { "house-7": PRICE } }),
+		".graph-bench/prices.json": JSON.stringify({
+			models: {
+				"house-7": { ...PRICE, input: 9 },
+				"house-6": PRICE,
+				"house-5": { input: 1 },
+			},
+		}),
+	});
+	const table = priceTableOf(repo);
+	expect(table.rowOf("house-7")?.input).toBe(2);
+	expect(table.rowOf("house-6")?.input).toBe(2);
+	expect(table.rowOf("house-5")).toBeNull();
+	expect(Cost.pricesLine(repo)).toContain('under "prices" in ');
+	expect(Cost.pricesLine(repo)).toContain("house-5: not a whole price");
+	const torn = repoWith("torn", {
+		"langgraph.json": jsGraph,
+		".graph-bench/prices.json": "{",
+	});
+	expect(Cost.pricesLine(torn)).toContain(".graph-bench/prices.json ignored: ");
+	const half = repoWith("half-priced", {
+		"langgraph.json": jsGraph,
+		"gbench.json": JSON.stringify({ prices: { "house-7": { input: 1 } } }),
+	});
+	expect(() => projectPlaceOf(half)).toThrow('prices."house-7" needs input');
+	expect(Cost.pricesLine(half)).toContain("ignored: ");
+	expect(priceTableOf(half).rowOf("claude-haiku-5-5")).not.toBeNull();
+});
+
+test("the limits a project sets: a whole number, 1 or more, or refused by its name; the graphs' own keys stay apart", () => {
+	const repo = repoWith("limits", {
+		"langgraph.json": jsGraph,
+		"gbench.json": JSON.stringify({
+			versions: { "minutes at most": 20 },
+			replay: { "at once": 2, "minutes at most": 12, agent: { requires: [] } },
+			capture: { "keep days": 14 },
+		}),
+	});
+	expect(projectPlaceOf(repo).config).toEqual({
+		versions: { minutesAtMost: 20 },
+		replay: { agent: { requires: [] } },
+		replayAtOnce: 2,
+		replayMinutesAtMost: 12,
+		captureKeepDays: 14,
+	});
+	for (const [section, key] of [
+		["versions", "minutes at most"],
+		["replay", "minutes at most"],
+		["replay", "at once"],
+		["capture", "keep days"],
+	] as const) {
+		const wrong = repoWith("wrong-limit", {
+			"langgraph.json": jsGraph,
+			"gbench.json": JSON.stringify({ [section]: { [key]: 0 } }),
+		});
+		expect(() => projectPlaceOf(wrong)).toThrow(`${section}."${key}" is`);
+	}
+});
+
+test("doctor's settings line: where the file is, its sections, and a name the bench doesn't know", () => {
+	const repo = repoWith("settings", {
+		"langgraph.json": jsGraph,
+		"gbench.json": JSON.stringify({
+			price: { "house-7": PRICE },
+			replay: { "at once": 2 },
+			versions: { install: "npm ci" },
+		}),
+	});
+	const file = join(repo, "gbench.json");
+	expect(settingsLineOf(repo)).toBe(
+		`settings: ${file}: versions, replay; not read: price (its sections are versions, replay, prices, capture, lab, store, tags)`,
+	);
+	const none = repoWith("no-settings", { "langgraph.json": jsGraph });
+	expect(settingsLineOf(none)).toBe(
+		`settings: every one at its default; to change one: ${join(none, "gbench.json")}`,
+	);
 });
 
 test("a partial gbench.json: what it names, the defaults for the rest", () => {

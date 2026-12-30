@@ -66,12 +66,14 @@ const UNREAD_KEPT_DAYS = 90;
 function deleteUnread() {
 	try {
 		let days = UNREAD_KEPT_DAYS;
-		try {
-			const own = Number(
-				readFileSync(join(CAPTURE_DIR, "retention-days"), "utf8"),
-			);
-			if (own > days) days = own;
-		} catch {}
+		for (const [file, read] of [
+			["hook.json", (text) => JSON.parse(text).keepDays],
+			["retention-days", Number],
+		])
+			try {
+				const own = read(readFileSync(join(CAPTURE_DIR, file), "utf8"));
+				if (own > days) days = own;
+			} catch {}
 		const before = Date.now() - days * 86_400_000;
 		for (const name of readdirSync(CAPTURE_DIR)) {
 			if (!/^\d+(\.\d{4}-\d\d-\d\d)?\.jsonl$/.test(name)) continue;

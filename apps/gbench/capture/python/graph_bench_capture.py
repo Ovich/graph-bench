@@ -61,11 +61,12 @@ def _delete_unread():
     """The hooks' own files not written for that long, or for as long as the folder's own retention where that is longer."""
     try:
         folder, days = _capture["folder"], _UNREAD_KEPT_DAYS
-        try:
-            with open(os.path.join(folder, "retention-days"), encoding="utf-8") as own:
-                days = max(days, float(own.read()))
-        except (OSError, ValueError):
-            pass
+        for name, read in (("hook.json", lambda text: json.loads(text).get("keepDays") or 0), ("retention-days", float)):
+            try:
+                with open(os.path.join(folder, name), encoding="utf-8") as own:
+                    days = max(days, read(own.read()))
+            except (OSError, ValueError):
+                pass
         before = time.time() - days * 86_400
         for name in os.listdir(folder):
             if not re.fullmatch(r"\d+(\.\d{4}-\d\d-\d\d)?\.jsonl", name):

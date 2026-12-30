@@ -3,13 +3,17 @@
 // Imports only lib/, records/ and packages/*.
 import { join } from "node:path";
 import type { Records } from "../records";
+import { REPLAY_MINUTES_DEFAULT } from "./consts";
 import {
 	benchFileOf,
 	benchFilesFolderOf,
 	HOOK_SETTINGS_FILE,
 	hookSettingsOf,
+	isPriced,
 	projectPlaceOf,
 	servedGraphIdsOf,
+	settingsFileOf,
+	settingsLineOf,
 	writeHookSettings,
 } from "./project-config";
 import { endedOnItsAddressFile, serverFailureLines } from "./server-failure";
@@ -58,7 +62,11 @@ import {
 } from "./version-server";
 import { WorkFolders } from "./work-folder-owner";
 
-export { SEEDED_RUN_PREFIX, VERSIONS_CAPTURE_FOLDER } from "./consts";
+export {
+	REPLAY_MINUTES_DEFAULT,
+	SEEDED_RUN_PREFIX,
+	VERSIONS_CAPTURE_FOLDER,
+} from "./consts";
 export { answeredErrorIn, logSizeOf } from "./server-failure";
 export type {
 	Committed,
@@ -139,8 +147,17 @@ export const Versions = {
 	workFolders: WorkFolders,
 	/** The project's gbench.json, read now: `store.seed`, `tags` among its keys. */
 	placeOf: projectPlaceOf,
+	/** How long one of the project's replays may run, in minutes. */
+	replayMinutesOf: (folder: string): number =>
+		projectPlaceOf(folder).config.replayMinutesAtMost ?? REPLAY_MINUTES_DEFAULT,
+	/** Whether a value is a model's whole price. */
+	isPriced,
+	settingsFileOf,
+	settingsLineOf,
 	benchFilesFolderOf,
 	benchFileOf,
 	/** V1-51: what a run that failed on a bench server adds: its log's first error, how those servers get their environment. */
 	failureLinesOf: serverFailureLines,
 };
+
+export type { PriceColumns, PriceRow } from "./project-config";

@@ -11,8 +11,9 @@ import {
 } from "@graph-bench/contracts";
 import { ChatUsage, type Usage } from "@graph-bench/langgraph";
 import type { CallRecord } from "../records";
+import type { PriceColumns } from "../versions";
 import { TOKENS_PER_PRICE, US_GEO, US_GEO_FACTOR } from "./consts";
-import type { PriceColumns, PriceTable } from "./price-table";
+import type { PriceTable } from "./price-table";
 
 const sumOf = (values: number[]) => values.reduce((sum, v) => sum + v, 0);
 

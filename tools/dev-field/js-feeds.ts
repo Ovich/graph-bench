@@ -203,7 +203,6 @@ export const VARIED_PROMPTS = {
 } as const;
 const wholeGraph = (see: string) => `person:
   see: "${see}"
-  may pay for: [claude-haiku-5-5]
   work_on: intake_js
 agent:
   cases: {}
@@ -215,7 +214,6 @@ agent:
 `;
 const oneCall = `person:
   see: "the note read says what the person did"
-  may pay for: [claude-haiku-5-5]
   work_on: profile_reading_js/read_note
 agent:
   cases: {}
