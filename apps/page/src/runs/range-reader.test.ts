@@ -111,6 +111,29 @@ test("read whole once, then what moved; a failed read keeps what was read and is
 	expect(paths).toHaveLength(3);
 });
 
+test("a range that moves while the bench is away asks nothing of it; heard again, it is read where it moved to", async () => {
+	const { opened, paths } = reader([
+		{ value: rangeAnswer([r1]) },
+		{ problem: "unreachable" },
+		{ value: rangeAnswer([r2]) },
+	]);
+	opened.subscribe(() => undefined);
+	opened.tick();
+	await settled();
+	opened.tick();
+	await settled();
+	expect(opened.reading().problem).toBe("unreachable");
+	opened.moveTo({ from: "c", to: "d" });
+	opened.moveTo({ from: "e", to: "f" });
+	await settled();
+	expect(paths).toHaveLength(2);
+	opened.heard();
+	await settled();
+	expect(paths).toHaveLength(3);
+	expect(paths[2]).toContain("from=e&to=f");
+	expect(names(opened.reading().answer)).toBe("r2");
+});
+
 test("the part before is asked by its own mark", async () => {
 	const { opened, paths } = reader([
 		{ value: { ...rangeAnswer([r2]), earlier: { runs: 1, before: "c1" } } },

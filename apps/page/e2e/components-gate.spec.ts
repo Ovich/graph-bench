@@ -16,8 +16,9 @@ const root = resolve(import.meta.dirname, "../../..");
 const entry = join(root, "apps/gbench/src/main.ts");
 const recordsEntry = join(root, "apps/gbench/src/records");
 const examples = join(root, "examples");
-const STUB_PORT = Number(process.env.GB_E2E_STUB_PORT ?? 2175);
-const JS_PORT = Number(process.env.GB_E2E_JS_PORT ?? 2176);
+// not the checklist's: at work beside it, each would read the other's runs
+const STUB_PORT = Number(process.env.GB_E2E_STUB_PORT ?? 2185);
+const JS_PORT = Number(process.env.GB_E2E_JS_PORT ?? 2186);
 const stubUrl = `http://127.0.0.1:${STUB_PORT}`;
 const jsUrl = `http://localhost:${JS_PORT}`;
 const FIXTURE_GRAPH = "fixture_graph";

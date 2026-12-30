@@ -164,9 +164,13 @@ test("the Node hook's load mark says where its app runs, before a call is kept",
 		},
 	);
 	const cwd = realpathSync.native(mkdtempSync(join(tmpdir(), "gbench-app-")));
+	// node itself: a version manager's `node` starts it as another process, with an id of its own
+	const node = Bun.spawnSync(["node", "-p", "process.execPath"], {
+		windowsHide: true,
+	});
 	const app = Bun.spawn(
 		[
-			"node",
+			node.stdout.toString().trim(),
 			"--import",
 			pathToFileURL(join(build, "node", "capture.mjs")).href,
 			"-e",
