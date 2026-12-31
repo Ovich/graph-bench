@@ -12,11 +12,11 @@ import {
 	type StateAnswerKind,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
-import { CHARS_PER_TOKEN } from "../lib/answer-cap";
-import { gbenchLine } from "../lib/command-lines";
-import { plural } from "../lib/plural";
-import { answerOf } from "../lib/verb-answers";
-import { closestName } from "../lib/verb-table";
+import { CHARS_PER_TOKEN } from "../../lib/answer-cap";
+import { gbenchLine } from "../../lib/command-lines";
+import { plural } from "../../lib/plural";
+import { answerOf } from "../../lib/verb-answers";
+import { closestName } from "../../lib/verb-table";
 import {
 	countedChange,
 	diffShapeOf,

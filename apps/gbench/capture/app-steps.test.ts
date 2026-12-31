@@ -6,7 +6,7 @@ import { Calls } from "../src/calls";
 import { folderWith } from "../src/calls/capture-fixture-files";
 import { Records } from "../src/records";
 import { Runs } from "../src/runs";
-import { State } from "../src/state";
+import { State } from "../src/state/reading";
 import { runIntakeApp, type StandIn, startStandIn } from "./capture-harness";
 import { stepsOf } from "./node/loop-steps.mjs";
 

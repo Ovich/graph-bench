@@ -1,11 +1,10 @@
 // The records as `StateSource` (graph-bench-state#D1, #D17): the tables runs/ and discovery/ write, read only.
-import { Cost } from "../cost";
+import { CostReading } from "../../cost/reading";
 import {
 	isSameChannel,
-	type Records,
 	type RecordsReader,
 	SEEDED_STARTED_BY,
-} from "../records";
+} from "../../records/reader";
 import type {
 	CheckpointState,
 	GraphSchemas,
@@ -102,14 +101,16 @@ export function runStateSourceOf(context: {
 	};
 }
 
-export const stateSourceOf = (context: { records: Records }): StateSource => ({
+export const stateSourceOf = (context: {
+	records: RecordsReader;
+}): StateSource => ({
 	...runStateSourceOf(context),
 	runsOfThread: readOnce(threadKey, (thread) =>
 		context.records.runs
 			.ofThread(thread)
 			.sort((left, right) => left.startedAt.localeCompare(right.startedAt))
 			.map((run) => {
-				const cost = Cost.ofRun(context, run);
+				const cost = CostReading.ofRun(context, run);
 				return {
 					graphId: run.graphId,
 					name: run.name,

@@ -1,13 +1,13 @@
 // `gbench show <run> --client` (one-design#D5): a run's IN, OUT and output as an agent reads them, bounded, with the
 // `next:` lines that narrow to a kind or open one event whole.
 import { EXIT, eventCountOf, type VerbAnswer } from "@graph-bench/contracts";
-import { gbenchLine } from "../lib/command-lines";
-import { answerOf, refused } from "../lib/verb-answers";
-import type { Records } from "../records";
+import { gbenchLine } from "../../lib/command-lines";
+import { answerOf, refused } from "../../lib/verb-answers";
+import type { RecordsReader } from "../../records/reader";
 import { readClient } from "./client-reading";
 import type { ClientOut, ClientReading } from "./client-types";
 
-type ClientContext = { records: Records };
+type ClientContext = { records: RecordsReader };
 type RunRef = { graphId: string; name: string };
 
 /** The text a `--client` answer holds at most (one-design#D5). */

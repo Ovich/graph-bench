@@ -6,7 +6,7 @@ import type {
 	KeyedRow,
 	TextSegment,
 } from "@graph-bench/contracts";
-import { plural } from "../lib/plural";
+import { plural } from "../../lib/plural";
 import { ITEM_KEY_FIELDS, sameValue } from "./state-paths";
 
 interface ObservedChange {

@@ -1,7 +1,7 @@
 // The captured runs of graph-bench-state#D26 read as `StateSource`, as the records will hold them.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { CallCreation } from "../records";
+import type { CallCreation } from "../../records/reader";
 import type {
 	CheckpointState,
 	RunOnThread,

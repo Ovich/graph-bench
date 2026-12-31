@@ -22,7 +22,7 @@ import { git } from "../lib/git-fixture";
 import { moneyText } from "../lib/money-text";
 import { Recording } from "../recording";
 import { Records } from "../records";
-import { State } from "../state";
+import { State } from "../state/reading";
 import { Versions } from "../versions";
 import { STAND_IN_HOOK } from "../versions/fixtures/stand-in-hook";
 import { Runs } from ".";

@@ -1,5 +1,5 @@
 // The Client reading of a run (one-design#D3, #D4), from the records.
-import type { RecordsReader } from "../records";
+import type { RecordsReader } from "../../records/reader";
 import { matchChanges, type StateWrite } from "./client-match";
 import { outRowsOf } from "./client-out";
 import type { ClientIn, ClientReading } from "./client-types";

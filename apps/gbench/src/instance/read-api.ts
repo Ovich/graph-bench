@@ -14,7 +14,7 @@ import { isRangeView } from "@graph-bench/contracts";
 import { CacheReading } from "../cache/reading";
 import { CallReading } from "../calls/reading";
 import { Capture } from "../capture";
-import { Client } from "../client";
+import { Client } from "../client/reading";
 import { Cost, daysBeforeOf, spendingOf, spendLogOf } from "../cost";
 import { Overview } from "../experiment";
 import { Lab } from "../lab";
@@ -31,7 +31,7 @@ import {
 	type RunRow,
 } from "../records";
 import { codeOfRun, nestedInOf, Runs } from "../runs";
-import { State } from "../state";
+import { State } from "../state/reading";
 import { LIVE_CHECK_INTERVAL_MS, NEWEST_RUNS_SIZE } from "./consts";
 import {
 	type MenuServersOptions,

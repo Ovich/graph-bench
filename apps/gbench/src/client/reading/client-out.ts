@@ -1,5 +1,5 @@
 // A run's custom stream events as the Client's out rows (one-design#D3): kind, summary, consecutive text joined.
-import type { CustomEventRecord } from "../records";
+import type { CustomEventRecord } from "../../records/reader";
 import type { ClientOut } from "./client-types";
 
 const SUMMARY_MAX = 120;

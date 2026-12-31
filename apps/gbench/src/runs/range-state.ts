@@ -9,7 +9,7 @@ import {
 	type RankedChange,
 } from "@graph-bench/contracts";
 import { lightOf } from "../lib/light-value";
-import type { RunStateAlone } from "../state";
+import type { RunStateAlone } from "../state/reading";
 
 /** The characters a side of a changed place keeps, and those before the first that differs. */
 const SIDE_CHARS = 80;

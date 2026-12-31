@@ -17,7 +17,7 @@ import { Calls } from "../calls";
 import { CallReading } from "../calls/reading";
 import { Capture } from "../capture";
 import { secretShapedLine } from "../cases";
-import { Client } from "../client";
+import { Client } from "../client/reading";
 import { storeViewLines } from "../compare";
 import { Cost } from "../cost";
 import { Discovery } from "../discovery";
@@ -29,7 +29,7 @@ import type {
 } from "../lib/verb-handler";
 import { Project } from "../project";
 import type { Records } from "../records";
-import { State, VALUE_CHARS } from "../state";
+import { State, VALUE_CHARS } from "../state/reading";
 
 type InstanceContext = VerbContext<Records>;
 type VerbHandler = VerbHandlerOf<Records>;

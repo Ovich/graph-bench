@@ -1,13 +1,12 @@
 // state (graph-bench-state §3): a LangGraph state as it is and as it changed, read from the records for `show` and
 // the read API. Reads only the records; never touches calls/ (graph-bench-state#D17).
 
-import type { Pause } from "../lib/work-slices";
+import type { Pause } from "../../lib/work-slices";
 import {
 	APP_STARTED_BY,
-	type Records,
 	type RecordsReader,
 	type RunFacts,
-} from "../records";
+} from "../../records/reader";
 import { StateAnswers, type StateBounds } from "./state-answers";
 import { StateReading, type StepFilter } from "./state-reading";
 import { runStateSourceOf, stateSourceOf } from "./state-records";
@@ -19,7 +18,7 @@ export { VALUE_CHARS } from "./state-answers";
 export type { RunRef, ThreadRef } from "./state-source";
 export type { RunStateAlone } from "./state-view";
 
-type StateContext = { records: Records };
+type StateContext = { records: RecordsReader };
 
 /** A turn on a thread (`--since turn:N`), or undefined when not that form. */
 function turnOfText(typed: string): number | undefined {

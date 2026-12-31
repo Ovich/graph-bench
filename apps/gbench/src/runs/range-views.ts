@@ -19,13 +19,13 @@ import {
 	stepPathOf,
 } from "@graph-bench/contracts";
 import { CacheReading } from "../cache/reading";
-import { Client } from "../client";
+import { Client } from "../client/reading";
 import { Cost } from "../cost";
 import { lightOf } from "../lib/light-value";
 import type { Pause } from "../lib/work-slices";
 import { Project } from "../project";
 import type { RecordsReader } from "../records";
-import { State } from "../state";
+import { State } from "../state/reading";
 import { graphRunOf, graphSumsOf } from "./range-graph";
 import { keptOf, type RangeRunRead } from "./range-runs";
 import { lightStateOf } from "./range-state";

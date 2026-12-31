@@ -5,11 +5,11 @@ import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { VerbRequest } from "@graph-bench/contracts";
-import { Calls } from "../calls";
-import { CallReading } from "../calls/reading";
-import { clientResponse } from "../instance/read-api";
-import { Records } from "../records";
-import { showVerb } from "../runs/run-show";
+import { Calls } from "../../calls";
+import { CallReading } from "../../calls/reading";
+import { clientResponse } from "../../instance/read-api";
+import { Records } from "../../records";
+import { showVerb } from "../../runs/run-show";
 import { Client } from ".";
 
 const clock = () => new Date("2026-12-04T10:00:00Z");
