@@ -12,7 +12,7 @@ import {
 	type RuleBroken,
 	type Timing,
 } from "@graph-bench/contracts";
-import type { CallRecord, RunFacts } from "../records";
+import type { CallRecord, RunFacts } from "../../records/reader";
 import type { CallsAround, PrefixGroups } from "./calls-index";
 import { LOOKBACK_BLOCKS, MARKERS_MAX, PREFIX_LIFETIME_MS } from "./consts";
 import {

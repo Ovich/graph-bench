@@ -7,7 +7,7 @@ import { basename, dirname, join } from "node:path";
 import type { Usage } from "@graph-bench/contracts";
 import { callLines, tagsOf } from "../calls/capture-fixture-files";
 import { CaptureIntake } from "../calls/capture-intake";
-import { spendingOf } from "../cost";
+import { spendingOf, startKeepingDollars } from "../cost";
 import { setDailyBudget } from "../cost/daily-budget";
 import { MODEL, shopWith } from "../experiment/shop.fixture";
 import { localDayOf } from "../lib/local-time";
@@ -179,8 +179,9 @@ test("F8: a stopped project with a cap, ended runs and a judged experiment: its 
 	// its own bench, which prices what had none and keeps each run's dollars
 	shop.reopened(() => {});
 	expect(shop.records.samples.unpricedCalls()).toHaveLength(1);
-	const own = spendingOf(shop.records);
+	startKeepingDollars(shop.records).stop();
 	expect(shop.records.samples.unpricedCalls()).toHaveLength(0);
+	const own = spendingOf(shop.records);
 	expect(own?.spent.recordings).toBeGreaterThan(0);
 	const budget = { spent: own?.spent.total, aDay: own?.aDay };
 	shop.records.close();

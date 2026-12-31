@@ -2,7 +2,7 @@
 // `prices` in its gbench.json, over it; a model's row found by its id, else by its id without a trailing date.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { type PriceRow, Versions } from "../versions";
+import { type PriceRow, VersionsReading } from "../../versions/reading";
 import { DATED_MODEL_ID, OLD_PRICES_FILE } from "./consts";
 import shipped from "./price-table.json";
 
@@ -35,7 +35,7 @@ export function oldPricesOf(folder: string): {
 		if (typeof models !== "object" || models === null)
 			return { models: {}, ignored: 'no "models" object' };
 		const wrong = Object.keys(models).filter(
-			(model) => !Versions.isPriced(models[model]),
+			(model) => !VersionsReading.isPriced(models[model]),
 		);
 		return {
 			models: Object.fromEntries(
@@ -59,7 +59,7 @@ function projectRowsOf(
 	try {
 		const models = {
 			...oldPricesOf(folder).models,
-			...Versions.placeOf(folder).config.prices,
+			...VersionsReading.placeOf(folder).config.prices,
 		};
 		return Object.keys(models).length ? { models } : null;
 	} catch (error) {
@@ -104,7 +104,7 @@ export function pricedModelOf(request: unknown): string | null {
 
 /** The files the project's prices stand in, in one string (each one's mtime and size; empty when there is none): what a priced answer kept from before is checked against. */
 export const projectPricesStampOf = (folder: string): string =>
-	[Versions.settingsFileOf(folder), join(folder, OLD_PRICES_FILE)]
+	[VersionsReading.settingsFileOf(folder), join(folder, OLD_PRICES_FILE)]
 		.flatMap((file) => {
 			const stat = statSync(file, { throwIfNoEntry: false });
 			return stat ? [`${stat.mtimeMs}:${stat.size}`] : [];

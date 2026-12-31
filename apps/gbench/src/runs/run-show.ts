@@ -12,7 +12,7 @@ import {
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { type GraphDrawing, Threads } from "@graph-bench/langgraph";
-import { Cache } from "../cache";
+import { CacheReading } from "../cache/reading";
 import { Calls } from "../calls";
 import { CallReading } from "../calls/reading";
 import { Capture } from "../capture";
@@ -586,7 +586,7 @@ function runAnswer(
 	const calls = CallReading.runPart(
 		context,
 		row,
-		Cache.facts(context, row),
+		CacheReading.facts(context, row),
 		Capture.isOffFor(context.records, row.graphId),
 	);
 	lines.push(...calls.lines);
@@ -653,7 +653,7 @@ function lensAnswer(
 	if (flags.store) return storeLensAnswer(context, row);
 	if (!flags.cache) return undefined;
 	const node = typeof flags.node === "string" ? flags.node : undefined;
-	return Cache.show(context, row, node ? { node } : {});
+	return CacheReading.show(context, row, node ? { node } : {});
 }
 
 /** T134: an app run whose output the hook did not keep, past its cap: its size said. */
@@ -1085,7 +1085,7 @@ const showAnswer: VerbHandler = async (context, request) => {
 						}
 					: {}),
 			},
-			Cache.facts(context, row),
+			CacheReading.facts(context, row),
 		);
 	}
 	if (address.kind === "graph") {

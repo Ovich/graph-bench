@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Cost } from "../../cost";
-import { priceTableOf } from "../../cost/price-table";
+import { priceTableOf } from "../../cost/reading/price-table";
 import {
 	benchFilesFolderOf,
 	copyPathsOf,

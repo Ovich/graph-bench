@@ -3,8 +3,8 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type CallCreation, Records } from "../records";
-import { Cache } from ".";
+import { type CallCreation, Records } from "../../records";
+import { CacheReading } from ".";
 
 /** `text` or `text|5m`: a block, marked when it has a ttl; the first is the system block. */
 interface Sent {
@@ -165,7 +165,7 @@ function answersOf(sent: Sent[], given?: ReturnType<typeof usagesOf>) {
 	const calls = [...runs.keys()].flatMap((name) => {
 		const run = records.runs.get({ graphId: "g", name });
 		if (!run) throw new Error(name);
-		const cache = Cache.ofRun({ records }, run);
+		const cache = CacheReading.ofRun({ records }, run);
 		if (name === [...runs.keys()][0])
 			for (const group of cache.doubleWrites) {
 				groups.push(group.calls.join("+"));
@@ -189,7 +189,7 @@ function answersOf(sent: Sent[], given?: ReturnType<typeof usagesOf>) {
 		calls,
 		groups,
 		twice,
-		expired: last && Cache.ofRun({ records }, last).expired,
+		expired: last && CacheReading.ofRun({ records }, last).expired,
 	};
 }
 

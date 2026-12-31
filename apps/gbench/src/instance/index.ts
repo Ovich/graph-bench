@@ -16,7 +16,7 @@ import {
 	type VerbName,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import { Cache } from "../cache";
+import { CacheReading } from "../cache/reading";
 import {
 	Calls,
 	type RootClosing,
@@ -24,7 +24,12 @@ import {
 	type SeededRoot,
 } from "../calls";
 import { Capture } from "../capture";
-import { Cost, carrySpend, recountSeededRuns } from "../cost";
+import {
+	Cost,
+	carrySpend,
+	recountSeededRuns,
+	startKeepingDollars,
+} from "../cost";
 import { AUTH_ENV, Discovery } from "../discovery";
 import { Experiment } from "../experiment";
 import { waitUntil } from "../lib/bounded-wait";
@@ -1030,6 +1035,7 @@ function serveStarted(
 		lifetime.stop();
 		judges.stop();
 		nowWatch.stop();
+		dollarsKept.stop();
 		intake.stop();
 		verbContext.records.recordings.stop();
 		// GUI-3: the version servers it started end with it, never left serving; IS-1: their trees first, none started
@@ -1111,13 +1117,14 @@ function serveStarted(
 	// a folder's instance starts only once the one before has ended: nothing it was sending can still be answered
 	verbContext.records.tries.cutSending();
 	checkouts.resume(startedFrom);
+	const dollarsKept = startKeepingDollars(verbContext.records);
 	const nowWatch = startNowWatch(checkouts, lifetime.openPages);
 	// what a server wrote while no bench ran is read at once, whichever checkout starts this one
 	const intake = startProjectIntake({ ...verbContext, folder: startedFrom });
 	// P-2: the first run the page opens finds the project's calls read; a slice at a time, after the start's own reads
 	// (a read ahead cut by the instance's end, its records closed, reads nothing more: the next view reads them)
 	setTimeout(
-		() => void Cache.readAhead(verbContext).catch(() => undefined),
+		() => void CacheReading.readAhead(verbContext).catch(() => undefined),
 		READ_AHEAD_AFTER_START_MS,
 	).unref();
 	// T81: stopped by a signal, it ends its version servers as `--stop` does; each leads a process group of its own

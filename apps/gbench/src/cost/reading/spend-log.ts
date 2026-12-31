@@ -1,10 +1,10 @@
 // What today's money went on, the newest first: an experiment's version, a lab, runs `gbench run` started, each stretch of
 // work one line. The lines come to the day's spend: what no record is left of is one of its own. Then the days before it.
 import type { ProjectSpending, SpendEntry } from "@graph-bench/contracts";
-import { localDayOf } from "../lib/local-time";
-import { plural } from "../lib/plural";
-import type { RecordsReader } from "../records";
-import { runDollarsSince, spendKept } from "./spending-cap";
+import { localDayOf } from "../../lib/local-time";
+import { plural } from "../../lib/plural";
+import type { RecordsReader } from "../../records/reader";
+import { runDollarsSince, spendKept } from "./day-spending";
 
 /** Spent so far apart, the same work is another line. */
 const APART_MS = 10 * 60_000;
@@ -136,19 +136,24 @@ export function spendLogOf(
 	];
 }
 
+/** When the oldest of the days before began: no run older than that is asked for its dollars. */
+export function daysBeforeSince(records: Pick<RecordsReader, "today">): string {
+	const back = new Date(records.today().startedAt);
+	back.setDate(back.getDate() - DAYS_BACK);
+	return back.toISOString();
+}
+
 /** What each of the last days cost, today aside: a day's count starts from nothing, its money stays told. */
 export function daysBeforeOf(
 	records: RecordsReader,
 ): NonNullable<ProjectSpending["daysBefore"]> {
 	const { startedAt } = records.today();
-	const back = new Date(startedAt);
-	back.setDate(back.getDate() - DAYS_BACK);
-	const since = back.toISOString();
+	const since = daysBeforeSince(records);
 	const read = () => {
 		const days = new Map<string, number>();
 		for (const { at, cost } of [
 			...records.samples.dollarsSince(since),
-			...records.tries.costsSince(back.getTime()),
+			...records.tries.costsSince(Date.parse(since)),
 			...runDollarsSince(records, since).map(({ run, dollars }) => ({
 				at: run.startedAt,
 				cost: dollars,

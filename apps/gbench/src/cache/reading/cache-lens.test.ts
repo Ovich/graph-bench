@@ -1,7 +1,7 @@
 // `show --cache` in words (findings#F5, #F7, #2.7): data, no advice; the same words as the page.
 import { expect, test } from "bun:test";
 import type { CacheCall, CacheRun } from "@graph-bench/contracts";
-import type { RunRow } from "../records";
+import type { RunRow } from "../../records";
 import { cacheLensOf } from "./cache-lens";
 
 const context = {

@@ -2,13 +2,12 @@
 // pass the cap together.
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { setDailyBudget } from "../cost/daily-budget";
+import { spendingOf, spentToday } from "../cost/reading";
 import {
 	capGate,
 	holdRunEstimate,
 	keepHeldNow,
 	runEstimateOf,
-	spendingOf,
-	spentToday,
 } from "../cost/spending-cap";
 import { shopWith } from "../experiment/shop.fixture";
 import { resumeVerb, runVerb } from "./run-verbs";

@@ -5,8 +5,8 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type CallCreation, Records } from "../records";
-import { Cache } from ".";
+import { type CallCreation, Records } from "../../records";
+import { CacheReading } from ".";
 
 type StoredRow = Record<string, unknown>;
 const capture = JSON.parse(
@@ -81,7 +81,7 @@ function heldRun(records: Records, name: string) {
 	return run;
 }
 
-const outcomesOf = (cache: ReturnType<typeof Cache.ofRun>) =>
+const outcomesOf = (cache: ReturnType<typeof CacheReading.ofRun>) =>
 	cache.calls.map((call) => [call.call, call.outcome, call.cause]);
 
 test("run twice within a minute: r1 writes each prefix first, its second think a parallel double write; r2 reads all four", () => {
@@ -89,7 +89,7 @@ test("run twice within a minute: r1 writes each prefix first, its second think a
 		{ from: "r1", as: "r1", shiftMs: 0 },
 		{ from: "r2", as: "r2", shiftMs: 0 },
 	]);
-	const r1 = Cache.ofRun(context, heldRun(records, "r1"));
+	const r1 = CacheReading.ofRun(context, heldRun(records, "r1"));
 	expect(outcomesOf(r1)).toEqual([
 		["0001", "written", "first write of this prefix"],
 		["0002", "written", "first write of this prefix"],
@@ -110,7 +110,7 @@ test("run twice within a minute: r1 writes each prefix first, its second think a
 		r1.calls[2]?.written ?? -1,
 		undefined,
 	]);
-	const r2 = Cache.ofRun(context, heldRun(records, "r2"));
+	const r2 = CacheReading.ofRun(context, heldRun(records, "r2"));
 	expect(r2.calls.map((call) => call.outcome)).toEqual([
 		"read",
 		"read",
@@ -150,7 +150,7 @@ const doubleWritesOf = (edit: (row: StoredRow) => StoredRow) => {
 		[{ from: "r1", as: "r1", shiftMs: 0 }],
 		edit,
 	);
-	return Cache.ofRun(context, heldRun(records, "r1")).doubleWrites.map(
+	return CacheReading.ofRun(context, heldRun(records, "r1")).doubleWrites.map(
 		(group) => group.calls,
 	);
 };
@@ -172,7 +172,7 @@ test("the same calls again six minutes later: their 5 min prefixes expired", () 
 		{ from: "r1", as: "r1", shiftMs: 0 },
 		{ from: "r1", as: "r1-later", shiftMs: 6 * 60_000 },
 	]);
-	const later = Cache.ofRun(context, heldRun(records, "r1-later"));
+	const later = CacheReading.ofRun(context, heldRun(records, "r1-later"));
 	const causes = new Map(later.calls.map((call) => [call.call, call.cause]));
 	expect(causes.get("0002")).toBe("the prefix expired");
 	expect(causes.get("0004")).toBe("the prefix expired");
@@ -187,7 +187,9 @@ test("the project's calls are read again once a run is added: the kept reading n
 	const { records, context } = recordsOf([
 		{ from: "r1", as: "r1", shiftMs: 0 },
 	]);
-	expect(Cache.ofRun(context, heldRun(records, "r1")).calls).toHaveLength(4);
+	expect(
+		CacheReading.ofRun(context, heldRun(records, "r1")).calls,
+	).toHaveLength(4);
 	const held = capture.runs.find((run) => run.name === "r2") as StoredRow;
 	const r2 = { graphId: "research_py", name: "r2" };
 	records.runs.create({
@@ -204,7 +206,7 @@ test("the project's calls are read again once a run is added: the kept reading n
 	for (const row of capture.calls.filter((call) => call.run_name === "r2"))
 		records.calls.add(r2, creationOf(row));
 	expect(
-		Cache.ofRun(context, heldRun(records, "r2")).calls.map(
+		CacheReading.ofRun(context, heldRun(records, "r2")).calls.map(
 			(call) => call.outcome,
 		),
 	).toEqual(["read", "read", "read", "read"]);

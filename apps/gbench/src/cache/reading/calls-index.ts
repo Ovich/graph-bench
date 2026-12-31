@@ -1,6 +1,6 @@
 // The project's calls as the cache's tests look them up: by the prefix they carry, by their family, by their run; and,
 // of those, the ones around one run. One index of a range's calls serves every run of it.
-import type { RunFacts } from "../records";
+import type { RunFacts } from "../../records/reader";
 import type { ProjectCall } from "./project-calls";
 
 /** The parallel writes of one prefix. */

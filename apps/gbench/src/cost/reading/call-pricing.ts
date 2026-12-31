@@ -10,8 +10,8 @@ import {
 	type RunCost,
 } from "@graph-bench/contracts";
 import { ChatUsage, type Usage } from "@graph-bench/langgraph";
-import type { CallRecord } from "../records";
-import type { PriceColumns } from "../versions";
+import type { CallRecord } from "../../records/reader";
+import type { PriceColumns } from "../../versions";
 import { TOKENS_PER_PRICE, US_GEO, US_GEO_FACTOR } from "./consts";
 import type { PriceTable } from "./price-table";
 

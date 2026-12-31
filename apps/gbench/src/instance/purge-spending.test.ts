@@ -10,8 +10,9 @@ import {
 	NOW,
 	tagsOf,
 } from "../calls/capture-fixture-files";
+import { spendingOf } from "../cost";
 import { setDailyBudget } from "../cost/daily-budget";
-import { forgetEndedRunDollars, spendingOf } from "../cost/spending-cap";
+import { forgetEndedRunDollars } from "../cost/spending-cap";
 import { purgeVerb } from "./purge-verb";
 
 /** A pid no live process has, so its capture file is an ended process's. */

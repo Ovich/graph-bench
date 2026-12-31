@@ -11,7 +11,7 @@ import type {
 	StoreView,
 } from "@graph-bench/contracts";
 import { isRangeView } from "@graph-bench/contracts";
-import { Cache } from "../cache";
+import { CacheReading } from "../cache/reading";
 import { CallReading } from "../calls/reading";
 import { Capture } from "../capture";
 import { Client } from "../client";
@@ -224,13 +224,15 @@ export function cacheResponse(
 			status: 404,
 		});
 	const node = url.searchParams.get("node") || undefined;
-	return Response.json(Cache.ofRun({ records }, run, node ? { node } : {}));
+	return Response.json(
+		CacheReading.ofRun({ records }, run, node ? { node } : {}),
+	);
 }
 
 /** Each model call's cache and cost facts, composed for calls/ (cost-cache §3 *Composition*). */
 function factsOf(records: Records, run: { graphId: string; name: string }) {
 	const held = records.runs.get(run);
-	return held ? Cache.facts({ records }, held) : undefined;
+	return held ? CacheReading.facts({ records }, held) : undefined;
 }
 
 const graphIdsOf = (records: Records): string[] =>

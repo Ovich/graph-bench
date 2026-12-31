@@ -18,7 +18,7 @@ import {
 	type RangeViews,
 	stepPathOf,
 } from "@graph-bench/contracts";
-import { Cache } from "../cache";
+import { CacheReading } from "../cache/reading";
 import { Client } from "../client";
 import { Cost } from "../cost";
 import { lightOf } from "../lib/light-value";
@@ -350,7 +350,7 @@ const cache: ViewOf<"cache"> = (records) => ({
 		const byNode = Map.groupBy(calls, ({ graphId, call }) =>
 			[graphId, ...call.path].join("/"),
 		);
-		const expired = Cache.expiredOver(
+		const expired = CacheReading.expiredOver(
 			records,
 			of.map(({ read, rows }) => ({
 				run: read.facts,

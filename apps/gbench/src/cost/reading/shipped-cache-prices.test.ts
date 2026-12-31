@@ -6,7 +6,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { CallRecord } from "../records";
+import type { CallRecord } from "../../records";
 import { callCostOf } from "./call-pricing";
 import { priceTableOf } from "./price-table";
 

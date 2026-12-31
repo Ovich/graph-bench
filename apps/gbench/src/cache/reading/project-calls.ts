@@ -8,17 +8,16 @@ import {
 	CallReading,
 	type ReadCall,
 	type RequestMarker,
-} from "../calls/reading";
-import { workSlices } from "../lib/work-slices";
+} from "../../calls/reading";
+import { workSlices } from "../../lib/work-slices";
 import {
 	type CallRecord,
 	isHookRun,
+	memoryOf,
 	type ProjectMarks,
-	type Records,
-	Records as RecordsOf,
 	type RecordsReader,
 	type RunFacts,
-} from "../records";
+} from "../../records/reader";
 import { PREFIX_LIFETIME_MS, PROJECT_RUNS_MAX } from "./consts";
 
 interface Prefix {
@@ -171,7 +170,7 @@ type KeptCalls = {
 };
 /** By checkout: each sees its own runs. */
 const keptCallsOf = (records: RecordsReader): Map<string, KeptCalls> =>
-	RecordsOf.memoryOf(records, "project calls", () => new Map());
+	memoryOf(records, "project calls", () => new Map());
 
 /** The run row's own state: its status and end. */
 const factsStampOf = (run: RunFacts): string =>
@@ -180,6 +179,7 @@ const factsStampOf = (run: RunFacts): string =>
 /** What a run's calls stand at: its stream calls, its captured calls, and whether it ended. */
 const runStampOf = (records: RecordsReader, run: RunFacts): string =>
 	[
+		records.forgotten(),
 		records.calls.changeStampOf(run),
 		records.captured.changeStampOfRun(run.runId),
 		run.status,
@@ -222,7 +222,7 @@ export function readRunCalls(
  * calls read (a whole project is seconds of reading), and a verb arriving meanwhile waits one slice at most (rule 0f).
  */
 export async function readAheadProjectCalls(
-	records: Records,
+	records: RecordsReader,
 	usageOf: (call: CallRecord) => Usage,
 ): Promise<void> {
 	const pause = workSlices();
@@ -240,7 +240,7 @@ export async function readAheadProjectCalls(
  * was deleted or ended in place, every run then stamped again.
  */
 function movedSince(
-	records: Records,
+	records: RecordsReader,
 	before: ProjectMarks,
 	now: ProjectMarks,
 ): { keys: Set<string>; runIds: Set<string> } | undefined {
@@ -283,14 +283,14 @@ export function windowOf(run: { startedAt: string; endedAt?: string }): {
  * under way in its window (`windowOf`): a single run's Calls, Cost and Cache read what is near it (G-2).
  */
 export function projectCallsOf(
-	records: Records,
+	records: RecordsReader,
 	usageOf: (call: CallRecord) => Usage,
 	around?: { startedAt: string; endedAt?: string },
 ): ProjectCall[] {
 	const marks = records.calls.projectMarks();
 	const window = around && windowOf(around);
 	// a running run's window ends now: kept for the second it is read in, as the page reads it several times at once
-	const stamp = `${JSON.stringify(marks)}|${window ? `${window.from}/${around?.endedAt ?? Math.floor(Date.now() / 1_000)}` : "all"}`;
+	const stamp = `${records.forgotten()}|${JSON.stringify(marks)}|${window ? `${window.from}/${around?.endedAt ?? Math.floor(Date.now() / 1_000)}` : "all"}`;
 	const kept = keptCallsOf(records).get(records.project.folder);
 	if (kept && kept.stamp === stamp && kept.usageOf === usageOf)
 		return kept.calls;

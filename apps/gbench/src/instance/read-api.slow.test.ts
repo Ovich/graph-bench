@@ -4,7 +4,7 @@
 import { expect, test } from "bun:test";
 import { rmSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { Cache } from "../cache";
+import { CacheReading } from "../cache/reading";
 import { Records } from "../records";
 import { experimentsOverviewResponse } from "./experiments-route";
 import {
@@ -143,7 +143,7 @@ test.skipIf(process.env.GBENCH_SLOW !== "1")(
 		upgraded.close();
 		const records = Records.open(folder, { home, clock: () => new Date() });
 		try {
-			await Cache.readAhead({ records });
+			await CacheReading.readAhead({ records });
 			const runParams = { graphId: opened.graphId, run: opened.name };
 			const routes: Record<string, () => Response | unknown> = {
 				state: () =>

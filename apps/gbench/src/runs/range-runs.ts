@@ -1,5 +1,5 @@
 // The outermost runs of a time range with their calls, read together and kept: what the Runs page's views are made from.
-// Each run's rows are today's (`CallReading.rows`, `Cache.ofRun`'s reading), read once per change of them; a range asked again
+// Each run's rows are today's (`CallReading.rows`, `CacheReading.ofRun`'s reading), read once per change of them; a range asked again
 // reads only the runs that moved, and those whose cache the moved ones may explain. A long range is read in slices, so a
 // command never waits for it (rule 0f).
 import {
@@ -9,7 +9,7 @@ import {
 	type RangeRun,
 	shownStatusOf,
 } from "@graph-bench/contracts";
-import { Cache } from "../cache";
+import { CacheReading } from "../cache/reading";
 import { Calls } from "../calls";
 import { CallReading } from "../calls/reading";
 import { Cost } from "../cost";
@@ -241,11 +241,13 @@ class RangeReading {
 
 	async read(): Promise<RangeRead> {
 		const { from, to } = this.between;
-		const windowFrom = from && Cache.windowOf({ startedAt: from }).from;
+		const windowFrom = from && CacheReading.windowOf({ startedAt: from }).from;
 		const heads = this.records.runs.headsBetween(windowFrom, to);
 		await this.pause();
 		const trees = treesBetween(this.records, heads, this.between);
-		const ends = trees.map(({ outer }) => Cache.windowOf(outer).to).sort();
+		const ends = trees
+			.map(({ outer }) => CacheReading.windowOf(outer).to)
+			.sort();
 		const last = ends.at(-1) ?? "";
 		// a run that outlived the range is read against those that began after it
 		const near =
@@ -260,7 +262,7 @@ class RangeReading {
 		}
 		for (const run of near) {
 			if (inTree.has(run.runId) || !this.hasMoved(run)) continue;
-			Cache.readRun(this.records, run);
+			CacheReading.readRun(this.records, run);
 			await this.pause();
 		}
 		await this.readCaches(trees, near);
@@ -425,7 +427,8 @@ class RangeReading {
 			movedAt: this.at,
 		});
 		// while the calls just read are at hand: the runs nested in it made some of them
-		for (const each of [outer, ...nested]) Cache.readRun(this.records, each);
+		for (const each of [outer, ...nested])
+			CacheReading.readRun(this.records, each);
 	}
 
 	/** What the caches say of the calls, worked out again where a run near them moved. */
@@ -439,7 +442,7 @@ class RangeReading {
 		);
 		const stale = runs.filter((each) => {
 			if (each.prices !== this.prices) return true;
-			const { from, to } = Cache.windowOf(each.facts);
+			const { from, to } = CacheReading.windowOf(each.facts);
 			return moved.some(
 				({ run, callsMovedAt, until }) =>
 					callsMovedAt > each.cacheAt &&
@@ -449,11 +452,11 @@ class RangeReading {
 		});
 		for (const each of runs) each.cacheAt = this.at;
 		if (stale.length === 0) return;
-		const windows = stale.map((each) => Cache.windowOf(each.facts));
+		const windows = stale.map((each) => CacheReading.windowOf(each.facts));
 		const first = windows.reduce((a, b) => (a.from < b.from ? a : b)).from;
 		const last = windows.reduce((a, b) => (a.to > b.to ? a : b)).to;
 		await this.pause();
-		const cacheOf = await Cache.ofRuns(
+		const cacheOf = await CacheReading.ofRuns(
 			this.records,
 			near.filter(
 				(run) => run.startedAt <= last && (run.endedAt ?? last) >= first,
@@ -463,7 +466,10 @@ class RangeReading {
 		for (const each of stale) {
 			const cache = cacheOf(each.facts);
 			each.cache = { ...cache, calls: cache.calls.map(joinedBlocksOf) };
-			each.rows = CallReading.withFacts(each.plain, Cache.factsIn(cache));
+			each.rows = CallReading.withFacts(
+				each.plain,
+				CacheReading.factsIn(cache),
+			);
 			each.prices = this.prices;
 			const run = {
 				...each.run,

@@ -5,7 +5,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DollarsByKind } from "@graph-bench/contracts";
-import type { CallRecord, RunRow } from "../records";
+import type { CallRecord, RunRow } from "../../records";
 import { callCostOf, runCostOf } from "./call-pricing";
 import { type CostContext, costLensOf, dollarsByKindText } from "./cost-lens";
 import { priceTableOf } from "./price-table";

@@ -8,20 +8,20 @@ import {
 	type ExpiredCache,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
-import type { RunFacts } from "../calls/reading";
+import type { RunFacts } from "../../calls/reading";
 import {
-	Cost,
 	type CostContext,
+	CostReading,
 	callCostText,
 	dollarsByKindText,
 	usageOfCall,
-} from "../cost";
-import type { Pause } from "../lib/work-slices";
+} from "../../cost/reading";
+import type { Pause } from "../../lib/work-slices";
 import type {
 	RecordsReader,
 	RunFacts as RunFactsOfRecords,
 	RunRow,
-} from "../records";
+} from "../../records/reader";
 import { cacheLensOf, expiredText } from "./cache-lens";
 import {
 	cacheRunOf,
@@ -46,7 +46,7 @@ function ofRun(
 		run,
 		// G-2: the calls near the run, never every run's
 		callsAroundIn(projectCallsOf(context.records, usageOfCall, run)),
-		Cost.pricer(context),
+		CostReading.pricer(context),
 		options.node,
 	);
 }
@@ -77,7 +77,7 @@ async function ofRuns(
 	await pause();
 	const index = new CallsIndex(calls);
 	await pause();
-	const pricer = Cost.pricer({ records });
+	const pricer = CostReading.pricer({ records });
 	return (run) => {
 		const { from, to } = windowOf(run);
 		const isNear = (other: RunFactsOfRecords) =>
@@ -117,7 +117,7 @@ function expiredOver(
 	});
 	return {
 		...expiredTokensOf(having.flatMap(({ calls }) => calls)),
-		saved: savedWithAnHourOf(expired, around, Cost.pricer({ records })),
+		saved: savedWithAnHourOf(expired, around, CostReading.pricer({ records })),
 	};
 }
 
@@ -146,7 +146,7 @@ function factsIn(cache: CacheRun): RunFacts {
 const readAhead = (context: CostContext): Promise<void> =>
 	readAheadProjectCalls(context.records, usageOfCall);
 
-export const Cache = {
+export const CacheReading = {
 	ofRun,
 	show,
 	facts,

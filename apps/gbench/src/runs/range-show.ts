@@ -11,7 +11,7 @@ import {
 	shareText,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
-import { Cache } from "../cache";
+import { CacheReading } from "../cache/reading";
 import { costText } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
 import { bareAddressOf, localRangeOf } from "../lib/local-range";
@@ -224,7 +224,7 @@ export async function showRange(
 				? [tokensText(totals as unknown as Tokens)]
 				: []),
 			...(shownView === "cache" && totals.expired
-				? [Cache.expiredText(totals.expired)]
+				? [CacheReading.expiredText(totals.expired)]
 				: []),
 			...(sum?.definitionChanged ?? []).map(
 				(at) => `its definition changed ${localTimeText(at)}`,

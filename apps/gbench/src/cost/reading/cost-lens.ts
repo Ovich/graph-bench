@@ -11,15 +11,15 @@ import {
 	shareText,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
-import { gbenchLine } from "../lib/command-lines";
-import { moneyText } from "../lib/money-text";
-import { plural } from "../lib/plural";
-import { aboutAddress, answerOf } from "../lib/verb-answers";
-import type { CallRecord, Records, RunRow } from "../records";
+import { gbenchLine } from "../../lib/command-lines";
+import { moneyText } from "../../lib/money-text";
+import { plural } from "../../lib/plural";
+import { aboutAddress, answerOf } from "../../lib/verb-answers";
+import type { CallRecord, RecordsReader, RunRow } from "../../records/reader";
 
 /** What cost/ reads: the folder's records, the project's prices beside them (`records.project.folder`). */
 export interface CostContext {
-	records: Records;
+	records: RecordsReader;
 }
 
 /** A call's cost as every verb prints it: its money, or no price and why. */

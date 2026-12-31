@@ -10,11 +10,11 @@ import {
 	shareText,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
-import { callCostText } from "../cost";
-import { gbenchLine } from "../lib/command-lines";
-import { moneyText } from "../lib/money-text";
-import { aboutAddress, answerOf } from "../lib/verb-answers";
-import type { Records, RunRow } from "../records";
+import { callCostText } from "../../cost/reading";
+import { gbenchLine } from "../../lib/command-lines";
+import { moneyText } from "../../lib/money-text";
+import { aboutAddress, answerOf } from "../../lib/verb-answers";
+import type { RecordsReader, RunRow } from "../../records/reader";
 
 /** What the cache saved once its extra writes are paid; nothing at zero. */
 function savedText({ saved, onWrites }: CacheRun): string[] {
@@ -104,7 +104,7 @@ function missedText(call: CacheCall): string[] {
 }
 
 export function cacheLensOf(
-	context: { records: Records },
+	context: { records: RecordsReader },
 	run: RunRow,
 	cache: CacheRun,
 ): VerbAnswer {
