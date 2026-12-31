@@ -111,7 +111,7 @@ test("a budget asked for while cases have no run: those come first, its price so
 	const yourTurn = { kind: "budget" as const, cases: 1, dollars: 0.004 };
 	const one = { ...listed(1, 4), yourTurn };
 	expect(textOf(one)).toBe(
-		"Next: a run for each case 1 of 4 cases has one. No run yet: case-2, case-3, case-4. Then a budget: less than $0.01 for this case so far.",
+		"Rehearsal Next: a run for each case 1 of 4 cases has one. No run yet: case-2, case-3, case-4. Then a budget: less than $0.01 for this case so far.",
 	);
 	expect(goingOnIn(one).isYourTurn).toBeUndefined();
 	expect(goingOnIn(one).row).toBe("1 of 4 cases has a run");
@@ -136,16 +136,16 @@ test("ended, the experiment opened since is said, with the way to it", () => {
 test("at rest the new cases wait, with no dot; none new, all of them; ended, that no version was tried", () => {
 	const over = { ...withNew, ...noneTried };
 	expect(textOf(over)).toBe(
-		`Next: the original&#x27;s replays 3 new cases not replayed yet: each is run again through your app as it was when this started.`,
+		`Rehearsal Next: the original&#x27;s replays 3 new cases not replayed yet: each is run again through your app as it was when this started.`,
 	);
 	expect(renderToStaticMarkup(<NowLine experiment={over} />)).not.toContain(
 		"pulse",
 	);
 	expect(textOf({ ...over, recorded: 8 })).toStartWith(
-		"Next: the original&#x27;s replays 1 new case not replayed yet: it is run again",
+		"Rehearsal Next: the original&#x27;s replays 1 new case not replayed yet: it is run again",
 	);
 	expect(textOf({ ...over, recorded: 7 })).toBe(
-		`Next: the original&#x27;s replays 7 cases not replayed yet: each is run again through your app as it was when this started.`,
+		`Rehearsal Next: the original&#x27;s replays 7 cases not replayed yet: each is run again through your app as it was when this started.`,
 	);
 	expect(textOf({ ...over, phase: "ended" })).toBe(
 		"Ended No version was tried.",
@@ -158,6 +158,7 @@ test("until a first version is judged the line never leaves, nor the word in the
 		comparisons: [],
 		versions: [
 			versionNamed("original", {
+				stands: Array<CaseStand>(7).fill("in this wave"),
 				stage: {
 					at: 1,
 					words: "",
@@ -253,7 +254,7 @@ test("the turn to give a budget is said the moment the replays stop", () => {
 		yourTurn: { kind: "budget" as const, cases: 2, dollars: 0.4 },
 	};
 	expect(textOf(its)).toStartWith(
-		"Your turn Tell your agent how much it may spend a day.",
+		"Your turn Rehearsal Tell your agent how much it may spend a day.",
 	);
 });
 
@@ -444,6 +445,10 @@ test("a rehearsal from the experiment's opening, a commit looked at meanwhile, u
 		now: { what: "replaying", on: "5536b3f", since: agoIso(75) },
 	};
 	expect(isSaid(stood(0, 12))).toBe(true);
+	// as the bench says it before the original's first replay: not where it stands
+	expect(
+		isSaid({ ...listed(12, 12), versions: [versionNamed("original")] }),
+	).toBe(true);
 	expect(textOf(stood(0, 12, look))).toStartWith(
 		"Rehearsal Looking at 5536b3f on one case",
 	);

@@ -61,13 +61,11 @@ const isWorthRehearsing = ({
  * original has run on every case.
  */
 export function isRehearsal(experiment: OverviewExperiment): boolean {
-	const { n, versions, everyCase, recorded, phase } = experiment;
+	const { n, versions, everyCase, phase } = experiment;
 	if (!n || phase !== "running" || !isBeforeFirstVersion(experiment))
 		return false;
-	const its = versions[0]?.stands;
-	// where it stands isn't said: nothing to go by
-	if (!its && (everyCase.length || recorded)) return false;
-	const stands = standsOnRuns(its, everyCase);
+	// not said before its first replay: on no case yet
+	const stands = standsOnRuns(versions[0]?.stands, everyCase);
 	const left = stands.filter((each) => each === "not tried").length;
 	return left === stands.length ? isWorthRehearsing(experiment) : left > 0;
 }
