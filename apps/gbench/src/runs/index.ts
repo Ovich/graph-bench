@@ -16,7 +16,7 @@ import {
 import { keepEntryStep } from "./entry-steps";
 import { folderRunsOf } from "./folder-runs";
 import { rangeOf, rangeOfOne } from "./range";
-import { withReplay } from "./replay-run";
+import { RunReading } from "./reading";
 import { BLANK_THREAD_WHY, isBlankThread } from "./run-names";
 import { parentCallOf } from "./run-nesting";
 import { runStoreOf } from "./run-store";
@@ -50,7 +50,7 @@ export const Runs = {
 	/** The same of one run alone. */
 	rangeOfOne,
 	/** The records with a replay among their runs, for whoever reads a run by its name. */
-	withReplay,
+	withReplay: RunReading.withReplay,
 	/** app-project#1261: an app project's run, made from its captured calls. */
 	keepAppRun,
 	/** store-capture §3: a served-graph invocation's run. */

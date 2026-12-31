@@ -1,10 +1,14 @@
 // The body of the page's thread (a Bun `Worker`, started by `PageThread.start`): the address the person knows, at a plain
-// `http://localhost:<port>/`. It serves the page and its assets at `/` and every deep path, and hands the rest on.
+// `http://localhost:<port>/`. It serves the page and its assets at `/` and every deep path, answers what
+// `answered-here.ts` lists from the records, and hands the rest on.
 // 127.0.0.1 only; no token, session, Host or Origin check (index#1242 A, rule 0d: a local tool).
 import pageHtml from "@graph-bench/page/src/index.html";
 import { forAnyMethod } from "../lib/allowed-methods";
 import { serveLoopback } from "../lib/loopback-serve";
 import { onUncaught } from "../lib/process-fault";
+import { openReader } from "../records/reader";
+import { answeredHere } from "./answered-here";
+import { answersFrom } from "./answers";
 import { handingOnTo } from "./hand-on";
 import { countingOpen } from "./open-pages";
 import { STILL_HANDED_ON } from "./still-handed-on";
@@ -14,7 +18,20 @@ declare const self: Worker;
 
 const say = (message: PageThreadSays) => self.postMessage(message);
 
-function servePage({ port, machinery }: PageThreadStart) {
+/** The records of the bench that started this thread, which has them open already: their schema is this build's. */
+function readerOf({ recordsPath, folder }: PageThreadStart) {
+	const records = openReader(
+		recordsPath,
+		{ checkout: folder, project: folder },
+		{ isBenchUp: true },
+	);
+	if (!records) throw new Error(`no records at ${recordsPath}`);
+	return records;
+}
+
+function servePage(bench: PageThreadStart) {
+	const { port, machinery } = bench;
+
 	const handOn = handingOnTo(machinery);
 	const notFound = () => new Response("not found", { status: 404 });
 	const stillHandedOn = Object.fromEntries(
@@ -30,6 +47,7 @@ function servePage({ port, machinery }: PageThreadStart) {
 			"/*": pageHtml,
 			"/api/*": forAnyMethod(notFound),
 			...stillHandedOn,
+			...answeredHere(answersFrom(readerOf(bench)), { bench, handOn }),
 			// graph-bench-connect#D8: every open feed is one page keeping the instance alive
 			"/api/live": {
 				...forAnyMethod(handOn),

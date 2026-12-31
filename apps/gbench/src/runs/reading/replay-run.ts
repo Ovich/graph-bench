@@ -2,10 +2,15 @@
 // store calls as the hook saw them, its steps' times and its end from the sample. The records seen from it hold that one
 // run beside the project's own, for whoever reads a run by its name; nothing of it is written, and no list of runs has it.
 import { replayNameOf } from "@graph-bench/contracts";
-import type { Records, RunFacts, RunRow, SampleRecord } from "../records";
+import type {
+	RecordsReader,
+	RunFacts,
+	RunRow,
+	SampleRecord,
+} from "../../records";
 
 type RunRef = Pick<RunRow, "graphId" | "name">;
-type RunTask = ReturnType<Records["tasks"]["list"]>[number];
+type RunTask = ReturnType<RecordsReader["tasks"]["list"]>[number];
 
 const STARTED_BY = "replay";
 
@@ -32,11 +37,11 @@ const tasksOf = (sample: SampleRecord, startedAt: string): RunTask[] =>
 	);
 
 /** The records with the replay of this id among their runs, by the name given; none for no such replay. */
-export function withReplay(
-	records: Records,
+export function withReplay<R extends RecordsReader>(
+	records: R,
 	id: string,
 	name = replayNameOf(id),
-): { records: Records; run: RunRow } | undefined {
+): { records: R; run: RunRow } | undefined {
 	const sample = records.samples.get(id);
 	if (!sample) return undefined;
 	const its = records.cases.get(

@@ -1,8 +1,12 @@
 // The page's thread as the machinery sees it (page-apart#D2, #D3): it holds the address, hands on as asked and streams the
 // answer back, counts the pages open, and is started again when it ends by itself.
 import { afterEach, expect, test } from "bun:test";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { freeLoopbackPort } from "../lib/free-port";
 import type { ProcessFault } from "../lib/process-fault";
+import { Records } from "../records";
 import { PageThread } from ".";
 
 const stops: (() => unknown)[] = [];
@@ -18,6 +22,20 @@ globalThis.Worker = class extends BunWorker {
 afterEach(async () => {
 	for (const stop of stops.splice(0).reverse()) await stop();
 });
+
+/** Records with nothing in them, as the machinery opens them before it starts the thread. */
+function recordsOpened() {
+	const folder = mkdtempSync(join(tmpdir(), "gbench-page-"));
+	const records = Records.open(folder, {
+		home: join(folder, "home"),
+		clock: () => new Date(),
+	});
+	stops.push(() => records.close());
+	return {
+		folder,
+		recordsPath: join(records.project.recordsFolder, "records.sqlite"),
+	};
+}
 
 /** A stand-in for the machinery, and the page's thread before it. */
 async function served(
@@ -37,8 +55,7 @@ async function served(
 	};
 	const page = await PageThread.start({
 		port: freeLoopbackPort(),
-		recordsPath: "",
-		folder: "",
+		...recordsOpened(),
 		machinery: `http://127.0.0.1:${machinery.port}`,
 		startedAt: "",
 		onPages: (open) => told.pages.push(open),
@@ -154,8 +171,7 @@ test("the address held by another program: the start says so, as Bun.serve does"
 	stops.push(() => held.stop(true));
 	const refused = PageThread.start({
 		port: held.port as number,
-		recordsPath: "",
-		folder: "",
+		...recordsOpened(),
 		machinery: "http://127.0.0.1:1",
 		startedAt: "",
 		onPages: () => {},
