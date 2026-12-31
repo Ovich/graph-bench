@@ -34,7 +34,6 @@ import { askedTry, type SendOptions, sentLab } from "./lab-sending";
 import { type LabShowOptions, labShownFor } from "./lab-show";
 import { tagShown } from "./tag-show";
 
-export { labLinkedBy } from "./lab-addresses";
 export type { LabContext, LabReadContext } from "./lab-context";
 
 const text = (value: string | boolean | undefined): string | undefined =>

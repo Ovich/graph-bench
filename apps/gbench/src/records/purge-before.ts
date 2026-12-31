@@ -32,7 +32,7 @@ export interface DeletedRuns {
 const runKey = (graphId: string, name: string) => `${graphId}\u0000${name}`;
 
 /**
- * The run a lab's `call` source names. The parse is `callAddressOf`'s (`lab/lab-addresses.ts`), inlined so records
+ * The run a lab's `call` source names. The parse is `callAddressOf`'s (`lab/reading/lab-addresses.ts`), inlined so records
  * does not depend on the lab module; the graph is the source's own, the run the address's middle segment, after the
  * `gbench://<project>/` prefix `labLinkedBy` strips.
  */

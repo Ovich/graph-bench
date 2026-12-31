@@ -3,7 +3,6 @@
 
 import { type Records, Records as RecordsOf } from "../records";
 import { NEW_LAB_USER_FILE } from "./consts";
-import { nextVariantName } from "./lab-addresses";
 import type { LabReadContext } from "./lab-context";
 import {
 	fileChangesOf,
@@ -19,6 +18,7 @@ import {
 	type PlannedVariant,
 	requiredMissingIn,
 } from "./lab-sending";
+import { nextVariantName } from "./reading/lab-addresses";
 
 type Lab = NonNullable<ReturnType<Records["labs"]["get"]>>;
 

@@ -16,12 +16,6 @@ import { answerOf, refused } from "../lib/verb-answers";
 import type { LabRecord, TryRecord, VariantRecord } from "../records";
 import { NEW_LAB_NO_FREE_TRIES } from "./consts";
 import { unifiedDiff } from "./file-diff";
-import {
-	type LabAddress,
-	labAddressOf,
-	tryAddress,
-	variantAddress,
-} from "./lab-addresses";
 import { answersOf } from "./lab-answers";
 import type { LabContext } from "./lab-context";
 import { fileChangesOf, type WrittenBody } from "./lab-files";
@@ -37,6 +31,12 @@ import {
 	unknownCosts,
 } from "./lab-sending";
 import { misnamedLines } from "./misnamed-labs";
+import {
+	type LabAddress,
+	labAddressOf,
+	tryAddress,
+	variantAddress,
+} from "./reading/lab-addresses";
 
 export interface LabShowOptions {
 	diff?: boolean;

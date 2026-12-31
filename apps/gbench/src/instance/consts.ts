@@ -42,12 +42,8 @@ export const VERB_BOUND_DEFAULT_S = 90;
 export const VERB_BOUND_MAX_S = 600;
 /** The CLI holds a verb's request this long past the verb's own bound (see-graph#D11). */
 export const VERB_HOLD_MARGIN_S = 5;
-/** The read API's page sizes (see-graph#D25). */
+/** The read API's page size (see-graph#D25). */
 export const NEWEST_RUNS_SIZE = 20;
-/** The commands the page lists: the newest. */
-export const COMMANDS_LISTED_MOST = 500;
-export const ACTIVITY_TAIL_SIZE = 50;
-export const ACTIVITY_PAGE_MAX = 500;
 /** How often the live feed checks the records for a change (see-graph#D25). */
 export const LIVE_CHECK_INTERVAL_MS = 250;
 /** `start`, `try` and `finish` answer within 90 s, done or saying how far they are (T47, `experiment/working.ts`); `why`

@@ -34,12 +34,6 @@ import {
 import { editedFiles } from "./file-edits";
 import { paidSendRefusal, type SendKind, type SendRefusal } from "./free-sends";
 import { JsonBytes } from "./json-bytes";
-import {
-	callAddressOf,
-	labAddressOf,
-	nextVariantName,
-	tryAddress,
-} from "./lab-addresses";
 import type { LabContext } from "./lab-context";
 import {
 	betasOf,
@@ -67,6 +61,12 @@ import {
 import { foundCall } from "./lab-opening";
 import { type RoundOutcome, sentRound } from "./lab-tries";
 import { misnamedLines } from "./misnamed-labs";
+import {
+	callAddressOf,
+	labAddressOf,
+	nextVariantName,
+	tryAddress,
+} from "./reading/lab-addresses";
 import { type BodyChange, splicedBody, topLevelValues } from "./request-body";
 import { roomOf } from "./send-room";
 

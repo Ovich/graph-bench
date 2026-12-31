@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import type { SaidOnceNotice } from "@graph-bench/contracts";
+import { bannerFileIn, isStillInBanner, noticesIn } from "./said-once-banner";
 
 /** The lines the next bare `gbench` or `doctor` says. */
 const SAID_ONCE_FILE = "said-once.txt";
@@ -19,11 +20,6 @@ const SAID_ONCE_FILE = "said-once.txt";
 const ANY_ANSWER_FILE = "said-once-any-answer.txt";
 /** The lines the instance makes Activity rows of, one JSON `{ at, text }` a line. */
 const ACTIVITY_INBOX_FILE = "said-once-activity.txt";
-/** The lines the page's banner shows, one JSON `{ at, text }` a line, kept a day. */
-const BANNER_FILE = "said-once-banner.txt";
-/** How long the banner shows a line, unless closed on the page first. */
-const BANNER_KEPT_MS = 24 * 60 * 60 * 1000;
-
 /** A line for the next CLI reader of the project's `recordsFolder`, after those not said yet; an Activity row and the
  * page's banner's for a day too. */
 export function sayOnce(
@@ -40,7 +36,8 @@ export function sayOnce(
 		`${line}\n`,
 	);
 	const said = sayInActivity(recordsFolder, line);
-	appendFileSync(join(recordsFolder, BANNER_FILE), `${JSON.stringify(said)}\n`);
+	dropPastFromBanner(recordsFolder);
+	appendFileSync(bannerFileIn(recordsFolder), `${JSON.stringify(said)}\n`);
 }
 
 /** A line its own command already said (a restart, an upgrade's copy): an Activity row only. */
@@ -56,45 +53,25 @@ export function sayInActivity(
 	return said;
 }
 
-/** The notices of a file of JSON lines; one that does not read is skipped. */
-function noticesIn(text: string): SaidOnceNotice[] {
-	return text.split("\n").flatMap((line) => {
-		try {
-			return [JSON.parse(line) as SaidOnceNotice];
-		} catch {
-			return [];
-		}
-	});
-}
-
-/** The banner's notices of the last day, read and never taken; older ones dropped from the file as they go. */
-export function recentSaidOnce(
+/** The banner's file without what is past its day: dropped as another line is said, no read drops any. */
+export function dropPastFromBanner(
 	recordsFolder: string,
 	/** The test's: what another process appends while the older lines are dropped. */
 	whilePruning?: () => void,
-): SaidOnceNotice[] {
-	const path = join(recordsFolder, BANNER_FILE);
-	if (!existsSync(path)) return [];
-	const since = Date.now() - BANNER_KEPT_MS;
-	const isRecent = (notice: SaidOnceNotice) => Date.parse(notice.at) > since;
-	const all = noticesIn(readFileSync(path, "utf8"));
-	if (all.every(isRecent)) return all;
+): void {
+	const path = bannerFileIn(recordsFolder);
+	if (!existsSync(path)) return;
+	if (noticesIn(readFileSync(path, "utf8")).every(isStillInBanner)) return;
 	// taken whole before it is rewritten, so a line appended meanwhile lands in a new file and is kept beside the recent
 	const taken = claimFile(path);
-	if (taken !== undefined) {
-		const recent = noticesIn(readFileSync(taken, "utf8")).filter(isRecent);
-		whilePruning?.();
-		appendFileSync(
-			path,
-			recent.map((notice) => `${JSON.stringify(notice)}\n`).join(""),
-		);
-		rmSync(taken, { force: true });
-	}
-	return existsSync(path)
-		? noticesIn(readFileSync(path, "utf8"))
-				.filter(isRecent)
-				.sort((left, right) => Date.parse(left.at) - Date.parse(right.at))
-		: [];
+	if (taken === undefined) return;
+	const recent = noticesIn(readFileSync(taken, "utf8")).filter(isStillInBanner);
+	whilePruning?.();
+	appendFileSync(
+		path,
+		recent.map((notice) => `${JSON.stringify(notice)}\n`).join(""),
+	);
+	rmSync(taken, { force: true });
 }
 
 /** A file of the folder renamed aside for one reader only, so of two readers at once one wins it; its new path. */

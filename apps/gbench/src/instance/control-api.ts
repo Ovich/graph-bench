@@ -6,12 +6,12 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { inItsExperiment, thrownInOwnNumbers } from "../experiment";
-import { labLinkedBy } from "../lab";
 import { notRunnableLine, runnableLine } from "../lib/command-lines";
 import { instanceLogIn, logToInstance } from "../lib/instance-log";
 import { answerOf } from "../lib/verb-answers";
 import { goesOn } from "../lib/verb-table";
 import { isImportedWhy, Records } from "../records";
+import { addressedPlace } from "./reading";
 import { type InstanceContext, verbRoutes } from "./verb-routes";
 
 /** The verbs whose answer is an act (see-graph#D28) when it did not fail or refuse, read by its exit. */
@@ -33,18 +33,6 @@ export function isAct(verb: VerbName, answer: VerbAnswer): boolean {
 		// V1-55: an experiment's own line that failed did something all the same: it says how far it went
 		(actingVerbs.has(verb) && goesOn(verb) && answer.exit === EXIT.failed)
 	);
-}
-
-/** `gbench://<project>/lab:<name>` → its lab; `gbench://<project>/<graph_id>/<run>` → its graph and run, as far as it goes. */
-export function addressedPlace(address: string): {
-	graphId?: string;
-	run?: string;
-	lab?: string;
-} {
-	const lab = labLinkedBy(address);
-	if (lab !== undefined) return { lab };
-	const [, graphId, run] = address.replace(/^gbench:\/\//, "").split("/");
-	return { graphId: graphId || undefined, run: run || undefined };
 }
 
 /** The command the agent ran, as it would type it (v4-F16): `brief` is the bare `gbench`. */

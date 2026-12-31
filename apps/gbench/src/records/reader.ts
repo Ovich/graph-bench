@@ -30,6 +30,7 @@ import {
 	runsMarkOf,
 } from "./change-topics";
 import { attachedReadsOf, type CheckoutOf } from "./checkout-records";
+import { commandsMark, keptCommands } from "./commands-kept";
 import { comparisonReadsOf } from "./comparisons-records";
 import { RECORDS_BUSY_TIMEOUT_MS, RECORDS_SCHEMA_VERSION } from "./consts";
 import { decisionReadsOf } from "./decisions-records";
@@ -52,6 +53,7 @@ import {
 	TOLD_BY_SERVER,
 	timesOf,
 } from "./run-times";
+import { recentSaidOnce } from "./said-once-banner";
 import { sampleReadsOf } from "./samples-records";
 import { setupReadsOf } from "./setups-records";
 import { APP_STARTED_BY, SEEDED_STARTED_BY } from "./starters";
@@ -1064,6 +1066,13 @@ export function readsOf(
 		today: () => localDayOf(clock()),
 		/** The newest Activity seq, 0 when none. */
 		seq: newestSeq,
+		/** What the agent typed and was answered, oldest first; `mark` moves with each one kept. */
+		commands: {
+			kept: () => keptCommands(dirname(path)),
+			mark: () => commandsMark(dirname(path)),
+		},
+		/** What the bench did on its own in the last day, said in the page's banner. */
+		recentSaidOnce: () => recentSaidOnce(dirname(path)),
 		/** Changes on every write, this connection's (`total_changes()`) or another's (`PRAGMA data_version`): the live feed's trigger (see-graph#D25). */
 		changeMark: (): string => changeMarkOf(database),
 		/** P-2: a read a view repeats, made once until what it is read from is written (`records/change-topics.ts`). */

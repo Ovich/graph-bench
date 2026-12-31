@@ -6,11 +6,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Span } from "@graph-bench/langgraph";
 import {
-	acceptedLabNameNear,
-	labNameRefusal,
-	nextVariantName,
-} from "./lab-addresses";
-import {
 	bodyChangesOf,
 	fileChangesOf,
 	filesOfBody,
@@ -25,6 +20,11 @@ import {
 	writeFiles,
 	writeLab,
 } from "./lab-folder";
+import {
+	acceptedLabNameNear,
+	labNameRefusal,
+	nextVariantName,
+} from "./reading/lab-addresses";
 import { splicedBody } from "./request-body";
 
 const SYSTEM = 'You write "reports".\nKeep it short: naïve readers.';

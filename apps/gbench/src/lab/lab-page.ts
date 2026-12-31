@@ -15,7 +15,6 @@ import { Cost, usageOfCall } from "../cost";
 import type { LabRecord, Records, RunRow } from "../records";
 import { appKeyOf } from "./app-key";
 import { labCopyOf } from "./context-copy";
-import { callAddressOf } from "./lab-addresses";
 import { type Column, columnOf, isEditedLab } from "./lab-columns";
 import type { LabContext, LabReadContext } from "./lab-context";
 import { readIndex } from "./lab-folder";
@@ -23,6 +22,7 @@ import { foundCall } from "./lab-opening";
 import { noteOf } from "./lab-reads";
 import { replayCallOf } from "./lab-replay";
 import { stopOf } from "./lab-run";
+import { callAddressOf } from "./reading/lab-addresses";
 import { topLevelValues } from "./request-body";
 
 /** The samples Run is judged for before the person says how many. */

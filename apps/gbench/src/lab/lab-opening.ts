@@ -34,14 +34,6 @@ import {
 	NEW_LAB_USER_FILE,
 	newLabDefaultsLine,
 } from "./consts";
-import {
-	acceptedLabNameNear,
-	type CallAddress,
-	callAddressOf,
-	callNumber,
-	labAddressOf,
-	labNameRefusal,
-} from "./lab-addresses";
 import type { LabContext, LabReadContext } from "./lab-context";
 import {
 	filesOfBody,
@@ -58,6 +50,14 @@ import {
 } from "./lab-folder";
 import { reimported, requestBodyOf, writtenOfRequest } from "./lab-reimport";
 import { fromReplay, REPLAY_CALL_FORM } from "./lab-replay";
+import {
+	acceptedLabNameNear,
+	type CallAddress,
+	callAddressOf,
+	callNumber,
+	labAddressOf,
+	labNameRefusal,
+} from "./reading/lab-addresses";
 
 /** A call the records hold, its run and graph language. */
 export interface FoundCall {

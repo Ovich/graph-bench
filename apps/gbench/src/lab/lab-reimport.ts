@@ -8,7 +8,6 @@ import { answerOf } from "../lib/verb-answers";
 import { importedWhy, type LabRecord } from "../records";
 import { spansOfBody } from "./captured-body-spans";
 import { MISSING_IN_REQUEST } from "./consts";
-import { nextVariantName } from "./lab-addresses";
 import type { LabContext } from "./lab-context";
 import {
 	fileChangesOf,
@@ -24,6 +23,7 @@ import {
 	writeFiles,
 	writeIndex,
 } from "./lab-folder";
+import { nextVariantName } from "./reading/lab-addresses";
 
 /** The file's text as a Messages body, its `stream` dropped so the sender's holds; else the refusal's words. */
 export function requestBodyOf(

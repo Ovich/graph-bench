@@ -11,9 +11,9 @@ import {
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import { ANTHROPIC_VERSION_OF, COPIES_DIR } from "./consts";
-import { callAddressOf } from "./lab-addresses";
 import type { LabContext, LabReadContext } from "./lab-context";
 import { type FoundCall, foundCall, rebuiltOf } from "./lab-opening";
+import { callAddressOf } from "./reading/lab-addresses";
 
 type Turn = { role: string; content: string | Record<string, unknown>[] };
 

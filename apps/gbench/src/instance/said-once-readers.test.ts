@@ -26,12 +26,15 @@ function instanceOver() {
 		defaultServers: [],
 		runningServers: () => Promise.resolve([]),
 	};
-	const poll = () =>
-		stateOf({
+	const poll = () => {
+		// the instance's watch, each second (`now-watch.ts`)
+		records.activity.addSaidOnce();
+		return stateOf({
 			records,
 			discovery: { assistantOf: () => undefined },
 			instance: { port: 0, startedAt: "", version: "" },
 		});
+	};
 	const bareGbench = async () =>
 		(
 			await answerVerb(context, "brief", {

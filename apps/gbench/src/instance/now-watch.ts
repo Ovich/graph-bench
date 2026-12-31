@@ -91,14 +91,18 @@ export function startNowWatch(
 	const bench = setInterval(() => {
 		if (openPages() > 0 && !working && markNow() !== seen) keepBench();
 	}, everyMs.bench);
-	const held = setInterval(() => keepHeldNow(records), everyMs.held);
+	const eachSecond = setInterval(() => {
+		keepHeldNow(records);
+		// T151b: what the bench did on its own, the Activity's for good; a page's read writes no row
+		records.activity.addSaidOnce();
+	}, everyMs.held);
 	keepBench();
 	return {
 		pageOpened: keepBench,
 		stop: () => {
 			isStopped = true;
 			clearInterval(bench);
-			clearInterval(held);
+			clearInterval(eachSecond);
 		},
 	};
 }

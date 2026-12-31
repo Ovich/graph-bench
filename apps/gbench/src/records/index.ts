@@ -24,13 +24,6 @@ import { ROOT_MARKS } from "./case-hashes";
 import { casesKeyedByGraph, caseWritesOf } from "./cases-records";
 import { TABLE_MARKS } from "./change-topics";
 import { attachedWritesOf, makeCheckoutTables } from "./checkout-records";
-import {
-	commandsMark,
-	dropOldCommands,
-	forgetCommands,
-	keepCommand,
-	keptCommands,
-} from "./commands-kept";
 import { COMPARISON_MARKS, comparisonWritesOf } from "./comparisons-records";
 import {
 	EXPERIMENTS_DROPPED_KEY,
@@ -76,6 +69,7 @@ import {
 } from "./graph-structures";
 import { hermeticFromSeedsOnce } from "./hermetic-from-seeds";
 import { HOOK_STATUSES_TABLE, hookStatusWritesOf } from "./hook-statuses";
+import { dropOldCommands, forgetCommands, keepCommand } from "./keep-command";
 import {
 	checkoutCopiesOf,
 	copiesKeptUntil,
@@ -108,7 +102,6 @@ import {
 import { RUN_DOLLARS_TABLE, runDollarsWritesOf } from "./run-dollars-records";
 import { runsKeptForCases } from "./runs-kept-for-cases";
 import {
-	recentSaidOnce,
 	sayInActivity,
 	sayOnce,
 	takeSaidByAnyAnswer,
@@ -895,14 +888,11 @@ export const Records = {
 	takeSaidByAnyAnswer,
 	takeSaidOnce,
 	keepCommand,
-	keptCommands,
-	commandsMark,
 	dropOldCommands,
 	forgetCommands,
 	sayOnce,
 	sayInActivity,
 	/** T151b: the page banner's notices of the last day, never taken. */
-	recentSaidOnce,
 	checkoutCopiesOf,
 	labsBeforeBlocksOf,
 	/** T63: the copies the bench keeps of the records, a gather's and an upgrade's, and when each goes. */

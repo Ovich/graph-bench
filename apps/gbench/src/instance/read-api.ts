@@ -1,9 +1,6 @@
 // The page's read API (see-graph#D25), behind the page session: state, runs, activity and the live feed.
 import { join } from "node:path";
 import type {
-	ActivityRow,
-	AgentCommand,
-	AgentCommandOutput,
 	ExperimentsDropped,
 	InstanceState,
 	LanggraphConfigState,
@@ -28,26 +25,25 @@ import { Project } from "../project";
 import { Recording } from "../recording";
 import {
 	EXPERIMENTS_DROPPED_KEY,
-	Records,
+	type Records,
 	type RunFacts,
 	type RunListingRow,
 	type RunRow,
 } from "../records";
 import { codeOfRun, nestedInOf, Runs } from "../runs";
 import { State } from "../state";
-import {
-	ACTIVITY_PAGE_MAX,
-	ACTIVITY_TAIL_SIZE,
-	COMMANDS_LISTED_MOST,
-	LIVE_CHECK_INTERVAL_MS,
-	NEWEST_RUNS_SIZE,
-} from "./consts";
-import { addressedPlace } from "./control-api";
+import { LIVE_CHECK_INTERVAL_MS, NEWEST_RUNS_SIZE } from "./consts";
 import {
 	type MenuServersOptions,
 	notAttachedOf,
 	serversOfAll,
 } from "./menu-servers";
+import {
+	activitySince,
+	activityTail,
+	commandOutput,
+	commandsListed,
+} from "./reading";
 import { runCallsSummaryOf, runCostSummaryOf } from "./run-calls-summaries";
 import type { InstanceContext } from "./verb-routes";
 
@@ -323,8 +319,6 @@ export function benchFieldsOf(
 /** The poll (recording#D7): the selector's fields of the newest runs, read from stored rows; nothing computed per run. */
 export function stateOf(options: ReadApiOptions): InstanceState {
 	const { records } = options;
-	// T151b: a poll takes no line said once from the CLI; it shows each in the Activity, for good
-	records.activity.addSaidOnce();
 	return {
 		...benchFieldsOf(options),
 		...homeField(),
@@ -332,9 +326,7 @@ export function stateOf(options: ReadApiOptions): InstanceState {
 		runs: records.runs
 			.listings({ limit: NEWEST_RUNS_SIZE })
 			.map(listingOf(records)),
-		activity: records.activity
-			.tail(ACTIVITY_TAIL_SIZE)
-			.map((row) => placedRow({ records }, row)),
+		activity: activityTail(records),
 		recording: Recording.switchOf(records),
 		...spendingField(records),
 		...experimentsField(records),
@@ -344,7 +336,7 @@ export function stateOf(options: ReadApiOptions): InstanceState {
 
 /** T56, T151b: the banner's notices of the last day, every poll's: the CLI's line is never taken here. */
 function gatheredField(records: Records): Pick<InstanceState, "gathered"> {
-	const gathered = Records.recentSaidOnce(records.project.recordsFolder);
+	const gathered = records.recentSaidOnce();
 	return gathered.length ? { gathered } : {};
 }
 
@@ -594,76 +586,29 @@ export function copyResponse(
 		: Response.json(copy);
 }
 
-export function activityResponse(context: InstanceContext, url: URL): Response {
-	const since = Number(url.searchParams.get("since") ?? 0);
-	return Response.json(
-		context.records.activity
-			.since(Number.isFinite(since) ? since : 0, ACTIVITY_PAGE_MAX)
-			.map((row) => placedRow(context, row)),
-	);
-}
-
-/** Where a row leads: a read of a variant was filed with its address as a graph; it leads to its lab. */
-export function placedRow(
+/** `GET /api/activity?since=<seq>`. */
+export const activityResponse = (
 	{ records }: Pick<InstanceContext, "records">,
-	row: ActivityRow,
-): ActivityRow {
-	const { graphId = "", run: _, ...rest } = row;
-	const lab = /^v:/.test(graphId)
-		? records.variants.get(graphId.slice(2))?.lab
-		: undefined;
-	return lab ? { ...rest, lab } : row;
-}
+	url: URL,
+): Response =>
+	Response.json(
+		activitySince(records, Number(url.searchParams.get("since") ?? 0)),
+	);
 
-/** A token is about so many characters of an answer. */
-const CHARS_A_TOKEN = 4;
-
-/** `GET /api/commands`: what the agent typed, each with where it leads and what its answer weighs. */
-export function commandsResponse({
+/** `GET /api/commands`: what the agent typed. */
+export const commandsResponse = ({
 	records,
-}: Pick<InstanceContext, "records">): Response {
-	const commands = Records.keptCommands(records.project.recordsFolder)
-		.slice(-COMMANDS_LISTED_MOST)
-		.map(
-			({ id, at, command, exit, address, isAct, chars, by }): AgentCommand => {
-				const { graphId, run, lab } = placedRow(
-					{ records },
-					{
-						seq: 0,
-						at,
-						kind: "verb",
-						act: isAct,
-						text: "",
-						...addressedPlace(address),
-					},
-				);
-				return {
-					id,
-					at,
-					command,
-					exit,
-					act: isAct,
-					tokens: Math.ceil(chars / CHARS_A_TOKEN),
-					...(by && { by }),
-					...(graphId && { graphId }),
-					...(run && { run }),
-					...(lab !== undefined && { lab }),
-				};
-			},
-		);
-	return Response.json(commands);
-}
+}: Pick<InstanceContext, "records">): Response =>
+	Response.json(commandsListed(records));
 
 /** `GET /api/commands/:id`: all the agent saw. */
 export function commandOutputResponse(
 	{ records }: Pick<InstanceContext, "records">,
 	id: string,
 ): Response {
-	const kept = Records.keptCommands(records.project.recordsFolder).find(
-		(each) => each.id === id,
-	);
-	return kept
-		? Response.json({ output: kept.output } satisfies AgentCommandOutput)
+	const output = commandOutput(records, id);
+	return output
+		? Response.json(output)
 		: new Response("its answer is kept no more", { status: 404 });
 }
 
@@ -684,7 +629,7 @@ export function liveResponse(records: Records, request: Request): Response {
 			};
 			// a line on an experiment that starts or ends may write no record, and what is under way shows: both move the feed
 			const markNow = () =>
-				`${Overview.markOf(records)} ${Records.commandsMark(records.project.recordsFolder)}`;
+				`${Overview.markOf(records)} ${records.commands.mark()}`;
 			let lastMark = markNow();
 			send();
 			timer = setInterval(() => {
