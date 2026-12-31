@@ -706,7 +706,14 @@ export const finalUseLines = (
 export function verdictLines(
 	records: Records,
 	verdict: VersionVerdict,
-	{ isUnderHeld = false } = {},
+	{
+		isUnderHeld = false,
+		hasTable = false,
+	}: {
+		isUnderHeld?: boolean;
+		/** The cases stand under it, a line each, with why they were lost. */
+		hasTable?: boolean;
+	} = {},
 ): string[] {
 	const { beside, questions, lost, finalUse, goodEnough, cost, models } =
 		verdict;
@@ -766,7 +773,7 @@ export function verdictLines(
 			questions.some(({ says }) => says === "better"),
 		),
 		...inEachReplayLines(verdict, state.cases),
-		...(lost.length
+		...(lost.length && !hasTable
 			? [line("look at", toLookAt(lost).map(lostText).join(" · "))]
 			: []),
 		...(goodEnough ? [line("good enough", goodEnough)] : []),

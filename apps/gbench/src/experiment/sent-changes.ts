@@ -237,6 +237,12 @@ const indented = (lines: string[]) => lines.map((line) => `  ${line}`);
 
 const headOf = ({ against, version }: Sent) => `Sent: ${against} vs ${version}`;
 
+/** That section's first line, and what prints it whole. */
+export function sentHead(shown: SentPair, whole: string): string[] {
+	const [head] = sentLines(shown);
+	return head ? [sentOf(shown)?.changed ? `${head}: ${whole}` : head] : [];
+}
+
 /** The section of a case: each changed call in the order they ran, the unchanged ones one line in all. */
 export function sentLines(shown: SentPair): string[] {
 	const sent = sentOf(shown);

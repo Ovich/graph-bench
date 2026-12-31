@@ -44,6 +44,7 @@ import {
 	LIST_LINE,
 	noRunText,
 } from "./cases-listed";
+import { casesTableLines, casesTableOf, whyLostLines } from "./cases-table";
 import { nextOfPartial, partialMarkOf, partialText } from "./cases-tried";
 import { mostKeptGraphOf } from "./draft";
 import {
@@ -69,7 +70,7 @@ import { replaysOf } from "./replay-pairs";
 import { heldLines, outcomeLines } from "./report";
 import { rubricLines, rubricsOf } from "./rubric-history";
 import { sentAnswer } from "./sent-by-version";
-import { sentData } from "./sent-changes";
+import { sentData, sentLines } from "./sent-changes";
 import { shortList } from "./short-list";
 import { callsAnswer } from "./show-calls";
 import {
@@ -129,7 +130,7 @@ function inItsExperiment(
 			: gbenchLine("show", `exp:${experiment.n}/${address}`);
 	const line = (each: string) => {
 		const [, address = "", flags = ""] =
-			/^gbench show '?([^'\s]+)'?( --(?:diff|no|calls|against|sent).*)?$/.exec(
+			/^gbench show '?([^'\s]+)'?( --(?:diff|no|calls|against|sent|lost).*)?$/.exec(
 				each,
 			) ?? [];
 		const whole = address ? own(address) : undefined;
@@ -262,11 +263,13 @@ export function showExperiment(
 	if (request.flags.sent === true)
 		return mine(
 			name
-				? refused(
+				? caseSentAnswer(
 						context,
-						"show",
-						"--sent reads a whole version: a case says what its own calls were sent",
-						[gbenchLine("show", typed)],
+						tried,
+						version,
+						name,
+						replay ? Number(replay) : undefined,
+						beside,
 					)
 				: samplesOf(records, tried.n, version).length
 					? sentAnswer(context, tried, version, {
@@ -275,6 +278,8 @@ export function showExperiment(
 						})
 					: noReplayAnswer(context, tried, version, "", undefined),
 		);
+	if (request.flags.lost === true)
+		return mine(lostAnswer(context, tried, version, name));
 	if (no || calls) {
 		const k = replay ? Number(replay) : undefined;
 		const isThere = name
@@ -696,8 +701,10 @@ function versionAnswer(
 	const found = foundByFinish(records, experiment, version);
 	// ended, its result below is already the one there
 	const underHeld = found && !isEnded ? heldLines(found) : [];
+	const table = record && casesTableOf(records, experiment, record);
 	const [head = "", ...rest] = verdictLines(records, verdict, {
 		isUnderHeld: underHeld.length > 0,
+		hasTable: table !== undefined,
 	});
 	const partial = partialText(records, experiment, version);
 	const over = isEnded
@@ -726,6 +733,12 @@ function versionAnswer(
 				...stoppedLines(records, experiment, version),
 				...underHeld,
 				...rest,
+				...(table
+					? [
+							...casesTableLines(table),
+							...whyLostLines(records, record as ComparisonRecord, table),
+						]
+					: []),
 				...(isJudgingAsked ? sumLines(judging) : []),
 				...judgingLines(records, experiment, verdict),
 				...confirmingLines(records, experiment, version),
@@ -941,6 +954,67 @@ function diffOfNoVersion(
 					: gbenchLine("show", `exp:${experiment.n}`),
 			],
 		),
+	);
+}
+
+/** Why a version lost, every reason: the version's own page has eight at most. */
+function lostAnswer(
+	context: VerbContext<Records>,
+	experiment: ExperimentRecord,
+	version: string,
+	name?: string,
+): VerbAnswer {
+	const { records } = context;
+	const { comparison } = verdictOf(records, experiment, version) ?? {};
+	const record =
+		comparison === undefined ? undefined : records.comparisons.get(comparison);
+	if (name || !record)
+		return refused(
+			context,
+			"show",
+			name
+				? "--lost reads a whole version: a pair says its own judges' reasons"
+				: `${version} has no judged replay to read a reason of`,
+			[gbenchLine("show", name ? `${version}/${name}` : version)],
+		);
+	const table = casesTableOf(records, experiment, record);
+	const lines = whyLostLines(records, record, table, true);
+	return answerOf(
+		context,
+		"show",
+		[
+			`exp:${experiment.n} · ${version} · against ${record.setup.a}`,
+			...(lines.length ? lines : ["  lost on no replay with a reason"]),
+		].join("\n"),
+		[gbenchLine("show", version)],
+		EXIT.done,
+	);
+}
+
+/** What each call of one replay was sent, beside the other side's: the lines changed. */
+function caseSentAnswer(
+	context: VerbContext<Records>,
+	experiment: ExperimentRecord,
+	version: string,
+	name: string,
+	replay?: number,
+	against?: string,
+): VerbAnswer {
+	const { records } = context;
+	const shown = caseOf(records, experiment, version, name, replay, against);
+	if (!shown) return noReplayAnswer(context, experiment, version, name, replay);
+	const address = `${version}/${name}/${shown.replay}`;
+	const lines = sentLines(shown);
+	return answerOf(
+		context,
+		"show",
+		[
+			address,
+			...(lines.length ? lines : ["  no other side to set its calls beside"]),
+		].join("\n"),
+		[gbenchLine("show", address, ...(against ? ["--against", against] : []))],
+		EXIT.done,
+		sentData(shown),
 	);
 }
 

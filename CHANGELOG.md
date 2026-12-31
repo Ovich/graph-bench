@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.23 (2026-12-31)
+
+### What changes
+
+- **`gbench show <version>` says what the page shows**: under its criteria, its cases, a line each, a column a criterion and a sign a replay (`↑` better, `↓` worse, `=` same, `Y→N` was yes, now no). What was lost comes first, with a judge's reason for each lost replay, eight at most; `--lost` has them all.
+- **A pair is what its judges read and said**: `gbench show <version>/<case>` gives each judgement with its reasons, then the readers' texts, both sides beside each other, a line printed once. What the calls were sent and their raw answers are asked for: `--sent`, `--calls all`.
+- **`gbench show <version> --sent`**: what the version changed in what the model is sent, once, instead of in every pair.
+- **`gbench try` warns before the judging** when words the other side was sent in most cases are in none of this version's requests, such as a date left out by mistake. It stops nothing.
+
 ## 0.4.22 (2026-12-31)
 
 0.4.21 was not published.

@@ -1,5 +1,5 @@
-// What changed in what the model calls were sent, once for a whole version (`gbench show <version> --sent`): the lines
-// that differ in every case are the change itself; what a case or an earlier answer made is counted, and read in its own
+// What changed in what the model calls were sent, once for a whole version (`gbench show <version> --sent`): the
+// sentences that differ in every case are the change itself; what a case or an earlier answer made is counted, and read in its own
 // `show`. First what the other side was always sent and this one never is: said before any judging too, as a date left out
 // by mistake would be judged like any other version.
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
@@ -25,7 +25,7 @@ import { asListed } from "./waves";
 const SAID_MOST = 3;
 const SAID_LONG = 100;
 /** Fewer words are found anywhere, or say nothing. */
-const LEAST_GONE = 8;
+const LEAST_GONE = 3;
 
 interface StepSent {
 	name: string;
@@ -39,8 +39,8 @@ interface StepSent {
 
 export interface VersionSent {
 	cases: number;
-	/** In every case's requests of the other side, in none of this one's. */
-	gone: string[];
+	/** In most cases' requests of the other side, in none of this one's: its words in the first of them, in how many. */
+	gone: { text: string; cases: number }[];
 	steps: StepSent[];
 	/** Calls one side alone made, by name, in how many cases. */
 	alone: { name: string; only: string; cases: number }[];
@@ -58,17 +58,70 @@ function isReworded(text: string, added: readonly string[]): boolean {
 	});
 }
 
-/** A request's line as its sentences, its JSON key and quotes left out. */
+/**
+ * A request's line as its sentences and what stands before a colon, the key a message keeps it under and its quotes left out: a prompt often has
+ * its rule and the case's own words on one line.
+ */
 const sentencesOf = (line: string): string[] =>
 	plain(line)
-		.replace(/^\s*(?:"[\w-]+":\s*)?"?/, "")
+		.replace(/^\s*(?:"(?:content|text|system)":\s*"|"(?!.*":))/, "")
 		.replace(/",?\s*$/, "")
-		.split(/(?<=[.!?])\s+|\\n/)
+		.split(/(?<=[.!?:;])\s+|\\n/)
 		.map((each) => each.trim())
-		.filter((each) => each.length >= LEAST_GONE);
+		.filter(Boolean);
 
-const requestOf = (pair: SentPair): string =>
-	plain(pair.sample.calls.map(({ request }) => JSON.stringify(request)).join());
+const stringsIn = (value: unknown): string[] =>
+	typeof value === "string"
+		? [value]
+		: typeof value === "object" && value !== null
+			? Object.values(value).flatMap(stringsIn)
+			: [];
+
+/** Any number is a number: "ended 8 years ago" is the same words in a case that ended 3 years ago. */
+const clauseKey = (text: string) =>
+	text
+		.toLowerCase()
+		.replace(/\d+(?:[.,]\d+)*/g, "#")
+		.trim();
+
+/** What a side's requests say in one case, clause by clause, each under its key with its words: a line changed at one end hides what left at the other. */
+function clausesOf(calls: SentPair["sample"]["calls"]): Map<string, string> {
+	const said = new Map<string, string>();
+	for (const text of stringsIn(calls.map(({ request }) => request)))
+		for (const each of plain(text).split(
+			/\r?\n|(?<=[.!?:;])\s+|,\s+|[()[\]{}"·|]/,
+		)) {
+			const words = each.trim().replace(/[.!?:;,]+$/, "");
+			if (wordsIn(words).size >= LEAST_GONE && !said.has(clauseKey(words)))
+				said.set(clauseKey(words), words);
+		}
+	return said;
+}
+
+function goneOf(pairs: readonly SentPair[]): VersionSent["gone"] {
+	const sides = pairs.map(({ against, sample }) => ({
+		before: clausesOf(against?.calls ?? []),
+		now: clausesOf(sample.calls),
+	}));
+	const countIn = (side: "before" | "now") => {
+		const counts = new Map<string, { text: string; cases: number }>();
+		for (const each of sides)
+			for (const [key, text] of each[side]) {
+				const its = counts.get(key) ?? { text, cases: 0 };
+				its.cases++;
+				counts.set(key, its);
+			}
+		return counts;
+	};
+	const [before, now] = [countIn("before"), countIn("now")];
+	const isMost = ({ cases }: { cases: number }) => cases * 2 > sides.length;
+	const added = [...now].flatMap(([key, each]) =>
+		!before.has(key) && isMost(each) ? [key] : [],
+	);
+	return [...before].flatMap(([key, each]) =>
+		isMost(each) && !now.has(key) && !isReworded(key, added) ? [each] : [],
+	);
+}
 
 /** One pair a case is enough: a version's own words are the same in each replay. */
 export function versionSentOf(pairs: readonly SentPair[]): VersionSent {
@@ -100,11 +153,17 @@ export function versionSentOf(pairs: readonly SentPair[]): VersionSent {
 			};
 			steps.set(name, step);
 			step.in.add(at);
-			for (const { mark, text, from } of lines) {
-				const key = `${mark}${text}`;
-				if (from !== undefined) step.passedOn.add(key);
-				else step.lines.set(key, (step.lines.get(key) ?? new Set()).add(at));
-			}
+			const its = { "-": new Set<string>(), "+": new Set<string>() };
+			for (const { mark, text, from } of lines)
+				if (from !== undefined) step.passedOn.add(`${mark}${text}`);
+				else for (const each of sentencesOf(text)) its[mark].add(each);
+			for (const mark of ["-", "+"] as const)
+				for (const text of its[mark].difference(
+					its[mark === "-" ? "+" : "-"],
+				)) {
+					const key = `${mark}${text}`;
+					step.lines.set(key, (step.lines.get(key) ?? new Set()).add(at));
+				}
 		}
 	}
 	const byStep = [...steps].map(([name, step]): StepSent => {
@@ -121,22 +180,17 @@ export function versionSentOf(pairs: readonly SentPair[]): VersionSent {
 			others: step.lines.size - always.length + step.passedOn.size,
 		};
 	});
-	const requests = read.map(({ pair }) => requestOf(pair));
-	const gone = byStep.flatMap(({ always }) => {
-		const its = (mark: string) =>
-			always
-				.filter((each) => each.mark === mark)
-				.flatMap(({ text }) => sentencesOf(text));
-		const added = its("+");
-		return its("-").filter(
-			(text) =>
-				!isReworded(text, added) &&
-				!requests.some((request) => request.includes(text)),
-		);
-	});
 	return {
 		cases: read.length,
-		gone: [...new Set(gone)],
+		gone: goneOf(
+			read
+				.map(({ pair }) => pair)
+				.filter(({ sample, against }) =>
+					[...sample.calls, ...(against?.calls ?? [])].every(
+						({ request }) => request !== undefined,
+					),
+				),
+		),
 		steps: byStep,
 		alone: [...alone.values()],
 	};
@@ -160,12 +214,15 @@ export function goneText(
 			? [{ against, sample, reference: a, version: b }]
 			: [];
 	});
-	const { gone } = versionSentOf(pairs);
+	const { gone, cases } = versionSentOf(pairs);
 	if (!gone.length) return undefined;
 	const more = gone.length - SAID_MOST;
-	return `in every request of ${inWords(records, a)}, in none of ${b}'s: ${gone
+	return `gone from the requests: ${gone
 		.slice(0, SAID_MOST)
-		.map((each) => `"${short(each)}"`)
+		.map(
+			(each) =>
+				`"${short(each.text)}" (${inWords(records, a)} ${each.cases} of ${cases} cases, ${b} 0)`,
+		)
 		.join(
 			", ",
 		)}${more > 0 ? ` and ${more} more` : ""}. Not meant? Stop it: ${gbenchLine("try", b, "--stop")}. All of it: ${gbenchLine("show", b, "--sent")}`;
@@ -214,8 +271,10 @@ export function sentAnswer(
 			? [
 					{
 						address: version,
-						head: `gone: in every request of ${inWords(records, reference)}, in none of ${version}'s`,
-						lines: sent.gone.map((each) => `  - ${each}`),
+						head: `gone: in most cases of ${inWords(records, reference)}, in none of ${version}'s`,
+						lines: sent.gone.map(
+							({ text, cases }) => `  - ${text} · ${cases} of ${sent.cases}`,
+						),
 					},
 				]
 			: []),
@@ -226,11 +285,11 @@ export function sentAnswer(
 				always.length
 					? `changed in ${cases === 1 ? "its one case" : `all ${cases} cases`}`
 					: others
-						? "nothing changed in every case"
+						? "nothing changed alike in every case"
 						: "unchanged",
 				...(others
 					? [
-							`${plural(others, "line")} of one case's own or from an earlier answer, not shown`,
+							`${others} more of one case's own or from an earlier answer: its show --sent`,
 						]
 					: []),
 			].join(" · "),

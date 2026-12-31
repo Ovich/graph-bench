@@ -39,7 +39,7 @@ test("a date lost from every request comes first, out of the middle of a line to
 			),
 		),
 	);
-	expect(gone).toEqual(["The year is 2026."]);
+	expect(gone).toEqual([{ text: "The year is 2026", cases: 2 }]);
 	expect(steps.map(({ name, cases }) => [name, cases])).toEqual([
 		["write", 2],
 		["check", 2],
@@ -61,12 +61,74 @@ test("lines of one case's own and an earlier answer's words are counted, never s
 			side("Be kind at all times", "Luc", "New words written for Luc"),
 		),
 	]);
-	expect(gone).toEqual(["Be brief, always"]);
+	expect(gone).toEqual([]);
 	expect(steps[0]?.always.map(({ mark }) => mark).toSorted()).toEqual([
 		"+",
 		"-",
 	]);
 	expect(steps[1]).toMatchObject({ always: [], others: 4 });
+});
+
+test("a rule on one line with the case's own words is the version's change all the same", () => {
+	const { steps } = versionSentOf(
+		["stocked shelves", "drove a van"].map((did) =>
+			pair(
+				[call("read", `Say in a few words what they did: ${did}`)],
+				[call("read", `Write one line on what they did: ${did}`)],
+			),
+		),
+	);
+	expect(steps[0]?.always).toEqual([
+		{ mark: "-", text: "Say in a few words what they did:" },
+		{ mark: "+", text: "Write one line on what they did:" },
+	]);
+	expect(steps[0]?.others).toBe(0);
+});
+
+test("words gone from the end of a line that changed elsewhere, and an age that is another number in each case", () => {
+	const task = (verb: string, year: string) =>
+		`${verb} the profile from the jobs below, plainly, for someone who hires. ${year}`;
+	const { gone } = versionSentOf(
+		[
+			["Warehouse lead (2014-2018)", 8],
+			["Care worker (2019-2023)", 3],
+			["Site manager (2001-2005)", 21],
+		].map(([job, years]) =>
+			pair(
+				[
+					call(
+						"write",
+						`${task("Write", "The year is 2026.")}\n${job}, ended ${years} years ago`,
+					),
+				],
+				[call("write", `${task("Draft", "")}\n${job}`)],
+			),
+		),
+	);
+	expect(gone).toEqual([
+		{ text: "The year is 2026", cases: 3 },
+		{ text: "ended 8 years ago", cases: 3 },
+	]);
+});
+
+test("a field of the answer's format, added or removed, is named under its step", () => {
+	const ask = (fields: object) => ({
+		...call("write", "x"),
+		request: {
+			messages: [{ role: "user", content: "Write the profile" }],
+			format: { properties: fields },
+		},
+	});
+	const { steps } = versionSentOf([
+		pair(
+			[ask({ text: { type: "string" } })],
+			[ask({ role: { type: "string" }, text: { type: "string" } })],
+		),
+	]);
+	expect(steps[0]?.name).toBe("write");
+	expect(steps[0]?.always.map(({ text }) => text).join("\n")).toContain(
+		'"role"',
+	);
 });
 
 test("a call one side alone made is said, in how many cases; no pair, nothing", () => {

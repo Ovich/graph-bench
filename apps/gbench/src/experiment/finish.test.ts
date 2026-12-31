@@ -334,7 +334,17 @@ test("T48: finish goes on past a call the API refused; the replays it made are s
 		folder: shop.folder,
 	});
 	expect(shown.exit).toBe(0);
-	expect(shown.text).toContain(
+	expect(shown.text).toMatch(/calls? of v1, \d never answered, /);
+	const refused = shop.records.samples
+		.get(held ?? "")
+		?.calls.findIndex(({ usage }) => usage === null);
+	const call = showExperiment(shop.context, {
+		verb: "show",
+		args: [`v1/${name}/1/${(refused ?? 0) + 1}`],
+		flags: {},
+		folder: shop.folder,
+	});
+	expect(call.text).toContain(
 		"never answered (refused by the API, or the run cut): not billed, $0",
 	);
 	// T54: said where it was made

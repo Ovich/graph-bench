@@ -208,12 +208,9 @@ test("from six cases on: a clear gain goes to the rest first, none to the next v
 
 test("a replay's calls say whose they are, with the line that shows the other side's (F43)", async () => {
 	const shop = await onOneOfSeven();
-	const lines = shown(shop, "v1/r3/2").text.split("\n");
-	const at = lines.indexOf("  calls of v1");
-	expect(lines[at + 1]).toBe(
-		"    those of original: gbench show original/r3/2",
+	expect(shown(shop, "v1/r3/2").text.split("\n").at(-1)).toBe(
+		"  1 call of v1, answered beside original's: gbench show v1/r3/2 --calls all",
 	);
-	expect(lines[at + 2]).toStartWith("  call 1 ");
 	const its = shown(shop, "original/r3/2").text;
 	expect(its).toStartWith("original/r3 · replay 2 of 3 · ");
 	expect(its).toContain("\n  calls of original\n  call 1 ");
