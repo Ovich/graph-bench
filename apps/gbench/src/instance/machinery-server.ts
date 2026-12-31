@@ -21,19 +21,9 @@ import { processFaultLine } from "../lib/process-fault";
 import { GBENCH_VERSION } from "../lib/version";
 import { isSameStructure, Records } from "../records";
 import { Runs } from "../runs";
-import {
-	calibrationActedResponse,
-	calibrationResponse,
-} from "./calibration-route";
+import { calibrationActedResponse } from "./calibration-route";
 import { Checkouts, type CheckoutUse } from "./checkouts";
 import { pageCliStatusOf } from "./cli-status";
-import {
-	comparisonDetailResponse,
-	pairDetailResponse,
-	replayPairResponse,
-	versionDiffResponse,
-	versionReplaysResponse,
-} from "./comparison-route";
 import { answerVerb } from "./control-api";
 import {
 	experimentShownResponse,
@@ -66,6 +56,14 @@ import {
 	stateViewResponse,
 	storeResponse,
 } from "./read-api";
+import {
+	calibrationResponse,
+	comparisonDetailResponse,
+	pairDetailResponse,
+	replayPairResponse,
+	versionDiffResponse,
+	versionReplaysResponse,
+} from "./reading/experiment-detail";
 import type { InstanceContext } from "./verb-routes";
 
 /** What a stop is asked for: a checkout that leaves, or a build that replaces this one; neither, the stop itself. */

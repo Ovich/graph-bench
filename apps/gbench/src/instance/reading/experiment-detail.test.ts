@@ -13,10 +13,11 @@ import {
 	standingWordOf,
 	type VersionDiff,
 } from "@graph-bench/contracts";
-import { FILE, shopWith } from "../experiment/shop.fixture";
-import { freeLoopbackPort } from "../lib/free-port";
-import { git } from "../lib/git-fixture";
-import { scriptFileOf } from "../records";
+import { FILE, shopWith } from "../../experiment/shop.fixture";
+import { freeLoopbackPort } from "../../lib/free-port";
+import { git } from "../../lib/git-fixture";
+import { scriptFileOf } from "../../records";
+import { serveMachinery } from "../machinery-server";
 import {
 	comparisonDetailResponse,
 	pairDetailResponse,
@@ -24,8 +25,7 @@ import {
 	sampleViewOf,
 	versionDiffResponse,
 	versionReplaysResponse,
-} from "./comparison-route";
-import { serveMachinery } from "./machinery-server";
+} from "./experiment-detail";
 
 setDefaultTimeout(30_000);
 

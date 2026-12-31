@@ -11,7 +11,7 @@ import {
 import {
 	comparisonDetailResponse,
 	versionReplaysResponse,
-} from "../instance/comparison-route";
+} from "../instance/reading/experiment-detail";
 import { git } from "../lib/git-fixture";
 import { ReplayEnded } from "../replay";
 import { VersionNotReady, VersionServerEnded } from "../versions";

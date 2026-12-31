@@ -1,7 +1,8 @@
-// The page's reads of a comparison, a pair of it, a sample and a version's code (node-replay T11): the records as they
-// stand, composed here from compare/, experiment/ and versions/; no judge file or check is run on a page read, the
-// instance's watch reads the judges' answers in. A pair opened alone is read through the project's reader where no judge
-// read it so, aside from the bench's own work, and kept: no command waits for it (AGENTS.md rule 0f).
+// What the page reads of an experiment opened further: a version, its final check, its code, a comparison, a pair of either
+// (node-replay T11), and where its calibration stands; composed here from compare/, experiment/ and versions/. No judge file
+// or check is run on a page read, the machinery reads the judges' answers in (page-apart#D1). A pair opened alone is read
+// through the project's reader where no judge read it so, aside from the bench's own work, and kept: no command waits for it
+// (AGENTS.md rule 0f).
 import type {
 	CaseSummary,
 	ComparedVersion,
@@ -16,30 +17,31 @@ import type {
 	SampleView,
 	VersionDiff,
 } from "@graph-bench/contracts";
-import { Cases, casePlaceOf, casesRecorded } from "../cases";
+import { CasesReading, casePlaceOf, casesRecorded } from "../../cases/reading";
 import {
 	aloneRowsOf,
-	Compare,
+	CompareReading,
+	calibrationView,
 	caseSummariesOf,
 	judgesOf,
 	pairAnswersOf,
 	pairRowsOf,
 	readableReplayOf,
 	readTextsOf,
-} from "../compare";
-import { Experiment } from "../experiment";
+} from "../../compare/reading";
+import { ExperimentReading } from "../../experiment/reading";
 import type {
 	ComparisonRecord,
 	DrawnPair,
-	Records,
+	RecordsReader,
 	SampleCallRecord,
 	SampleRecord,
-} from "../records";
-import { Versions } from "../versions";
+} from "../../records/reader";
+import { VersionsReading } from "../../versions/reading";
 
 /** A comparison's cases in the order the experiment lists them, each with where it was recorded. */
 const asListed = (
-	records: Records,
+	records: RecordsReader,
 	n: number,
 	cases: CaseSummary[],
 ): CaseSummary[] => {
@@ -47,9 +49,9 @@ const asListed = (
 	const names = [...byName.keys()];
 	const places = casesRecorded(
 		records,
-		Cases.named(records, n, names).map(casePlaceOf),
+		CasesReading.named(records, n, names).map(casePlaceOf),
 	);
-	return Experiment.casesAsListed(records, n, names).flatMap((name) => {
+	return ExperimentReading.casesAsListed(records, n, names).flatMap((name) => {
 		const summary = byName.get(name);
 		const recorded = places.get(name);
 		return summary ? { ...summary, ...(recorded ? { recorded } : {}) } : [];
@@ -108,7 +110,7 @@ const commitsOf = ({ versions }: ExperimentState, name: string) => ({
 });
 
 function versionOf(
-	records: Records,
+	records: RecordsReader,
 	experiment: ExperimentState,
 	name: string,
 ): ComparedVersion | undefined {
@@ -127,7 +129,11 @@ function versionOf(
 				changes:
 					version.original || !original
 						? []
-						: Versions.changesBetween(records.project.folder, original, commit),
+						: VersionsReading.changesBetween(
+								records.project.folder,
+								original,
+								commit,
+							),
 			}
 		: undefined;
 }
@@ -158,7 +164,7 @@ function sentWithOf(
 
 /** What the two sides are, whatever was judged of them: their code, the step, what their calls were sent with. */
 function sidesOf(
-	records: Records,
+	records: RecordsReader,
 	experiment: ExperimentState,
 	of: { a: string; b: string },
 	first?: { case: string; a?: string; b?: string },
@@ -183,11 +189,11 @@ function sidesOf(
 }
 
 const untriedField = (
-	records: Records,
+	records: RecordsReader,
 	n: number,
 	version: string,
 ): Pick<ComparisonDetail, "untried"> => {
-	const untried = Experiment.untriedOf(records, n, version);
+	const untried = ExperimentReading.untriedOf(records, n, version);
 	return untried.length ? { untried } : {};
 };
 
@@ -199,7 +205,7 @@ const couldHideIn = ({ verdicts }: ComparisonState): Record<string, number> =>
 				({ guardrail, standing }) =>
 					guardrail && standing === "no clear difference",
 			)
-			.map((verdict) => [verdict.reading, Compare.couldHideOf(verdict)]),
+			.map((verdict) => [verdict.reading, CompareReading.couldHideOf(verdict)]),
 	);
 
 type Replays = {
@@ -212,12 +218,12 @@ type Replays = {
 
 /** The original's cases, those no line asked for yet too: every one with a run, in the list's order. */
 function casesOfOriginal(
-	records: Records,
+	records: RecordsReader,
 	n: number,
 	summaries: readonly CaseSummary[],
 ): CaseSummary[] {
 	const byName = new Map(summaries.map((each) => [each.case, each]));
-	return Experiment.casesSoFar(records, n).map((each) => ({
+	return ExperimentReading.casesSoFar(records, n).map((each) => ({
 		pairs: 0,
 		deltas: [],
 		spread: { value: 0 },
@@ -229,7 +235,7 @@ function casesOfOriginal(
 
 /** The original's replays as rows: two against each other with the judges' answers, or each to come; one left over with those on it alone. */
 function rowsOfOriginal(
-	records: Records,
+	records: RecordsReader,
 	n: number,
 	original: string,
 	criteria: readonly RubricCriterion[],
@@ -243,7 +249,7 @@ function rowsOfOriginal(
 		rowsIn.set(comparison.n, rows);
 		return rows.find(({ id }) => id === pair)?.readings ?? [];
 	};
-	const its = Experiment.originalReplaysOf(records, n, original);
+	const its = ExperimentReading.originalReplaysOf(records, n, original);
 	const onceOnly = new Set(
 		[...Map.groupBy(its, (each) => each.case)].flatMap(([name, held]) =>
 			held.some(({ replays }) => replays.length > 1) ? [] : [name],
@@ -257,7 +263,7 @@ function rowsOfOriginal(
 			new Map(
 				[
 					...Map.groupBy(
-						Compare.replaysJudged(records, comparison),
+						CompareReading.replaysJudged(records, comparison),
 						(each) => each.pair,
 					),
 				].map(([of, two]) => [of, two.map(({ isJudged }) => isJudged)]),
@@ -317,19 +323,22 @@ const rowsToRead = (
 
 /** `GET /api/comparisons/:n`: `ComparisonDetail`. */
 export function comparisonDetailResponse(
-	records: Records,
+	records: RecordsReader,
 	n: string | undefined,
 ): Response {
 	const record = records.comparisons.get(Number(n));
-	const comparison = Compare.stateOf(records, Number(n));
+	const comparison = CompareReading.stateOf(records, Number(n));
 	if (!record || !comparison) return missing(`no comparison ${n}`);
-	const experiment = Experiment.numbered(records, record.setup.experiment);
+	const experiment = ExperimentReading.numbered(
+		records,
+		record.setup.experiment,
+	);
 	if (!experiment)
 		return missing(`no experiment ${record.setup.experiment} for compare:${n}`);
-	const since = Experiment.pairsSince(records, record);
+	const since = ExperimentReading.pairsSince(records, record);
 	// a wave at work: the cases are those of the version by now, not the judged ones alone
 	const asked = since.some((each) => !each.onLaterRubric)
-		? Experiment.replaysOf(
+		? ExperimentReading.replaysOf(
 				records,
 				record.setup.experiment,
 				record.setup.b,
@@ -342,7 +351,7 @@ export function comparisonDetailResponse(
 	];
 	const firstAsked = comparison.verdicts
 		.map(({ reading }) => reading)
-		.filter(Experiment.isFirstAsked);
+		.filter(ExperimentReading.isFirstAsked);
 	const detail: ComparisonDetail = {
 		...sidesOf(records, experiment, record.setup, record.setup.pairs[0]),
 		comparison,
@@ -367,7 +376,7 @@ export function comparisonDetailResponse(
 }
 
 const pairResponse = async (
-	records: Records,
+	records: RecordsReader,
 	experiment: number,
 	criteria: readonly RubricCriterion[],
 	pair: Replays,
@@ -403,7 +412,7 @@ const pairResponse = async (
 };
 
 const unjudgedPairResponse = (
-	records: Records,
+	records: RecordsReader,
 	{ n, rubric }: ExperimentState,
 	pair: Replays,
 ): Promise<Response> =>
@@ -411,7 +420,7 @@ const unjudgedPairResponse = (
 
 /** The project's readers the judges read a pair through, at the case's own step and at the one its replays ran on to. */
 function readersOf(
-	records: Records,
+	records: RecordsReader,
 	n: number,
 	criteria: readonly RubricCriterion[],
 	pair: { case: string; a?: string; b?: string },
@@ -432,7 +441,7 @@ function readersOf(
 
 /** What a comparison's judges read of a pair of it, and said of it. */
 const judgedOn = (
-	records: Records,
+	records: RecordsReader,
 	record: ComparisonRecord,
 	pair: Pick<DrawnPair, "id" | "a"> & { b?: string },
 ) => ({
@@ -445,13 +454,13 @@ const judgedOn = (
 
 /** `GET /api/comparisons/:n/pairs/:pair`: `PairDetail`. */
 export async function pairDetailResponse(
-	records: Records,
+	records: RecordsReader,
 	n: string | undefined,
 	pairId: string | undefined,
 ): Promise<Response> {
 	const record = records.comparisons.get(Number(n));
 	const pair = record?.setup.pairs.find((each) => each.id === pairId);
-	const since = record && Experiment.pairsSince(records, record);
+	const since = record && ExperimentReading.pairsSince(records, record);
 	const asked = since?.find((each) => each.id === pairId);
 	const of = pair ?? asked;
 	if (!record || !of)
@@ -470,14 +479,14 @@ export async function pairDetailResponse(
  * nothing judged; the original's against each other, from `start` on, with its `comparison` once it is judged.
  */
 export function versionReplaysResponse(
-	records: Records,
+	records: RecordsReader,
 	n: string | undefined,
 	version: string | undefined,
 	/** Those of its final check, before its judges are asked. */
 	isConfirming = false,
 ): Response {
-	const experiment = Experiment.numbered(records, Number(n));
-	const replays = Experiment.replaysOf(
+	const experiment = ExperimentReading.numbered(records, Number(n));
+	const replays = ExperimentReading.replaysOf(
 		records,
 		Number(n),
 		version ?? "",
@@ -491,10 +500,10 @@ export function versionReplaysResponse(
 		? rowsOfOriginal(records, Number(n), against, experiment.rubric.criteria)
 		: rowsToRead(pairs, experiment.rubric.criteria);
 	const comparison = isAlone
-		? Experiment.itself(records, Number(n))
+		? ExperimentReading.itself(records, Number(n))
 		: undefined;
 	const answers = isAlone
-		? Experiment.originalAnswersOf(records, Number(n))
+		? ExperimentReading.originalAnswersOf(records, Number(n))
 		: {};
 	const summaries = caseSummariesOf(
 		rows,
@@ -526,18 +535,18 @@ export function versionReplaysResponse(
 
 /** `GET /api/experiments/:n/versions/:version/pairs/:pair`: `PairDetail`, two outputs no judge has read; of the original, two against each other, judged or not, or the one left over. */
 export async function replayPairResponse(
-	records: Records,
+	records: RecordsReader,
 	n: string | undefined,
 	version: string | undefined,
 	pairId: string | undefined,
 	isConfirming = false,
 ): Promise<Response> {
-	const experiment = Experiment.numbered(records, Number(n));
+	const experiment = ExperimentReading.numbered(records, Number(n));
 	const isOriginal = experiment?.versions.some(
 		(each) => each.original && each.name === version,
 	);
 	if (experiment && isOriginal) {
-		const its = Experiment.originalReplaysOf(
+		const its = ExperimentReading.originalReplaysOf(
 			records,
 			Number(n),
 			version ?? "",
@@ -554,7 +563,7 @@ export async function replayPairResponse(
 		}
 		if (its) return unjudgedPairResponse(records, experiment, its);
 	}
-	const pair = Experiment.replaysOf(
+	const pair = ExperimentReading.replaysOf(
 		records,
 		Number(n),
 		version ?? "",
@@ -567,19 +576,31 @@ export async function replayPairResponse(
 
 /** `GET /api/experiments/:n/versions/:version/diff`: `VersionDiff`, its code against the experiment's own original. */
 export function versionDiffResponse(
-	records: Records,
+	records: RecordsReader,
 	n: string | undefined,
 	version: string | undefined,
 ): Response {
-	const experiment = Experiment.numbered(records, Number(n));
+	const experiment = ExperimentReading.numbered(records, Number(n));
 	const { commit, original } = experiment
 		? commitsOf(experiment, version ?? "")
 		: {};
 	if (!commit || !original) return missing(`no version ${version} in exp:${n}`);
-	const diff: VersionDiff = Versions.diffBetween(
+	const diff: VersionDiff = VersionsReading.diffBetween(
 		records.project.folder,
 		original,
 		commit,
 	);
 	return Response.json(diff);
+}
+
+/** `GET /api/experiments/:n/calibration`: `CalibrationView`, the person's labels beside the judges'. */
+export function calibrationResponse(
+	records: RecordsReader,
+	n: string | undefined,
+): Response {
+	const record = records.experiments.get(Number(n));
+	const experiment = record && ExperimentReading.calibrated(record);
+	return experiment?.rubric
+		? Response.json(calibrationView(records, experiment))
+		: missing(`no experiment ${n} with a rubric`);
 }

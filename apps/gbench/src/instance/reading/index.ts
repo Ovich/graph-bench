@@ -2,3 +2,11 @@
 export { activitySince, activityTail, addressedPlace } from "./activity";
 export { commandOutput, commandsListed } from "./commands";
 export { START_ATTACH_BOUND_MS } from "./consts";
+export {
+	calibrationResponse,
+	comparisonDetailResponse,
+	pairDetailResponse,
+	replayPairResponse,
+	versionDiffResponse,
+	versionReplaysResponse,
+} from "./experiment-detail";

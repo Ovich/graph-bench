@@ -6,7 +6,7 @@ import type { VerbAnswer } from "@graph-bench/contracts";
 import {
 	replayPairResponse,
 	versionReplaysResponse,
-} from "../instance/comparison-route";
+} from "../instance/reading/experiment-detail";
 import type { Wave } from "../records";
 import { fileListing } from "../records/recorded-fixture";
 import { Overview } from "./reading/overview";

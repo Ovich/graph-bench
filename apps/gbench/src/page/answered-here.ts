@@ -2,6 +2,7 @@
 // addresses leave `STILL_HANDED_ON` in the same change.
 import type { PageAnswers } from "./answers";
 import { benchRoutes } from "./bench-routes";
+import { experimentDetailRoutes } from "./experiment-detail-routes";
 import { graphRoutes } from "./graph-routes";
 import { labRoutes } from "./lab-routes";
 import { runRoutes } from "./run-routes";
@@ -19,6 +20,7 @@ export interface AskedOf {
 export const answeredHere = (answers: PageAnswers, asked: AskedOf) => ({
 	...benchRoutes(answers),
 	...graphRoutes(answers, asked),
+	...experimentDetailRoutes(answers, asked),
 	...labRoutes(answers),
 	...runRoutes(answers),
 });

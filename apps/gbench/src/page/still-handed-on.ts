@@ -6,13 +6,5 @@ export const STILL_HANDED_ON: readonly string[] = [
 	"/api/graphs/:graphId/structure",
 	"/api/experiments",
 	"/api/experiments/:n",
-	"/api/experiments/:n/versions/:version",
-	"/api/experiments/:n/versions/:version/pairs/:pair",
-	"/api/experiments/:n/versions/:version/confirmation",
-	"/api/experiments/:n/versions/:version/confirmation/pairs/:pair",
-	"/api/experiments/:n/versions/:version/diff",
-	"/api/experiments/:n/calibration",
-	"/api/comparisons/:n",
-	"/api/comparisons/:n/pairs/:pair",
 	"/api/live",
 ];

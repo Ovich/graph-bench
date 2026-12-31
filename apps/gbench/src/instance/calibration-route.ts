@@ -1,7 +1,7 @@
 // The page's one write besides Record (node-replay#D14): the person's labels on the Calibration screen.
-// `GET /api/experiments/:n/calibration` reads where the calibration stands; `POST` gives one label or the confirm.
+// `POST /api/experiments/:n/calibration` gives one label or the confirm; its GET is a read (`reading/experiment-detail.ts`).
 import type { CalibrationAct } from "@graph-bench/contracts";
-import { calibrationActed, calibrationView } from "../compare";
+import { calibrationActed } from "../compare";
 import { Experiment } from "../experiment";
 import type { Records } from "../records";
 
@@ -9,16 +9,6 @@ const experimentOf = (records: Records, n: string | undefined) => {
 	const record = records.experiments.get(Number(n));
 	return record && Experiment.calibrated(record);
 };
-
-export function calibrationResponse(
-	records: Records,
-	n: string | undefined,
-): Response {
-	const experiment = experimentOf(records, n);
-	return experiment?.rubric
-		? Response.json(calibrationView(records, experiment))
-		: new Response(`no experiment ${n} with a rubric`, { status: 404 });
-}
 
 export async function calibrationActedResponse(
 	records: Records,

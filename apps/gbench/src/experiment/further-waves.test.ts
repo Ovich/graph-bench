@@ -6,7 +6,7 @@ import type { ComparisonDetail } from "@graph-bench/contracts";
 import {
 	comparisonDetailResponse,
 	versionReplaysResponse,
-} from "../instance/comparison-route";
+} from "../instance/reading/experiment-detail";
 import { Overview } from "./reading/overview";
 import { FILE, type Shop, shopWith } from "./shop.fixture";
 

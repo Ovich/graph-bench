@@ -12,7 +12,7 @@ import { showComparisonAnswer } from "../compare/comparison-show";
 import {
 	comparisonDetailResponse,
 	versionReplaysResponse,
-} from "../instance/comparison-route";
+} from "../instance/reading/experiment-detail";
 import { git } from "../lib/git-fixture";
 import { ReplayEnded } from "../replay";
 import { Overview } from "./reading/overview";

@@ -7,7 +7,7 @@ import { Compare } from "../compare";
 import {
 	replayPairResponse,
 	versionReplaysResponse,
-} from "../instance/comparison-route";
+} from "../instance/reading/experiment-detail";
 import { Overview } from "./reading/overview";
 import { answerJudgeFile, FILE, type Shop, shopWith } from "./shop.fixture";
 

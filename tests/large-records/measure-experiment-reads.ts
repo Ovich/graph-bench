@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { versionReplaysResponse } from "../../apps/gbench/src/instance/comparison-route";
+import { versionReplaysResponse } from "../../apps/gbench/src/instance/reading/experiment-detail";
 import {
 	experimentShownResponse,
 	experimentsListedResponse,

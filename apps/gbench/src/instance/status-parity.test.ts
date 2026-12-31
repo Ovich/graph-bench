@@ -1845,7 +1845,9 @@ test("W-3b parity: a stage of replays counts those in, never those in flight; on
 test("T146 parity: where a pair's two judgments disagreed, show v1 counts it per question as the page's pairs (/api/comparisons) do, and show <case> names the two picks as the page's split cell does", async () => {
 	const { shopWith } = await import("../experiment/shop.fixture");
 	const { showExperiment } = await import("../experiment/show-verb");
-	const { comparisonDetailResponse } = await import("./comparison-route");
+	const { comparisonDetailResponse } = await import(
+		"./reading/experiment-detail"
+	);
 	// judges that pick the output shown first where they see nothing between the two: `kind` ties, so its two judgments disagree
 	const shop = shopWith({ conversations: 12, firstOnTie: true });
 	await shop.start();

@@ -6,7 +6,7 @@ import type { CaseStand, ComparisonDetail } from "@graph-bench/contracts";
 import {
 	comparisonDetailResponse,
 	versionReplaysResponse,
-} from "../instance/comparison-route";
+} from "../instance/reading/experiment-detail";
 import { caseVerb } from "./case-verb";
 import { partlyJudged } from "./reading/cases-tried";
 import { Overview } from "./reading/overview";

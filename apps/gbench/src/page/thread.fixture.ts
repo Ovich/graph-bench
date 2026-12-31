@@ -22,16 +22,22 @@ export const benchNow = (folder: string, more: Partial<BenchNow> = {}) =>
 		...more,
 	}) as unknown as BenchNow;
 
-export async function threadServed(
-	answer: (request: Request) => Response | Promise<Response> = () =>
-		new Response("the machinery's"),
-) {
+function emptyProject() {
 	const folder = mkdtempSync(join(tmpdir(), "gbench-thread-"));
 	const records = Records.open(folder, {
 		home: join(folder, "home"),
 		clock: () => new Date(),
 	});
 	stops.push(() => records.close());
+	return { folder, records };
+}
+
+export async function threadServed(
+	answer: (request: Request) => Response | Promise<Response> = () =>
+		new Response("the machinery's"),
+	/** The project whose records it reads: an empty one of its own, unless told. */
+	{ folder, records } = emptyProject(),
+) {
 	const asked: string[] = [];
 	const machinery = Bun.serve({
 		hostname: "127.0.0.1",
