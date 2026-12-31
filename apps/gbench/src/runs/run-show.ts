@@ -14,6 +14,7 @@ import {
 import { type GraphDrawing, Threads } from "@graph-bench/langgraph";
 import { Cache } from "../cache";
 import { Calls } from "../calls";
+import { CallReading } from "../calls/reading";
 import { Capture } from "../capture";
 import { secretShapedLine } from "../cases";
 import { Client } from "../client";
@@ -488,7 +489,7 @@ function runErrorOf(
 	row: RunRow,
 ): string | undefined {
 	if (row.status !== "error" && !row.error) return undefined;
-	return Calls.apiError(records, run) ?? row.error;
+	return CallReading.apiError(records, run) ?? row.error;
 }
 
 function runAnswer(
@@ -582,7 +583,7 @@ function runAnswer(
 		}
 	}
 	// calls#D19: the run's calls after sprint 2's lines, their `next:` after its wait or resume
-	const calls = Calls.runPart(
+	const calls = CallReading.runPart(
 		context,
 		row,
 		Cache.facts(context, row),
@@ -1063,7 +1064,7 @@ const showAnswer: VerbHandler = async (context, request) => {
 				["gbench show '@interrupted'"],
 				EXIT.refused,
 			);
-		return Calls.show(
+		return CallReading.show(
 			context,
 			row,
 			address.part,
@@ -1249,6 +1250,8 @@ const cappedShow: VerbHandler = async (context, request) => {
 				EXIT.refused,
 			);
 	}
+	// a run that has just ended is shown with its last call, which the hook's file alone may hold yet
+	Calls.captured.takeIn(context.records);
 	// graph-bench-state#D20: a state answer is bounded by state/ itself, at its own default
 	const typed = request.args[0];
 	const { out } = request.flags;

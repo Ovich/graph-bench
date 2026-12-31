@@ -2,7 +2,7 @@
 // the invocations nested in it included (V2-7); a nested run's origin is its outermost run's, where it is nested named
 // (V2-6).
 import { expect, test } from "bun:test";
-import { Calls } from "../calls";
+import { CallReading } from "../calls/reading";
 import { runsResponse } from "../instance/read-api";
 import { nestedProject } from "./nested-run.fixture";
 
@@ -10,7 +10,7 @@ test("a root run whose only call a nested graph made lists that call, as its hea
 	const { records } = nestedProject();
 	const root = records.runs.ofRunId("e1");
 	expect(root?.graphId).toBe("intake");
-	const header = Calls.summary({ records }, root as never).calls;
+	const header = CallReading.summary({ records }, root as never).calls;
 	expect(header).toBe(1);
 	const listed = records.runs
 		.listings({ graphId: "intake", limit: 10 })

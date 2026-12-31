@@ -8,7 +8,7 @@ import {
 	type ExpiredCache,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
-import type { RunFacts } from "../calls";
+import type { RunFacts } from "../calls/reading";
 import {
 	Cost,
 	type CostContext,

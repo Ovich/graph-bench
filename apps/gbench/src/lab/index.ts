@@ -4,6 +4,7 @@
 // send order and the anthropic-version per language. Imports neither runs/, discovery/ nor instance/.
 
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
+import { Calls } from "../calls";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbHandler } from "../lib/verb-handler";
@@ -163,6 +164,8 @@ const openVerb: VerbHandler<Records> = whyMeasured(async (context, request) => {
 		return refused(context, "lab", `${wrong}; nothing was written`, [
 			"gbench lab --help",
 		]);
+	// a run that has just ended is opened with its last call, which the hook's file alone may hold yet
+	Calls.captured.takeIn(context.records);
 	const fromRuns = request.flags["from-runs"];
 	if (fromRuns !== undefined)
 		return labsFromRuns(

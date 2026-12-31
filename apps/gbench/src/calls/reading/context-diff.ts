@@ -9,12 +9,12 @@ import {
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import type { Message } from "@graph-bench/langgraph";
-import { gbenchLine } from "../lib/command-lines";
-import { aboutAddress, answerOf, refused } from "../lib/verb-answers";
-import type { CallRecord, RunRow } from "../records";
-import type { CallsContext } from "./call-fold";
+import { gbenchLine } from "../../lib/command-lines";
+import { aboutAddress, answerOf, refused } from "../../lib/verb-answers";
+import type { CallRecord, RunRow } from "../../records/reader";
 import { partText } from "./call-views";
 import { RUNS_ON_THREAD_MAX } from "./consts";
+import type { CallsOf } from "./read-calls";
 
 /** What the call is diffed against: the previous call of its node (the default), or of its run. */
 export type ContextDiffAgainst = "node" | "run";
@@ -140,7 +140,7 @@ export function contextDiffOf(
 
 /** The earlier call: in the run, else (a later turn's first call) in the thread's run before it, of the node unless `run`. */
 function earlierCallOf(
-	context: CallsContext,
+	context: CallsOf,
 	run: RunRow,
 	call: CallRecord,
 	against: ContextDiffAgainst,
@@ -177,7 +177,7 @@ function itemLines(item: ContextDiffItem): string[] {
 
 /** `show <graph>/<run>/<call> --context-diff [--against run]`, the call resolved by the caller. */
 export function contextDiffAnswer(
-	context: CallsContext,
+	context: CallsOf,
 	run: RunRow,
 	call: CallRecord,
 	address: string,

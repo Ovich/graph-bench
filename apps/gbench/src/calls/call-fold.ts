@@ -8,6 +8,7 @@ import {
 } from "@graph-bench/langgraph";
 import type { CallChange, CallRecord, Records } from "../records";
 import { END_NOT_SEEN } from "./consts";
+import { pathOfNamespace } from "./reading";
 
 export interface CallsRun {
 	graphId: string;
@@ -28,14 +29,6 @@ export interface CallsPart {
 export interface RunOutcome {
 	status: RunStatus;
 	error?: string;
-}
-
-/** `research:<id>|think:<id>` → `["research", "think"]`. */
-export function pathOfNamespace(namespace: string[]): string[] {
-	return namespace
-		.flatMap((part) => part.split("|"))
-		.filter(Boolean)
-		.map((part) => part.split(":")[0] ?? part);
 }
 
 /**

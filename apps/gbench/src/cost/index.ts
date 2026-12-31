@@ -2,7 +2,7 @@
 // the records and the table (D19). Imports neither cache/ nor runs/, discovery/, instance/.
 import type { CallCost, RunCost, VerbAnswer } from "@graph-bench/contracts";
 import { ChatUsage, type Usage } from "@graph-bench/langgraph";
-import { Calls } from "../calls";
+import { CallReading } from "../calls/reading";
 import type { CallRecord, RunRow } from "../records";
 import { Versions } from "../versions";
 import {
@@ -67,7 +67,7 @@ function table(context: {
 
 /** The run's records as read: a captured call carries the API's own usage (capture-hook#D8). */
 function callsOf(context: CostContext, run: RunRow): CallRecord[] {
-	return Calls.read(context.records, run).map((read) => read.record);
+	return CallReading.read(context.records, run).map((read) => read.record);
 }
 
 function ofCall(context: CostContext, call: CallRecord): CallCost {

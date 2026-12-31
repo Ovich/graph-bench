@@ -10,6 +10,7 @@ import {
 	runWithModelCalls,
 	tagsOf,
 } from "./capture-fixture-files";
+import { CallReading } from "./reading";
 
 const REFUSAL = JSON.stringify({
 	type: "error",
@@ -52,13 +53,13 @@ test("a 400 with a JSON error body: the call and the run say the API's error, no
 		contentType: "application/json",
 		body: REFUSAL,
 	});
-	const [call] = Calls.read(records, run);
+	const [call] = CallReading.read(records, run);
 	expect(call?.record.state).toBe("failed");
 	expect(call?.record.error).toBe(WORDS);
-	expect(Calls.apiError(records, run)).toBe(WORDS);
-	const rows = Calls.rows({ records }, run);
+	expect(CallReading.apiError(records, run)).toBe(WORDS);
+	const rows = CallReading.rows({ records }, run);
 	expect(rows[0]?.error).toBe(WORDS);
-	expect(Calls.detail({ records }, run, 1)?.row.error).toBe(WORDS);
+	expect(CallReading.detail({ records }, run, 1)?.row.error).toBe(WORDS);
 });
 
 test("a stream that ends on an error event: the call says the API's error", () => {
@@ -71,9 +72,11 @@ test("a stream that ends on an error event: the call says the API's error", () =
 		contentType: "text/event-stream",
 		body: stream,
 	});
-	const [call] = Calls.read(records, run);
+	const [call] = CallReading.read(records, run);
 	expect(call?.record.error).toBe("overloaded_error: Overloaded");
-	expect(Calls.apiError(records, run)).toBe("overloaded_error: Overloaded");
+	expect(CallReading.apiError(records, run)).toBe(
+		"overloaded_error: Overloaded",
+	);
 });
 
 test("a call that ended well keeps its state: no error invented", () => {
@@ -89,5 +92,5 @@ test("a call that ended well keeps its state: no error invented", () => {
 			usage: { input_tokens: 1, output_tokens: 1 },
 		}),
 	});
-	expect(Calls.apiError(records, run)).toBeUndefined();
+	expect(CallReading.apiError(records, run)).toBeUndefined();
 });

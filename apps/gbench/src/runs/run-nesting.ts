@@ -2,7 +2,7 @@
 // T16): the run it is nested in, and the outermost run's origin, which it takes. The page says one origin from it.
 // L-6, L-13: the two lead to each other: the parent's call made in the nested run, and each nested run's parent.
 import type { NestedIn, RunParent } from "@graph-bench/contracts";
-import { Calls } from "../calls";
+import { CallReading } from "../calls/reading";
 import type { Records, RunFacts } from "../records";
 
 /** The run whose node invoked this one; undefined for a run nested in none. P-2: read per listed run, ids and facts only. */
@@ -66,7 +66,7 @@ export function parentCallOf(
 			return run ? [`${run.graphId}/${run.name}`] : [];
 		}),
 	);
-	return Calls.rows({ records }, outer).find(
+	return CallReading.rows({ records }, outer).find(
 		(row) => row.nestedRun && inside.has(row.nestedRun),
 	)?.address;
 }

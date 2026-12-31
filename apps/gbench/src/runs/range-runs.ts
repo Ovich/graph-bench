@@ -1,5 +1,5 @@
 // The outermost runs of a time range with their calls, read together and kept: what the Runs page's views are made from.
-// Each run's rows are today's (`Calls.rows`, `Cache.ofRun`'s reading), read once per change of them; a range asked again
+// Each run's rows are today's (`CallReading.rows`, `Cache.ofRun`'s reading), read once per change of them; a range asked again
 // reads only the runs that moved, and those whose cache the moved ones may explain. A long range is read in slices, so a
 // command never waits for it (rule 0f).
 import {
@@ -11,6 +11,7 @@ import {
 } from "@graph-bench/contracts";
 import { Cache } from "../cache";
 import { Calls } from "../calls";
+import { CallReading } from "../calls/reading";
 import { Cost } from "../cost";
 import { workSlices } from "../lib/work-slices";
 import {
@@ -368,15 +369,16 @@ class RangeReading {
 		].join("\n");
 		const held = this.memory.kept.get(address);
 		if (held?.moves === moves) return;
-		const plain = Calls.rows({ records: this.records }, outer).map((row) =>
-			labCalls?.has(row.address ?? "")
-				? { ...row, tags: [...row.tags, "lab"] }
-				: row,
+		const plain = CallReading.rows({ records: this.records }, outer).map(
+			(row) =>
+				labCalls?.has(row.address ?? "")
+					? { ...row, tags: [...row.tags, "lab"] }
+					: row,
 		);
 		const recorded = this.memory.seen.get(outer.runId)?.recorded;
 		const error =
 			(outer.status === "error"
-				? Calls.apiError(this.records, outer)
+				? CallReading.apiError(this.records, outer)
 				: undefined) ?? outer.error;
 		const run: RangeRun = {
 			address,
@@ -393,7 +395,7 @@ class RangeReading {
 			...(error ? { error: error.split("\n")[0] } : {}),
 			...(outer.interrupt ? { interrupt: interruptOf(outer) } : {}),
 			calls: 0,
-			callsFrom: Calls.from(outer),
+			callsFrom: CallReading.from(outer),
 			cost: null,
 			notPriced: 0,
 			nested: nested.map((each) => ({
@@ -461,7 +463,7 @@ class RangeReading {
 		for (const each of stale) {
 			const cache = cacheOf(each.facts);
 			each.cache = { ...cache, calls: cache.calls.map(joinedBlocksOf) };
-			each.rows = Calls.withFacts(each.plain, Cache.factsIn(cache));
+			each.rows = CallReading.withFacts(each.plain, Cache.factsIn(cache));
 			each.prices = this.prices;
 			const run = {
 				...each.run,
@@ -504,7 +506,7 @@ export function readRange(
 	const memory = rangeMemoryOf(records);
 	const read = async (): Promise<RangeRead> => {
 		// what the hooks wrote since the last tick is read first, as a run's own read does
-		Calls.captured.readNow(records, { folder: records.project.captureFolder });
+		Calls.captured.takeIn(records);
 		const mark = `${records.changeMark()}|${Cost.pricesStamp(records.project.folder)}`;
 		const key = `${between.from}/${between.to}`;
 		const held = memory.ranges.get(key);

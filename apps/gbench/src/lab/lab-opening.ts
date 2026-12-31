@@ -14,7 +14,7 @@ import {
 	type Message,
 	type Span,
 } from "@graph-bench/langgraph";
-import { Calls, type CapturedCall, labelsOfCall } from "../calls";
+import { CallReading, type CapturedCall, labelsOfCall } from "../calls/reading";
 import { Capture } from "../capture";
 import { Cost, callCostText } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
@@ -83,7 +83,7 @@ export function foundCall(
 					name: address.run,
 				});
 	if (!run) return `no run ${address.graphId}/${address.run}`;
-	const read = Calls.read(context.records, run).find(
+	const read = CallReading.read(context.records, run).find(
 		(each) => each.record.kind === "model" && each.record.n === address.n,
 	);
 	const call = read?.record;
@@ -335,7 +335,7 @@ function notInState(
 	name: string,
 ): VerbAnswer {
 	// call-labs#D24, §6: opened as far as the state carries it, its answer and usage read as `show` reads them
-	const detail = Calls.detail(context, found.run, found.call.n ?? 0);
+	const detail = CallReading.detail(context, found.run, found.call.n ?? 0);
 	const first = detail?.response[0];
 	const answer = first
 		? `${first.address}  ${first.type}  ${first.text.split("\n")[0] ?? ""}`

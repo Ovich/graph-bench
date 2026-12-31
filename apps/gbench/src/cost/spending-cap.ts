@@ -6,6 +6,7 @@ import type { ProjectSpending } from "@graph-bench/contracts";
 import { EXIT } from "@graph-bench/contracts";
 import type { Usage } from "@graph-bench/langgraph";
 import { Calls } from "../calls";
+import { CallReading } from "../calls/reading";
 import { moneyText } from "../lib/money-text";
 import {
 	type CallRecord,
@@ -115,7 +116,7 @@ function runDollars(
 ): number {
 	const before = known.get(run.runId);
 	if (before !== undefined) return before;
-	const calls = Calls.read(records, run).map((read) => read.record);
+	const calls = CallReading.read(records, run).map((read) => read.record);
 	const dollars = runCostOf(table, calls).cost ?? 0;
 	if (isSettled(run)) {
 		known.set(run.runId, dollars);
@@ -541,7 +542,7 @@ export function runEstimateOf(
 		from: `${graphId}/${(priced?.run ?? last).name}`,
 		unpricedModels: unpricedModelsOf(
 			records,
-			Calls.read(records, last).map((read) => read.record),
+			CallReading.read(records, last).map((read) => read.record),
 		),
 	};
 }

@@ -489,6 +489,12 @@ function startCaptureIntake(records: Records, options: CaptureIntakeOptions) {
 	return { stop: () => clearInterval(timer), tick };
 }
 
+/** What the hooks of every checkout wrote since the last tick, taken in now: a command that reads a run just ended sees its last call. */
+const takeIn = (records: Records) =>
+	records.transaction(() =>
+		readCaptureFiles(records, { folder: records.project.captureFolder }),
+	);
+
 export const CaptureIntake = {
 	start: startCaptureIntake,
 	/** One read of the project's folder: before a purge, so nothing just written comes back, and after a replay. */
@@ -504,6 +510,7 @@ export const CaptureIntake = {
 	/** One read, for the verbs that must see what the hook just wrote. */
 	readNow: (records: Records, options: CaptureIntakeOptions) =>
 		records.transaction(() => readCaptureFiles(records, options)),
+	takeIn,
 	applyRetention,
 	seededEntriesIn,
 };

@@ -3,8 +3,8 @@
 // effort and the other top-level keys.
 import type { CallParameters } from "@graph-bench/contracts";
 import type { Message, Part } from "@graph-bench/langgraph";
-import type { CapturedCallRecord } from "../records";
-import { type Fields, isFields } from "./json-fields";
+import { type Fields, isFields } from "../../lib/json-fields";
+import type { CapturedCallRecord } from "../../records/reader";
 
 /** The request's keys that become parts of the call's view; every other key is a parameter shown as sent. */
 const KEYS_SHOWN_ELSEWHERE = new Set([

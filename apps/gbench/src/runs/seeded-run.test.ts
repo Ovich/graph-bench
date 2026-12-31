@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { EXIT } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { callLines, folderWith, NOW } from "../calls/capture-fixture-files";
+import { CallReading } from "../calls/reading";
 import { recountSeededRuns, spendingOf } from "../cost";
 import { runCostOf } from "../cost/call-pricing";
 import { setDailyBudget } from "../cost/daily-budget";
@@ -521,7 +522,7 @@ function twelveSeededRuns(keptAsBench: boolean) {
 		runsOf().reduce((sum, { name }) => {
 			const row = records.runs.get({ graphId: "soft_skills", name });
 			const calls = row
-				? Calls.read(records, row).map((read) => read.record)
+				? CallReading.read(records, row).map((read) => read.record)
 				: [];
 			return sum + (runCostOf(priceTableOf(made.folder), calls).cost ?? 0);
 		}, 0);

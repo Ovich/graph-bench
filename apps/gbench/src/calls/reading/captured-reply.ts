@@ -2,7 +2,7 @@
 // `content-encoding` says, then read by the Messages API reader the labs' sends use.
 import { brotliDecompressSync, gunzipSync, inflateSync } from "node:zlib";
 import { AnthropicMessages, type ReadMessage } from "@graph-bench/anthropic";
-import type { CapturedCallRecord } from "../records";
+import type { CapturedCallRecord } from "../../records/reader";
 
 const decompressors: Record<string, (bytes: Uint8Array) => Uint8Array> = {
 	gzip: gunzipSync,

@@ -12,24 +12,23 @@ import {
 	REQUEST_NOT_CAPTURED,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
-import { CHARS_PER_TOKEN } from "../lib/answer-cap";
-import { gbenchLine } from "../lib/command-lines";
-import { plural } from "../lib/plural";
+import { CHARS_PER_TOKEN } from "../../lib/answer-cap";
+import { gbenchLine } from "../../lib/command-lines";
+import { plural } from "../../lib/plural";
 import {
 	blockNotesOf,
 	replyMissNote,
 	replyOfBlocks,
 	replyValueAt,
 	structuredOf,
-} from "../lib/reply-paths";
-import { aboutAddress, answerOf, refused } from "../lib/verb-answers";
+} from "../../lib/reply-paths";
+import { aboutAddress, answerOf, refused } from "../../lib/verb-answers";
 import {
 	type CallRecord,
 	isHookRun,
 	type RunRow,
 	SEEDED_STARTED_BY,
-} from "../records";
-import type { CallsContext } from "./call-fold";
+} from "../../records/reader";
 import {
 	blockHeader,
 	callJsonOf,
@@ -54,7 +53,7 @@ import {
 	SHOW_CHARS_DEFAULT,
 } from "./consts";
 import { type ContextDiffAgainst, contextDiffAnswer } from "./context-diff";
-import { type ReadCall, readCallsOf } from "./read-calls";
+import { type CallsOf, type ReadCall, readCallsOf } from "./read-calls";
 import { type RunStats, runStatsOf } from "./run-stats";
 import { stopsLine, stopWordOf } from "./stop-reasons";
 
@@ -185,7 +184,7 @@ function outsideNote(
 }
 
 /** D35: a bench run whose calls were completed from its state says from which call on, and why. */
-function readWhileDownLine(context: CallsContext, run: RunRow): string[] {
+function readWhileDownLine(context: CallsOf, run: RunRow): string[] {
 	const read = readFromStateOf(context, run);
 	if (!read) return [];
 	return [
@@ -195,7 +194,7 @@ function readWhileDownLine(context: CallsContext, run: RunRow): string[] {
 
 /** D35, decided here only for the CLI's line and the read API: from which call on a bench run's calls came from state. */
 export function readFromStateOf(
-	context: CallsContext,
+	context: CallsOf,
 	run: RunRow,
 ): { after: string | null } | null {
 	if (callsFromOf(run) !== "stream") return null;
@@ -225,7 +224,7 @@ const allExact = ({ captureCounts }: RunStats): boolean =>
 
 /** The run's calls, after sprint 2's lines: the list and its `next:` (calls#D19). */
 export function runCallsPart(
-	context: CallsContext,
+	context: CallsOf,
 	run: RunRow,
 	facts?: RunFacts,
 	captureOffNow = false,
@@ -340,7 +339,7 @@ function cacheAndCostOf(
 }
 
 interface ShownCall {
-	context: CallsContext;
+	context: CallsOf;
 	run: RunRow;
 	read: ReadCall;
 	address: string;
@@ -578,7 +577,7 @@ function aliasBlockOf(name: string, blocks: Block[]): Block | undefined {
 
 /** `show <graph>/<run>/<call>[:<block>]` on a run the records hold, given what follows the run. */
 export function showCallForm(
-	context: CallsContext,
+	context: CallsOf,
 	run: RunRow,
 	part: string,
 	options: ShowOptions,

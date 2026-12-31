@@ -22,15 +22,15 @@ import {
 	type Message,
 	type Part,
 } from "@graph-bench/langgraph";
-import { CHARS_PER_TOKEN } from "../lib/answer-cap";
-import { type CallRecord, isHookRun } from "../records";
-import type { CallsContext, CallsRun } from "./call-fold";
+import { CHARS_PER_TOKEN } from "../../lib/answer-cap";
+import type { Fields } from "../../lib/json-fields";
+import { type CallRecord, isHookRun, type RunRef } from "../../records/reader";
 import { labelsOfCall } from "./call-labels";
 import { capturedFactsOf } from "./captured-facts";
 import { capturedRequestOf, partOfBlock } from "./captured-request";
 import { NOT_IN_STREAM, PREVIEW_CHARS } from "./consts";
-import type { Fields } from "./json-fields";
 import {
+	type CallsOf,
 	captureOf,
 	type ReadCall,
 	readCallsOf,
@@ -338,7 +338,7 @@ function labelOfRow(call: CallRecord): { label?: string } {
 
 /** A call's row; `read` is what the hook captured of it, when the caller has it: its capture, effort and task. */
 export function rowOf(
-	run: CallsRun & { startedAt: string },
+	run: RunRef & { startedAt: string },
 	call: CallRecord,
 	facts?: RunFacts,
 	read?: ReadCall,
@@ -441,7 +441,7 @@ function parametersOf(read: ReadCall): CallParameters {
 }
 
 export function detailOf(
-	run: CallsRun & { startedAt: string },
+	run: RunRef & { startedAt: string },
 	read: ReadCall,
 	facts?: RunFacts,
 ): CallDetail {
@@ -501,7 +501,7 @@ export function detailOf(
 	};
 }
 
-export function runOf(context: CallsContext, run: CallsRun) {
+export function runOf(context: CallsOf, run: RunRef) {
 	return context.records.runs.get(run);
 }
 
@@ -511,8 +511,8 @@ export function runOf(context: CallsContext, run: CallsRun) {
  * outside LangChain's tool events).
  */
 export function callCountsOf(
-	context: CallsContext,
-	run: CallsRun,
+	context: CallsOf,
+	run: RunRef,
 ): { calls: number; tools: number } {
 	const counts = context.records.calls.countsOf(run);
 	const reads = readCallsOf(context.records, run);
@@ -614,7 +614,7 @@ function customRunsOf(calls: CallRecord[]): CallRecord[][] {
 
 /** A folded custom row: the first event's row, its text joined (`{kind: "text"}`) or its kind × count. */
 function customRowOf(
-	run: CallsRun & { startedAt: string },
+	run: RunRef & { startedAt: string },
 	events: CallRecord[],
 ): CallRow {
 	const [first] = events as [CallRecord, ...CallRecord[]];
@@ -641,7 +641,7 @@ function customRowOf(
 
 /** A run's rows in run order, consecutive custom events folded (large-state#D6). */
 export function rowsOf(
-	run: CallsRun & { startedAt: string },
+	run: RunRef & { startedAt: string },
 	reads: ReadCall[],
 	facts?: RunFacts,
 ): CallRow[] {

@@ -3,7 +3,7 @@ import type {
 	CapturedAttempt,
 	CapturedCallFacts,
 } from "@graph-bench/contracts";
-import type { CapturedCallRecord } from "../records";
+import type { CapturedCallRecord } from "../../records/reader";
 import type { CapturedCall } from "./captured-join";
 
 const msBetween = (from: string, to: string | undefined): number | undefined =>

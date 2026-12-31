@@ -1,8 +1,9 @@
 // The capture hook's lines folded into captured calls (capture-hook#D5, #D24; the format is `capture/FORMAT.md`): a call
 // opens at its `start`, takes its request body, response head and chunks, and is complete at its `done`.
+
+import { type Fields, isFields, numberOf } from "../lib/json-fields";
 import type { CapturedCallCreation } from "../records";
 import { CAPTURE_INCOMPLETE } from "./consts";
-import { type Fields, isFields, numberOf } from "./json-fields";
 
 const textOf = (value: unknown): string | undefined =>
 	typeof value === "string" ? value : undefined;

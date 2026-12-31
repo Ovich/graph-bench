@@ -2,6 +2,7 @@
 // request does; then the replayed samples whose node, by name or output, holds it. `--node` keeps that node's only.
 import { type Block, EXIT } from "@graph-bench/contracts";
 import { Calls } from "../calls";
+import { CallReading } from "../calls/reading";
 import { gbenchLine } from "../lib/command-lines";
 import { isWithin, localRangeOf } from "../lib/local-range";
 import { answerOf, refused } from "../lib/verb-answers";
@@ -77,7 +78,7 @@ function hitsOf(
 ): FindHit[] {
 	const hits: FindHit[] = [];
 	for (const run of runs)
-		for (const { detail, request } of Calls.details(context, run)) {
+		for (const { detail, request } of CallReading.details(context, run)) {
 			if (node && detail.row.node !== node) continue;
 			const where = (blocks: readonly Block[], kind: FindHit["where"]) => {
 				for (const block of [...blocks].reverse()) {
@@ -111,9 +112,7 @@ export const findVerb: VerbHandler<Records> = async (context, request) => {
 			'find needs the text to look for: gbench find "<text>"',
 			[gbenchLine("find", '"<text>"')],
 		);
-	Calls.captured.readNow(context.records, {
-		folder: context.records.project.captureFolder,
-	});
+	Calls.captured.takeIn(context.records);
 	const scope =
 		typeof request.flags.in === "string" ? request.flags.in : undefined;
 	const between = scope === undefined ? undefined : localRangeOf(scope);

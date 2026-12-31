@@ -2,9 +2,14 @@
 // the stream call that carries the same message id, else to the one of the same run, namespace and node, in order of
 // start within that triple. A captured call no stream call matches (a node's own ping, say) stands alone under its run;
 // the task id is for display only. What a caller reads is `Calls.captured`.
-import type { CallRecord, CapturedCallRecord, RecordsReader } from "../records";
-import { type CallsRun, pathOfNamespace } from "./call-fold";
+import type {
+	CallRecord,
+	CapturedCallRecord,
+	RecordsReader,
+	RunRef,
+} from "../../records/reader";
 import { capturedMessageIdOf } from "./captured-reply";
+import { pathOfNamespace } from "./namespace-path";
 
 /** A captured call and the attempts the SDK made for it: each retry is its own captured call, the last one is what answered. */
 export interface CapturedCall {
@@ -55,7 +60,7 @@ function streamMessageIdOf(call: CallRecord): string | undefined {
 /** The run's model calls, joined: the stream's in their order, each with its captured call when there is one, then the captured calls alone. */
 export function joinedCallsOf(
 	records: RecordsReader,
-	run: CallsRun,
+	run: RunRef,
 ): JoinedCall[] {
 	const held = records.runs.factsOf(run);
 	const streamCalls = records.calls

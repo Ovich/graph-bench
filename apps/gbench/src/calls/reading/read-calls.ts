@@ -4,15 +4,13 @@
 // call second, and nothing else knows how the two were joined.
 import type { CallCapture } from "@graph-bench/contracts";
 import type { Part } from "@graph-bench/langgraph";
-import {
-	type CallRecord,
-	type CapturedCallRecord,
-	Records as RecordsOf,
-	type RecordsReader,
-	type RunFacts,
-} from "../records";
-import { pathOfNamespace } from "./call-fold";
-import { CaptureIntake } from "./capture-intake";
+import { type Fields, isFields, numberOf } from "../../lib/json-fields";
+import type {
+	CallRecord,
+	CapturedCallRecord,
+	RecordsReader,
+	RunFacts,
+} from "../../records/reader";
 import { type CapturedCall, joinedCallsOf } from "./captured-join";
 import { capturedReplyOf } from "./captured-reply";
 import {
@@ -20,7 +18,12 @@ import {
 	capturedRequestOf,
 	partOfBlock,
 } from "./captured-request";
-import { type Fields, isFields, numberOf } from "./json-fields";
+import { pathOfNamespace } from "./namespace-path";
+
+/** Whose calls are read. */
+export interface CallsOf {
+	records: RecordsReader;
+}
 
 /** Whether the hook saw a model call: the join of the stream's calls to the captured ones. */
 type CaptureJoin = "captured" | "not captured" | "seen by the hook only";
@@ -240,9 +243,6 @@ export function readCallsOf(
 	records: RecordsReader,
 	run: { graphId: string; name: string },
 ): ReadCall[] {
-	// what the hook wrote since the last tick is read first, so a `show` right after a run sees its last call
-	if (RecordsOf.canWrite(records))
-		CaptureIntake.readNow(records, { folder: records.project.captureFolder });
 	const held = records.runs.factsOf(run);
 	// a running run's calls change in place as they stream: read each time
 	if (!held?.endedAt) return readCallsNow(records, run, held);
@@ -252,6 +252,7 @@ export function readCallsOf(
 		records.calls.changeStampOf(run),
 		held ? records.captured.changeStampOfRun(held.runId) : "",
 		held?.startedAt ?? "",
+		records.forgotten(),
 	].join("|");
 	const key = `${records.project.recordsFolder}\n${run.graphId}/${run.name}`;
 	const kept = keptReads.get(key);

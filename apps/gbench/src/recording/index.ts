@@ -136,7 +136,7 @@ export const recordVerb: VerbHandler<Records> = async (context, request) => {
 			[gbenchLine("record")],
 		);
 	// what the hook wrote since the last tick is read first, so the counts agree with a `show` right after
-	Calls.captured.readNow(records, { folder: records.project.captureFolder });
+	Calls.captured.takeIn(records);
 	const storeIdle = keepHookSettings(records);
 	const ofSteps = stepRunsByGraph(records);
 	const newest = records.range.newestStart({ graphs: [] });

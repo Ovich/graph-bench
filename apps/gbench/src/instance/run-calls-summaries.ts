@@ -2,7 +2,7 @@
 // counts; and, apart, cost and share read. Each takes a read of every call of the run, so a settled run's is kept until
 // what it was read from changes, and the poll reads only the runs that moved, the price of none still running.
 import type { RunSummary } from "@graph-bench/contracts";
-import { Calls } from "../calls";
+import { CallReading } from "../calls/reading";
 import { Cost } from "../cost";
 import { type Records, Records as RecordsOf, type RunRow } from "../records";
 
@@ -68,9 +68,9 @@ export function runCallsSummaryOf(
 ): RunCallsSummary {
 	const kept = keptOf(records, run);
 	kept.calls ??= {
-		...Calls.summary({ records }, run),
-		readFromState: Calls.readFromState({ records }, run),
-		...Calls.stats({ records }, run),
+		...CallReading.summary({ records }, run),
+		readFromState: CallReading.readFromState({ records }, run),
+		...CallReading.stats({ records }, run),
 	};
 	return kept.calls;
 }

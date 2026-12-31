@@ -4,7 +4,11 @@
 import { createHash } from "node:crypto";
 import { type Block, isModelCall } from "@graph-bench/contracts";
 import type { Usage } from "@graph-bench/langgraph";
-import { Calls, type ReadCall, type RequestMarker } from "../calls";
+import {
+	CallReading,
+	type ReadCall,
+	type RequestMarker,
+} from "../calls/reading";
 import { workSlices } from "../lib/work-slices";
 import {
 	type CallRecord,
@@ -98,7 +102,7 @@ function projectCallOf(
 	{ record: call, captured, request }: ReadCall,
 	usageOf: (call: CallRecord) => Usage,
 ): ProjectCall {
-	const { blocks, markers } = Calls.request(call, request?.cacheControl);
+	const { blocks, markers } = CallReading.request(call, request?.cacheControl);
 	const front = frontOf(request);
 	const contents = blocks.map((block) =>
 		hashOf(JSON.stringify([block.role, block.type, block.text])),
@@ -188,7 +192,7 @@ const runCallsOf = (
 	run: RunFacts,
 	usageOf: (call: CallRecord) => Usage,
 ): ProjectCall[] =>
-	Calls.read(records, run)
+	CallReading.read(records, run)
 		.filter(({ record }) => isModelCall(record))
 		.map((read) => projectCallOf(run, read, usageOf));
 

@@ -12,7 +12,7 @@ import type {
 } from "@graph-bench/contracts";
 import { isRangeView } from "@graph-bench/contracts";
 import { Cache } from "../cache";
-import { Calls } from "../calls";
+import { CallReading } from "../calls/reading";
 import { Capture } from "../capture";
 import { Client } from "../client";
 import { Cost, daysBeforeOf, spendingOf, spendLogOf } from "../cost";
@@ -76,7 +76,7 @@ function runSummaryOf(records: Records, run: RunFacts): RunSummary {
 		byBench: run.byBench,
 		startedAt: run.startedAt,
 		endedAt: run.endedAt,
-		callsFrom: Calls.from(run),
+		callsFrom: CallReading.from(run),
 		...(run.recording === undefined ? {} : { recording: run.recording }),
 		...(run.startedAtNode ? { startedAtNode: run.startedAtNode } : {}),
 		...(run.caseName ? { case: run.caseName } : {}),
@@ -407,7 +407,7 @@ export function runDetailResponse(
 		interrupt: run.interrupt,
 		error:
 			run.status === "error"
-				? (Calls.apiError(records, run) ?? run.error)
+				? (CallReading.apiError(records, run) ?? run.error)
 				: run.error,
 		values: run.values,
 		worktree: run.worktree,
@@ -462,7 +462,7 @@ export function callsResponse(records: Records, params: CallsParams): Response {
 	const run = { graphId: params.graphId ?? "", name: params.run ?? "" };
 	if (!records.runs.get(run))
 		return new Response(`no run ${run.graphId}/${run.name}`, { status: 404 });
-	const rows = Calls.rows({ records }, run, factsOf(records, run));
+	const rows = CallReading.rows({ records }, run, factsOf(records, run));
 	// call-labs D35 (8): a call with labs carries a `lab` tag, composed here
 	return Response.json(
 		rows.map((row) =>
@@ -484,7 +484,7 @@ export function callDetailResponse(
 	const n = /^\d+$/.test(params.call ?? "") ? Number(params.call) : Number.NaN;
 	const detail = Number.isNaN(n)
 		? null
-		: Calls.detail({ records }, run, n, factsOf(records, run));
+		: CallReading.detail({ records }, run, n, factsOf(records, run));
 	if (!detail)
 		return new Response(`no call ${run.graphId}/${run.name}/${params.call}`, {
 			status: 404,

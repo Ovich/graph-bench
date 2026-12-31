@@ -1,8 +1,9 @@
 // What a captured request asked of the model beyond its messages (node-replay T6): its model, and its effort as the provider
 // was sent it. Anthropic: `output_config.effort`, `thinking` (`budget_tokens`, adaptive); OpenAI: `reasoning.effort`,
 // `reasoning_effort`. A request with none of them has no effort: never a guess.
-import type { CapturedCallRecord } from "../records";
-import { isFields } from "./json-fields";
+
+import { isFields } from "../../lib/json-fields";
+import type { CapturedCallRecord } from "../../records/reader";
 
 const textOf = (value: unknown): string | undefined =>
 	typeof value === "string" && value.trim() !== "" ? value : undefined;

@@ -10,7 +10,7 @@ import {
 	replayNameOf,
 } from "@graph-bench/contracts";
 import { ChatReplies, ChatUsage } from "@graph-bench/langgraph";
-import { Calls } from "../calls";
+import { CallReading } from "../calls/reading";
 import { Cost, usageOfCall } from "../cost";
 import type { LabRecord, Records, RunRow } from "../records";
 import { appKeyOf } from "./app-key";
@@ -254,7 +254,7 @@ function drawnColumn(
 		...(note ? { note: pageNoteOf(note) } : {}),
 		request,
 		parameters: parametersOf(column.written.body),
-		blocks: Calls.blocksOfBody(request),
+		blocks: CallReading.blocksOfBody(request),
 		answers,
 		...(costs.length
 			? { costEach: costs.reduce((sum, each) => sum + each, 0) / costs.length }

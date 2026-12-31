@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { VerbRequest } from "@graph-bench/contracts";
 import { Calls } from "../calls";
+import { CallReading } from "../calls/reading";
 import { clientResponse } from "../instance/read-api";
 import { Records } from "../records";
 import { showVerb } from "../runs/run-show";
@@ -110,7 +111,7 @@ test("the trace lists no custom event and points at the Client", () => {
 	const { context, records, run } = runWithCustomEvents(EVENTS);
 	const held = records.runs.get(run);
 	if (!held) throw new Error("no run");
-	const part = Calls.runPart(context, held);
+	const part = CallReading.runPart(context, held);
 	expect(part.rows.filter((row) => row.kind === "custom")).toEqual([]);
 	expect(part.lines).toContain(
 		"3 custom events → gbench show agent/r1 --client",

@@ -67,7 +67,7 @@ export async function caseVerb(
 			["gbench case"],
 		);
 	// a run that has just ended is read from the hook's files before it is looked for
-	Calls.captured.readNow(records, { folder: records.project.captureFolder });
+	Calls.captured.takeIn(records);
 	const listed = listTaken(context, held);
 	if ("refused" in listed)
 		return named.length
