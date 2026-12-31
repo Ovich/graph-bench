@@ -40,7 +40,10 @@ function openThread(
 	start: PageThreadStart,
 	{ onPages, onFault }: Pick<PageThreadOptions, "onPages" | "onFault">,
 ): Promise<OpenThread> {
-	const worker = new Worker(isCompiled() ? threadEntry() : threadSource());
+	const worker = new Worker(isCompiled() ? threadEntry() : threadSource(), {
+		// as it is now, one bench home for both: left out, Bun gives the environment this process was born with
+		env: { ...process.env } as Record<string, string>,
+	});
 	let lastError: string | undefined;
 	worker.addEventListener("error", ({ message }) => {
 		lastError = message;
