@@ -514,6 +514,7 @@ async function startHoldingLock(
 				? Math.max(UPGRADE_SAID_WITHIN_MS, upgradeWaitLeft(waitsEndAt))
 				: INSTANCE_START_LIMIT_MS,
 			`the instance on port ${port}`,
+			STARTED_ASKED_EVERY_MS,
 		),
 	);
 	return {
@@ -524,6 +525,9 @@ async function startHoldingLock(
 		takenPort: port === preferredPort ? undefined : preferredPort,
 	};
 }
+
+/** A start takes about 300 ms, waited for by a command: asked often, none of it is spent after it answers. */
+const STARTED_ASKED_EVERY_MS = 20;
 
 /** By when an instance started on older records says it upgrades them. */
 const UPGRADE_SAID_WITHIN_MS = 5_000;
