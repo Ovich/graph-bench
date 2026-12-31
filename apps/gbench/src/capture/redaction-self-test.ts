@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { fileUrlOf, type PinnedHook } from "./hook-location";
-import type { PythonEnvironment } from "./python-environment";
+import type { PythonEnvironment } from "./reading/named-hook";
 
 const run = promisify(execFile);
 

@@ -25,6 +25,7 @@ import {
 	rowsOf,
 	withFactsOf,
 } from "./call-views";
+import { captureFilesByPid } from "./capture-files-by-pid";
 import { joinedCallsOf } from "./captured-join";
 import { capturedReplyOf } from "./captured-reply";
 import { apiErrorOf, type CallsOf, readCallsOf } from "./read-calls";
@@ -118,6 +119,8 @@ export const CallReading = {
 	captured: {
 		/** A run's model calls: the stream's each with its captured call, then the captured calls no stream call matches (`seen by the hook only`). */
 		of: joinedCallsOf,
+		/** A capture folder's own files by the pid that wrote them, each pid's oldest day first. */
+		filesByPid: captureFilesByPid,
 		/** A captured call's response as the message it carries. */
 		replyOf: capturedReplyOf,
 	},

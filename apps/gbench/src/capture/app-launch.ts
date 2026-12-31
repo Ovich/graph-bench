@@ -17,7 +17,6 @@ import { isSameProcess } from "../lib/process-table";
 import { treeStopLine } from "../lib/process-tree";
 import { Project } from "../project";
 import { type ProcessProbe, systemProbe } from "./capture-writers";
-import { CAPTURE_DIR_KEY, NODE_OPTIONS_KEY, variableValue } from "./env-file";
 import {
 	forgetHookLoad,
 	hasLoadedHookSince,
@@ -25,13 +24,18 @@ import {
 	recordOfHookLoad,
 } from "./hook-files";
 import { captureFolderOf, fileUrlOf } from "./hook-location";
+import { writePinnedHook } from "./pinned-hook";
+import { type PythonStart, pythonStartOf } from "./python-command";
+import {
+	CAPTURE_DIR_KEY,
+	NODE_OPTIONS_KEY,
+	variableValue,
+} from "./reading/env-file";
 import {
 	composedNodeOptions,
 	importFlagFor,
 	withoutAnyHook,
-} from "./node-options";
-import { writePinnedHook } from "./pinned-hook";
-import { type PythonStart, pythonStartOf } from "./python-command";
+} from "./reading/node-options";
 import { nodeVersion, storeCaptureWordsOf } from "./store-capture-state";
 
 /** What the app's processes inherit: the pid of the `gbench record` running them, which the hook writes in its load mark. */

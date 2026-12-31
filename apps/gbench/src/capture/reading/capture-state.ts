@@ -14,9 +14,9 @@ import {
 	OLDER_HOOK_WORDS,
 	type ServerCaptureState,
 } from "@graph-bench/contracts";
-import { Calls } from "../calls";
-import { processIsAlive } from "../lib/process-alive";
-import { hookBuildWords, isAnotherBuildsHook } from "./hook-files";
+import { CallReading } from "../../calls/reading";
+import { processIsAlive } from "../../lib/process-alive";
+import { hookBuildWords, isAnotherBuildsHook } from "./hook-build";
 
 export type CaptureState =
 	/** `bypass`: a call the hook cannot capture was seen too (US7), said beside active. */
@@ -182,7 +182,7 @@ export function captureStateOf(
 	isAlive: (pid: number) => boolean = processIsAlive,
 ): CaptureState {
 	if (!existsSync(captureFolder)) return { kind: "off" };
-	const hooked = [...Calls.captured.filesByPid(captureFolder)]
+	const hooked = [...CallReading.captured.filesByPid(captureFolder)]
 		.flatMap(([pid, files]) =>
 			isAlive(pid) ? [hookProcessOf(pid, files)] : [],
 		)
@@ -328,7 +328,7 @@ export function captureDirElsewhereOf(
 		return undefined;
 	}
 	for (const folder of others) {
-		for (const [pid, files] of Calls.captured.filesByPid(folder)) {
+		for (const [pid, files] of CallReading.captured.filesByPid(folder)) {
 			if (!isAlive(pid)) continue;
 			// each day's file starts with the process's load line
 			const cwd = loadCwdOf(files.at(-1) as string);

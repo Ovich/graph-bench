@@ -1,4 +1,10 @@
-// What is read of the capture: how a seed's namespaces are written, the project's declarations in force among them.
+// What is read of the capture: what a server's hook does now, this build's hook, how a seed's namespaces are written, the
+// project's declarations in force among them.
+export {
+	hookBuildWords,
+	isAnotherBuildsHook,
+	thisBuildsHook,
+} from "./hook-build";
 export {
 	isUnder,
 	searchOutsideSeedHint,
@@ -8,3 +14,4 @@ export {
 	seedResolved,
 	undeclaredSearchHint,
 } from "./seed-placeholders";
+export { isHookOffFor, stateOfServing } from "./server-capture";

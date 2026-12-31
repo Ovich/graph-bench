@@ -3,7 +3,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { captureHookPaths } from "../capture/hook-files";
+import { captureHookPaths } from "../capture/reading/hook-build";
 import { useScratchBenchHome } from "../lib/bench-home.fixture";
 import { scratchRepository } from "../lib/git-fixture";
 import { Records } from "../records";

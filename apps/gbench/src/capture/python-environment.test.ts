@@ -3,11 +3,11 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { findPythonEnvironment } from "./python-environment";
 import {
 	environmentInFolder,
-	findPythonEnvironment,
 	type PythonEnvironment,
-} from "./python-environment";
+} from "./reading/named-hook";
 
 const scratch = () => mkdtempSync(join(tmpdir(), "gbench-pyenv-"));
 

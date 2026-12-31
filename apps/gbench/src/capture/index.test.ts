@@ -14,7 +14,7 @@ import { EXIT } from "@graph-bench/contracts";
 import { lineKindOf } from "../lib/command-lines";
 import { Versions } from "../versions";
 import { Capture, type CaptureServices } from "./index";
-import type { PythonEnvironment } from "./python-environment";
+import type { PythonEnvironment } from "./reading/named-hook";
 
 let home: string;
 let project: string;

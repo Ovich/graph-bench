@@ -3,11 +3,7 @@
 // read is `calls/reading/`. Imports neither runs/, discovery/ nor instance/: it is handed what it folds.
 import type { ServerConnection } from "@graph-bench/langgraph";
 import { CallFold, type CallsContext, type CallsRun } from "./call-fold";
-import {
-	captureFilesByPid,
-	checkoutOfCaptureFile,
-	unnamedGraphLines,
-} from "./capture-files";
+import { checkoutOfCaptureFile, unnamedGraphLines } from "./capture-files";
 import { CaptureIntake } from "./capture-intake";
 import {
 	purgeCapturedAll,
@@ -18,6 +14,7 @@ import {
 	purgeStoreOf,
 } from "./capture-purge";
 import { retentionDaysOf } from "./capture-retention";
+import { captureFilesByPid } from "./reading/capture-files-by-pid";
 import { callsFromState } from "./state-calls";
 
 export type { CallsPart, RunOutcome } from "./call-fold";

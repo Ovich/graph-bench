@@ -5,8 +5,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { ProcessProbe } from "./capture-writers";
-import { captureHookPaths } from "./hook-files";
 import { hooksOfServersOnPoll } from "./hooks-on-poll";
+import { captureHookPaths } from "./reading/hook-build";
 
 const saved = process.env.GBENCH_HOME;
 beforeAll(() => {

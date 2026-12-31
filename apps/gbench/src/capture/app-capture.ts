@@ -12,12 +12,12 @@ import { join } from "node:path";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
-import { PTH_FILE_NAME } from "./capture-plan";
 import { isOkGiven, NOTHING_WRITTEN, whatCaptureDoes } from "./capture-text";
-import { CAPTURE_DIR_KEY, NODE_OPTIONS_KEY } from "./env-file";
 import { captureFolderOf, fileUrlOf, type PinnedHook } from "./hook-location";
-import { composedNodeOptions, importFlagFor } from "./node-options";
-import type { PythonEnvironment } from "./python-environment";
+import { CAPTURE_DIR_KEY, NODE_OPTIONS_KEY } from "./reading/env-file";
+import type { PythonEnvironment } from "./reading/named-hook";
+import { PTH_FILE_NAME } from "./reading/named-hook";
+import { composedNodeOptions, importFlagFor } from "./reading/node-options";
 
 /** What the app path leans on: the verb's own services, narrowed. */
 interface AppCaptureServices {

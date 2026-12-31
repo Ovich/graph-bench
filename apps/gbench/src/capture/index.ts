@@ -3,11 +3,7 @@
 
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import {
-	EXIT,
-	NO_CALL_SINCE_START,
-	type VerbAnswer,
-} from "@graph-bench/contracts";
+import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { askLine } from "../lib/command-lines";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
@@ -17,20 +13,11 @@ import { Versions } from "../versions";
 import { appCaptureAnswer, isPythonAppFolder } from "./app-capture";
 import {
 	type CapturePlan,
-	isCaptureNamed,
 	isCaptureOn,
-	namedHookBuild,
 	type PlanSources,
 	planOff,
 	planOn,
 } from "./capture-plan";
-import {
-	type CaptureState,
-	captureDirElsewhereOf,
-	captureStateOf,
-	hookLoadedIn,
-	olderHookWords,
-} from "./capture-state";
 import {
 	isOkGiven,
 	NOTHING_WRITTEN,
@@ -53,7 +40,6 @@ import {
 	writerWords,
 } from "./capture-writers";
 import { askYesNo } from "./confirm";
-import { variableValue } from "./env-file";
 import { hookLoadsOf, recordedAppPids } from "./hook-files";
 import { captureFolderOf, type PinnedHook } from "./hook-location";
 import {
@@ -62,10 +48,20 @@ import {
 	type ServerHooks,
 } from "./hooks-on-poll";
 import { pinnedHookPaths, writePinnedHook } from "./pinned-hook";
+import { findPythonEnvironment } from "./python-environment";
 import {
-	findPythonEnvironment,
-	type PythonEnvironment,
-} from "./python-environment";
+	type CaptureState,
+	captureDirElsewhereOf,
+	hookLoadedIn,
+} from "./reading/capture-state";
+import { variableValue } from "./reading/env-file";
+import type { PythonEnvironment } from "./reading/named-hook";
+import {
+	isHookOffFor,
+	type ServerLoadMark,
+	serverCaptureState,
+	stateOfServing,
+} from "./reading/server-capture";
 import { type RedactionResult, redactionSelfTest } from "./redaction-self-test";
 import { type PortHolder, restartLines } from "./restart-lines";
 import {
@@ -81,22 +77,22 @@ export {
 	outlivedAppLine,
 	recordAppAnswer,
 } from "./app-launch";
-export type { CaptureState } from "./capture-state";
+export type { CaptureWriter, ProcessProbe } from "./capture-writers";
+export { olderHookLine, writerWords } from "./capture-writers";
+export type { ServerHooks } from "./hooks-on-poll";
+export type { CaptureState } from "./reading/capture-state";
 export {
 	captureFieldsOf,
 	captureStateText,
 	capturesTheStore,
 	serverCaptureText,
-} from "./capture-state";
-export type { CaptureWriter, ProcessProbe } from "./capture-writers";
-export { olderHookLine, writerWords } from "./capture-writers";
+} from "./reading/capture-state";
 export {
 	captureHookPaths,
 	hookBuildWords,
 	isAnotherBuildsHook,
 	thisBuildsHook,
-} from "./hook-files";
-export type { ServerHooks } from "./hooks-on-poll";
+} from "./reading/hook-build";
 export {
 	isUnder,
 	searchOutsideSeedHint,
@@ -339,39 +335,6 @@ function offAnswer(
 	);
 }
 
-/**
- * The state of a server in the capture folder it is read from, only for graphs the project declares (D29); a hook still
- * writing elsewhere (a build before T15b) found by `elsewhereOf`, doctor's alone: it reads every project's folder.
- */
-function serverCaptureState(
-	captureFolder: string,
-	project: LangGraphJson,
-	served: Array<{ graph_id: string; assistant_id: string }>,
-	loadMark: ServerLoadMark,
-	elsewhereOf?: typeof captureDirElsewhereOf,
-	restartAt?: RestartAt,
-): CaptureState {
-	const own = served.filter((graph) =>
-		project.graphs.some((declared) => declared.id === graph.graph_id),
-	);
-	if (own.length === 0) return { kind: "off" };
-	const state = captureStateOf(
-		captureFolder,
-		project.folder,
-		own.map((graph) => graph.assistant_id),
-	);
-	const elsewhere = elsewhereOf?.(captureFolder, project.folder);
-	const restart = restartAt && restartLineOf(project, restartAt);
-	// the hook writes its file at a server's first graph call: before it, its load mark says it is on (V3-2c: the env
-	// file naming the capture says only that it is set)
-	return {
-		...(state.kind === "off"
-			? beforeFirstCall(project, loadMark, restart)
-			: withRestart(state, restart)),
-		...(elsewhere ? { elsewhere } : {}),
-	};
-}
-
 /** Where a server listens and where its restart line is run from: the line `cd`s to the project when they differ. */
 interface RestartAt {
 	serverUrl: string;
@@ -386,47 +349,6 @@ function restartLineOf(project: LangGraphJson, at: RestartAt): string {
 		project.language,
 		Project.startCommand(project, at.from, port),
 	);
-}
-
-const withRestart = (
-	state: CaptureState,
-	restart: string | undefined,
-): CaptureState =>
-	state.olderHook && restart
-		? { ...state, olderHook: { ...state.olderHook, restart } }
-		: state;
-
-/**
- * What a server's own process left of the hook (`Capture.hooksOfServers`): the hook folder whose load mark it left, null
- * when its process was seen with none, undefined when its process can't be seen (no local listener found).
- */
-type ServerLoadMark = string | null | undefined;
-
-const PROCESS_NOT_SEEN = "this server's process can't be seen";
-const RESTART_WITH_VARIABLES = "restart it with the hook's variables set";
-
-/**
- * V3-2c: a server with no capture file yet. Its load mark says on; with capture set and none, a Node hook of a build
- * that marks at load was never loaded; a Python hook marks at its first call when the env file sets the folder (`langgraph
- * dev --no-reload` reads it after the interpreter started), and a 0.2.x hook never marks: neither can be told.
- */
-function beforeFirstCall(
-	project: LangGraphJson,
-	loadMark: ServerLoadMark,
-	restart: string | undefined,
-): CaptureState {
-	if (typeof loadMark === "string") return { kind: "loaded" };
-	if (!isCaptureNamed(project)) return { kind: "off" };
-	if (namedHookBuild(project) === "older")
-		return { kind: "cant-tell", reason: olderHookWords(restart) };
-	if (loadMark === undefined)
-		return { kind: "cant-tell", reason: PROCESS_NOT_SEEN };
-	return project.language === "js"
-		? { kind: "not-loaded" }
-		: {
-				kind: "cant-tell",
-				reason: `${NO_CALL_SINCE_START}, and this server may not have loaded the hook: ${RESTART_WITH_VARIABLES}`,
-			};
 }
 
 /**
@@ -558,7 +480,9 @@ export const Capture = {
 			served,
 			loadMark,
 			captureDirElsewhereOf,
-			serverUrl ? { serverUrl, from: folder } : undefined,
+			serverUrl
+				? restartLineOf(project, { serverUrl, from: folder })
+				: undefined,
 		);
 	},
 
@@ -626,7 +550,7 @@ export const Capture = {
 		records: { project: { folder: string; captureFolder: string } },
 		graphId: string,
 	): boolean {
-		return Capture.stateOfGraphs(records, (id) => id, [graphId]).kind === "off";
+		return isHookOffFor(records, graphId);
 	},
 
 	/** The state of the server serving `graphIds`, in the folder an instance's records name: off without a `langgraph.json`. */
@@ -637,22 +561,18 @@ export const Capture = {
 		loadMark?: ServerLoadMark,
 		serverUrl?: string,
 	): CaptureState {
-		const config = Project.find(records.project.folder, { served: graphIds });
-		if (!config) return { kind: "off" };
-		const served = graphIds.flatMap((graphId) => {
-			const assistantId = assistantOf(graphId);
-			return assistantId
-				? [{ graph_id: graphId, assistant_id: assistantId }]
-				: [];
-		});
-		return serverCaptureState(
-			records.project.captureFolder,
-			config,
-			served,
+		return stateOfServing(records, assistantOf, graphIds, {
 			loadMark,
-			undefined,
-			serverUrl ? { serverUrl, from: records.project.folder } : undefined,
-		);
+			...(serverUrl
+				? {
+						restartOf: (config) =>
+							restartLineOf(config, {
+								serverUrl,
+								from: records.project.folder,
+							}),
+					}
+				: {}),
+		});
 	},
 
 	/** doctor's `key redacted` (D12): the hook's own redaction run on a fake key, in the project's language. */

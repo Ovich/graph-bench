@@ -23,6 +23,9 @@ const SENDS_NOTHING: Record<string, readonly string[]> = {
 	"@graph-bench/anthropic": ["AnthropicMessages", "ASKED_INSTEAD"],
 };
 
+/** The capture hooks' sources, embedded as text (`capture/reading/hook-build.ts`): read, never run. */
+const HOOK_SOURCES = "apps/gbench/capture/";
+
 const isCode = (path: string) => /\.tsx?$/.test(path);
 const isTestOrFixture = (path: string) =>
 	/\.(test|fixture|d)\.tsx?$/.test(path);
@@ -99,6 +102,7 @@ function breachOf(from: string, to: string): string | undefined {
 	}
 	if (!to.startsWith("apps/") && !to.startsWith("packages/")) return undefined;
 	if (to.startsWith(`${SOURCES}/lib/`) || inReading(to)) return undefined;
+	if (to.startsWith(HOOK_SOURCES) && !isCode(to)) return undefined;
 	if (inPage(to))
 		return inPage(from) ? undefined : "nothing outside page/ knows of it";
 	if (inRecords(to))
