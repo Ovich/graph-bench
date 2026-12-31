@@ -68,6 +68,7 @@ import { Overview } from "./overview";
 import { replaysOf } from "./replay-pairs";
 import { heldLines, outcomeLines } from "./report";
 import { rubricLines, rubricsOf } from "./rubric-history";
+import { sentAnswer } from "./sent-by-version";
 import { sentData } from "./sent-changes";
 import { shortList } from "./short-list";
 import { callsAnswer } from "./show-calls";
@@ -128,7 +129,7 @@ function inItsExperiment(
 			: gbenchLine("show", `exp:${experiment.n}/${address}`);
 	const line = (each: string) => {
 		const [, address = "", flags = ""] =
-			/^gbench show '?([^'\s]+)'?( --(?:diff|no|calls|against).*)?$/.exec(
+			/^gbench show '?([^'\s]+)'?( --(?:diff|no|calls|against|sent).*)?$/.exec(
 				each,
 			) ?? [];
 		const whole = address ? own(address) : undefined;
@@ -257,6 +258,22 @@ export function showExperiment(
 				`--${no ? "no" : "store"} reads ${version} beside what it is judged against: --against goes with a version, a case or --calls`,
 				[gbenchLine("show", typed, ...(no ? ["--no"] : ["--store"]))],
 			),
+		);
+	if (request.flags.sent === true)
+		return mine(
+			name
+				? refused(
+						context,
+						"show",
+						"--sent reads a whole version: a case says what its own calls were sent",
+						[gbenchLine("show", typed)],
+					)
+				: samplesOf(records, tried.n, version).length
+					? sentAnswer(context, tried, version, {
+							...(beside ? { against: beside } : {}),
+							max,
+						})
+					: noReplayAnswer(context, tried, version, "", undefined),
 		);
 	if (no || calls) {
 		const k = replay ? Number(replay) : undefined;

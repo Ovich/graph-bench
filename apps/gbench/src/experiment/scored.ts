@@ -10,6 +10,7 @@ import type { ComparisonRecord, Records } from "../records";
 import { ASKED_LATELY_MS, noteStep } from "./now-doing";
 import { askPanel, panelPlaceOf } from "./panel-place";
 import { whatChanged } from "./rubric-history";
+import { goneText } from "./sent-by-version";
 import { Stopped } from "./stopped";
 import { Work } from "./work";
 
@@ -120,6 +121,10 @@ export async function scored(
 	// T49, T55: said once, by the line that draws them again
 	notes?.push(...reasked);
 	for (const text of drawn.flatMap(unreadTexts)) say?.(`  ${text}`);
+	for (const each of drawn) {
+		const gone = goneText(records, each);
+		if (gone) say?.(`  ⚠ ${gone}`);
+	}
 	const file = isFirstOfRubric
 		? drawn.map(judgeFileOf).findLast((path) => path !== undefined)
 		: undefined;
