@@ -13,7 +13,7 @@ import {
 	type VerbName,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import { Discovery, startPort } from "../discovery";
+import { Discovery } from "../discovery";
 import { Experiment } from "../experiment";
 import { withOtherMethodsRefused } from "../lib/allowed-methods";
 import { jsonPostOnly } from "../lib/json-post-only";
@@ -37,6 +37,7 @@ import {
 import { answerVerb } from "./control-api";
 import { experimentsOverviewResponse } from "./experiments-route";
 import type { InstanceLifetime } from "./lifetime";
+import { attachedOf, startPortField } from "./menu-servers";
 import {
 	activityResponse,
 	cacheResponse,
@@ -210,18 +211,12 @@ export function serveMachinery(options: MachineryServerOptions) {
 		routes: withOtherMethodsRefused({
 			"/api/state": forPage(async () => {
 				await checkouts.checked();
-				const { servers } = checkouts.page.records;
 				return Response.json({
 					...stateOf({
 						records,
 						instance,
-						attached: checkouts.contexts().map((each) => ({
-							records: each.records,
-							discovery: Discovery.open(each.records, each),
-						})),
-						...(servers.list().length === 0 && {
-							startPort: await startPort(servers),
-						}),
+						attached: attachedOf(checkouts),
+						...(await startPortField(checkouts)),
 					}),
 					// T126: the page's one status source, the CLI's own lines
 					status: pageCliStatusOf(checkouts),

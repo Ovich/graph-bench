@@ -6,6 +6,7 @@
 // deletes here (§5.2).
 import type { Database } from "bun:sqlite";
 import type { Blocks } from "./blocks";
+import { countForgotten } from "./forgotten";
 import { OUTERMOST_RUN } from "./runs-kept-for-cases";
 
 /** A run the purge removes: its records key and the server's run id, the key `Calls.captured.purgeOfRuns` takes. */
@@ -198,6 +199,7 @@ export function deleteRuns(
 		sweepStateBlobs(database);
 		// the blocks sweep reads `state_blobs`, so it runs after their sweep
 		blocks.sweep();
+		if (runsDeleted) countForgotten(database);
 		return {
 			runs: runsDeleted,
 			labs: labsDeleted,

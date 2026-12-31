@@ -46,6 +46,7 @@ export {
 	countUnkept,
 	forgetEndedRunDollars,
 	holdRunEstimate,
+	keepHeldNow,
 	limitOf,
 	priceItText,
 	type RunHold,

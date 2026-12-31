@@ -45,6 +45,8 @@ import {
 	deleteExperiment,
 	experimentWritesOf,
 } from "./experiments-records";
+import { countForgotten } from "./forgotten";
+import { NOW_TABLE, nowWritesOf } from "./now-records";
 
 export {
 	isListedIn,
@@ -218,6 +220,13 @@ export type {
 } from "./labs-records";
 export { importedWhy, isImportedWhy } from "./labs-records";
 export { latestRunOf } from "./latest-run";
+export type {
+	BenchNow,
+	HeldNow,
+	LabNow,
+	LineStep,
+	UnderwayNow,
+} from "./now-records";
 export {
 	isScriptPath,
 	type ScriptPlaces,
@@ -557,6 +566,7 @@ function open(folder: string, options: RecordsOptions) {
 	database.run(SETUPS_TABLE);
 	database.run(RUN_DOLLARS_TABLE);
 	database.run(TABLE_MARKS);
+	database.run(NOW_TABLE);
 	const added = addMissingColumns(database);
 	// a recording made before its checkout was named is the project folder's
 	if (added.has("recordings.checkout"))
@@ -581,12 +591,10 @@ function open(folder: string, options: RecordsOptions) {
 		})();
 	if (clearedBeforeBlocks) reclaimSpace(database);
 	const blocks = blocksOf(database);
-	const reads = readsOf(
-		database,
-		{ checkout: folder, project: folder },
-		path,
-		options.clock,
-	);
+	const reads = readsOf(database, { checkout: folder, project: folder }, path, {
+		clock: options.clock,
+		isBenchUp: true,
+	});
 	const capturedWrites = capturedCallWritesOf(database);
 	/** What each checkout writes as its own; every other write is the project's. */
 	const writesAt = (checkout: string) => {
@@ -756,6 +764,7 @@ function open(folder: string, options: RecordsOptions) {
 		...calibrationWritesOf(database, now),
 		...decisionWritesOf(database, now),
 		...runDollarsWritesOf(database),
+		...nowWritesOf(database),
 		/** T92: `work`'s writes all made or none, as a gather carries a checkout's spend with its journal. */
 		transaction: <T>(work: () => T): T => database.transaction(work)(),
 		/** `gbench purge --all` (capture-hook#D14): every record of this folder but the servers and graphs it is attached to; the capture files' offsets stay, so a purged call is never read again. */
@@ -765,6 +774,7 @@ function open(folder: string, options: RecordsOptions) {
 					for (const table of [...RECORDS_PURGED_TABLES, ...STORE_TABLES])
 						database.run(`DELETE FROM ${table}`);
 					blocks.sweep();
+					countForgotten(database);
 				})
 				.immediate();
 			reclaimSpace(database);

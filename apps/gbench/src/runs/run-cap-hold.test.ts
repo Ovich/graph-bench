@@ -5,6 +5,7 @@ import { setDailyBudget } from "../cost/daily-budget";
 import {
 	capGate,
 	holdRunEstimate,
+	keepHeldNow,
 	runEstimateOf,
 	spendingOf,
 	spentToday,
@@ -107,14 +108,17 @@ test("T93: a hold goes when released, when its run never came, and when its run'
 	const { records } = shopWith({ dollars: 0 });
 	setDailyBudget(records, 1, "a dollar", new Date().toISOString());
 	const released = holdRunEstimate(records, 0.8);
+	expect(records.now.held()).toEqual({ dollars: 0.8 });
 	expect(capGate(records, 0.5, "a run")?.refused).toContain(
 		"$0.80 held by runs under way",
 	);
 	released.release();
+	expect(records.now.held()).toBeUndefined();
 	expect(capGate(records, 0.5, "a run")).toBeUndefined();
 	const neverRan = holdRunEstimate(records, 0.8);
 	neverRan.toRun(Promise.resolve(undefined));
 	await Bun.sleep(0);
+	expect(records.now.held()).toBeUndefined();
 	expect(capGate(records, 0.5, "a run")).toBeUndefined();
 	// r1 ended long ago, its cost in: what it held is let go
 	records.runs.update(
@@ -123,6 +127,10 @@ test("T93: a hold goes when released, when its run never came, and when its run'
 	);
 	const ended = holdRunEstimate(records, 0.8);
 	ended.toRun({ graphId: "shop", name: "r1" });
+	expect(records.now.held()).toEqual({ dollars: 0.8 });
+	// the watch's tick: its calls priced since, it holds no more
+	keepHeldNow(records);
+	expect(records.now.held()).toBeUndefined();
 	expect(capGate(records, 0.5, "a run")).toBeUndefined();
 });
 

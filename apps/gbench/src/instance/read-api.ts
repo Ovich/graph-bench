@@ -19,7 +19,6 @@ import { Calls } from "../calls";
 import { Capture } from "../capture";
 import { Client } from "../client";
 import { Cost, daysBeforeOf, spendingOf, spendLogOf } from "../cost";
-import type { AttachedGraphs } from "../discovery";
 import { Overview } from "../experiment";
 import { Lab } from "../lab";
 import { benchHomeOf, isOwnHome } from "../lib/bench-home";
@@ -44,21 +43,20 @@ import {
 	NEWEST_RUNS_SIZE,
 } from "./consts";
 import { addressedPlace } from "./control-api";
-import { notAttachedOf, serversOfAll } from "./menu-servers";
+import {
+	type MenuServersOptions,
+	notAttachedOf,
+	serversOfAll,
+} from "./menu-servers";
 import { runCallsSummaryOf, runCostSummaryOf } from "./run-calls-summaries";
 import type { InstanceContext } from "./verb-routes";
 
-interface ReadApiOptions {
-	records: Records;
-	/** The instance's attached servers: the assistants each graph is served by. */
-	discovery?: Pick<AttachedGraphs, "assistantOf">;
-	/** The same per checkout in use, where several are served. */
-	attached?: {
-		records: Records;
-		discovery: Pick<AttachedGraphs, "assistantOf">;
-	}[];
+interface BenchFieldsOptions extends MenuServersOptions {
 	/** The port the start command names, while nothing is attached. */
 	startPort?: number;
+}
+
+interface ReadApiOptions extends BenchFieldsOptions {
 	instance: InstanceState["instance"];
 }
 
@@ -305,18 +303,31 @@ function homeField(): Pick<InstanceState, "home" | "hub"> {
 	return { ...(isOwnHome(home) ? {} : { home }), ...(hub ? { hub } : {}) };
 }
 
+/** What the poll says that the instance alone knows: the project, how it is served, its servers. */
+export function benchFieldsOf(
+	options: BenchFieldsOptions,
+): Pick<
+	InstanceState,
+	"project" | "langgraphConfig" | "servers" | "notAttached"
+> {
+	const { records } = options;
+	const servers = serversOfAll(options);
+	return {
+		project: { folder: records.project.folder, name: records.project.name },
+		langgraphConfig: langgraphConfigOf(records, options.startPort),
+		servers,
+		notAttached: notAttachedOf(records, servers),
+	};
+}
+
 /** The poll (recording#D7): the selector's fields of the newest runs, read from stored rows; nothing computed per run. */
 export function stateOf(options: ReadApiOptions): InstanceState {
 	const { records } = options;
 	// T151b: a poll takes no line said once from the CLI; it shows each in the Activity, for good
 	records.activity.addSaidOnce();
-	const servers = serversOfAll(options);
 	return {
-		project: { folder: records.project.folder, name: records.project.name },
+		...benchFieldsOf(options),
 		...homeField(),
-		langgraphConfig: langgraphConfigOf(records, options.startPort),
-		servers,
-		notAttached: notAttachedOf(records, servers),
 		instance: options.instance,
 		runs: records.runs
 			.listings({ limit: NEWEST_RUNS_SIZE })

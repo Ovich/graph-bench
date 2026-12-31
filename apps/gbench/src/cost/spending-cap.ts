@@ -307,19 +307,40 @@ interface HeldRun {
 	run?: RunRef;
 }
 
-const heldRunsOf = (records: Records): Set<HeldRun> =>
-	RecordsOf.memoryOf(
-		records,
-		`held runs ${records.project.folder}`,
-		() => new Set<HeldRun>(),
+/** By the checkout each was started from. */
+const heldByCheckout = (records: Records): Map<string, Set<HeldRun>> =>
+	RecordsOf.memoryOf(records, "held runs", () => new Map());
+
+function heldRunsOf(records: Records): Set<HeldRun> {
+	const byCheckout = heldByCheckout(records);
+	const { folder } = records.project;
+	const held = byCheckout.get(folder) ?? new Set<HeldRun>();
+	byCheckout.set(folder, held);
+	return held;
+}
+
+/**
+ * What the project's runs under way hold, in the records for the page's thread (page-apart#D4). Asked again by the
+ * instance's watch: it shrinks as their calls are priced.
+ */
+export function keepHeldNow(records: Records): void {
+	const dollars = [...heldByCheckout(records).values()].reduce(
+		(sum, holds) => sum + heldDollarsOf(records, holds),
+		0,
 	);
+	records.now.keepHeld(dollars > 0 ? { dollars } : undefined);
+}
 
 /** Holds `dollars` on the cap for a run about to start; $0 holds nothing. */
 export function holdRunEstimate(records: Records, dollars: number): RunHold {
 	const held: HeldRun = { dollars };
-	if (dollars > 0) heldRunsOf(records).add(held);
+	const holds = heldRunsOf(records);
+	if (dollars > 0) {
+		holds.add(held);
+		keepHeldNow(records);
+	}
 	const release = () => {
-		heldRunsOf(records).delete(held);
+		if (holds.delete(held)) keepHeldNow(records);
 	};
 	return {
 		toRun: (run) => {
@@ -337,8 +358,7 @@ export function holdRunEstimate(records: Records, dollars: number): RunHold {
 }
 
 /** What the runs under way still hold: each one's estimate less what its calls cost so far, until its cost is in. */
-function heldDollarsOf(records: Records): number {
-	const holds = heldRunsOf(records);
+function heldDollarsOf(records: Records, holds = heldRunsOf(records)): number {
 	let dollars = 0;
 	for (const held of holds) {
 		const run = held.run && records.runs.get(held.run);

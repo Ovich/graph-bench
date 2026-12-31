@@ -6,6 +6,7 @@ import type {
 	ExperimentPhase,
 	Rubric,
 } from "@graph-bench/contracts";
+import { countForgotten } from "./forgotten";
 
 /** What one line asked of a version: these cases, each brought to so many replays in all. */
 export interface Wave {
@@ -406,6 +407,7 @@ export function deleteExperiment(
 				database.run(`DELETE FROM ${table} WHERE experiment = ?`, [n]);
 			database.run("DELETE FROM experiments WHERE n = ?", [n]);
 			database.run("DELETE FROM temp.purge_samples");
+			countForgotten(database);
 			return { samples, comparisons };
 		})
 		.immediate();

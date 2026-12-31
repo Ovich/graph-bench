@@ -110,6 +110,7 @@ import {
 	type StopAsked,
 	serveMachinery,
 } from "./machinery-server";
+import { startNowWatch } from "./now-watch";
 import { moveLabsAside } from "./recorded-files";
 import { startServerWatch } from "./server-watch";
 import { dropUnusedOnDisk } from "./unused-on-disk";
@@ -1012,6 +1013,8 @@ function serveStarted(
 		records: Records.open(canonical, { clock }),
 		holdFor: (work) => lifetime.holdFor(work),
 	};
+	// what a killed bench left as under way is not
+	verbContext.records.now.clear();
 	// the blocks upgrade cleared the rows (recording-storage#1241), kept in its copy: their lab folders are kept beside it
 	if (verbContext.records.clearedBeforeBlocks)
 		moveLabsAside(verbContext.records);
@@ -1026,6 +1029,7 @@ function serveStarted(
 		stopping = true;
 		lifetime.stop();
 		judges.stop();
+		nowWatch.stop();
 		intake.stop();
 		verbContext.records.recordings.stop();
 		// GUI-3: the version servers it started end with it, never left serving; IS-1: their trees first, none started
@@ -1058,6 +1062,7 @@ function serveStarted(
 				Versions.isRunOnServers(verbContext.records),
 			stop: () => void Versions.stopServersUnused(verbContext.records),
 		},
+		pageOpened: () => nowWatch.pageOpened(),
 		onIdle: () => endItself({ stoppedIdle: true }),
 	});
 	/** Its own end, nobody having asked for it: its record says it has stopped, as `gbench --stop` leaves it. */
@@ -1106,6 +1111,7 @@ function serveStarted(
 	// a folder's instance starts only once the one before has ended: nothing it was sending can still be answered
 	verbContext.records.tries.cutSending();
 	checkouts.resume(startedFrom);
+	const nowWatch = startNowWatch(checkouts, lifetime.openPages);
 	// what a server wrote while no bench ran is read at once, whichever checkout starts this one
 	const intake = startProjectIntake({ ...verbContext, folder: startedFrom });
 	// P-2: the first run the page opens finds the project's calls read; a slice at a time, after the start's own reads

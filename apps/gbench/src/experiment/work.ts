@@ -8,9 +8,11 @@ import type { HandedOut } from "../compare";
 import type { VerbContext } from "../lib/verb-handler";
 import {
 	LINE_MARKS,
+	type LineStep,
 	type Records,
 	Records as RecordsOf,
 	type RecordsReader,
+	type UnderwayNow,
 } from "../records";
 
 /** A replay sent and not back yet. */
@@ -24,12 +26,6 @@ interface ReplayOut {
 	at: number;
 	/** Once it came back and what came of it is kept. */
 	back: Promise<void>;
-}
-
-/** What a line does now; since when, epoch ms. */
-export interface LineStep {
-	what: "getting ready" | "replaying" | "waiting on the rate limit" | "judging";
-	since: number;
 }
 
 /** A line at work, until it ends or another is typed. */
@@ -48,6 +44,8 @@ interface Line {
 	leave: (isStopped?: boolean) => void;
 	/** Resolved when it is left. */
 	left: Promise<void>;
+	/** What it is part of: what it learns inside its work is told from there. */
+	of: Underway;
 }
 
 /** Thrown where a line left stops: nobody reads it, its caller was answered when it was left. */
@@ -137,6 +135,42 @@ function underwayIn(records: Records): Underway {
 	return underway;
 }
 
+/** What runs in the place, as every view is answered of it. */
+const underwayNow = ({
+	line,
+	doing,
+	step,
+	nextTry,
+	out,
+	next,
+	before,
+	began,
+}: Underway): UnderwayNow => ({
+	...(line && began
+		? {
+				line: {
+					typed: began.line,
+					...(line.version ? { version: line.version } : {}),
+				},
+			}
+		: {}),
+	doing,
+	...(step ? { step } : {}),
+	...(nextTry === undefined ? {} : { nextTry }),
+	out: [...out].map(([id, { at }]) => ({ id, at })),
+	...(next ? { next } : {}),
+	before,
+	...(began ? { began } : {}),
+});
+
+/** Kept in the records for the page's thread (page-apart#D4): called once what changed is, after the record it speaks of. */
+const keepNow = (now: Underway): void =>
+	now.records.now.keepLine(now.records.project.place, underwayNow(now));
+
+const stepTo = (now: Underway, what: LineStep["what"]): void => {
+	if (now.step?.what !== what) now.step = { what, since: Date.now() };
+};
+
 /** What a view shows of it: for a mere reader nothing is under way, and nothing is remembered of its records (F8). */
 const underwaySeen = (records: RecordsReader): Omit<Underway, "records"> =>
 	RecordsOf.canWrite(records) ? underwayIn(records) : nothingUnderway(records);
@@ -217,6 +251,7 @@ export const Work = {
 			answer: answer.promise,
 			isLeft: false,
 			left: left.promise,
+			of: now,
 			leave: (isStopped = false) => {
 				// read before anything of the next line moves it
 				if (leftAnswer)
@@ -240,6 +275,7 @@ export const Work = {
 		records.meta.set(LINE_MARKS.underWay, typed);
 		records.meta.set(LINE_MARKS.judgedFor, "[]");
 		now.before = records.comparisons.newest(1)[0]?.n ?? 0;
+		keepNow(now);
 		const worked = lineOf.run(own, async () => {
 			await Promise.resolve();
 			Work.goesOn();
@@ -268,6 +304,7 @@ export const Work = {
 				now.step = undefined;
 				now.next = undefined;
 				now.doing = "";
+				keepNow(now);
 			});
 		// a stop waits for the replays it has out alone, never for its judges
 		holdFor?.(ended, false);
@@ -303,6 +340,7 @@ export const Work = {
 		now.doing = "";
 		records.meta.set(LINE_MARKS.underWay, "");
 		records.meta.set(LINE_MARKS.judgedFor, "[]");
+		keepNow(now);
 	},
 	/** Inside a line's work: throws once another line was typed, so that one left does nothing more. */
 	goesOn: (): void => {
@@ -311,7 +349,9 @@ export const Work = {
 	/** The version this line works on, and the line that picks it up by that name. */
 	worksOn: (version: string, again: string): void => {
 		const line = lineOf.getStore();
-		if (line) Object.assign(line, { version, again });
+		if (!line) return;
+		Object.assign(line, { version, again });
+		keepNow(line.of);
 	},
 	/** That line, or as it was typed while its version has no name; none outside a line. */
 	pickUpLine: (): string | undefined => lineOf.getStore()?.again,
@@ -326,6 +366,7 @@ export const Work = {
 		const now = underwayIn(records);
 		now.doing = doing;
 		now.nextTry = nextTry;
+		keepNow(now);
 	},
 	/** Told at once to whoever holds a line; with no one there, kept for the next line's answer. */
 	tells: (records: Records, text: string): void => {
@@ -352,7 +393,8 @@ export const Work = {
 	steps: (records: Records, what: LineStep["what"]): void => {
 		if (isLeft()) return;
 		const now = underwayIn(records);
-		if (now.step?.what !== what) now.step = { what, since: Date.now() };
+		stepTo(now, what);
+		keepNow(now);
 	},
 	/** Whether a line works and these words of its steps are its first: the Activity says each once a line. */
 	isFirstNote: (records: Records, words: string): boolean => {
@@ -365,7 +407,10 @@ export const Work = {
 		underwaySeen(records).step,
 	/** Which replay goes once one of those out is back; none, all are sent. */
 	goesNext: (records: Records, next: Underway["next"]): void => {
-		if (!isLeft()) underwayIn(records).next = next;
+		if (isLeft()) return;
+		const now = underwayIn(records);
+		now.next = next;
+		keepNow(now);
 	},
 	next: (records: RecordsReader): Underway["next"] =>
 		underwaySeen(records).next,
@@ -382,12 +427,14 @@ export const Work = {
 		const now = underwayIn(records);
 		const { out, began } = now;
 		now.sent++;
-		Work.steps(records, "replaying");
+		if (!isLeft()) stepTo(now, "replaying");
 		if (began) began.sentAt ??= began.recordedAt + Date.now() - began.at;
 		const { promise, resolve } = Promise.withResolvers<void>();
 		out.set(id, { ...each, at: Date.now(), back: promise });
+		keepNow(now);
 		return () => {
 			out.delete(id);
+			keepNow(now);
 			resolve();
 		};
 	},
@@ -472,8 +519,10 @@ export const Work = {
 		underwaySeen(records).began,
 	ended: (records: Records): Underway["ended"] => underwayIn(records).ended,
 	/** As a bench started anew finds the project: nothing under way, no line ended. */
-	forget: (records: Records): void =>
-		RecordsOf.forgetMemory(records, underwayKey(records)),
+	forget: (records: Records): void => {
+		RecordsOf.forgetMemory(records, underwayKey(records));
+		records.now.keepLine(records.project.place, undefined);
+	},
 	/** When each judge file was handed out; changed, it is kept with `keepHanded`. */
 	handed: (records: RecordsReader) => underwaySeen(records).handed,
 	/** The hand-outs written to the records open now: a bench started again never hands one out again before its judge had its time. */

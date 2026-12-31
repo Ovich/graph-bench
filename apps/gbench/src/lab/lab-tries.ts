@@ -214,7 +214,9 @@ function launchedRound(
 	// every try of the round counts as in flight from here, those that leave after try 1's first content too; a try's
 	// number counts on across the variant's rounds, one address per try (call-labs#D15)
 	const held = roomOf(context.records).started(
+		context.records,
 		{
+			lab: request.lab,
 			...(isAsk ? {} : { variant: request.variant }),
 			tries: isAsk ? 1 : request.n,
 			each: estimate,

@@ -83,8 +83,26 @@ export function polledCliStatusOf(
  * and store capture; every checkout's servers are said.
  */
 export function pageCliStatusOf(checkouts: Checkouts): CliStatus {
-	return invokedStatusOf(pageStatusOf(checkouts));
+	return invokedStatusOf(
+		pageStatusOf(checkouts, (context) =>
+			polledCliStatusOf(context, () => serverViewsOf(context)),
+		),
+	);
 }
+
+/** The same, worked out now: no poll's reading of the last two seconds answers for it. */
+export const pageCliStatusNow = (
+	checkouts: Checkouts,
+	hooksOf: (serverUrls: string[]) => ServerHooks,
+): CliStatus =>
+	invokedStatusOf(
+		pageStatusOf(checkouts, (context) =>
+			cliStatusOf(context, serverViewsOf(context), hooksOf),
+		),
+	);
+
+const serverViewsOf = (context: InstanceContext): ServerView[] =>
+	Discovery.open(context.records, context).view();
 
 /**
  * V3-18: a status with its command lines (an older hook's restart, recording's switch) in the form the bench was invoked
@@ -112,14 +130,11 @@ export function invokedStatusOf(
 	};
 }
 
-function pageStatusOf(checkouts: Checkouts): CliStatus {
-	const [used, ...others] = checkouts
-		.contexts()
-		.map((context) =>
-			polledCliStatusOf(context, () =>
-				Discovery.open(context.records, context).view(),
-			),
-		);
+function pageStatusOf(
+	checkouts: Checkouts,
+	statusOf: (context: InstanceContext) => CliStatus,
+): CliStatus {
+	const [used, ...others] = checkouts.contexts().map(statusOf);
 	const status = used as CliStatus;
 	return {
 		...status,

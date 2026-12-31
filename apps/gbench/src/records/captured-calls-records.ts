@@ -1,6 +1,7 @@
 // The model calls the capture hook saw, exactly as they went (capture-hook#D24): one row per call, its request and
 // response bytes kept raw, tagged by LangGraph's own run context. What a captured call means is `calls/`'s.
 import type { Database } from "bun:sqlite";
+import { forgetting } from "./forgotten";
 import { CALL_OF_NO_CASE } from "./runs-kept-for-cases";
 
 /** Whose calls a purge takes, the runs that fill a case aside. */
@@ -374,15 +375,27 @@ export function capturedCallWritesOf(database: Database) {
 		/** Deletes the calls started before `cutoff` (ISO) attached to no kept run (store-capture §4: a kept run's calls go
 		 * with it); returns how many. */
 		removeStartedBefore: (cutoff: string): number =>
-			database.run(`DELETE FROM captured_calls WHERE ${OF_NO_RUN_BEFORE}`, [
-				cutoff,
-			]).changes,
+			forgetting(
+				database,
+				() =>
+					database.run(`DELETE FROM captured_calls WHERE ${OF_NO_RUN_BEFORE}`, [
+						cutoff,
+					]).changes,
+			),
 		/** Deletes the calls of these assistants or of these runs (as `identifiersOf` finds them); returns how many. */
 		removeOf: (of: PurgedCalls): number => {
 			const [where, values] = callsOfWhere(of);
-			return database.run(`DELETE FROM captured_calls WHERE ${where}`, values)
-				.changes;
+			return forgetting(
+				database,
+				() =>
+					database.run(`DELETE FROM captured_calls WHERE ${where}`, values)
+						.changes,
+			);
 		},
-		removeAll: (): number => database.run("DELETE FROM captured_calls").changes,
+		removeAll: (): number =>
+			forgetting(
+				database,
+				() => database.run("DELETE FROM captured_calls").changes,
+			),
 	};
 }

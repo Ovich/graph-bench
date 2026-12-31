@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Records } from "../records";
 import { labVerb, resendVerb } from ".";
+import { roomOf } from "./send-room";
 
 /** An API whose first two sends are refused with a 429 (retry-after 1 s); it answers every other. */
 function limitingApi() {
@@ -65,13 +66,22 @@ test("T123: each wait on a 429 said once, its retry-after named; each try timed 
 			messages: [{ role: "user", content: "pace" }],
 		}),
 	});
-	const answer = await resendVerb(context, {
+	const variantNow = () => records.now.lab("pace")?.inFlight;
+	expect(variantNow()).toBeUndefined();
+	const sending = resendVerb(context, {
 		verb: "resend",
 		args: ["pace"],
 		flags: { n: "2" },
 		folder,
 		send: { apiKey: "stub", baseUrl: api.url.href },
 	});
+	while (!said.length) await Bun.sleep(5);
+	// as the room holds them, for the page's thread: both tries, until each ended
+	const [[named = "", open] = []] = Object.entries(variantNow() ?? {});
+	expect(open).toBe(2);
+	expect(open).toBe(roomOf(records).inFlight(named));
+	const answer = await sending;
+	expect(variantNow()).toBeUndefined();
 	const waits = said.filter((line) => line.startsWith("rate-limited:"));
 	// the first try limited twice: two waits, each said once, as it begins
 	expect(waits).toHaveLength(2);

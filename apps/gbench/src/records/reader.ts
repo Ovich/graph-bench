@@ -33,9 +33,11 @@ import { RECORDS_BUSY_TIMEOUT_MS, RECORDS_SCHEMA_VERSION } from "./consts";
 import { decisionReadsOf } from "./decisions-records";
 import { entryReadsOf, poolOf } from "./entries-records";
 import { experimentReadsOf } from "./experiments-records";
+import { forgottenOf } from "./forgotten";
 import { graphStructureReadsOf } from "./graph-structures";
 import { hookStatusReadsOf } from "./hook-statuses";
 import { labReadsOf } from "./labs-records";
+import { nowReadsOf } from "./now-records";
 import { projectDisplayName } from "./project-name";
 import { rangeReadsOf } from "./range-records";
 import { recordingReadsOf } from "./recordings-records";
@@ -343,7 +345,10 @@ export function readsOf(
 	database: Database,
 	at: CheckoutOf,
 	path: string,
-	clock: () => Date = () => new Date(),
+	{
+		clock = () => new Date(),
+		isBenchUp = false,
+	}: { clock?: () => Date; isBenchUp?: boolean } = {},
 ) {
 	const folder = at.project;
 	const blocks = blocksOf(database);
@@ -936,6 +941,10 @@ export function readsOf(
 		...calibrationReadsOf(database),
 		...decisionReadsOf(database),
 		...runDollarsReadsOf(database),
+		/** What runs now, as the machinery writes it (page-apart#D4). */
+		...nowReadsOf(database, isBenchUp),
+		/** Moves when a purge deleted something of the runs: in the key of every reading kept over them. */
+		forgotten: (): number => forgottenOf(database),
 		meta: {
 			get: (key: string): string | undefined =>
 				database
@@ -955,7 +964,12 @@ export function readsOf(
 export type RecordsReader = ReturnType<typeof readsOf>;
 
 /** A database opened read-only, refused when a newer gbench wrote it; null when there is none. */
-export function openReader(path: string, of: CheckoutOf): RecordsReader | null {
+export function openReader(
+	path: string,
+	of: CheckoutOf,
+	/** Whether the bench holding these records is up, as its own page's thread knows: else nothing is under way. */
+	{ isBenchUp }: { isBenchUp?: boolean } = {},
+): RecordsReader | null {
 	let database: Database;
 	try {
 		database = new Database(path, { readonly: true, strict: true });
@@ -969,5 +983,5 @@ export function openReader(path: string, of: CheckoutOf): RecordsReader | null {
 		database.close();
 		throw error;
 	}
-	return readsOf(database, of, path);
+	return readsOf(database, of, path, { isBenchUp });
 }
