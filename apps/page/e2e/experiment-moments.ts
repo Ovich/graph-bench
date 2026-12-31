@@ -4,7 +4,6 @@
 import type {
 	ComparisonDetail,
 	CriterionVerdict,
-	ExperimentsOverview,
 	OverviewExperiment,
 	OverviewVersion,
 	PairDetail,
@@ -16,6 +15,7 @@ import type {
 import {
 	beforeAnyVersion,
 	detail,
+	type ExperimentsWhole,
 	experiment,
 	length,
 	setupAt,
@@ -428,7 +428,7 @@ const originalJudged: OverviewExperiment = {
 	nextToCome: "v1",
 };
 
-export const overview: ExperimentsOverview = {
+export const overview: ExperimentsWhole = {
 	experiments: [
 		originalJudged,
 		originalJudging,

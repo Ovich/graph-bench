@@ -7,7 +7,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { versionReplaysResponse } from "../../apps/gbench/src/instance/comparison-route";
-import { experimentsOverviewResponse } from "../../apps/gbench/src/instance/experiments-route";
+import {
+	experimentShownResponse,
+	experimentsListedResponse,
+} from "../../apps/gbench/src/instance/experiments-route";
 import {
 	activityResponse,
 	stateOf,
@@ -169,7 +172,10 @@ try {
 		`exp:1 ${CASES} cases × ${VERSIONS} versions × ${REPLAYS} replays; ${ACTIVITY_ROWS} Activity rows`,
 	);
 	await reportRead("GET /api/experiments", () =>
-		experimentsOverviewResponse(records),
+		experimentsListedResponse(records),
+	);
+	await reportRead("GET /api/experiments/1", () =>
+		experimentShownResponse(records, "1"),
 	);
 	await reportRead("GET /api/experiments/1/versions/v1", () =>
 		versionReplaysResponse(records, "1", "v1"),

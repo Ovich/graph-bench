@@ -27,18 +27,29 @@ const MAY_DIFFER: { route: RegExp; path: RegExp; why: string }[] = [
 	},
 ];
 
+/** What a list says of each experiment no more, since one whole has an address of its own (page-apart#D5). */
+const NOT_LISTED = [
+	/^experiments\[\d+\]\.(stoppedEarly|checkout|step|final|cases|spent|earlierRubrics|nextToCome|yourTurn|toLabel)$/,
+	/^experiments\[\d+\]\.versions\[\d+\]\.(commit|why|against|earlierQuestions|judgedTakenOut|itself|decided|stopped|stage|waves|perCase|stands|replaysIn|inRound)$/,
+	/^experiments\[\d+\]\.versions\[\d+\]\.confirming\.(stands|replaysIn|inRound)$/,
+	/^experiments\[\d+\]\.comparisons\[\d+\]\.(at|a|isConfirming|verdicts|startedAt|judgedAt|tookOn|stands|replaysIn|inRound)$/,
+];
+const isListedNoMore = (route: string, { path, is }: Difference) =>
+	route === "/api/experiments" &&
+	is === undefined &&
+	NOT_LISTED.some((each) => each.test(path));
+
 const ISO_MOMENT = /^\d{4}-\d\d-\d\dT[\d:.]+Z$/;
 const isMomentSince = (value: unknown, since: string) =>
 	typeof value === "string" && ISO_MOMENT.test(value) && value >= since;
 
 /** Named above, or a moment later than all the records given: when this bench was started, or asked. */
-const mayDiffer = (
-	route: string,
-	{ path, was, is }: Difference,
-	since: string,
-) =>
-	MAY_DIFFER.some((each) => each.route.test(route) && each.path.test(path)) ||
-	(isMomentSince(was, since) && isMomentSince(is, since));
+const mayDiffer = (route: string, difference: Difference, since: string) =>
+	MAY_DIFFER.some(
+		(each) => each.route.test(route) && each.path.test(difference.path),
+	) ||
+	isListedNoMore(route, difference) ||
+	(isMomentSince(difference.was, since) && isMomentSince(difference.is, since));
 
 const isHolder = (value: unknown): value is Record<string, unknown> =>
 	typeof value === "object" && value !== null;

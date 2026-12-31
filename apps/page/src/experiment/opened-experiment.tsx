@@ -1,0 +1,120 @@
+// One experiment, whole, read at its own address once the list says it is there (page-apart#D5): the first time it opens,
+// its head from the list and what is read below; opened again, what was last read of it stands until the next answer.
+import type {
+	ExperimentListed,
+	OverviewExperiment,
+} from "@graph-bench/contracts";
+import { useEffect, useRef } from "react";
+import { Loading } from "../lib/loading";
+import { isNotThere, ReadProblem } from "../lib/read-problem";
+import { useRetriedRead } from "../lib/use-read-json";
+import { everyVersionOf } from "./every-version";
+import { Crumbs, ExperimentPage } from "./experiment-page";
+import { type ExperimentPlace, experimentPathOf } from "./experiment-places";
+
+/** What an experiment answers, counted: one more at each answer that says another thing; none at a live seq alone, which any
+ * command of the agent moves, a `show` too: what is read by this count is a comparison, slow while the bench works (F40). */
+export interface ExperimentAnswer<Said = OverviewExperiment> {
+	said: Said;
+	at: number;
+}
+
+export const experimentAnswerOf = <Said,>(
+	counted: ExperimentAnswer<Said> | undefined,
+	said: Said,
+): ExperimentAnswer<Said> =>
+	counted?.said === said
+		? counted
+		: {
+				said,
+				at:
+					counted && JSON.stringify(counted.said) === JSON.stringify(said)
+						? counted.at
+						: (counted?.at ?? 0) + 1,
+			};
+
+/** What was last read of each experiment opened, by its number. */
+export type ExperimentsRead = Map<number, ExperimentAnswer>;
+
+/** Whether an answer from before knows the version the place names: one that started since is read before it is said to be
+ * missing. */
+const knowsVersionOf = (
+	{ version }: ExperimentPlace,
+	said: OverviewExperiment,
+): boolean =>
+	version === undefined ||
+	everyVersionOf(said).some(({ name }) => name === version);
+
+const CRUMB = '[data-component="Crumbs"] [aria-current="page"]';
+
+/** The keyboard on the crumb of one being read stays on it as the whole of it takes its place. */
+function useKeyboardKeptOnCrumb(isBeingRead: boolean) {
+	const wasBeingRead = useRef(isBeingRead);
+	const wasOnCrumb = useRef(false);
+	if (wasBeingRead.current && !isBeingRead)
+		wasOnCrumb.current = !!document.activeElement?.matches(CRUMB);
+	wasBeingRead.current = isBeingRead;
+	useEffect(() => {
+		if (isBeingRead || !wasOnCrumb.current) return;
+		wasOnCrumb.current = false;
+		document.querySelector<HTMLElement>(CRUMB)?.focus();
+	}, [isBeingRead]);
+}
+
+export function OpenedExperiment(props: {
+	listed: ExperimentListed;
+	place: ExperimentPlace;
+	/** The list's answers so far, each asking for this one again: read after it, so one that is gone is asked nothing more
+	 * (sv1 #39138). */
+	listAnswers: number;
+	read: ExperimentsRead;
+	newest: ExperimentListed | undefined;
+	onAddress: (address: string) => void;
+}) {
+	const { listed, place, read, newest, onAddress } = props;
+	const { n } = listed;
+	const { reading, retry } = useRetriedRead<OverviewExperiment>(
+		experimentPathOf(n),
+		props.listAnswers,
+	);
+	const isAnswered = reading !== undefined && "value" in reading;
+	if (isAnswered) read.set(n, experimentAnswerOf(read.get(n), reading.value));
+	const last = read.get(n);
+	const answer =
+		last && (isAnswered || knowsVersionOf(place, last.said)) ? last : undefined;
+	useKeyboardKeptOnCrumb(!answer);
+	if (answer)
+		return (
+			<ExperimentPage
+				experiment={answer.said}
+				place={place}
+				liveSeq={answer.at}
+				next={
+					newest && answer.said.phase !== "running" && newest.n > n
+						? newest
+						: undefined
+				}
+				onAddress={onAddress}
+			/>
+		);
+	return (
+		<div className="xp" data-testid="experiment-opening">
+			<Crumbs
+				steps={[
+					{ name: "Experiments", onGo: () => onAddress("") },
+					{ name: listed.question },
+				]}
+			/>
+			{reading && "problem" in reading && !isNotThere(reading.problem) ? (
+				<ReadProblem
+					testId="experiment-problem"
+					what={`exp:${n}`}
+					problem={reading.problem}
+					onRetry={retry}
+				/>
+			) : (
+				<Loading what={`reading exp:${n}…`} />
+			)}
+		</div>
+	);
+}

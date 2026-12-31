@@ -6,9 +6,10 @@ import {
 	type CasesCovered,
 	type Decision,
 	type ExperimentLine,
+	type ExperimentListed,
+	type ExperimentSetup,
 	type ExperimentStage,
 	type ExperimentState,
-	type ExperimentsOverview,
 	hasResult,
 	keptBefore,
 	type NowDoing,
@@ -1082,16 +1083,16 @@ function withItsRuns(
 /** Whether the versions take the names each experiment shows them by, or stay in those the records keep. */
 type NamedAs = "shown" | "kept";
 
-/** Each experiment whole, newest first. */
-function experimentsWhole(
+/** Reads any of the experiments whole, `all` of them those the records hold. */
+function wholeAmong(
 	records: Records,
+	all: readonly ExperimentRecord[],
 	namedAs: NamedAs,
-): OverviewExperiment[] {
-	const all = records.experiments.list();
+): (record: ExperimentRecord) => OverviewExperiment {
 	const keptOf = experimentsKept(records, all);
 	const numbering = namedAs === "shown" && numberingOf(records, all);
 	const runs = { made: records.runsMadeMark(), written: records.runsMark() };
-	return all.map((record) => {
+	return (record) => {
 		const kept = keptOf(record);
 		const its = Records.forExperiment(records, record);
 		const asKept = shownOnce(records, record, kept);
@@ -1102,8 +1103,79 @@ function experimentsWhole(
 			[shown],
 		);
 		return withItsRuns(its, record, whole, kept, runs);
-	});
+	};
 }
+
+/** Every experiment whole, newest first. */
+function experimentsWhole(
+	records: Records,
+	namedAs: NamedAs,
+): OverviewExperiment[] {
+	const all = records.experiments.list();
+	return all.map(wholeAmong(records, all, namedAs));
+}
+
+/** What its list draws of an experiment, none of it reworded (page-apart#D5). */
+const listedOf = ({
+	questions,
+	recorded,
+	everyCase,
+	unnamed,
+	now,
+	comparisons,
+	versions,
+	...its
+}: OverviewExperiment): ExperimentListed => ({
+	...lineOf(its),
+	questions,
+	recorded,
+	everyCase,
+	...(unnamed ? { unnamed } : {}),
+	...(now ? { now } : {}),
+	comparisons: comparisons.map(({ n, b }) => ({ n, b })),
+	versions: versions.map(
+		({
+			name,
+			original,
+			judgedAnew,
+			confirmation,
+			confirming,
+			result,
+			unjudged,
+			progress,
+		}) => ({
+			name,
+			original,
+			...(judgedAnew === undefined ? {} : { judgedAnew }),
+			...(confirmation === undefined ? {} : { confirmation }),
+			...(confirming ? { confirming: {} } : {}),
+			...(result === undefined ? {} : { result }),
+			...(unjudged ? { unjudged } : {}),
+			...(progress ? { progress } : {}),
+		}),
+	),
+});
+
+/** An experiment in its line alone. */
+const lineOf = ({
+	n,
+	question,
+	phase,
+	at,
+	ended,
+	best,
+	doing,
+	stage,
+}: ExperimentLine): ExperimentLine => ({
+	n,
+	question,
+	phase,
+	at,
+	...(ended ? { ended } : {}),
+	...(best ? { best } : {}),
+	...(doing ? { doing } : {}),
+	...(stage ? { stage } : {}),
+});
 
 /** An experiment with its versions in its own numbering (T16). */
 function numberingOf(
@@ -1163,20 +1235,24 @@ export const Overview = {
 	/** What goes on on an experiment now, as the page is told it (S40.2). */
 	nowOf: (records: Records, record: ExperimentRecord): NowDoing | undefined =>
 		nowDoing(records, record, experimentShown(records, record)),
-	of: (records: Records): ExperimentsOverview => {
+	/** Every one whole, its versions under the names the records keep. */
+	of: (
+		records: Records,
+	): { experiments: OverviewExperiment[]; setups?: ExperimentSetup[] } => {
 		const setups = setupsOf(records);
 		return {
 			experiments: experimentsWhole(records, "kept"),
 			...(setups.length ? { setups } : {}),
 		};
 	},
-	/** The same, each experiment's versions in its own numbering: the page's answer. */
-	inOwnNumbers: (records: Records): ExperimentsOverview => {
-		const setups = setupsOf(records);
-		return {
-			experiments: experimentsWhole(records, "shown"),
-			...(setups.length ? { setups } : {}),
-		};
+	/** Every one as its list draws it, newest first, its versions in its own numbering. */
+	listed: (records: Records): ExperimentListed[] =>
+		experimentsWhole(records, "shown").map(listedOf),
+	/** One, whole, its versions in its own numbering; none when it is gone. */
+	shown: (records: Records, n: number): OverviewExperiment | undefined => {
+		const all = records.experiments.list();
+		const record = all.find((each) => each.n === n);
+		return record && wholeAmong(records, all, "shown")(record);
 	},
 	/** G-2: the experiments alone, read from their own tables; the setups apart, their spend read from the records. */
 	experimentsOf: experimentsShown,
@@ -1254,24 +1330,5 @@ export const Overview = {
 	/** Changes when what it says may have: the records, what a line is doing, or a minute more of it. */
 	markOf: (records: Records): string =>
 		`${records.project.recordsFolder}\n${records.changeMark()}\n${workMarkOf(records)}`,
-	/** An experiment in its line alone. */
-	lineOf: ({
-		n,
-		question,
-		phase,
-		at,
-		ended,
-		best,
-		doing,
-		stage,
-	}: ExperimentLine): ExperimentLine => ({
-		n,
-		question,
-		phase,
-		at,
-		...(ended ? { ended } : {}),
-		...(best ? { best } : {}),
-		...(doing ? { doing } : {}),
-		...(stage ? { stage } : {}),
-	}),
+	lineOf,
 };

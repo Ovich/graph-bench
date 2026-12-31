@@ -4,7 +4,6 @@ import type {
 	CaseRecorded,
 	ComparisonDetail,
 	ExperimentStage,
-	ExperimentsOverview,
 	NowDoing,
 	OverviewExperiment,
 	PairReadingSummary,
@@ -13,7 +12,11 @@ import type {
 	StageTimes,
 	VersionProgress,
 } from "@graph-bench/contracts";
-import { detail as judged, tone } from "./experiment.fixture";
+import {
+	type ExperimentsWhole,
+	detail as judged,
+	tone,
+} from "./experiment.fixture";
 
 export const MOMENTS = [
 	"installed",
@@ -28,7 +31,7 @@ export const MOMENTS = [
 export type Moment = (typeof MOMENTS)[number];
 
 export interface FirstMoment {
-	overview: ExperimentsOverview;
+	overview: ExperimentsWhole;
 	/** The original's own reading; none while the project has no experiment. */
 	detail?: ComparisonDetail;
 	/** What the project may spend and did; none before a budget. */

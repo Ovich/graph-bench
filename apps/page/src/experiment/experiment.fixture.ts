@@ -77,6 +77,12 @@ const compared = (n: number, a: string, b: string, more = {}) => ({
 	...more,
 });
 
+/** Experiments whole, as each opens; their list is drawn from the same. */
+export interface ExperimentsWhole {
+	experiments: OverviewExperiment[];
+	setups?: ExperimentSetup[];
+}
+
 export const experiment: OverviewExperiment = {
 	n: 1,
 	question: "Is the reply warmer?",

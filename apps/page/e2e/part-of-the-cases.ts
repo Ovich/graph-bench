@@ -6,7 +6,6 @@ import type {
 	CaseSummary,
 	ComparisonDetail,
 	CriterionVerdict,
-	ExperimentsOverview,
 	NowDoing,
 	OverviewExperiment,
 	OverviewVersion,
@@ -20,6 +19,7 @@ import type {
 } from "@graph-bench/contracts";
 import {
 	detail,
+	type ExperimentsWhole,
 	experiment,
 	versionNamed,
 } from "../src/experiment/experiment.fixture";
@@ -831,7 +831,7 @@ const experimentOf = (key: string, moment: Moment): OverviewExperiment => {
 	};
 };
 
-const overview: ExperimentsOverview = {
+const overview: ExperimentsWhole = {
 	experiments: Object.entries(MOMENTS).map(([key, moment]) =>
 		inItsNames(experimentOf(key, moment), moment),
 	),

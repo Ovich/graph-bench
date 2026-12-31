@@ -3,9 +3,9 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 import type { ExperimentsOverview } from "@graph-bench/contracts";
-import { experimentsOverviewResponse } from "../instance/experiments-route";
 import { Records } from "../records";
 import { EXPERIMENTS_KEPT } from "./experiments-kept";
+import { experimentsWholeResponse } from "./experiments-whole.fixture";
 import { Overview } from "./overview";
 import { type Shop, shopWith } from "./shop.fixture";
 
@@ -14,11 +14,8 @@ const SOONER = "Monday it comes, thank you";
 const numbered = (shop: Shop, n: number) =>
 	Overview.experimentsOf(shop.records).find((each) => each.n === n);
 const pageOf = async (shop: Shop) =>
-	(
-		(await experimentsOverviewResponse(
-			shop.records,
-		).json()) as ExperimentsOverview
-	).experiments;
+	((await experimentsWholeResponse(shop.records).json()) as ExperimentsOverview)
+		.experiments;
 /** The page's answer with nothing kept from before. */
 const readAnew = async (shop: Shop) => {
 	Records.forgetMemory(shop.records, EXPERIMENTS_KEPT);

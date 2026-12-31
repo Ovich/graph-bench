@@ -123,6 +123,9 @@ const ranges: Addresses = (found) => {
 	);
 };
 
+/** One whole; before it had an address of its own, `/api/experiments` gave each so (page-apart#D5). */
+export const ONE_EXPERIMENT = "/api/experiments/:n";
+
 const ROUTES: Record<string, Addresses | { notAsked: string }> = {
 	"/": () => ["/"],
 	"/api/*": () => ["/api/no-such-address"],
@@ -194,6 +197,8 @@ const ROUTES: Record<string, Addresses | { notAsked: string }> = {
 			),
 		),
 	"/api/experiments": () => ["/api/experiments"],
+	[ONE_EXPERIMENT]: (found) =>
+		experimentsOf(found).map(({ n }) => `/api/experiments/${n}`),
 	"/api/experiments/:n/versions/:version": ofEachVersion(),
 	"/api/experiments/:n/versions/:version/pairs/:pair": inAnswersOf(
 		ofEachVersion(),
@@ -213,7 +218,7 @@ const ROUTES: Record<string, Addresses | { notAsked: string }> = {
 };
 
 /** The page's routes as a build's server names them. */
-function routesServed(buildRoot: string): string[] {
+export function routesServed(buildRoot: string): string[] {
 	const sources = join(buildRoot, "apps", "gbench", "src");
 	const files = ["instance", "page"].flatMap((feature) => {
 		try {

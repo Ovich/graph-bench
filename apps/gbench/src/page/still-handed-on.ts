@@ -22,6 +22,7 @@ export const STILL_HANDED_ON: readonly string[] = [
 	// when none is kept (`graph-routes.ts`)
 	"/api/graphs/:graphId/structure",
 	"/api/experiments",
+	"/api/experiments/:n",
 	"/api/experiments/:n/versions/:version",
 	"/api/experiments/:n/versions/:version/pairs/:pair",
 	"/api/experiments/:n/versions/:version/confirmation",

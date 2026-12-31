@@ -35,7 +35,10 @@ import {
 	versionReplaysResponse,
 } from "./comparison-route";
 import { answerVerb } from "./control-api";
-import { experimentsOverviewResponse } from "./experiments-route";
+import {
+	experimentShownResponse,
+	experimentsListedResponse,
+} from "./experiments-route";
 import type { InstanceLifetime } from "./lifetime";
 import { attachedOf, startPortField } from "./menu-servers";
 import {
@@ -315,7 +318,10 @@ export function serveMachinery(options: MachineryServerOptions) {
 				},
 			),
 			// node-replay T10: the overview; read-only
-			"/api/experiments": forPage(() => experimentsOverviewResponse(records)),
+			"/api/experiments": forPage(() => experimentsListedResponse(records)),
+			"/api/experiments/:n": forPage(({ params }: Bun.BunRequest<string>) =>
+				experimentShownResponse(records, params.n ?? ""),
+			),
 			// a version before any judge was asked: its replays beside the original's
 			"/api/experiments/:n/versions/:version": forPage(
 				({ params }: Bun.BunRequest<string>) =>

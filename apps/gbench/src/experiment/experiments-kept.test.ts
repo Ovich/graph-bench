@@ -8,6 +8,7 @@ import { Compare } from "../compare";
 import { setDailyBudget } from "../cost/daily-budget";
 import { LINE_MARKS, Records, type RecordsReader } from "../records";
 import { EXPERIMENTS_KEPT } from "./experiments-kept";
+import { experimentsWhole } from "./experiments-whole.fixture";
 import { Halts } from "./halts";
 import { Overview } from "./overview";
 import { answerJudgeFile, FILE, type Shop, shopWith } from "./shop.fixture";
@@ -21,7 +22,7 @@ afterEach(() => {
 });
 
 const asShown = (records: Records): string =>
-	JSON.stringify(Overview.inOwnNumbers(records));
+	JSON.stringify(experimentsWhole(records));
 
 /** The same by a bench started now: nothing in memory, its own connection. */
 function readAnew({ folder, records, context }: Shop): string {
@@ -621,7 +622,11 @@ test("after a sample is written, as many queries whatever the other experiments"
 		const id = `${found.id}9`;
 		shop.records.samples.add({ ...found, id });
 		shop.records.experiments.hold(n, { ...held, k: 9, sampleId: id });
-		return queriesOf(() => asShown(shop.records)).length;
+		// the page asks for the list, then for the one opened
+		return queriesOf(() => {
+			Overview.listed(shop.records);
+			Overview.shown(shop.records, n);
+		}).length;
 	};
 	expect(await queriesAfterSample(4)).toBe(await queriesAfterSample(1));
 }, 60_000);

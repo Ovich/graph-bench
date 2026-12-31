@@ -36,6 +36,22 @@ test("a moment may differ where both are later than the records given, no other"
 	);
 });
 
+test("the list of experiments may say less of each, never something else (page-apart#D5)", () => {
+	const was = { experiments: [{ n: 1, spent: 2, versions: [{ why: "x" }] }] };
+	const paths = (is: unknown) =>
+		differencesOf("/api/experiments", answer(was), answer(is), STARTED).map(
+			({ path }) => path,
+		);
+	expect(paths({ experiments: [{ n: 1, versions: [{}] }] })).toEqual([]);
+	expect(paths({ experiments: [{ n: 1, spent: 3, versions: [] }] })).toEqual([
+		"experiments[0].spent",
+		"experiments[0].versions[0]",
+	]);
+	expect(paths({ experiments: [{ versions: [{}] }] })).toEqual([
+		"experiments[0].n",
+	]);
+});
+
 test("a range's stamp may differ, a run's may not", () => {
 	const stamps = (route: string) =>
 		differencesOf(

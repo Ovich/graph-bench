@@ -5,10 +5,10 @@ import { expect, test } from "bun:test";
 import { appendFileSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { Calls } from "../calls";
+import { experimentsWholeResponse } from "../experiment/experiments-whole.fixture";
 import { Recording } from "../recording";
 import { Records } from "../records";
 import { Runs } from "../runs";
-import { experimentsOverviewResponse } from "./experiments-route";
 import {
 	cacheResponse,
 	callsResponse,
@@ -198,7 +198,7 @@ test.skipIf(process.env.GBENCH_SLOW !== "1")(
 						discovery: { assistantOf: () => undefined },
 						instance: { port: 0, startedAt: "", version: "" },
 					}),
-				experiments: () => experimentsOverviewResponse(records),
+				experiments: () => experimentsWholeResponse(records),
 				"graph runs": () =>
 					runsResponse(
 						records,

@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { type Locator, type Page, test } from "@playwright/test";
+import type { ExperimentsWhole } from "../src/experiment/experiment.fixture";
 import { momentAnswerOf } from "./experiment-moments";
 
 const entry = resolve(import.meta.dirname, "../../gbench/src/main.ts");
@@ -16,6 +17,17 @@ export const VIEWPORTS = [
 /** Where a picture goes: the folder asked for, else the test's own. */
 export const pictureOf = (name: string): string =>
 	join(process.env.GBENCH_PICTURES ?? test.info().outputPath(), `${name}.png`);
+
+/** One of the experiments an answer lists. */
+const experimentIn = (
+	listed: string | undefined,
+	n: number,
+): string | undefined => {
+	if (!listed) return undefined;
+	const { experiments } = JSON.parse(listed) as ExperimentsWhole;
+	const found = experiments.find((each) => each.n === n);
+	return found && JSON.stringify(found);
+};
 
 export async function openedOn(
 	page: Page,
@@ -57,12 +69,14 @@ export async function openedOn(
 			route.fulfill({ json: [] }),
 		);
 		await page.route(/\/api\/(experiments|comparisons)/, (route) => {
-			const answer = answerOf(new URL(route.request().url()).pathname);
-			return answer
-				? route.fulfill({
-						contentType: "application/json",
-						body: asAnswered(JSON.stringify(answer)),
-					})
+			const { pathname } = new URL(route.request().url());
+			const [, opened] = /^\/api\/experiments\/(\d+)$/.exec(pathname) ?? [];
+			// one opened is the one its list draws, whole: a fixture says them once
+			const answer = answerOf(opened ? "/api/experiments" : pathname);
+			const said = answer ? asAnswered(JSON.stringify(answer)) : undefined;
+			const body = opened ? experimentIn(said, Number(opened)) : said;
+			return body
+				? route.fulfill({ contentType: "application/json", body })
 				: route.fulfill({ status: 404, json: { error: "not found" } });
 		});
 		await visit(opened.data.url);

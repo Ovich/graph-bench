@@ -23,7 +23,12 @@ import {
 } from "./bench";
 import { GRAPH, generatedPlace } from "./generated-place";
 import { givenPlace } from "./given-place";
-import { routesAsked, routesUnknown } from "./page-addresses";
+import {
+	ONE_EXPERIMENT,
+	routesAsked,
+	routesServed,
+	routesUnknown,
+} from "./page-addresses";
 
 /** One heavy read of large records, at most. */
 const ANSWER_LIMIT_MS = 5 * 60_000;
@@ -74,6 +79,26 @@ async function answerAt(url: string, address: string): Promise<string> {
 	return head + new TextDecoder().decode(value).replace(/\d+/g, "<n>");
 }
 
+type AnswerAt = (asked: Asked) => Promise<string>;
+
+/** What a build answers at each address; one experiment, asked of a build that has no such address, is the one its list
+ * gives. */
+function answersOf(build: Build, url: string): AnswerAt {
+	const hasOne = routesServed(build.root).includes(ONE_EXPERIMENT);
+	let list: Promise<string> | undefined;
+	return async ({ route, address }) => {
+		if (route !== ONE_EXPERIMENT || hasOne) return answerAt(url, address);
+		list ??= answerAt(url, "/api/experiments");
+		const answer = await list;
+		const end = answer.indexOf("\n");
+		const { experiments } = JSON.parse(answer.slice(end + 1)) as {
+			experiments: { n: number }[];
+		};
+		const one = experiments.find(({ n }) => address.endsWith(`/${n}`));
+		return `${answer.slice(0, end)}\n${JSON.stringify(one)}`;
+	};
+}
+
 /** Until the page's state stands still: what a start does of its own is done. */
 async function settled(url: string, since: string): Promise<void> {
 	const deadline = performance.now() + SETTLED_LIMIT_MS;
@@ -93,14 +118,14 @@ async function askedOf(
 	place: Place,
 	restore: () => void,
 	since: string,
-	ask: (url: string) => Promise<void>,
+	ask: (url: string, answerTo: AnswerAt) => Promise<void>,
 ): Promise<void> {
 	restore();
 	const began = performance.now();
 	const bench = await benchStarted(build, place);
 	try {
 		await settled(bench.url, since);
-		await ask(bench.url);
+		await ask(bench.url, answersOf(build, bench.url));
 	} finally {
 		await bench.stop();
 	}
@@ -112,6 +137,7 @@ async function askedOf(
 /** Every address asked of the first build, its answers kept as files, in the order they were asked. */
 async function answersKept(
 	url: string,
+	answerTo: AnswerAt,
 	{
 		recordsFile,
 		since,
@@ -138,7 +164,7 @@ async function answersKept(
 				`  ${route}  ${notAsked ? `not asked: ${notAsked}` : addresses.length}`,
 			);
 			for (const address of addresses) {
-				keep(asked.length, await answerAt(url, address));
+				keep(asked.length, await answerTo({ route, address }));
 				asked.push({ route, address });
 			}
 		}
@@ -195,9 +221,10 @@ async function main(): Promise<number> {
 		const fileOf = (at: number) => join(answers, `${at}.txt`);
 		const since = new Date().toISOString();
 		let asked: Asked[] = [];
-		await askedOf(first, place, restore, since, async (url) => {
+		await askedOf(first, place, restore, since, async (url, answerTo) => {
 			asked = await answersKept(
 				url,
+				answerTo,
 				{
 					recordsFile: join(recordsFolderOf(place), "records.sqlite"),
 					since,
@@ -207,12 +234,12 @@ async function main(): Promise<number> {
 			);
 		});
 		const differing: { address: string; differences: Difference[] }[] = [];
-		await askedOf(second, place, restore, since, async (url) => {
+		await askedOf(second, place, restore, since, async (_, answerTo) => {
 			for (const [at, { route, address }] of asked.entries()) {
 				const differences = differencesOf(
 					route,
 					readFileSync(fileOf(at), "utf8"),
-					await answerAt(url, address),
+					await answerTo({ route, address }),
 					since,
 				);
 				if (differences.length) differing.push({ address, differences });

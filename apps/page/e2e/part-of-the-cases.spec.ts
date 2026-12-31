@@ -1,6 +1,6 @@
 import { join } from "node:path";
-import type { ExperimentsOverview } from "@graph-bench/contracts";
 import { expect, type Page, test } from "@playwright/test";
+import type { ExperimentsWhole } from "../src/experiment/experiment.fixture";
 import { drawnWide, linesOf, openedOn, overOf } from "./moments-page";
 import { MOMENTS, numberOf, partAnswerOf } from "./part-of-the-cases";
 
@@ -207,7 +207,7 @@ test("v3 starts while a pair is read: the page stays, one line says what it does
 	test.setTimeout(60_000);
 	let hasStarted = false;
 	const beforeV3 = (answer: string) => {
-		const read = JSON.parse(answer) as Partial<ExperimentsOverview>;
+		const read = JSON.parse(answer) as Partial<ExperimentsWhole>;
 		if (hasStarted || !read.experiments) return answer;
 		return JSON.stringify({
 			...read,

@@ -5,8 +5,8 @@ import { expect, test } from "bun:test";
 import { rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { CacheReading } from "../cache/reading";
+import { experimentsWholeResponse } from "../experiment/experiments-whole.fixture";
 import { Records } from "../records";
-import { experimentsOverviewResponse } from "./experiments-route";
 import {
 	activityResponse,
 	cacheResponse,
@@ -152,7 +152,7 @@ test.skipIf(process.env.GBENCH_SLOW !== "1")(
 						discovery: { assistantOf: () => undefined },
 						instance: { port: 0, startedAt: "", version: "" },
 					}),
-				experiments: () => experimentsOverviewResponse(records),
+				experiments: () => experimentsWholeResponse(records),
 				"activity since=0": () =>
 					activityResponse(
 						{ records } as InstanceContext,
