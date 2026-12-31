@@ -17,6 +17,7 @@ import {
 	hookErrorsAdvice,
 	hookErrorsText,
 	type Records,
+	type RecordsReader,
 } from "../records";
 import { Versions } from "../versions";
 
@@ -124,7 +125,7 @@ const isLoadedNow = (hook: string | null): boolean =>
 /** The capture hooks' errors since the bench before this one stopped (T101): never only in a capture file; those of the
  * hook loaded now apart from an older hook's (an error from before an upgrade never counts as now's). */
 export const hookErrorsOf = (records: {
-	hookStatuses: Records["hookStatuses"];
+	hookStatuses: RecordsReader["hookStatuses"];
 	recordings: Pick<Records["recordings"], "keptSince">;
 }): HookErrorsSplit =>
 	records.hookStatuses.errorsSince(records.recordings.keptSince(), isLoadedNow);

@@ -24,25 +24,26 @@ const hashOf = ({ nodes, edges }: GraphDrawing): string =>
 export const isSameStructure = (one: GraphDrawing, other: GraphDrawing) =>
 	hashOf(one) === hashOf(other);
 
-export function graphStructuresOf(database: Database) {
-	/** The one in force at a time (ISO), the oldest before any was. */
-	const inForce = (graphId: string, at: string) =>
-		database
-			.query<
-				Record<"hash" | "xray" | "flat" | "first_seen", string>,
-				[string, string]
-			>(
-				`SELECT * FROM graph_structures WHERE graph_id = ?1 ORDER BY first_seen <= ?2 DESC,
+/** The one in force at a time (ISO), the oldest before any was. */
+const inForce = (database: Database, graphId: string, at: string) =>
+	database
+		.query<
+			Record<"hash" | "xray" | "flat" | "first_seen", string>,
+			[string, string]
+		>(
+			`SELECT * FROM graph_structures WHERE graph_id = ?1 ORDER BY first_seen <= ?2 DESC,
 					CASE WHEN first_seen <= ?2 THEN first_seen END DESC, first_seen LIMIT 1`,
-			)
-			.get(graphId, at);
+		)
+		.get(graphId, at);
+
+export function graphStructureReadsOf(database: Database) {
 	return {
 		/** As it was at a time, the newest when none is given; none for a graph never drawn. */
 		at: (
 			graphId: string,
 			{ xray, at = "9999" }: { xray: boolean; at?: string },
 		): (GraphDrawing & { since: string }) | undefined => {
-			const row = inForce(graphId, at);
+			const row = inForce(database, graphId, at);
 			return row
 				? {
 						...(JSON.parse(xray ? row.xray : row.flat) as GraphDrawing),
@@ -58,6 +59,12 @@ export function graphStructuresOf(database: Database) {
 				)
 				.all(graphId, from, to)
 				.map(({ at }) => at),
+	};
+}
+
+export function graphStructureWritesOf(database: Database) {
+	return {
+		...graphStructureReadsOf(database),
 		/** Seen so at that time: a new row where it is not as before. */
 		keep: (
 			graphId: string,
@@ -65,7 +72,7 @@ export function graphStructuresOf(database: Database) {
 			at: string,
 		): void => {
 			const hash = hashOf(drawn.xray);
-			const before = inForce(graphId, at);
+			const before = inForce(database, graphId, at);
 			if (before?.hash === hash && before.first_seen <= at)
 				database.run(
 					"UPDATE graph_structures SET last_seen = MAX(last_seen, ?) WHERE graph_id = ? AND first_seen = ?",
