@@ -151,7 +151,7 @@ async function keptUp(
 		its,
 		() => panelProcessOf(its),
 		{
-			waiting: async () => (isUp ? [...waiting] : undefined),
+			isUp: () => isUp,
 			stopped: async (n, why) => {
 				stopped.set(n, why);
 			},
@@ -159,7 +159,12 @@ async function keptUp(
 		TIMES,
 	);
 	const began = Date.now();
-	while (!until(stopped) && Date.now() - began < 15_000) await Bun.sleep(20);
+	// as their lines do, each told again while it waits
+	while (!until(stopped) && Date.now() - began < 15_000) {
+		for (const n of waiting)
+			await askPanel(panelPlaceOf(its), { ask: "judge", n });
+		await Bun.sleep(20);
+	}
 	const wasReached = until(stopped);
 	isUp = false;
 	await kept;
@@ -248,7 +253,7 @@ test("an agent that can't work says why, once; two processes for one project are
 	await keepPanel(
 		shop.project,
 		() => panelProcessOf(shop.project),
-		{ waiting: async () => [1], stopped: async () => {} },
+		{ isUp: () => true, stopped: async () => {} },
 		TIMES,
 	);
 	const its = await holdPanelPlace(

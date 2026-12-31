@@ -6,6 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 export type PanelAsk =
+	/** A line at work has files for judges: its experiment's number, and not a word more. */
+	| { ask: "judge"; n: number }
 	/** Started again by its line: what it had stopped on is tried once more. */
 	| { ask: "again" }
 	/** The panel's agent: the next request to give an orchestrator. */
@@ -18,6 +20,8 @@ export type PanelAsk =
 	| { ask: "end" };
 
 export type PanelSays = {
+	/** `judge`: nobody was at work on it, so no file of it is with a judge, whatever the records say. */
+	isNew?: boolean;
 	/** `again`: what it had stopped on. */
 	why?: string;
 	/** `next`: a request's number, and the experiment it is about; none when none came yet. */
