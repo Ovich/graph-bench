@@ -30,7 +30,8 @@ import {
 	type RunListingRow,
 	type RunRow,
 } from "../records";
-import { codeOfRun, nestedInOf, Runs } from "../runs";
+import { Runs } from "../runs";
+import { RunReading } from "../runs/reading";
 import { State } from "../state/reading";
 import {
 	type MenuServersOptions,
@@ -43,12 +44,25 @@ import {
 	commandOutput,
 	commandsListed,
 } from "./reading";
-import { LIVE_CHECK_INTERVAL_MS, NEWEST_RUNS_SIZE } from "./reading/consts";
-import {
-	runCallsSummaryOf,
-	runCostSummaryOf,
-} from "./reading/run-calls-summaries";
+import { LIVE_CHECK_INTERVAL_MS } from "./reading/consts";
 import type { InstanceContext } from "./verb-routes";
+
+export {
+	cacheResponse,
+	callDetailResponse,
+	callsResponse,
+	channelLogResponse,
+	clientResponse,
+	copyResponse,
+	costResponse,
+	rangeResponse,
+	runDetailResponse,
+	runsResponse,
+	stateHeadResponse,
+	stateSnapshotResponse,
+	stateViewResponse,
+	storeResponse,
+} from "../runs/reading/run-answers";
 
 interface BenchFieldsOptions extends MenuServersOptions {
 	/** The port the start command names, while nothing is attached. */
@@ -57,185 +71,6 @@ interface BenchFieldsOptions extends MenuServersOptions {
 
 interface ReadApiOptions extends BenchFieldsOptions {
 	instance: InstanceState["instance"];
-}
-
-const isSettled = (run: RunRow): boolean =>
-	run.status !== "pending" && run.status !== "running";
-
-/** The run's summary without its price: what the poll reads, a still-running run's price being left to its own answer. */
-function runSummaryOf(records: Records, run: RunFacts): RunSummary {
-	return {
-		...codeOfRun(records, run),
-		...nestedField(records, run.runId),
-		graphId: run.graphId,
-		name: run.name,
-		address: `gbench://${records.project.name}/${run.graphId}/${run.name}`,
-		threadId: run.threadId,
-		runId: run.runId,
-		status: run.status,
-		threadStatus: run.threadStatus,
-		...(run.interrupt ? { interrupt: run.interrupt } : {}),
-		startedBy: run.startedBy,
-		byBench: run.byBench,
-		startedAt: run.startedAt,
-		endedAt: run.endedAt,
-		callsFrom: CallReading.from(run),
-		...(run.recording === undefined ? {} : { recording: run.recording }),
-		...(run.startedAtNode ? { startedAtNode: run.startedAtNode } : {}),
-		...(run.caseName ? { case: run.caseName } : {}),
-		...runCallsSummaryOf(records, run),
-		// field-019#D19 (b): a settled run's price is kept; a running run's is read on its own answer only
-		...(isSettled(run) ? runCostSummaryOf(records, run) : {}),
-	};
-}
-
-/** `GET /api/runs/:graphId/:run/client`: `ClientReading`, each out row with its `match` (one-design#D3, #D14). */
-export function clientResponse(
-	records: Records,
-	params: CallsParams,
-): Response {
-	const reading = Client.read(
-		{ records },
-		{ graphId: params.graphId ?? "", name: params.run ?? "" },
-	);
-	return reading
-		? Response.json(reading)
-		: new Response(`no run ${params.graphId}/${params.run}`, { status: 404 });
-}
-
-/** `GET /api/runs/:graphId/:run/cost`: `RunCost` (cost-cache#D19). */
-export function costResponse(records: Records, params: CallsParams): Response {
-	const run = records.runs.get({
-		graphId: params.graphId ?? "",
-		name: params.run ?? "",
-	});
-	if (!run)
-		return new Response(`no run ${params.graphId}/${params.run}`, {
-			status: 404,
-		});
-	return Response.json(Cost.ofRun({ records }, run));
-}
-
-/** `GET /api/runs/:graphId/:run/store`: the run's `StoreView`, as `show <run> --store` reads it (store-capture §5); a run
- * recorded without the store hook answers an empty view, so the page's read never fails (T65), with why where its graph is
- * Python (V4-1); 404 for no such run. */
-export function storeResponse(records: Records, params: CallsParams): Response {
-	const run = records.runs.get({
-		graphId: params.graphId ?? "",
-		name: params.run ?? "",
-	});
-	if (!run)
-		return new Response(`no run ${params.graphId}/${params.run}`, {
-			status: 404,
-		});
-	const kept = Runs.storeOf(records, run)?.view;
-	if (kept) return Response.json(kept);
-	const uncaptured = Project.storeGapOf(records.project.folder, run.graphId);
-	return Response.json(
-		uncaptured ? { ...noStoreCalls, uncaptured } : noStoreCalls,
-	);
-}
-
-const noStoreCalls: StoreView = {
-	seed: [],
-	seedNamespaces: [],
-	changes: [],
-	misses: [],
-	ops: [],
-};
-
-/** `GET /api/state/:graphId/:run`: `RunStateView`, the State tool's (graph-bench-state#D11, US10). */
-export function stateViewResponse(
-	records: Records,
-	params: CallsParams,
-): Response {
-	const view = State.view(
-		{ records },
-		{ graphId: params.graphId ?? "", name: params.run ?? "" },
-	);
-	return view
-		? Response.json(view)
-		: new Response(`no run ${params.graphId}/${params.run}`, { status: 404 });
-}
-
-/** `GET /api/state/:graphId/:run/head`: `RunStateHead`, the run header's and picker's: read whatever tool is shown. */
-export function stateHeadResponse(
-	records: Records,
-	params: CallsParams,
-): Response {
-	const head = State.head(
-		{ records },
-		{ graphId: params.graphId ?? "", name: params.run ?? "" },
-	);
-	return head
-		? Response.json(head)
-		: new Response(`no run ${params.graphId}/${params.run}`, { status: 404 });
-}
-
-/** `GET /api/state/:graphId/:run/snapshot?checkpoint=`: `StateSnapshot`, the run's last root checkpoint by default (graph-bench-large-state US4). */
-export function stateSnapshotResponse(
-	records: Records,
-	params: CallsParams,
-	url: URL,
-): Response {
-	const snapshot = State.snapshot(
-		{ records },
-		{ graphId: params.graphId ?? "", name: params.run ?? "" },
-		url.searchParams.get("checkpoint") ?? undefined,
-	);
-	return snapshot
-		? Response.json(snapshot)
-		: new Response(`no checkpoint of ${params.graphId}/${params.run}`, {
-				status: 404,
-			});
-}
-
-/** `GET /api/state/:graphId/:run/channel/:channel`: `ChannelWrite[]` over the run's thread (graph-bench-large-state US3). */
-export function channelLogResponse(
-	records: Records,
-	params: CallsParams & { channel?: string },
-): Response {
-	const run = records.runs.get({
-		graphId: params.graphId ?? "",
-		name: params.run ?? "",
-	});
-	if (!run)
-		return new Response(`no run ${params.graphId}/${params.run}`, {
-			status: 404,
-		});
-	return Response.json(
-		State.channelLog(
-			{ records },
-			{ graphId: run.graphId, threadId: run.threadId },
-			params.channel ?? "",
-		),
-	);
-}
-
-/** `GET /api/runs/:graphId/:run/cache?node=`: `CacheRun` (cost-cache#D19). */
-export function cacheResponse(
-	records: Records,
-	params: CallsParams,
-	url: URL,
-): Response {
-	const run = records.runs.get({
-		graphId: params.graphId ?? "",
-		name: params.run ?? "",
-	});
-	if (!run)
-		return new Response(`no run ${params.graphId}/${params.run}`, {
-			status: 404,
-		});
-	const node = url.searchParams.get("node") || undefined;
-	return Response.json(
-		CacheReading.ofRun({ records }, run, node ? { node } : {}),
-	);
-}
-
-/** Each model call's cache and cost facts, composed for calls/ (cost-cache §3 *Composition*). */
-function factsOf(records: Records, run: { graphId: string; name: string }) {
-	const held = records.runs.get(run);
-	return held ? CacheReading.facts({ records }, held) : undefined;
 }
 
 const graphIdsOf = (records: Records): string[] =>
@@ -268,36 +103,6 @@ function langgraphConfigOf(
 		: null;
 }
 
-/** The selector's row (recording#D7): stored fields only. */
-const listingOf =
-	(records: Records) =>
-	(row: RunListingRow): RunListing => ({
-		...codeOfRun(records, row),
-		graphId: row.graphId,
-		name: row.name,
-		threadId: row.threadId,
-		status: row.status,
-		...(row.threadStatus ? { threadStatus: row.threadStatus } : {}),
-		...(row.interrupt ? { interrupt: row.interrupt } : {}),
-		startedAt: row.startedAt,
-		...(row.endedAt ? { endedAt: row.endedAt } : {}),
-		...(row.recording === undefined ? {} : { recording: row.recording }),
-		byBench: row.byBench,
-		startedBy: row.startedBy,
-		calls: row.calls,
-		...(row.startedAtNode ? { startedAtNode: row.startedAtNode } : {}),
-		...nestedField(records, row.runId),
-	});
-
-/** T127 (V2-6): where an app or seeded run is nested, the one origin the CLI's show says; none for any other run. */
-function nestedField(
-	records: Records,
-	runId: string,
-): Pick<RunListing, "nestedIn"> {
-	const nestedIn = nestedInOf(records, runId);
-	return nestedIn ? { nestedIn } : {};
-}
-
 function homeField(): Pick<InstanceState, "home" | "hub"> {
 	const home = benchHomeOf();
 	const hub = homeHubUrlOf(home);
@@ -328,9 +133,7 @@ export function stateOf(options: ReadApiOptions): InstanceState {
 		...benchFieldsOf(options),
 		...homeField(),
 		instance: options.instance,
-		runs: records.runs
-			.listings({ limit: NEWEST_RUNS_SIZE })
-			.map(listingOf(records)),
+		runs: RunReading.listed(records),
 		activity: activityTail(records),
 		recording: Recording.switchOf(records),
 		...spendingField(records),
@@ -378,128 +181,6 @@ function spendingField(records: Records): Pick<InstanceState, "spending"> {
 				},
 			}
 		: {};
-}
-
-/** `GET /api/runs?graph=<id>`: a graph's newest runs, each summed (the run's own tools read them). */
-export const runsResponse = (records: Records, url: URL): Response =>
-	Response.json(
-		records.runs
-			.heads({
-				graphId: url.searchParams.get("graph") ?? undefined,
-				limit: NEWEST_RUNS_SIZE,
-			})
-			.map((run) => runSummaryOf(records, run)),
-	);
-
-export function runDetailResponse(
-	records: Records,
-	graphId: string,
-	name: string,
-): Response {
-	const run = records.runs.get({ graphId, name });
-	if (!run) return new Response(`no run ${graphId}/${name}`, { status: 404 });
-	const summary = runSummaryOf(records, run);
-	// L-6: the detail names the parent's call made in the run, which the run's header leads back to
-	const call = summary.nestedIn && Runs.parentCallOf(records, run.runId);
-	const detail: RunDetail = {
-		...summary,
-		...(summary.nestedIn && call
-			? { nestedIn: { ...summary.nestedIn, call } }
-			: {}),
-		...runCostSummaryOf(records, run),
-		tasks: records.tasks.list(run),
-		checkpoints: records.checkpoints.list(run),
-		interrupt: run.interrupt,
-		error:
-			run.status === "error"
-				? (CallReading.apiError(records, run) ?? run.error)
-				: run.error,
-		values: run.values,
-		worktree: run.worktree,
-		commit: run.commit,
-	};
-	return Response.json(detail);
-}
-
-/** An ISO moment as the records write one; undefined when not given, null when it is no moment. */
-function momentOf(typed: string | null): string | undefined | null {
-	if (!typed) return undefined;
-	const at = new Date(typed);
-	return Number.isNaN(at.getTime()) ? null : at.toISOString();
-}
-
-/** `GET /api/range/<view>`: a time range's runs in one answer (`packages/contracts/range.ts`). */
-export async function rangeResponse(
-	records: Records,
-	view: string,
-	url: URL,
-	/** A replay, one of the records' runs (`withReplay`): it alone. */
-	replay?: string,
-): Promise<Response> {
-	const asked = url.searchParams;
-	const [one] = replay ? records.runs.headsBetween("", "") : [];
-	if (one && isRangeView(view))
-		return Response.json(await Runs.rangeOfOne(records, view, one));
-	const from = momentOf(asked.get("from"));
-	const to = momentOf(asked.get("to"));
-	if (from === null || to === null)
-		return new Response("from and to are ISO moments", { status: 400 });
-	const answer = isRangeView(view)
-		? await Runs.range(records, view, {
-				from,
-				to,
-				underWay: asked.has("underWay"),
-				graph: asked.getAll("graph"),
-				thread: asked.get("thread") ?? undefined,
-				before: asked.get("before") ?? undefined,
-				changed: asked.get("changed") ?? undefined,
-			})
-		: undefined;
-	return answer
-		? Response.json(answer)
-		: new Response(`no view ${view} of a range`, { status: 404 });
-}
-
-type CallsParams = { graphId?: string; run?: string; call?: string };
-
-/** `GET /api/runs/:graphId/:run/calls`: the run's calls in run order (calls#D23). */
-export function callsResponse(records: Records, params: CallsParams): Response {
-	const run = { graphId: params.graphId ?? "", name: params.run ?? "" };
-	if (!records.runs.get(run))
-		return new Response(`no run ${run.graphId}/${run.name}`, { status: 404 });
-	const rows = CallReading.rows({ records }, run, factsOf(records, run));
-	// call-labs D35 (8): a call with labs carries a `lab` tag, composed here
-	return Response.json(
-		rows.map((row) =>
-			row.n !== undefined &&
-			Lab.ofCall({ records }, { graphId: run.graphId, run: run.name, n: row.n })
-				.length
-				? { ...row, tags: [...row.tags, "lab"] }
-				: row,
-		),
-	);
-}
-
-/** `GET /api/runs/:graphId/:run/calls/:call`: model call `0001`… whole (calls#D23). */
-export function callDetailResponse(
-	records: Records,
-	params: CallsParams,
-): Response {
-	const run = { graphId: params.graphId ?? "", name: params.run ?? "" };
-	const n = /^\d+$/.test(params.call ?? "") ? Number(params.call) : Number.NaN;
-	const detail = Number.isNaN(n)
-		? null
-		: CallReading.detail({ records }, run, n, factsOf(records, run));
-	if (!detail)
-		return new Response(`no call ${run.graphId}/${run.name}/${params.call}`, {
-			status: 404,
-		});
-	// call-labs#D25: the labs opened from the call, composed here
-	const labs = Lab.ofCall(
-		{ records },
-		{ graphId: run.graphId, run: run.name, n },
-	);
-	return Response.json(labs.length ? { ...detail, labs } : detail);
 }
 
 const found = (value: unknown, missing: string): Response =>
@@ -560,22 +241,6 @@ export async function labRunResponse(
 	const ran = Lab.run(context, name, { of, n });
 	if (!ran) return new Response(`no lab ${name}`, { status: 404 });
 	return Response.json(ran, { status: "stop" in ran ? 409 : 200 });
-}
-
-/** `GET /api/runs/:graphId/:run/calls/:call/copy?block=` (call-labs#D23): `ContextCopy`. */
-export function copyResponse(
-	records: Records,
-	params: CallsParams,
-	url: URL,
-): Response {
-	const copy = Lab.copy(
-		{ records },
-		`${params.graphId ?? ""}/${params.run ?? ""}/${params.call ?? ""}`,
-		url.searchParams.get("block") ?? "",
-	);
-	return typeof copy === "string"
-		? new Response(copy, { status: 404 })
-		: Response.json(copy);
 }
 
 /** `GET /api/activity?since=<seq>`. */

@@ -9,19 +9,18 @@ import {
 	type RangeRun,
 	shownStatusOf,
 } from "@graph-bench/contracts";
-import { CacheReading } from "../cache/reading";
-import { Calls } from "../calls";
-import { CallReading } from "../calls/reading";
-import { Cost } from "../cost";
-import { workSlices } from "../lib/work-slices";
+import { CacheReading } from "../../cache/reading";
+import { CallReading } from "../../calls/reading";
+import { CostReading } from "../../cost/reading";
+import { workSlices } from "../../lib/work-slices";
 import {
+	memoryOf,
 	type NestedEntry,
-	Records,
 	type RecordsReader,
 	type RowMarks,
 	type RunFacts,
 	type RunRecorded,
-} from "../records";
+} from "../../records/reader";
 import {
 	INTERRUPT_CHARS,
 	RANGE_RUNS_KEPT_MOST,
@@ -85,8 +84,9 @@ interface SeenRun {
 	movedAt: number;
 	/** The read its calls, its start or its end last moved at: what a cache near it is read against. */
 	callsMovedAt: number;
-	/** Looked at each read until then (epoch ms); later only when a row was added to it. */
+	/** Looked at each read until then (epoch ms); later only when a row was added to it, or a purge took some of any run's. */
 	settlesAt: number;
+	forgotten: number;
 	/** The latest it was seen under way; undefined while it runs. */
 	until: string | undefined;
 }
@@ -125,8 +125,8 @@ const newMemory = (): RangeMemory => ({
 	turn: Promise.resolve(),
 });
 
-export const rangeMemoryOf = (records: Records): RangeMemory =>
-	Records.memoryOf(records, "range", newMemory);
+export const rangeMemoryOf = (records: RecordsReader): RangeMemory =>
+	memoryOf(records, "range", newMemory);
 
 const addressOf = (run: { graphId: string; name: string }) =>
 	`${run.graphId}/${run.name}`;
@@ -235,7 +235,7 @@ class RangeReading {
 		private readonly between: Between,
 	) {
 		this.at = ++memory.reads;
-		this.prices = Cost.pricesStamp(records.project.folder);
+		this.prices = CostReading.pricesStamp(records.project.folder);
 		this.labCalls = labCallsOf(records);
 	}
 
@@ -295,6 +295,7 @@ class RangeReading {
 		const now = Date.now();
 		const isFirst = seen.size === 0;
 		const touched = this.touched();
+		const forgotten = this.records.forgotten();
 		for (const id of touched) {
 			const held = seen.get(id);
 			if (held) held.settlesAt = now + RUN_SETTLES_MS;
@@ -307,6 +308,7 @@ class RangeReading {
 			if (
 				held?.facts === facts &&
 				held.settlesAt < now &&
+				held.forgotten === forgotten &&
 				!touched.has(addressOf(run))
 			)
 				continue;
@@ -321,6 +323,7 @@ class RangeReading {
 				run,
 				facts,
 				recorded,
+				forgotten,
 				movedAt: hasMoved ? this.at : held.movedAt,
 				callsMovedAt: haveCallsMoved ? this.at : held.callsMovedAt,
 				settlesAt:
@@ -493,11 +496,11 @@ class RangeReading {
 
 /** One run read alone, from records whose only run it is (`withReplay`): over and done, nothing of it is kept to compare. */
 export async function readAlone(
-	records: Records,
+	records: RecordsReader,
 	{ startedAt }: Pick<RunFacts, "startedAt">,
 ): Promise<{ range: RangeRead; memory: RangeMemory }> {
 	const memory = newMemory();
-	const range = await new RangeReading(Records.readerOf(records), memory, {
+	const range = await new RangeReading(records, memory, {
 		from: startedAt,
 		to: "9999",
 	}).read();
@@ -506,22 +509,16 @@ export async function readAlone(
 
 /** The range's outermost runs, oldest first, as they stand now. */
 export function readRange(
-	records: Records,
+	records: RecordsReader,
 	between: Between,
 ): Promise<RangeRead> {
 	const memory = rangeMemoryOf(records);
 	const read = async (): Promise<RangeRead> => {
-		// what the hooks wrote since the last tick is read first, as a run's own read does
-		Calls.captured.takeIn(records);
-		const mark = `${records.changeMark()}|${Cost.pricesStamp(records.project.folder)}`;
+		const mark = `${records.changeMark()}|${CostReading.pricesStamp(records.project.folder)}`;
 		const key = `${between.from}/${between.to}`;
 		const held = memory.ranges.get(key);
 		if (held?.mark === mark) return held;
-		const found = await new RangeReading(
-			Records.readerOf(records),
-			memory,
-			between,
-		).read();
+		const found = await new RangeReading(records, memory, between).read();
 		memory.ranges.delete(key);
 		memory.ranges.set(key, { ...found, mark });
 		drop(memory.ranges, RANGES_KEPT_MOST);

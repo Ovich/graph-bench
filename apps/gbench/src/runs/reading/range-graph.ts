@@ -8,7 +8,7 @@ import {
 	type RangeGraphNode,
 	type RangeGraphSum,
 } from "@graph-bench/contracts";
-import type { RecordsReader, RunFacts } from "../records";
+import type { RecordsReader, RunFacts } from "../../records/reader";
 
 type RunNode = Omit<RangeGraphNode, "runs" | "failed" | "untimed"> & {
 	failed: boolean;

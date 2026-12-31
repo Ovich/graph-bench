@@ -18,14 +18,14 @@ import {
 	type RangeViews,
 	stepPathOf,
 } from "@graph-bench/contracts";
-import { CacheReading } from "../cache/reading";
-import { Client } from "../client/reading";
-import { Cost } from "../cost";
-import { lightOf } from "../lib/light-value";
-import type { Pause } from "../lib/work-slices";
-import { Project } from "../project";
-import type { RecordsReader } from "../records";
-import { State } from "../state/reading";
+import { CacheReading } from "../../cache/reading";
+import { Client } from "../../client/reading";
+import { CostReading } from "../../cost/reading";
+import { lightOf } from "../../lib/light-value";
+import type { Pause } from "../../lib/work-slices";
+import { ProjectReading } from "../../project/reading";
+import type { RecordsReader } from "../../records/reader";
+import { State } from "../../state/reading";
 import { graphRunOf, graphSumsOf } from "./range-graph";
 import { keptOf, type RangeRunRead } from "./range-runs";
 import { lightStateOf } from "./range-state";
@@ -289,7 +289,7 @@ const cost: ViewOf<"cost"> = () => ({
 	rowsOf: ({ rows }) => rows.filter(({ kind }) => kind === "model"),
 	nothingOf: usageNothing,
 	totalsOf: (of) => {
-		const { input, output, readShare, dollars, perNode } = Cost.ofCalls(
+		const { input, output, readShare, dollars, perNode } = CostReading.ofCalls(
 			of.flatMap(({ read, rows }) => rows.map((row) => pricedOf(row, read))),
 		);
 		return {
@@ -453,7 +453,7 @@ const store: ViewOf<"store"> = (records) => {
 			if (records.entries.ofRun(runId)) return "none";
 			const why =
 				gaps.get(graphId) ??
-				(Project.storeGapOf(records.project.folder, graphId)
+				(ProjectReading.storeGapOf(records.project.folder, graphId)
 					? "python-store"
 					: "no-store-hook");
 			gaps.set(graphId, why);

@@ -2,20 +2,6 @@
  * not listed: it is the machinery's for good. */
 export const STILL_HANDED_ON: readonly string[] = [
 	"/api/state",
-	"/api/runs",
-	"/api/range/:view",
-	"/api/runs/:graphId/:run",
-	"/api/runs/:graphId/:run/calls",
-	"/api/runs/:graphId/:run/client",
-	"/api/runs/:graphId/:run/cost",
-	"/api/runs/:graphId/:run/store",
-	"/api/state/:graphId/:run",
-	"/api/state/:graphId/:run/head",
-	"/api/state/:graphId/:run/snapshot",
-	"/api/state/:graphId/:run/channel/:channel",
-	"/api/runs/:graphId/:run/cache",
-	"/api/runs/:graphId/:run/calls/:call",
-	"/api/runs/:graphId/:run/calls/:call/copy",
 	// when none is kept (`graph-routes.ts`)
 	"/api/graphs/:graphId/structure",
 	"/api/experiments",

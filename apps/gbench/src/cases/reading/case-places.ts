@@ -98,7 +98,8 @@ function openingOfRun(
 		"threads' openings",
 		() => new Map<string, string>(),
 	);
-	const key = `${graphId}/${name}`;
+	// a name is given again once the runs are purged
+	const key = `${records.forgotten()} ${graphId}/${name}`;
 	const held = all.get(key);
 	if (held !== undefined) return held;
 	const run = records.runs.get({ graphId, name });

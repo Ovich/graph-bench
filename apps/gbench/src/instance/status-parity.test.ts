@@ -39,7 +39,7 @@ import { Recording } from "../recording";
 import { Records } from "../records";
 import { Runs } from "../runs";
 import { nestedProject } from "../runs/nested-run.fixture";
-import { runStoreOf } from "../runs/run-store";
+import { runStoreOf } from "../runs/reading/run-store";
 import { Checkouts } from "./checkouts";
 import { cliStatusOf, pageCliStatusOf } from "./cli-status";
 import { serveAgent } from "./fixtures/agent-server";

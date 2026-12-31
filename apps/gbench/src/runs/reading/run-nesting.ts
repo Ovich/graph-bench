@@ -2,12 +2,12 @@
 // T16): the run it is nested in, and the outermost run's origin, which it takes. The page says one origin from it.
 // L-6, L-13: the two lead to each other: the parent's call made in the nested run, and each nested run's parent.
 import type { NestedIn, RunParent } from "@graph-bench/contracts";
-import { CallReading } from "../calls/reading";
-import type { Records, RunFacts } from "../records";
+import { CallReading } from "../../calls/reading";
+import type { RecordsReader, RunFacts } from "../../records/reader";
 
 /** The run whose node invoked this one; undefined for a run nested in none. P-2: read per listed run, ids and facts only. */
 export const outerRunOf = (
-	records: Records,
+	records: RecordsReader,
 	runId: string,
 ): RunFacts | undefined => {
 	const outer = records.entries.outerRunIdOf(runId);
@@ -16,7 +16,7 @@ export const outerRunOf = (
 
 /** Where the run is nested and who started its outermost run; undefined for a run nested in none. */
 export function nestedInOf(
-	records: Records,
+	records: RecordsReader,
 	runId: string,
 ): NestedIn | undefined {
 	const outer = outerRunOf(records, runId);
@@ -41,7 +41,7 @@ export function nestedInOf(
 
 /** L-13: the run a nested run sits in, as a list's row names it; undefined for a run nested in none. */
 export function runParentOf(
-	records: Records,
+	records: RecordsReader,
 	runId: string,
 ): RunParent | undefined {
 	const outer = outerRunOf(records, runId);
@@ -53,7 +53,7 @@ export function runParentOf(
  * run's calls as its Calls list numbers them; undefined for a run nested in none or with no call there.
  */
 export function parentCallOf(
-	records: Records,
+	records: RecordsReader,
 	runId: string,
 ): string | undefined {
 	const outer = outerRunOf(records, runId);

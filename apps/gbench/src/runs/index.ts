@@ -15,15 +15,10 @@ import {
 } from "./app-runs";
 import { keepEntryStep } from "./entry-steps";
 import { folderRunsOf } from "./folder-runs";
-import { rangeOf, rangeOfOne } from "./range";
 import { RunReading } from "./reading";
 import { BLANK_THREAD_WHY, isBlankThread } from "./run-names";
-import { parentCallOf } from "./run-nesting";
-import { runStoreOf } from "./run-store";
 
 export { findVerb } from "./find-verb";
-export { codeOfRun } from "./run-code";
-export { nestedInOf } from "./run-nesting";
 export { showVerb } from "./run-show";
 export { resumeVerb, runVerb, waitVerb } from "./run-verbs";
 export { isServedByApp } from "./served-by-app";
@@ -39,18 +34,9 @@ function rejoinRunning(context: InstanceContext): void {
 }
 
 export const Runs = {
+	...RunReading,
 	/** The servers attached to the folder, as its runs follow them. */
 	discoveryOf: (context: InstanceContext) => folderRunsOf(context).discovery,
-	/** L-6: the outer run's first call made in a nested run, its address; none for a run nested in none. */
-	parentCallOf,
-	/** A run's store as the hook kept it: its entry and StoreView; none recorded without the hook. */
-	storeOf: runStoreOf,
-	/** A time range's runs, for one view: what the Runs page reads. */
-	range: rangeOf,
-	/** The same of one run alone. */
-	rangeOfOne,
-	/** The records with a replay among their runs, for whoever reads a run by its name. */
-	withReplay: RunReading.withReplay,
 	/** app-project#1261: an app project's run, made from its captured calls. */
 	keepAppRun,
 	/** store-capture §3: a served-graph invocation's run. */

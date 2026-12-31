@@ -92,11 +92,11 @@ test("a request is handed on as it came, its answer given back as it was", async
 			{ status: 409, headers: { "x-own": "kept" } },
 		);
 	});
-	const read = await fetch(`${at}/api/runs/a%20b/turn%2F5?at=1%202`);
+	const read = await fetch(`${at}/api/graphs/a%2Fb/structure?at=1%202`);
 	expect([read.status, read.headers.get("x-own")]).toEqual([409, "kept"]);
 	expect(read.headers.get("content-type")).toStartWith("application/json");
 	expect(await read.json()).toEqual({
-		asked: "GET /api/runs/a%20b/turn%2F5?at=1%202",
+		asked: "GET /api/graphs/a%2Fb/structure?at=1%202",
 		body: "",
 		secret: null,
 	});

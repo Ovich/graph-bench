@@ -11,8 +11,8 @@ import type {
 	RangeView,
 	RangeViews,
 } from "@graph-bench/contracts";
-import { workSlices } from "../lib/work-slices";
-import { Records, type RunFacts } from "../records";
+import { workSlices } from "../../lib/work-slices";
+import type { RecordsReader, RunFacts } from "../../records/reader";
 import { RANGE_ROWS_MOST, UNDER_WAY_BEFORE_MS } from "./consts";
 import {
 	type Between,
@@ -104,7 +104,7 @@ const placeOf = (run: RangeRun) => `${run.startedAt} ${run.address}`;
 
 /** The newest local day with runs of those graphs and that thread, for a range that has none. */
 function newestDayOf(
-	records: Records,
+	records: RecordsReader,
 	graphs: string[],
 	thread: string | undefined,
 ): RangeAnswer<never>["newest"] {
@@ -141,7 +141,7 @@ function sinceOf(stamp: string | undefined, name: string): number | undefined {
 
 /** Where a range begins that keeps the runs asked for that were under way at its start whole: with the oldest of them. */
 function fromUnderWay(
-	records: Records,
+	records: RecordsReader,
 	{ from, to }: Between,
 	{ graph = [], thread }: RangeQuery,
 ): string {
@@ -163,7 +163,7 @@ function fromUnderWay(
 
 /** The range's answer for a view. */
 export async function rangeOf<View extends RangeView>(
-	records: Records,
+	records: RecordsReader,
 	view: View,
 	query: RangeQuery,
 ): Promise<RangeAnswerOf<View>> {
@@ -181,7 +181,7 @@ export async function rangeOf<View extends RangeView>(
 
 /** A run alone, as the one of its range, from records that hold it for whoever asks (`withReplay`). */
 export async function rangeOfOne<View extends RangeView>(
-	records: Records,
+	records: RecordsReader,
 	view: View,
 	run: Pick<RunFacts, "startedAt">,
 ): Promise<RangeAnswerOf<View>> {
@@ -191,13 +191,13 @@ export async function rangeOfOne<View extends RangeView>(
 }
 
 async function answerOf<View extends RangeView>(
-	records: Records,
+	records: RecordsReader,
 	view: View,
 	query: RangeQuery,
 	between: Between,
 	{ range, memory }: Awaited<ReturnType<typeof readAlone>>,
 ): Promise<RangeAnswerOf<View>> {
-	const shown = VIEWS[view](Records.readerOf(records));
+	const shown = VIEWS[view](records);
 	const graphs = query.graph ?? [];
 	// by their place: two begun at one instant are never on both sides of a part's edge
 	const ofThread = range.runs

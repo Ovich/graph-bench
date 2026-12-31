@@ -20,7 +20,7 @@ import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { Records } from "../records";
-import { rangeOf } from "./range";
+import { rangeOf } from "./reading/range";
 
 const VIEW_FLAGS = ["client", "state", "cost", "cache", "store"] as const;
 

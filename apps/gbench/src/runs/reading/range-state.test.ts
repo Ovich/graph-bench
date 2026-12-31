@@ -2,7 +2,7 @@
 // many; a list and an object to count, what they hold left out.
 import { expect, test } from "bun:test";
 import type { RankedChange } from "@graph-bench/contracts";
-import type { RunStateAlone } from "../state/reading";
+import type { RunStateAlone } from "../../state/reading";
 import { lightStateOf } from "./range-state";
 
 const lightOfChange = (

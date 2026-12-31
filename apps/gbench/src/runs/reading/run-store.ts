@@ -1,8 +1,8 @@
 // A run's store as the hook kept it (store-capture §4, §5): the invocation the run is, the store it started on, and its
 // store calls against it, as `show <run> --store` and the page's Store tool read it.
 import type { StoreLine, StoreView } from "@graph-bench/contracts";
-import { storeViewOf } from "../compare";
-import type { EntryRecord, RecordsReader, RunRow } from "../records";
+import { storeViewOf } from "../../compare/reading";
+import type { EntryRecord, RecordsReader, RunRow } from "../../records/reader";
 
 /** The run's entry, its store and the line of each of its operations; none where it was recorded without the store hook. */
 export function runStoreOf(
