@@ -169,7 +169,7 @@ async function tried(
 				),
 	);
 	const { name } = version;
-	Work.worksOn(name, asked.lineOf(name));
+	Work.worksOn(records, name, asked.lineOf(name));
 	const only = asked.only
 		? casesPicked(casesThere(records, running), [asked.only])[0]
 		: undefined;

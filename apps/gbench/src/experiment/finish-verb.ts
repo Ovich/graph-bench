@@ -193,7 +193,7 @@ async function confirmedOn(
 		"--confirm",
 		...(cases === undefined ? [] : ["--cases", String(cases)]),
 	);
-	Work.worksOn(name, line);
+	Work.worksOn(records, name, line);
 	const running = await experimentToTry(context, { name });
 	if (version.original)
 		throw new Stopped(

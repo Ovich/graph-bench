@@ -44,8 +44,6 @@ interface Line {
 	leave: (isStopped?: boolean) => void;
 	/** Resolved when it is left. */
 	left: Promise<void>;
-	/** What it is part of: what it learns inside its work is told from there. */
-	of: Underway;
 }
 
 /** Thrown where a line left stops: nobody reads it, its caller was answered when it was left. */
@@ -251,7 +249,6 @@ export const Work = {
 			answer: answer.promise,
 			isLeft: false,
 			left: left.promise,
-			of: now,
 			leave: (isStopped = false) => {
 				// read before anything of the next line moves it
 				if (leftAnswer)
@@ -347,11 +344,11 @@ export const Work = {
 		if (isLeft()) throw new LineLeft();
 	},
 	/** The version this line works on, and the line that picks it up by that name. */
-	worksOn: (version: string, again: string): void => {
+	worksOn: (records: Records, version: string, again: string): void => {
 		const line = lineOf.getStore();
 		if (!line) return;
 		Object.assign(line, { version, again });
-		keepNow(line.of);
+		keepNow(underwayIn(records));
 	},
 	/** That line, or as it was typed while its version has no name; none outside a line. */
 	pickUpLine: (): string | undefined => lineOf.getStore()?.again,
@@ -434,7 +431,8 @@ export const Work = {
 		keepNow(now);
 		return () => {
 			out.delete(id);
-			keepNow(now);
+			// through the records what came of it was just kept in
+			keepNow(underwayIn(records));
 			resolve();
 		};
 	},
