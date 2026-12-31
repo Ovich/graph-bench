@@ -132,7 +132,7 @@ test("a version's verdict again, and one case: both outputs, what each judge cho
 	);
 	// each case with what it did worse on, as the page lists them
 	expect(verdict.text).toMatch(
-		/\n {4}r\d+ +↓ ↓ ↓ .*\n(?:.*\n)* {2}why lost\n {4}1 says when\n {6}r\d+\/1 +A = /,
+		/\n {4}r\d+ +↓ ↓ ↓ .*\n(?:.*\n)* {2}why lost\n {4}1 says when\n {6}r\d+\/1 +original won \([AB]\): "/,
 	);
 	// served by a bench, an answer carries the place the person opens
 	shop.context.pageUrl = "http://localhost:47100/";

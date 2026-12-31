@@ -511,12 +511,10 @@ export function shownLines(
 		...(byReader.length > 1
 			? byReader.flatMap(({ readings, before, after }) => [
 					`  read for ${readings.join(", ")}`,
-					...onceIn(printed, [
-						`   ${reference}`,
-						...block(before),
-						`   ${version}`,
-						...block(after),
-					]),
+					`   ${reference}`,
+					...onceIn(printed, block(before)),
+					`   ${version}`,
+					...onceIn(printed, block(after)),
 				])
 			: [
 					...(against ? [`  ${reference}`, ...read(against)] : []),

@@ -79,6 +79,18 @@ const stringsIn = (value: unknown): string[] =>
 			? Object.values(value).flatMap(stringsIn)
 			: [];
 
+/** Where a request holds what is said to the model; its answer's format, its tools and its settings are the version's own to change. */
+const SAID_UNDER = ["system", "messages", "contents", "input", "prompt"];
+
+function saidIn(request: unknown): string[] {
+	if (typeof request !== "object" || request === null || Array.isArray(request))
+		return stringsIn(request);
+	const said = Object.entries(request).filter(([key]) =>
+		SAID_UNDER.includes(key),
+	);
+	return stringsIn(said.length ? said.map(([, value]) => value) : request);
+}
+
 /** Any number is a number: "ended 8 years ago" is the same words in a case that ended 3 years ago. */
 const clauseKey = (text: string) =>
 	text
@@ -87,9 +99,9 @@ const clauseKey = (text: string) =>
 		.trim();
 
 /** What a side's requests say in one case, clause by clause, each under its key with its words: a line changed at one end hides what left at the other. */
-function clausesOf(calls: SentPair["sample"]["calls"]): Map<string, string> {
+function clausesOf(texts: readonly string[]): Map<string, string> {
 	const said = new Map<string, string>();
-	for (const text of stringsIn(calls.map(({ request }) => request)))
+	for (const text of texts)
 		for (const each of plain(text).split(
 			/\r?\n|(?<=[.!?:;])\s+|,\s+|[()[\]{}"·|]/,
 		)) {
@@ -102,8 +114,11 @@ function clausesOf(calls: SentPair["sample"]["calls"]): Map<string, string> {
 
 function goneOf(pairs: readonly SentPair[]): VersionSent["gone"] {
 	const sides = pairs.map(({ against, sample }) => ({
-		before: clausesOf(against?.calls ?? []),
-		now: clausesOf(sample.calls),
+		before: clausesOf(
+			(against?.calls ?? []).flatMap(({ request }) => saidIn(request)),
+		),
+		// moved into the format, it is still sent
+		now: clausesOf(sample.calls.flatMap(({ request }) => stringsIn(request))),
 	}));
 	const countIn = (side: "before" | "now") => {
 		const counts = new Map<string, { text: string; cases: number }>();
@@ -124,6 +139,26 @@ function goneOf(pairs: readonly SentPair[]): VersionSent["gone"] {
 		isMost(each) && !now.has(key) && !isReworded(key, added) ? [each] : [],
 	);
 }
+
+/** Each line that left with the one that came in its place right under it; those with none keep their order. */
+function besideOld(lines: StepSent["always"]): StepSent["always"] {
+	const added = lines.filter(({ mark }) => mark === "+");
+	const inPlace = lines
+		.filter(({ mark }) => mark === "-")
+		.flatMap((old) => {
+			const at = added.findIndex(({ text }) => isReworded(old.text, [text]));
+			return [old, ...(at < 0 ? [] : added.splice(at, 1))];
+		});
+	return [...inPlace, ...added];
+}
+
+/** Those whose every request was recorded, on both sides. */
+const wholeOf = (pairs: readonly SentPair[]): SentPair[] =>
+	pairs.filter(({ sample, against }) =>
+		[...sample.calls, ...(against?.calls ?? [])].every(
+			({ request }) => request !== undefined,
+		),
+	);
 
 /** One pair a case is enough: a version's own words are the same in each replay. */
 export function versionSentOf(pairs: readonly SentPair[]): VersionSent {
@@ -175,20 +210,16 @@ export function versionSentOf(pairs: readonly SentPair[]): VersionSent {
 		return {
 			name,
 			cases: step.in.size,
-			always: always.map(([key]) => ({
-				mark: key[0] as "-" | "+",
-				text: key.slice(1),
-			})),
+			always: besideOld(
+				always.map(([key]) => ({
+					mark: key[0] as "-" | "+",
+					text: key.slice(1),
+				})),
+			),
 			others: step.lines.size - always.length + step.passedOn.size,
 		};
 	});
-	const whole = read
-		.map(({ pair }) => pair)
-		.filter(({ sample, against }) =>
-			[...sample.calls, ...(against?.calls ?? [])].every(
-				({ request }) => request !== undefined,
-			),
-		);
+	const whole = wholeOf(read.map(({ pair }) => pair));
 	return {
 		cases: read.length,
 		wholeCases: whole.length,
@@ -201,10 +232,11 @@ export function versionSentOf(pairs: readonly SentPair[]): VersionSent {
 const short = (text: string) =>
 	text.length > SAID_LONG ? `${text.slice(0, SAID_LONG)}…` : text;
 
-/** Said before the judges are asked; undefined when nothing is gone. */
+/** Said before the judges are asked, with the line that stops them, and on the version's page; undefined when nothing is gone. */
 export function goneText(
 	records: Records,
 	{ setup }: ComparisonRecord,
+	{ isJudged = false } = {},
 ): string | undefined {
 	const { a, b } = setup;
 	if (a === b) return undefined;
@@ -216,18 +248,19 @@ export function goneText(
 			? [{ against, sample, reference: a, version: b }]
 			: [];
 	});
-	const { gone, wholeCases } = versionSentOf(pairs);
+	const whole = wholeOf(pairs);
+	const gone = goneOf(whole);
 	if (!gone.length) return undefined;
 	const more = gone.length - SAID_MOST;
-	return `gone from the requests: ${gone
+	return `no longer said to the model: ${gone
 		.slice(0, SAID_MOST)
 		.map(
 			(each) =>
-				`"${short(each.text)}" (${inWords(records, a)} ${each.cases} of ${wholeCases} cases, ${b} 0)`,
+				`"${short(each.text)}" (${inWords(records, a)} ${each.cases} of ${whole.length} cases, ${b} 0)`,
 		)
 		.join(
 			", ",
-		)}${more > 0 ? ` and ${more} more` : ""}. Not meant? Stop it: ${gbenchLine("try", b, "--stop")}. All of it: ${gbenchLine("show", b, "--sent")}`;
+		)}${more > 0 ? ` and ${more} more` : ""}${isJudged ? "" : `. Not meant? Stop it: ${gbenchLine("try", b, "--stop")}`}. All of it: ${gbenchLine("show", b, "--sent")}`;
 }
 
 export function sentAnswer(
@@ -268,12 +301,13 @@ export function sentAnswer(
 	});
 	const sent = versionSentOf(pairs);
 	const line = ["show", version, ...(against ? ["--against", against] : [])];
+	const changed = sent.steps.filter(({ always }) => always.length);
 	const parts: Part[] = [
 		...(sent.gone.length
 			? [
 					{
 						address: version,
-						head: `gone: in most cases of ${inWords(records, reference)}, in none of ${version}'s`,
+						head: `no longer said to the model: in most cases of ${inWords(records, reference)}, in none of ${version}'s`,
 						lines: sent.gone.map(
 							({ text, cases }) =>
 								`  - ${text} · ${cases} of ${sent.wholeCases}`,
@@ -281,15 +315,11 @@ export function sentAnswer(
 					},
 				]
 			: []),
-		...sent.steps.map(({ name, cases, always, others }) => ({
+		...changed.map(({ name, cases, always, others }) => ({
 			address: version,
 			head: [
 				name,
-				always.length
-					? `changed in ${cases === 1 ? "its one case" : `all ${cases} cases`}`
-					: others
-						? "nothing changed alike in every case"
-						: "unchanged",
+				`changed in ${cases === 1 ? "its one case" : `all ${cases} cases`}`,
 				...(others
 					? [
 							`${others} more of one case's own or from an earlier answer: its show --sent`,
@@ -298,6 +328,26 @@ export function sentAnswer(
 			].join(" · "),
 			lines: always.map(({ mark, text }) => `  ${mark} ${text}`),
 		})),
+		...[
+			{
+				its: sent.steps.filter((each) => !each.always.length && each.others),
+				says: "changed only by the case's own words or an earlier answer's",
+			},
+			{
+				its: sent.steps.filter((each) => !each.always.length && !each.others),
+				says: "unchanged",
+			},
+		].flatMap(({ its, says }) =>
+			its.length
+				? [
+						{
+							address: version,
+							head: `${says}: ${its.map(({ name }) => name).join(", ")}`,
+							lines: [],
+						},
+					]
+				: [],
+		),
 		...sent.alone.map(({ name, only, cases }) => ({
 			address: version,
 			head: `${name} · only in ${only}, ${plural(cases, "case")}`,
@@ -312,7 +362,7 @@ export function sentAnswer(
 			context,
 			"show",
 			[
-				`exp:${experiment.n} · ${version} · what its calls were sent, against ${inWords(records, reference)} · ${plural(sent.cases, "case")}, one replay each`,
+				`exp:${experiment.n} · ${version} · what its calls were sent, against ${inWords(records, reference)} · ${plural(sent.cases, "case")} replayed on both, judged or not, one replay each`,
 				...lines,
 				...(left ? [`… ${plural(left, "part")} not whole here`] : []),
 			].join("\n"),

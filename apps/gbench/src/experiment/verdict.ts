@@ -772,7 +772,7 @@ export function verdictLines(
 			state,
 			questions.some(({ says }) => says === "better"),
 		),
-		...inEachReplayLines(verdict, state.cases),
+		...(hasTable ? [] : inEachReplayLines(verdict, state.cases)),
 		...(lost.length && !hasTable
 			? [line("look at", toLookAt(lost).map(lostText).join(" · "))]
 			: []),

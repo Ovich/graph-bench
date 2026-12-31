@@ -1,7 +1,15 @@
 // The cases of a version as the agent reads them: the page's signs, those lost first, a reason for each lost replay.
 import { expect, test } from "bun:test";
-import type { PairReadingSummary } from "@graph-bench/contracts";
-import { type CasesTable, casesTableLines } from "./cases-table";
+import type {
+	CriterionVerdict,
+	PairReadingSummary,
+} from "@graph-bench/contracts";
+import {
+	asNumbered,
+	type CasesTable,
+	casesTableLines,
+	sharedOut,
+} from "./cases-table";
 
 const column = (name: string, nth: number, mustNotWorsen = false) => ({
 	name,
@@ -90,4 +98,48 @@ test("grades and checks as the page has them; nothing before a judge has answere
 			],
 		}),
 	).toEqual([]);
+});
+
+test("the main criterion has four of the eight reasons, however many the others lost; what one leaves the other takes", () => {
+	const lost = (nth: number, times: number) =>
+		Array.from({ length: times }, () => ({ column: { nth } }));
+	const nths = (its: { column: { nth: number } }[]) =>
+		its.map(({ column }) => column.nth).join("");
+	expect(nths(sharedOut([...lost(3, 9), ...lost(1, 18)]))).toBe("11113333");
+	expect(nths(sharedOut([...lost(1, 18), ...lost(2, 1)]))).toBe("11111112");
+	expect(nths(sharedOut([...lost(2, 9), ...lost(1, 1)]))).toBe("12222222");
+});
+
+test("criteria are numbered as the page numbers them: graded after those to improve, unless graded is the main one; guards last; at two steps, what one sees first", () => {
+	const asked = (
+		reading: string,
+		grader: CriterionVerdict["grader"],
+		{ guardrail, at = "write" }: { guardrail?: true; at?: string } = {},
+	) =>
+		({
+			reading,
+			grader,
+			nodes: [at],
+			...(guardrail ? { guardrail } : {}),
+		}) as CriterionVerdict;
+	const names = (its: CriterionVerdict[]) => its.map(({ reading }) => reading);
+	const guard = asked("facts", "yes or no", { guardrail: true });
+	const [reads, grade, place] = [
+		asked("reads", "pairwise"),
+		asked("grade", "single"),
+		asked("place", "pairwise"),
+	];
+	expect(names(asNumbered([guard, reads, grade, place], undefined))).toEqual([
+		"reads",
+		"place",
+		"grade",
+		"facts",
+	]);
+	expect(names(asNumbered([grade, reads, guard], undefined))).toEqual([
+		"grade",
+		"reads",
+		"facts",
+	]);
+	const seen = asked("sent", "pairwise", { at: "send" });
+	expect(names(asNumbered([reads, seen], "send"))).toEqual(["sent", "reads"]);
 });

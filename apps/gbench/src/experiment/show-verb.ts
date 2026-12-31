@@ -44,7 +44,12 @@ import {
 	LIST_LINE,
 	noRunText,
 } from "./cases-listed";
-import { casesTableLines, casesTableOf, whyLostLines } from "./cases-table";
+import {
+	type CasesTable,
+	casesTableLines,
+	casesTableOf,
+	whyLostLines,
+} from "./cases-table";
 import { nextOfPartial, partialMarkOf, partialText } from "./cases-tried";
 import { mostKeptGraphOf } from "./draft";
 import {
@@ -69,7 +74,7 @@ import { Overview } from "./overview";
 import { replaysOf } from "./replay-pairs";
 import { heldLines, outcomeLines } from "./report";
 import { rubricLines, rubricsOf } from "./rubric-history";
-import { sentAnswer } from "./sent-by-version";
+import { goneText, sentAnswer } from "./sent-by-version";
 import { sentData, sentLines } from "./sent-changes";
 import { shortList } from "./short-list";
 import { callsAnswer } from "./show-calls";
@@ -280,7 +285,7 @@ export function showExperiment(
 					: noReplayAnswer(context, tried, version, "", undefined),
 		);
 	if (request.flags.lost === true)
-		return mine(lostAnswer(context, tried, version, name));
+		return mine(lostAnswer(context, tried, version, name, beside));
 	if (no || calls) {
 		const k = replay ? Number(replay) : undefined;
 		const isThere = name
@@ -631,6 +636,28 @@ function afterNotStarted(
 		: undefined;
 }
 
+/** Under a judged version's verdict: what it no longer says to the model, who read what, its cases, why it lost. */
+function judgedPageLines(
+	records: Records,
+	experiment: ExperimentRecord,
+	record: ComparisonRecord,
+	table: CasesTable,
+	/** The command that says every loss, where it isn't the version's own. */
+	lostLine?: string,
+): string[] {
+	const gone = goneText(records, record, { isJudged: true });
+	const reads = whoReadsWhat(record.setup.criteria, {
+		common: experiment.setup.file.read.read,
+		readTexts: record.setup.readTexts,
+	});
+	return [
+		...(gone ? [`  ⚠ ${gone}`] : []),
+		...(reads ? [`  ${reads}`] : []),
+		...casesTableLines(table),
+		...whyLostLines(records, record, table, lostLine ? { line: lostLine } : {}),
+	];
+}
+
 function versionAnswer(
 	context: VerbContext<Records>,
 	experiment: ExperimentRecord,
@@ -736,14 +763,12 @@ function versionAnswer(
 				...rest,
 				...(table
 					? [
-							...[
-								whoReadsWhat((record as ComparisonRecord).setup.criteria, {
-									common: experiment.setup.file.read.read,
-									readTexts: (record as ComparisonRecord).setup.readTexts,
-								}),
-							].flatMap((each) => (each ? [`  ${each}`] : [])),
-							...casesTableLines(table),
-							...whyLostLines(records, record as ComparisonRecord, table),
+							...judgedPageLines(
+								records,
+								experiment,
+								record as ComparisonRecord,
+								table,
+							),
 						]
 					: []),
 				...(isJudgingAsked ? sumLines(judging) : []),
@@ -970,22 +995,26 @@ function lostAnswer(
 	experiment: ExperimentRecord,
 	version: string,
 	name?: string,
+	against?: string,
 ): VerbAnswer {
 	const { records } = context;
 	const { comparison } = verdictOf(records, experiment, version) ?? {};
-	const record =
-		comparison === undefined ? undefined : records.comparisons.get(comparison);
+	const record = against
+		? comparisonOf(records, experiment, against, version)
+		: comparison === undefined
+			? undefined
+			: records.comparisons.get(comparison);
 	if (name || !record)
 		return refused(
 			context,
 			"show",
 			name
 				? "--lost reads a whole version: a pair says its own judges' reasons"
-				: `${version} has no judged replay to read a reason of`,
+				: `${version} has no judged replay${against ? ` against ${against}` : ""} to read a reason of`,
 			[gbenchLine("show", name ? `${version}/${name}` : version)],
 		);
 	const table = casesTableOf(records, experiment, record);
-	const lines = whyLostLines(records, record, table, true);
+	const lines = whyLostLines(records, record, table, { all: true });
 	return answerOf(
 		context,
 		"show",
@@ -1227,6 +1256,15 @@ function againstAnswer(
 			...identicalTexts(records, betweenState?.verdicts ?? [], against).map(
 				(each) => `  ${each}`,
 			),
+			...(forward
+				? judgedPageLines(
+						records,
+						experiment,
+						forward,
+						casesTableOf(records, experiment, forward),
+						gbenchLine("show", version, "--against", against, "--lost"),
+					)
+				: []),
 		].join("\n"),
 		[`gbench show ${version}`],
 		EXIT.done,

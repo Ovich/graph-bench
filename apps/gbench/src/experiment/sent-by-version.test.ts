@@ -156,3 +156,50 @@ test("a case with a request not recorded is no part of what gone counts in", () 
 	expect([cases, wholeCases]).toEqual([2, 1]);
 	expect(gone).toEqual([{ text: "The year is 2026", cases: 1 }]);
 });
+
+test("a field of the answer's format reworded or dropped is no loss; one moved from the task into it neither", () => {
+	const ask = (task: string, told: string) => ({
+		...call("write", "x"),
+		request: {
+			messages: [{ role: "user", content: task }],
+			format: { properties: { text: { description: told } } },
+		},
+	});
+	const { gone } = versionSentOf([
+		pair(
+			[
+				ask(
+					"Write the profile. Name the last employer.",
+					"Two plain sentences at most",
+				),
+			],
+			[ask("Write the profile.", "Name the last employer")],
+		),
+	]);
+	expect(gone).toEqual([]);
+});
+
+test("a line reworded stands right under the one it replaces", () => {
+	const { steps } = versionSentOf([
+		pair(
+			[
+				call(
+					"write",
+					"Say in a few words what they did\nNever mention their age at all",
+				),
+			],
+			[
+				call(
+					"write",
+					"Never mention their age or birthday\nSay in one line what they did",
+				),
+			],
+		),
+	]);
+	expect(steps[0]?.always.map(({ mark, text }) => `${mark} ${text}`)).toEqual([
+		"- Say in a few words what they did",
+		"+ Say in one line what they did",
+		"- Never mention their age at all",
+		"+ Never mention their age or birthday",
+	]);
+});

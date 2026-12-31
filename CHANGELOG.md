@@ -4,10 +4,10 @@
 
 ### What changes
 
-- **`gbench show <version>` says what the page shows**: under its criteria, its cases, a line each, a column a criterion and a sign a replay (`↑` better, `↓` worse, `=` same, `Y→N` was yes, now no). What was lost comes first, with a judge's reason for each lost replay, eight at most; `--lost` has them all.
+- **`gbench show <version>` says what the page shows**: under its criteria, its cases, a line each, a column a criterion and a sign a replay (`↑` better, `↓` worse, `=` same, `Y→N` was yes, now no). What was lost comes first, with a judge's reason for each lost replay and who won said before it, eight at most, four of them the main criterion's; `--lost` has them all. Criteria have the page's numbers. `--against <version>` gives the same page for that comparison.
 - **A pair is what its judges read and said**: `gbench show <version>/<case>` gives each judgement with its reasons, then the readers' texts, both sides beside each other, a line printed once. What the calls were sent and their raw answers are asked for: `--sent`, `--calls all`.
 - **`gbench show <version> --sent`**: what the version changed in what the model is sent, once, instead of in every pair.
-- **`gbench try` warns before the judging** when words the other side was sent in most cases are in none of this version's requests, such as a date left out by mistake. It stops nothing.
+- **`gbench try` warns before the judging** when words the other side was sent in most cases are in none of this version's, such as a date left out by mistake. It stops nothing, and stands on the version's page after. A change of the answer's format is not one.
 - **Who reads what is said** by `gbench start`, `gbench try` before the judging, and `gbench show <version>`: each reader with the criteria it serves and about how much it gives a judge. A criterion with no reader is marked: its judges read the whole output.
 
 ## 0.4.22 (2026-12-31)

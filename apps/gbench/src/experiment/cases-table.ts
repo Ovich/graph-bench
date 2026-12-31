@@ -1,6 +1,7 @@
 // A version's cases as the page lists them, in text: a line a case, a column a criterion, a sign a replay; those lost
 // first, as an agent opens what stands on top. Under it a reason for what was lost, in its judge's own words.
 import {
+	type CriterionVerdict,
 	type PairJudgement,
 	type PairReadingSummary,
 	type PairRow,
@@ -9,9 +10,12 @@ import {
 import { answersByPair, Compare, pairRowsOf } from "../compare";
 import { gbenchLine } from "../lib/command-lines";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
+import { finalStepOf } from "./final-step";
 import { asListed } from "./waves";
 
 const WHY_LOST_MOST = 8;
+/** Of them, the main criterion's own, however many others were lost. */
+const WHY_LOST_MAIN = 4;
 const WHY_LONG = 160;
 const SHOWS_LONG = 50;
 
@@ -70,21 +74,43 @@ const lostOn = ({ replays }: CaseRow, { name }: Column): number =>
 		row.readings.some((each) => each.reading === name && isLost(each)),
 	).length;
 
+/**
+ * In the order the page numbers them (its questions.ts, `groupsOf`): what is to improve, the graded after it, what must not
+ * get worse last; graded, the one that decides has its group first. "Criterion 3" is the same one for the person and the agent.
+ */
+export function asNumbered(
+	verdicts: readonly CriterionVerdict[],
+	final: string | undefined,
+): CriterionVerdict[] {
+	const isSeen = ({ nodes }: CriterionVerdict) =>
+		final !== undefined && nodes.includes(final);
+	const seen = verdicts.filter(isSeen).length;
+	const isAtTwo = seen > 0 && seen < verdicts.length;
+	const isGradedFirst =
+		!isAtTwo &&
+		verdicts.find(({ guardrail }) => !guardrail)?.grader === "single";
+	const placeOf = (each: CriterionVerdict) => {
+		const isGraded = each.grader === "single";
+		if (each.guardrail) return isGraded ? 5 : 4;
+		if (isGraded) return isGradedFirst ? 0 : 3;
+		return isAtTwo && isSeen(each) ? 1 : 2;
+	};
+	return verdicts.toSorted((one, other) => placeOf(one) - placeOf(other));
+}
+
 export function casesTableOf(
 	records: Records,
 	{ setup: experiment }: ExperimentRecord,
 	comparison: ComparisonRecord,
 ): CasesTable {
 	const verdicts = Compare.stateOf(records, comparison.n)?.verdicts ?? [];
-	const columns = verdicts
-		.toSorted((one, other) => Number(one.guardrail) - Number(other.guardrail))
-		.map(
-			({ reading, guardrail }, at): Column => ({
-				name: reading,
-				nth: at + 1,
-				mustNotWorsen: Boolean(guardrail),
-			}),
-		);
+	const columns = asNumbered(verdicts, finalStepOf(experiment.file.read)).map(
+		({ reading, guardrail }, at): Column => ({
+			name: reading,
+			nth: at + 1,
+			mustNotWorsen: Boolean(guardrail),
+		}),
+	);
 	const samples = new Map(comparison.setup.pairs.map(({ id, b }) => [id, b]));
 	const byCase = Map.groupBy(
 		pairRowsOf(records, comparison),
@@ -160,7 +186,7 @@ export function casesTableLines({ columns, cases }: CasesTable): string[] {
 	];
 }
 
-/** Why the version lost, by a judge that said so: of the two picks the one against it, else what its own answer says. */
+/** Why the version lost, by a judge that said so: of the two picks the one against it, who won said before its words, else what its own answer says. */
 function reasonOf(
 	answers: readonly PairJudgement[],
 	a: string,
@@ -170,20 +196,42 @@ function reasonOf(
 		({ side, value, why }) =>
 			why && (side === "pair" ? value === 1 : side === "b"),
 	);
-	return found?.why
-		? reasonWithLetters(cut(found.why, WHY_LONG), found.shownFirst, a, b)
-		: undefined;
+	if (!found?.why) return undefined;
+	const { side, shownFirst } = found;
+	const why = cut(found.why, WHY_LONG);
+	return side === "pair" && shownFirst
+		? `${a} won (${shownFirst === "a" ? "A" : "B"}): "${why}"`
+		: reasonWithLetters(why, shownFirst, a, b);
+}
+
+/** Those told of all lost: the main criterion's own share, then the others', the room one leaves taken by the other. */
+export function sharedOut<Lost extends { column: Pick<Column, "nth"> }>(
+	lost: readonly Lost[],
+): Lost[] {
+	const main = lost.filter(({ column }) => column.nth === 1);
+	const others = lost.filter(({ column }) => column.nth !== 1);
+	const ofOthers = Math.min(
+		others.length,
+		WHY_LOST_MOST - Math.min(main.length, WHY_LOST_MAIN),
+	);
+	return [
+		...main.slice(0, WHY_LOST_MOST - ofOthers),
+		...others.slice(0, ofOthers),
+	];
 }
 
 /**
  * One reason a case before a second of the same, the cases lost on every replay first: three alike are a cause, one alone
- * reads like chance. `all`: every one of them.
+ * reads like chance. The main criterion has its share first. `all`: every one of them; `line`, the command that says them.
  */
 export function whyLostLines(
 	records: Records,
 	comparison: ComparisonRecord,
 	{ columns, cases }: CasesTable,
-	all = false,
+	{
+		all = false,
+		line = gbenchLine("show", comparison.setup.b, "--lost"),
+	}: { all?: boolean; line?: string } = {},
 ): string[] {
 	const { a, b } = comparison.setup;
 	const byPair = answersByPair(records, comparison);
@@ -211,14 +259,13 @@ export function whyLostLines(
 		}),
 	);
 	if (!lost.length) return [];
-	const told = lost
-		.toSorted(
-			(one, other) =>
-				one.nth - other.nth ||
-				Number(other.column.mustNotWorsen) - Number(one.column.mustNotWorsen) ||
-				Number(other.isEvery) - Number(one.isEvery),
-		)
-		.slice(0, all ? undefined : WHY_LOST_MOST);
+	const inOrder = lost.toSorted(
+		(one, other) =>
+			one.nth - other.nth ||
+			Number(other.column.mustNotWorsen) - Number(one.column.mustNotWorsen) ||
+			Number(other.isEvery) - Number(one.isEvery),
+	);
+	const told = all ? inOrder : sharedOut(inOrder);
 	const wide = Math.max(...told.map(({ address }) => address.length));
 	const more = lost.length - told.length;
 	return [
@@ -234,6 +281,6 @@ export function whyLostLines(
 					]
 				: [];
 		}),
-		...(more ? [`    ${more} more: ${gbenchLine("show", b, "--lost")}`] : []),
+		...(more ? [`    ${more} more: ${line}`] : []),
 	];
 }
