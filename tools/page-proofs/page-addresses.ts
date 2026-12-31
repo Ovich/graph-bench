@@ -238,6 +238,9 @@ function routesServed(buildRoot: string): string[] {
 	];
 }
 
+/** Every address of the page, as its route's pattern. */
+export const PAGE_ROUTES: readonly string[] = Object.keys(ROUTES);
+
 /** The routes a build serves that nothing here says how to ask. */
 export const routesUnknown = (buildRoot: string): string[] =>
 	routesServed(buildRoot).filter((route) => !(route in ROUTES));
