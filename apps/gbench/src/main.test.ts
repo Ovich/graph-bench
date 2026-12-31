@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 // RELEASING.md: a release bumps only the root package.json's version
 import rootPackage from "../../../package.json" with { type: "json" };
+import { Instance } from "./instance";
 import { devServer } from "./instance/fixtures/dev-server-process";
 import { scratchRepository } from "./lib/git-fixture";
 import { NO_ENV_FILE } from "./lib/self-command";
@@ -244,3 +245,15 @@ test("what a command printed is kept as the agent saw it, a help text and a mist
 		output: wrong.stdout.toString().trimEnd(),
 	});
 }, 30_000);
+
+test("who asks a bench on its own never starts one: undefined where none is up", async () => {
+	const { main: folder } = scratchRepository();
+	const asked = await Instance.callIfUp(folder, "judge", {
+		verb: "judge",
+		args: [],
+		flags: {},
+		folder,
+	});
+	expect(asked).toBeUndefined();
+	expect(Instance.isUp(folder)).toBe(false);
+});

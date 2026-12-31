@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.4.21 (2026-12-31)
+## 0.4.22 (2026-12-31)
+
+0.4.21 was not published: its judging panel could start a bench again just after `gbench --stop`.
 
 ### What changes
 

@@ -646,7 +646,7 @@ if (typed[0] === SERVE_VERB) {
 } else if (typed[0] === PANEL_VERB) {
 	const at = resolve(typed[1] ?? "");
 	const askBench = (flag: string, value: string | boolean, n?: number) =>
-		Instance.call(at, "judge", {
+		Instance.callIfUp(at, "judge", {
 			verb: "judge",
 			args: [],
 			flags: { [flag]: value, ...(n ? { exp: String(n) } : {}) },
@@ -654,14 +654,11 @@ if (typed[0] === SERVE_VERB) {
 		});
 	await servePanel(at, {
 		waiting: async (isFirst) =>
-			Instance.isUp(at)
-				? (
-						(await askBench(PANEL_WAITING, isFirst ? "first" : "next"))
-							.data as {
-							experiments?: number[];
-						}
-					).experiments
-				: undefined,
+			(
+				(await askBench(PANEL_WAITING, isFirst ? "first" : "next"))?.data as
+					| { experiments?: number[] }
+					| undefined
+			)?.experiments,
 		stopped: (n, why) => askBench(PANEL_STOPPED, why, n),
 	});
 	process.exit();
