@@ -44,9 +44,10 @@ test("one case better in every replay is named where no question can tell, the d
 		"  better in     3 of 3: r4 (says when) · 3 of 3: r4 (kind) · 3 of 3: r4 (length)",
 	]);
 	expect(linesOf(said.text, "worse in")).toEqual([]);
-	expect(linesOf(show(shop, "v1").text, "better in")).toEqual(
-		linesOf(said.text, "better in"),
-	);
+	// its page has the cases, a line each: not said twice
+	const page = show(shop, "v1").text;
+	expect(linesOf(page, "better in")).toEqual([]);
+	expect(page).toMatch(/\n {4}r4 +↑ ↑ ↑/);
 	const { verdict } = said.data as { verdict: VersionVerdict };
 	expect(verdict.inEachReplay.better[0]).toEqual({
 		question: "says when",

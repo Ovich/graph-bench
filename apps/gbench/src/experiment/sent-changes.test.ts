@@ -153,8 +153,14 @@ test("from the command line: the case, the call, --calls, --against a version ne
 		one.text.indexOf("\n  v1 against original\n") +
 			"\n  v1 against original\n  ".length,
 	);
-	expect(one.text).toContain(
-		'      - SENT-BY original"\n      + SENT-BY v1"\n',
+	// a pair says that it changed, and the line that shows it
+	expect(one.text).toContain(`changed: gbench show v1/${name}/2 --sent\n`);
+	expect(one.text).not.toContain("SENT-BY");
+	expect(show(shop, `v1/${name}/2`, { sent: true }).text).toContain(
+		'      - SENT-BY original"\n      + SENT-BY v1"',
+	);
+	expect(show(shop, "v1", { sent: true }).text).toContain(
+		"\nwrite · changed in all 6 cases\n  - SENT-BY original\n  + SENT-BY v1",
 	);
 	expect(one.data).toMatchObject({
 		sent: { against: "original", version: "v1", changed: 1, of: 1 },
@@ -169,7 +175,12 @@ test("from the command line: the case, the call, --calls, --against a version ne
 	const never = show(shop, `v2/${name}/2`, { against: "v1" });
 	expect(never.exit).toBe(0);
 	expect(never.text).toContain("no judge has answered v2 against v1");
-	expect(never.text).toContain('      - SENT-BY v1"\n      + SENT-BY v2"\n');
+	const [, whole] =
+		/changed: gbench show (\S+ --against v1 --sent)\n/.exec(never.text) ?? [];
+	expect(whole).toBe(`v2/${name}/2 --against v1 --sent`);
+	expect(
+		show(shop, `v2/${name}/2`, { against: "v1", sent: true }).text,
+	).toContain('      - SENT-BY v1"\n      + SENT-BY v2"');
 	for (const address of [`original/${name}`, `original/${name}/1/1`])
 		expect(show(shop, address).text).not.toContain("Sent:");
 });
@@ -184,7 +195,9 @@ test("the judges' files hold nothing of what was sent, and reading it changes no
 	const read = () => files.map((file) => readFileSync(file, "utf8"));
 	const before = read();
 	expect(before.length).toBeGreaterThan(0);
-	expect(show(shop, `v1/${shop.cases()[0]}`).text).toContain("SENT-BY v1");
+	expect(show(shop, `v1/${shop.cases()[0]}`, { sent: true }).text).toContain(
+		"SENT-BY v1",
+	);
 	expect(read()).toEqual(before);
 	expect(before.join("\n")).not.toContain("SENT-BY");
 });

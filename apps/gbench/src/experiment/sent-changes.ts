@@ -86,7 +86,7 @@ function passedOnBy({ response }: SampleCallRecord): string[] {
 }
 
 /** A request's line with its JSON escapes undone. */
-const plain = (line: string) =>
+export const plain = (line: string) =>
 	line.replace(/\\(["\\/])/g, "$1").replace(/\\t/g, "\t");
 
 /** Where a changed line of the call at `at` came from: the earliest call before it whose answer it holds words of. */
@@ -106,7 +106,10 @@ function sourceOf(
 }
 
 /** The two replays set beside each other, and whose they are. */
-type Pair = Pick<CaseShown, "sample" | "against" | "reference" | "version">;
+export type SentPair = Pick<
+	CaseShown,
+	"sample" | "against" | "reference" | "version"
+>;
 
 /** None for a replay alone: the original's own, or one the other side has no replay beside. */
 export function sentOf({
@@ -114,7 +117,7 @@ export function sentOf({
 	against,
 	reference,
 	version,
-}: Pair): Sent | undefined {
+}: SentPair): Sent | undefined {
 	if (!against || reference === version) return undefined;
 	const [before, after] = [against.calls, sample.calls];
 	const answers = { "-": before.map(passedOnBy), "+": after.map(passedOnBy) };
@@ -234,8 +237,14 @@ const indented = (lines: string[]) => lines.map((line) => `  ${line}`);
 
 const headOf = ({ against, version }: Sent) => `Sent: ${against} vs ${version}`;
 
+/** That section's first line, and what prints it whole. */
+export function sentHead(shown: SentPair, whole: string): string[] {
+	const [head] = sentLines(shown);
+	return head ? [sentOf(shown)?.changed ? `${head}: ${whole}` : head] : [];
+}
+
 /** The section of a case: each changed call in the order they ran, the unchanged ones one line in all. */
-export function sentLines(shown: Pair): string[] {
+export function sentLines(shown: SentPair): string[] {
 	const sent = sentOf(shown);
 	if (!sent?.calls.length) return [];
 	const { calls, changed, of, against, version } = sent;
@@ -285,7 +294,7 @@ export function sentCallLines(shown: CaseShown, at: number): string[] {
 }
 
 /** As `--json` carries it: every call, each changed line with the call it came from. */
-export function sentData(shown: Pair, at?: number): { sent?: Sent } {
+export function sentData(shown: SentPair, at?: number): { sent?: Sent } {
 	const sent = sentOf(shown);
 	if (!sent) return {};
 	return {

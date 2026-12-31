@@ -9,6 +9,7 @@ import { answersByPair, Compare, ordersOf, readTextsOf } from "../compare";
 import { gbenchLine } from "../lib/command-lines";
 import { localTimeText } from "../lib/local-time";
 import { moneyText } from "../lib/money-text";
+import { plural } from "../lib/plural";
 import type {
 	ComparisonRecord,
 	DrawnPair,
@@ -24,7 +25,7 @@ import {
 	samplesOf,
 } from "./experiment-state";
 import { finalStepOf } from "./final-step";
-import { sentCallLines, sentData, sentLines } from "./sent-changes";
+import { sentCallLines, sentData, sentHead } from "./sent-changes";
 import { comparisonOf, stillToJudge } from "./standing-comparison";
 import { confirmingOn, wantedOf } from "./waves";
 
@@ -80,6 +81,8 @@ export interface CaseShown {
 	against?: SampleRecord;
 	/** Which of the reference's replays that is, as `show` numbers them. */
 	againstReplay?: number;
+	/** Set beside a version named with --against, not the one it is judged against now. */
+	isAgainstAsked?: true;
 	answers: PairJudgement[];
 	comparison?: ComparisonRecord;
 	pair?: DrawnPair;
@@ -157,6 +160,10 @@ export function caseOf(
 		of: samples.length,
 		made: madeWhere(records, experiment, sample),
 		reference,
+		...(against === undefined ||
+		against === referenceOf(records, experiment, version)
+			? {}
+			: { isAgainstAsked: true as const }),
 		sample,
 		...(beside
 			? {
@@ -436,40 +443,109 @@ export function callShownLines(
 	];
 }
 
+/** Fewer lines than this, or shorter, are printed again: a gap would cost the reader more. */
+const LEAST_AGAIN = 3;
+const LEAST_AGAIN_CHARS = 200;
+
+/** The lines, those printed before counted: readers overlap, and both sides often hold the same source. */
+function onceIn(printed: Set<string>, lines: readonly string[]): string[] {
+	const runs: { isAgain: boolean; lines: string[] }[] = [];
+	for (const line of lines) {
+		const isAgain = printed.has(line);
+		const run = runs.at(-1);
+		if (run?.isAgain === isAgain) run.lines.push(line);
+		else runs.push({ isAgain, lines: [line] });
+	}
+	for (const line of lines) printed.add(line);
+	return runs.flatMap(({ isAgain, lines: its }) =>
+		isAgain &&
+		its.length >= LEAST_AGAIN &&
+		its.join("").length >= LEAST_AGAIN_CHARS
+			? [`    … ${its.length} lines as above`]
+			: its,
+	);
+}
+
+/** What each reader gave, both sides beside each other, in the criteria's order; none unless each was read on both. */
+function readBesideOf({ comparison, sample, against }: CaseShown) {
+	if (!comparison || !against) return [];
+	const its = readTextsOf(comparison.setup, against.id);
+	const others = readTextsOf(comparison.setup, sample.id);
+	const placeOf = (readings: readonly string[]) =>
+		comparison.setup.criteria.findIndex(({ name }) => readings.includes(name));
+	const beside = its
+		.toSorted((one, other) => placeOf(one.readings) - placeOf(other.readings))
+		.flatMap(({ readings, text }) => {
+			const other = others.find((each) =>
+				each.readings.some((name) => readings.includes(name)),
+			);
+			return other ? [{ readings, before: text, after: other.text }] : [];
+		});
+	return beside.length === its.length && its.length === others.length
+		? beside
+		: [];
+}
+
+/** A pair says what its judges chose and read; what its calls were sent and answered, by the lines that show it. */
 export function shownLines(
 	records: Records,
 	shown: CaseShown,
 	experiment: ExperimentRecord,
 ): string[] {
-	const { sample, against, againstReplay, reference, version, replay, of } =
-		shown;
+	const { sample, against, reference, version, replay, of } = shown;
+	const refused = sample.calls.filter(({ usage }) => usage === null).length;
+	const printed = new Set<string>();
+	const byReader = readBesideOf(shown);
 	const read = (of: SampleRecord) =>
-		block(readOf(records, shown, of, experiment));
+		onceIn(printed, block(readOf(records, shown, of, experiment)));
+	const address = `${version}/${shown.case}/${replay}`;
+	const beside =
+		shown.isAgainstAsked && reference !== version
+			? ["--against", reference]
+			: [];
 	return [
 		`${version}/${shown.case} · replay ${replay} of ${of} · ${shown.made}`,
 		...(reference === version ? [] : [`  ${version} against ${reference}`]),
-		...sentLines(shown),
+		...sentHead(shown, gbenchLine("show", address, ...beside, "--sent")),
 		...answerLines(records, shown),
-		...(against ? [`  ${reference}`, ...read(against)] : []),
-		`  ${version}`,
-		...read(sample),
-		...finalLines(shown, experiment),
-		// whose they are, and where the other side's are: both outputs stand above, one side's calls below
-		...(sample.calls.length ? [`  calls of ${version}`] : []),
-		...(sample.calls.length && against?.calls.length
-			? [
-					`    those of ${reference}: ${gbenchLine("show", `${reference}/${shown.case}/${againstReplay}`)}`,
-				]
-			: []),
-		...sample.calls.flatMap((call, at) =>
-			callLines(
-				call,
-				at,
-				gbenchLine("show", `${version}/${shown.case}/${replay}/${at + 1}`),
-			),
-		),
+		...(byReader.length > 1
+			? byReader.flatMap(({ readings, before, after }) => [
+					`  read for ${readings.join(", ")}`,
+					`   ${reference}`,
+					...onceIn(printed, block(before)),
+					`   ${version}`,
+					...onceIn(printed, block(after)),
+				])
+			: [
+					...(against ? [`  ${reference}`, ...read(against)] : []),
+					`  ${version}`,
+					...read(sample),
+				]),
+		...onceIn(printed, finalLines(shown, experiment)),
+		...(against
+			? sample.calls.length
+				? [
+						`  ${plural(sample.calls.length, "call")} of ${version}${refused ? `, ${refused} never answered` : ""}, answered beside ${reference}'s: ${gbenchLine("show", address, ...beside, "--calls", "all")}`,
+					]
+				: []
+			: ownCallLines(shown)),
 	];
 }
+
+/** With no other side to read them beside. */
+const ownCallLines = ({ version, sample, replay, case: name }: CaseShown) =>
+	sample.calls.length
+		? [
+				`  calls of ${version}`,
+				...sample.calls.flatMap((call, at) =>
+					callLines(
+						call,
+						at,
+						gbenchLine("show", `${version}/${name}/${replay}/${at + 1}`),
+					),
+				),
+			]
+		: [];
 
 /** What each side came to at the final step, where the replays run on to one. */
 function finalLines(

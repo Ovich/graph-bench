@@ -124,11 +124,15 @@ test("V8-9, D5-1: a line ended short of its stage, nothing at work: show heads s
 	}
 });
 
-test("a version's verdict again, and one case: both outputs, what each judge chose and why, the model's raw answer", async () => {
+test("a version's verdict again, and one case: both outputs, what each judge chose and why, the line for the model's raw answer", async () => {
 	const shop = await shopWithTwo();
 	const verdict = show(shop, "v2");
 	expect(verdict.text).toContain(
 		"worse         says when (judge): worse 18 · same 0 · better 0 · 18 replays",
+	);
+	// each case with what it did worse on, as the page lists them
+	expect(verdict.text).toMatch(
+		/\n {4}r\d+ +↓ ↓ ↓ .*\n(?:.*\n)* {2}why lost\n {4}1 says when\n {6}r\d+\/1 +original won \([AB]\): "/,
 	);
 	// served by a bench, an answer carries the place the person opens
 	shop.context.pageUrl = "http://localhost:47100/";
@@ -159,7 +163,7 @@ test("a version's verdict again, and one case: both outputs, what each judge cho
 		"length: original passes (6 words, 2-12 asked) · v2 passes (3 words, 2-12 asked)",
 	);
 	expect(one.text).toContain(
-		"\n  original\n    thank you, it comes Monday (1)\n  v2\n    it comes (1)\n  original at send\n    thank you, it comes Monday (1), the shop\n  v2 at send\n    it comes (1), the shop\n  calls of v2\n    those of original: gbench show original/r1/1\n  call 1 write · claude-haiku-5-5 ",
+		"\n  original\n    thank you, it comes Monday (1)\n  v2\n    it comes (1)\n  original at send\n    thank you, it comes Monday (1), the shop\n  v2 at send\n    it comes (1), the shop\n  1 call of v2, answered beside original's: gbench show v2/r1/1 --calls all",
 	);
 	expect(one.next).toEqual(["gbench try ../b", "gbench show v2"]);
 	expect(one.data).toHaveProperty("sample.calls");
@@ -251,7 +255,7 @@ test("C3-7: show original reads like a version: its replays kept, its cases, whe
 	expect(answer.next).toEqual(["gbench show v2"]);
 });
 
-test("C3-7: a long output is shown whole in show <version>/<case>; a call's answer cut there names the line that shows it whole", async () => {
+test("C3-7: a long output is shown whole in show <version>/<case>; a call alone shows its answer whole", async () => {
 	const shop = shopWith();
 	await shop.start();
 	const long = `it comes Monday ${"and then some more words ".repeat(180)}`;
@@ -260,14 +264,8 @@ test("C3-7: a long output is shown whole in show <version>/<case>; a call's answ
 	await shop.tryIt(shop.worktree("long", long));
 	const [name = ""] = shop.cases();
 	const text = show(shop, `v1/${name}`).text;
-	// what was read, and the final step's output, whole; a call's raw answer cut only with the line that shows it whole
-	expect(text).not.toContain("(--json)");
-	const [read = "", ...rest] = text.split(/characters more/);
-	expect(read).toContain(long.trim().slice(-60));
-	expect(rest).toHaveLength(1);
-	expect(text).toMatch(
-		new RegExp(`characters more, whole with gbench show v1/${name}/1/1$`),
-	);
+	expect(text).not.toContain("characters more");
+	expect(text).toContain(long.trim().slice(-60));
 	const call = show(shop, `v1/${name}/1/1`).text;
 	expect(call).not.toContain("characters more");
 	expect(call).toContain(long.trim().slice(-60));
@@ -366,4 +364,18 @@ test("D39: show <version> --judging: from the replays judged to the judgments, a
 	expect(show(shop, "original", { judging: true }).text).toMatch(
 		/ {2}judging {7}12 replays judged\n/,
 	);
+});
+
+test("a pair's text printed already is counted, not printed again: readers overlap, and both sides hold the same source", async () => {
+	const shop = shopWith();
+	await shop.start();
+	const source = Array.from(
+		{ length: 8 },
+		(_, at) => `source line ${at}, the same on every side of the pair`,
+	).join("\n");
+	shop.ways.wait = { pollMs: 5, takenMs: 100, answerMs: 60_000 };
+	await shop.tryIt(shop.worktree("a", `it comes Monday\n${source}`));
+	const { text } = show(shop, `v1/${shop.cases()[0]}`);
+	expect(text.split("source line 3,")).toHaveLength(2);
+	expect(text).toMatch(/\n {4}… \d+ lines as above/);
 });

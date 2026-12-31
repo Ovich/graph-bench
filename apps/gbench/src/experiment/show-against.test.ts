@@ -55,14 +55,28 @@ test("v2 judged against the original, then a line against v1 still open: both an
 		"says when:",
 	);
 	const meanwhile = show(shop, address, { against: "original" });
-	expect(meanwhile.text).toBe(before.text);
+	// read against another than its own now: each line it gives says so
+	const plainly = (text: string) => text.replaceAll(" --against original", "");
+	expect(plainly(meanwhile.text)).toBe(before.text);
 
 	await shop.judged(line);
-	expect(show(shop, address, { against: "original" }).text).toBe(before.text);
+	expect(plainly(show(shop, address, { against: "original" }).text)).toBe(
+		before.text,
+	);
 	const against = show(shop, address, { against: "v1" });
 	expect(against.exit).toBe(0);
 	expect(against.text).toContain("\n  v2 against v1\n");
 	expect(against.text).toContain("\n  says when: v1");
+	// the whole version too, its cases and why it lost, as beside its own reference
+	const whole = show(shop, "v2", { against: "v1" }).text;
+	expect(whole).toStartWith("v2 against v1\n");
+	expect(whole).toContain("\n  cases, a sign a replay: 1 says when");
+	expect(whole).toMatch(
+		/\n {2}why lost\n {4}1 says when\n {6}\S+ +v1 won \([AB]\): "/,
+	);
+	expect(show(shop, "v2", { against: "v1", lost: true }).text).toContain(
+		"v2 · against v1\n  why lost\n",
+	);
 	// with no word of whom, the version's reference, as before
 	expect(show(shop, address).text).toBe(against.text);
 	// its calls beside the version named
@@ -70,7 +84,7 @@ test("v2 judged against the original, then a line against v1 still open: both an
 		show(shop, address, { calls: true, against: "original" }).text,
 	).toContain(`${address} · against original/${name}/`);
 	expect(
-		show(shop, `exp:1/${address}`, { against: "exp:1/original" }).text,
+		plainly(show(shop, `exp:1/${address}`, { against: "exp:1/original" }).text),
 	).toBe(`exp:1/${before.text}`);
 	// never read as another comparison
 	expect(show(shop, "v2", { no: true, against: "original" }).exit).toBe(2);
