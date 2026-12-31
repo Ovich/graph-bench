@@ -101,11 +101,10 @@ export function madeOwn(database: Database, place: Place): void {
 		(folder) => !folder.match(A_RECORDS_FOLDER),
 	);
 	const moved = new Map<string, string>();
-	for (const folder of recordsFolders)
-		moved.set(folder, folder.includes("\\\\") ? asInJson(records) : records);
+	for (const folder of recordsFolders) moved.set(folder, records);
 	for (const folder of checkouts) {
 		moved.set(folder, project);
-		moved.set(asInJson(folder), asInJson(project));
+		moved.set(asInJson(folder), project);
 	}
 	// the longest first: one may hold another
 	const longestFirst = [...moved].sort(
@@ -115,8 +114,8 @@ export function madeOwn(database: Database, place: Place): void {
 		if (tables.has(table))
 			for (const [was, is] of longestFirst)
 				database.run(
-					`UPDATE OR REPLACE ${table} SET ${column} = replace(${column}, ?, ?) WHERE instr(${column}, ?) > 0`,
-					[was, is, was],
+					`UPDATE OR REPLACE ${table} SET ${column} = replace(${column}, ?, CASE WHEN json_valid(${column}) THEN ? ELSE ? END) WHERE instr(${column}, ?) > 0`,
+					[was, asInJson(is), was.includes("\\\\") ? asInJson(is) : is, was],
 				);
 
 	// a copy that still names what it came from is not served: a command would write there

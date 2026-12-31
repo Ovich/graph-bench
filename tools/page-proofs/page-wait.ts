@@ -4,7 +4,8 @@
 // 50 ms, on records it makes or on a copy of those given.
 //   --ref <ref>          another build measured, so before and after come from one tool
 //   --records <path>     a records.sqlite, or the folder it is in; read, never written
-//   --project <folder>   the repository those records are of; cloned
+//   --project <folder>   the repository those records are of; cloned. Without it the versions stand on one commit, and
+//                        the experiment's file is written from the records, the programs it named left out
 //   --exp <n>            the experiment replayed: a whole graph's, open; else the newest such
 import { Database } from "bun:sqlite";
 import { existsSync, writeFileSync } from "node:fs";
@@ -31,6 +32,7 @@ import {
 } from "./generated-place";
 import { givenPlace } from "./given-place";
 import { type OpenPage, pageOpened, type Watched } from "./open-page";
+import { projectMadeUp } from "./project-missing";
 import { type Waits, waitsBetween, waitsWatched } from "./small-requests";
 
 const REPLAYED_FOR_MS = 40_000;
@@ -197,7 +199,7 @@ async function replayedMeanwhile(
 	]);
 	if (ended)
 		refused(
-			`gbench try: over after ${inSeconds(ended.ms)}, exit ${ended.exit}: ${ended.text.trim()}`,
+			`gbench try: over before then, exit ${ended.exit}: ${ended.text.trim()}`,
 		);
 }
 
@@ -222,6 +224,9 @@ const inSeconds = (ms: number) => `${(ms / 1000).toFixed(2)} s`;
 const middleOf = (all: readonly number[]) =>
 	all.toSorted((one, other) => one - other)[Math.floor(all.length / 2)];
 
+/** A refusal in one line. */
+const inOneLine = (words: string) => words.replace(/\s*\n\s*/g, " · ");
+
 function printed(name: string, steps: readonly StepMeasured[]): void {
 	console.log(`\n${name}`);
 	console.table(
@@ -240,8 +245,6 @@ function printed(name: string, steps: readonly StepMeasured[]): void {
 			}),
 		),
 	);
-	for (const { refusals } of steps)
-		for (const words of refusals) console.log(`  not done: ${words}`);
 }
 
 async function main(): Promise<number> {
@@ -261,11 +264,19 @@ async function main(): Promise<number> {
 			? givenPlace(values.records, values.project, scratch)
 			: await generatedPlace(build, scratch);
 		const subject = subjectIn(place, values.exp);
+		const leftOut =
+			values.records && !values.project
+				? projectMadeUp(place, Number(subject.exp))
+				: [];
 		standInWritten(place, subject.graph);
 		standInStopped = await standInServed(subject.graph);
 		const restore = snapshotOf(place, scratch);
 		console.log(`${build.name}: a small request every 50 ms`);
-		let isDone = true;
+		if (leftOut.length)
+			console.log(
+				`exp:${subject.exp} is replayed without the project's own programs: ${leftOut.join(", ")}`,
+			);
+		const notDone = new Set<string>();
 		for (const { name, watched } of PAGES) {
 			restore();
 			const bench = await benchStarted(build, place);
@@ -273,12 +284,15 @@ async function main(): Promise<number> {
 				await bench.command("attach", `http://localhost:${STAND_IN_PORT}`);
 				const steps = await measured(bench, subject, watched);
 				printed(name, steps);
-				isDone &&= steps.every(({ refusals }) => !refusals.length);
+				for (const { name: step, refusals } of steps)
+					for (const words of refusals)
+						notDone.add(`${step}: ${inOneLine(words)}`);
 			} finally {
 				await bench.stop();
 			}
 		}
-		return isDone ? 0 : 1;
+		for (const words of notDone) console.log(`not done: ${words}`);
+		return notDone.size ? 1 : 0;
 	} finally {
 		standInStopped();
 		removeScratch(scratch);
