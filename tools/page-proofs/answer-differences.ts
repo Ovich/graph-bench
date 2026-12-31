@@ -25,6 +25,11 @@ const MAY_DIFFER: { route: RegExp; path: RegExp; why: string }[] = [
 		path: /^\[\d+\]\.id$/,
 		why: "drawn as a command is typed, the one that started the bench last; an earlier one is asked by its id",
 	},
+	{
+		route: /^\/api\/graphs\/:graph(Id)?\/structure$/,
+		path: /^from$/,
+		why: "the drawing kept is given at once, its server asked beside it whether it still holds (page-apart, section 5)",
+	},
 ];
 
 /** What a list says of each experiment no more, since one whole has an address of its own (page-apart#D5). */

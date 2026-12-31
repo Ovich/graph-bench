@@ -63,3 +63,17 @@ test("a range's stamp may differ, a run's may not", () => {
 	expect(stamps("/api/range/:view")).toBe(0);
 	expect(stamps("/api/runs/:graphId/:run")).toBe(1);
 });
+
+test("a graph's drawing may come from the records, never be another one", () => {
+	const paths = (is: unknown) =>
+		differencesOf(
+			"/api/graphs/:graphId/structure",
+			answer({ nodes: [{ id: "a" }], from: "server" }),
+			answer(is),
+			STARTED,
+		).map(({ path }) => path);
+	expect(paths({ nodes: [{ id: "a" }], from: "records" })).toEqual([]);
+	expect(paths({ nodes: [{ id: "b" }], from: "records" })).toEqual([
+		"nodes[0].id",
+	]);
+});
