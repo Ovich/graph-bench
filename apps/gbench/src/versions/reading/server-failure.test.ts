@@ -116,7 +116,7 @@ test("V1-43: why a server didn't start, in a word; the line that tries again aft
 
 /** Whole logs of real servers and installs that failed, their folders renamed: `<language>-<what was wrong>`. */
 const realLog = (name: string) =>
-	join(import.meta.dir, "fixtures", "logs", `${name}.txt`);
+	join(import.meta.dir, "../fixtures", "logs", `${name}.txt`);
 
 /** A checkout as the real ones were: the code under `src`, its packages named. */
 function realCheckout(): string {

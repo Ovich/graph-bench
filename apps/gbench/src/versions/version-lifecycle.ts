@@ -1,5 +1,6 @@
 // A version's life: a commit of the folder the agent works in, or the pinned original; held, served, stopped. What is edited
 // there since changes nothing: the bench replays the commit from a worktree of its own.
+
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { basename, join, relative, resolve } from "node:path";
 import { sizeOnDisk } from "../lib/folder-size";
@@ -8,30 +9,32 @@ import { processIsAlive } from "../lib/process-alive";
 import type { VerbContext } from "../lib/verb-handler";
 import { Records, type VersionRecord } from "../records";
 import {
+	holdCommit,
+	removeBenchWorktree,
+	removeWorktree,
+} from "./bench-worktrees";
+import { type CopySource, copySourceOf } from "./copied-files";
+import { packagesInCommit } from "./packages";
+import {
 	INSTALL_LIMIT_S,
 	ORIGINAL_NAME,
 	READY_LIMIT_DEFAULT_S,
 	REPLAY_MINUTES_DEFAULT,
-} from "./consts";
-import { type CopySource, copySourceOf } from "./copied-files";
-import { packagesInCommit } from "./packages";
-import { type GbenchJson, projectPlaceOf } from "./project-config";
+} from "./reading/consts";
+import { type GbenchJson, projectPlaceOf } from "./reading/project-config";
 import {
 	checkoutOf,
 	codeOf,
 	commitOf,
-	holdCommit,
 	isCheckout,
 	isSameCommit,
-	removeBenchWorktree,
-	removeWorktree,
 	repoRootOf,
 	subjectOf,
 	toplevelOf,
 	uncommittedIn,
 	worktreeRootOf,
-} from "./version-git";
-import { VersionRefused } from "./version-refused";
+} from "./reading/version-git";
+import { VersionRefused } from "./reading/version-refused";
 import {
 	inItsPlace,
 	lastServedOf,
@@ -388,9 +391,4 @@ export function versionNamed(at: VersionsAt, name: string): VersionRecord {
 	const version = at.records.versions.get(name);
 	if (!version) throw new VersionRefused(`no version ${name}`, ["gbench show"]);
 	return version;
-}
-
-/** The keys a graph's replay requires of a recorded run (`replay.<graph>.requires`, `configurable.<key>`); none without gbench.json. */
-export function replayRequiresOf(folder: string, graph: string): string[] {
-	return projectPlaceOf(folder).config.replay?.[graph]?.requires ?? [];
 }

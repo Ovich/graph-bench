@@ -5,7 +5,7 @@ import type {
 	CheckpointStateRecord,
 	RunRow,
 	TaskIoRecord,
-} from "../records";
+} from "../../records";
 import { callsOfTask, casesOfRun } from "./case-extraction";
 
 const run = {

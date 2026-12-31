@@ -3,14 +3,14 @@
 // capture/node/replay-store.mjs, both tested on the same cases; one that resolves to nothing takes the default seed, told.
 // A taken seed names the run's own thread and run id by their placeholders (records/seed-templated.ts, T82).
 
-import { REPLAYABLE_GRAPHS_HINT } from "../lib/replayable-graphs-hint";
+import { REPLAYABLE_GRAPHS_HINT } from "../../lib/replayable-graphs-hint";
 import {
 	type CaseSeed,
 	type EntryRecord,
 	eachNamespace,
-	type Records,
-} from "../records";
-import { Versions } from "../versions";
+	type RecordsReader,
+} from "../../records/reader";
+import { VersionsReading } from "../../versions/reading";
 
 const PLACEHOLDER = /\{([^{}]+)\}/g;
 
@@ -56,7 +56,9 @@ export function seedDeclaredIn(records: {
 	project: { folder: string };
 }): string[][] {
 	try {
-		return Versions.placeOf(records.project.folder).config.store?.seed ?? [];
+		return (
+			VersionsReading.placeOf(records.project.folder).config.store?.seed ?? []
+		);
 	} catch {
 		return [];
 	}
@@ -102,7 +104,7 @@ export const isUnder = (
  * first, each declaration whose prefix the store could not list (T101); none where gbench.json is refused.
  */
 export function seedMissLines(
-	records: Records,
+	records: RecordsReader,
 	entries: readonly EntryRecord[],
 ): string[] {
 	const declarations = seedDeclaredIn(records);
@@ -150,7 +152,7 @@ export function seedMissLines(
 
 /** Whether the root call's tree read something under the prefix: a get that found its item, a search that found any. */
 const readUnder = (
-	records: Records,
+	records: RecordsReader,
 	root: EntryRecord,
 	prefix: readonly string[],
 ) =>
@@ -167,7 +169,7 @@ const readUnder = (
 
 /** Whether the root call's seed holds a namespace under the prefix, taken whole or only in part (T94). */
 const touchedUnder = (
-	records: Records,
+	records: RecordsReader,
 	root: EntryRecord,
 	prefix: readonly string[],
 ) => {
@@ -179,7 +181,7 @@ const touchedUnder = (
 
 /** The declarations a placeholder of failed for, each with how many of the roots touching its prefix it failed in. */
 function placeholderLines(
-	records: Records,
+	records: RecordsReader,
 	declarations: string[][],
 	roots: EntryRecord[],
 ): string[] {

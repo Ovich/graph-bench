@@ -7,7 +7,7 @@ import {
 	langGraphDevCommand,
 	withoutReload,
 } from "../lib/langgraph-dev-command";
-import { projectPlaceOf } from "../versions/project-config";
+import { projectPlaceOf } from "../versions/reading/project-config";
 
 /** A LangGraph CLI's `dev` in a script. */
 const RUNS_LANGGRAPH_DEV =

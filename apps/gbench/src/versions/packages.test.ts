@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { gitFed } from "../lib/git";
 import { git } from "../lib/git-fixture";
 import { packagesInCommit, packagesOnDisk } from "./packages";
-import { projectPlaceOf } from "./project-config";
+import { projectPlaceOf } from "./reading/project-config";
 
 const root = mkdtempSync(join(tmpdir(), "gbench-packages-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));

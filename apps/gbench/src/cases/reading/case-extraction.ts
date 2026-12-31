@@ -2,7 +2,7 @@
 // ran from, the node that wrote that checkpoint, the run's configurable and start, the calls the node made; a nested
 // node also each enclosing graph's state before its subgraph, at any depth. What cannot be replayed is refused, a line
 // per run and reason.
-import { valueAtPath } from "../lib/value-at-path";
+import { valueAtPath } from "../../lib/value-at-path";
 import type {
 	CallRecord,
 	CaseParent,
@@ -10,7 +10,7 @@ import type {
 	CheckpointStateRecord,
 	RunRow,
 	TaskIoRecord,
-} from "../records";
+} from "../../records/reader";
 
 export type CaseDraft = Omit<CaseRecord, "added" | "name">;
 

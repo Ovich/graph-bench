@@ -6,6 +6,7 @@
 // Every server this instance started is kept until stopped, so one superseded (its version re-pointed or restarted) is
 // never left serving (GUI-3). Every one loads the store hook, whatever `capture on` says (store-capture §5): its lines go
 // to the version's own capture folder, and a replay's store is seeded from the bench's seed files.
+
 import type { ChildProcess } from "node:child_process";
 import {
 	existsSync,
@@ -30,6 +31,9 @@ import {
 	Records as RecordsOf,
 	type VersionRecord,
 } from "../records";
+import { placeCommit, removeUntracked, unlinkLinksIn } from "./bench-worktrees";
+import { type CopySource, copiedFilesOf, putFiles } from "./copied-files";
+import { installText, packagesOnDisk } from "./packages";
 import {
 	FORBIDDEN_PORT,
 	FREE_PORT_TRIES,
@@ -39,17 +43,14 @@ import {
 	STORE_SEEDS_FOLDER,
 	SWITCH_SAID_S,
 	VERSIONS_CAPTURE_FOLDER,
-} from "./consts";
-import { type CopySource, copiedFilesOf, putFiles } from "./copied-files";
-import { installText, packagesOnDisk } from "./packages";
+} from "./reading/consts";
 import {
 	envFileLacking,
 	type GbenchJson,
 	hookSettingsOf,
 	serveCommandOf,
 	servedEnvFileOf,
-	writeHookSettings,
-} from "./project-config";
+} from "./reading/project-config";
 import {
 	endedOnItsAddressFile,
 	installErrorIn,
@@ -58,7 +59,14 @@ import {
 	saysPackageAbsent,
 	serverEndOf,
 	tooLongPathOf,
-} from "./server-failure";
+} from "./reading/server-failure";
+import { installServes } from "./reading/version-git";
+import { logNameOf } from "./reading/version-logs";
+import {
+	VersionNotReady,
+	VersionRefused,
+	VersionServerEnded,
+} from "./reading/version-refused";
 import {
 	isRecordedStart,
 	isStillStarted,
@@ -66,18 +74,7 @@ import {
 	recordStart,
 	sayOlderServer,
 } from "./server-starts";
-import {
-	installServes,
-	placeCommit,
-	removeUntracked,
-	unlinkLinksIn,
-} from "./version-git";
-import { logNameOf } from "./version-logs";
-import {
-	VersionNotReady,
-	VersionRefused,
-	VersionServerEnded,
-} from "./version-refused";
+import { writeHookSettings } from "./settings-written";
 
 export interface ServeSetting {
 	config: GbenchJson;

@@ -13,7 +13,7 @@ import {
 	seedTemplated,
 } from "../records";
 import { Versions } from "../versions";
-import { type CaseDraft, casesOfRun } from "./case-extraction";
+import { type CaseDraft, casesOfRun } from "./reading/case-extraction";
 
 export type RunAsCase =
 	/** `times`: how many times the step called a model in the run, where that is more than once. */

@@ -1,25 +1,21 @@
 // What a version is in git: its commit, held by a ref of the bench's own, the worktree of the bench it is replayed from, its
 // files against the original's.
-
-import {
-	existsSync,
-	lstatSync,
-	readdirSync,
-	rmSync,
-	unlinkSync,
-} from "node:fs";
-import { basename, join, resolve } from "node:path";
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
 import type { VersionDiff } from "@graph-bench/contracts";
-import { quotedWord } from "../lib/command-lines";
-import { git } from "../lib/git";
+import { quotedWord } from "../../lib/command-lines";
+import { git } from "../../lib/git";
 import { VersionRefused } from "./version-refused";
 
-function ran(folder: string, ...args: string[]) {
+export function ran(folder: string, ...args: string[]) {
 	const { isDone, output, refusal } = git(folder, ...args);
 	return { isDone, said: isDone ? output.trim() : refusal };
 }
 
-function gitOutput(folder: string, ...args: string[]): string | undefined {
+export function gitOutput(
+	folder: string,
+	...args: string[]
+): string | undefined {
 	const { isDone, said } = ran(folder, ...args);
 	return isDone ? said : undefined;
 }
@@ -27,7 +23,9 @@ function gitOutput(folder: string, ...args: string[]): string | undefined {
 /** What git said of full commit ids, by repository and question: they name the same content for ever, a git process
  * costs (under load, a verb's ten of them were seconds). */
 const saidOfCommits = new Map<string, string>();
+
 const SAID_OF_COMMITS_MOST = 2_000;
+
 const FULL_COMMIT = /^[0-9a-f]{40}$/;
 
 /** `git` asked of `commits`: kept when each is a full id, asked again when one is a ref, which may move. */
@@ -163,60 +161,14 @@ export const uncommittedIn = (worktree: string): string[] =>
 		.map((line) => line.replace(/^\s*\S+\s+/, "").replace(/^"|"$/g, ""))
 		.filter((path) => path && !WRITTEN_BY_SERVING.test(path));
 
-/** How often a switch is tried: a server just stopped may hold a file a moment longer. */
-const SWITCH_TRIES = 5;
-const SWITCH_PAUSE_MS = 500;
-
-/** The bench's own worktree at `path` holding `commit`, made where it is not there; what was changed in it goes. */
-export async function placeCommit(
-	repoRoot: string,
-	path: string,
-	commit: string,
-): Promise<void> {
-	let said = "";
-	for (let tries = 0; tries < SWITCH_TRIES; tries++) {
-		if (tries) await Bun.sleep(SWITCH_PAUSE_MS);
-		const done = existsSync(path)
-			? ran(path, "checkout", "--quiet", "--force", "--detach", commit)
-			: ran(repoRoot, "worktree", "add", "--force", "--detach", path, commit);
-		if (done.isDone) return;
-		said = done.said;
-	}
-	throw new VersionRefused(
-		`git could not put ${commit.slice(0, 7)} in ${path}: ${said.split("\n").at(-1)}`,
-		[`git -C ${pathWord(repoRoot)} worktree remove --force ${pathWord(path)}`],
-	);
-}
-
 /** A path in a printed git line, quoted as the shells need it (T114, R4): a space or a `$` in it never splits the line. */
-const pathWord = (path: string): string => quotedWord(path) ?? `'${path}'`;
-
-/** Everything git does not track in a worktree removed, what it ignores too, but folders named as one of `kept` (`node_modules`, wherever a workspace has one): what is left is the commit. */
-export function removeUntracked(
-	worktree: string,
-	kept: readonly string[] = [],
-): void {
-	const untracked =
-		gitOutput(
-			worktree,
-			"ls-files",
-			"-z",
-			"--others",
-			"--directory",
-			"--",
-			":/",
-		) ?? "";
-	for (const path of untracked.split("\0").filter(Boolean)) {
-		if (kept.includes(basename(path.replace(/\/$/, "")))) continue;
-		const full = join(worktree, path);
-		unlinkLinksIn(full.replace(/[\\/]$/, ""));
-		rmSync(full, { recursive: true, force: true, maxRetries: 10 });
-	}
-}
+export const pathWord = (path: string): string =>
+	quotedWord(path) ?? `'${path}'`;
 
 /** What an install reads besides packages' own source: a lockfile, a manifest, a package manager's or Python's settings. */
 const INSTALL_INPUT =
 	/(^|\/)(package\.json|package-lock\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|yarn\.lock|bun\.lockb?|\.npmrc|\.yarnrc(\.yml)?|pyproject\.toml|uv\.lock|poetry\.lock|requirements[^/]*\.txt)$/;
+
 /** The scripts a package manager runs at an install: a package with one may build itself from the source beside it. */
 const INSTALL_SCRIPTS = ["preinstall", "install", "postinstall", "prepare"];
 
@@ -248,25 +200,6 @@ export function installServes(
 		.map((manifest) => manifest.replace(/(^|\/)package\.json$/, ""));
 	return !paths.some((path) =>
 		builders.some((folder) => !folder || path.startsWith(`${folder}/`)),
-	);
-}
-
-/** The commit held from git's clean-up under a name of the bench's own, whatever becomes of its branch. */
-export function holdCommit(
-	repoRoot: string,
-	project: string,
-	version: string,
-	commit: string,
-): void {
-	const ref = `refs/gbench/${project}/${version}`;
-	const held = gitOutput(repoRoot, "rev-parse", "--verify", "--quiet", ref);
-	if (held === commit) return;
-	// another home's bench may hold its own version of that name
-	gitOutput(
-		repoRoot,
-		"update-ref",
-		held ? `${ref}-${commit.slice(0, 7)}` : ref,
-		commit,
 	);
 }
 
@@ -319,39 +252,6 @@ export const namesCommit = (
 	const named = refNamed(folder, ref);
 	return !!named && isSameCommit(named.commit, commit);
 };
-
-export function removeWorktree(repoRoot: string, path: string): void {
-	unlinkLinksIn(path);
-	gitOutput(repoRoot, "worktree", "remove", "--force", path);
-}
-
-/** T59a: a worktree the bench made, gone whole: what git left of it removed, its own record in the repository dropped
- * (removed again once its folder is gone), never a repo-wide prune that would drop the person's worktrees on an
- * unmounted drive (T96 #7); a folder no repository holds any more removed all the same. */
-export function removeBenchWorktree(
-	repoRoot: string | undefined,
-	path: string,
-): void {
-	if (repoRoot) removeWorktree(repoRoot, path);
-	else unlinkLinksIn(path);
-	rmSync(path, { recursive: true, force: true, maxRetries: 10 });
-	if (repoRoot) gitOutput(repoRoot, "worktree", "remove", "--force", path);
-}
-
-/**
- * Every link under `path` unlinked, never followed: a removal that follows a link or junction (git's on Windows does)
- * deletes what it points to, a `node_modules` shared with the main checkout included.
- */
-export function unlinkLinksIn(path: string): void {
-	const stat = lstatSync(path, { throwIfNoEntry: false });
-	if (!stat) return;
-	if (stat.isSymbolicLink()) {
-		unlinkSync(path);
-		return;
-	}
-	if (!stat.isDirectory()) return;
-	for (const entry of readdirSync(path)) unlinkLinksIn(join(path, entry));
-}
 
 /** One file changed from a commit to another, as `git diff --numstat` counts it. */
 type FileChange = Omit<VersionDiff["files"][number], "hunks">;

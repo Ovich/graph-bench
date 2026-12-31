@@ -1,6 +1,6 @@
 // The names of a version's logs (V7-2): as every experiment reads it, the original `original`, any other its short commit;
 // never its kept name, which an experiment shows as its own v<n> or, only looked at, as that commit.
-import type { VersionRecord } from "../records";
+import type { VersionRecord } from "../../records";
 
 const SHORT_COMMIT = 7;
 

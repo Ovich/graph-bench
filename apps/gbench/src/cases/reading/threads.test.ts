@@ -1,7 +1,7 @@
 // What cases count as: the turns of one thread, or cases of one recorded input, as one.
 import { expect, test } from "bun:test";
-import type { CaseRecord } from "../records";
-import { Cases } from "./index";
+import type { CaseRecord } from "../../records";
+import { Cases } from "..";
 
 const caseOf = (n: number, more: Partial<CaseRecord> = {}): CaseRecord => ({
 	name: `c${n}`,

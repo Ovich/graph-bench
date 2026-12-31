@@ -2,26 +2,24 @@
 // what a graph's replay requires; every key optional. The nearest one walking up from the project's folder to the
 // repository's root; none at all is the simple case: its lockfile's install, the dev command for its language, the env
 // file `langgraph.json` names copied when the main checkout holds it, nothing required.
-
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, posix, relative, resolve } from "node:path";
-import { isDeepStrictEqual } from "node:util";
 import type {
 	CaptureHookSettings,
 	ProjectSettings,
 } from "@graph-bench/contracts";
-import { jsonFaultLine } from "../lib/json-fault-line";
+import { jsonFaultLine } from "../../lib/json-fault-line";
 import {
 	envFileOf,
 	langGraphConfigsBelow,
 	type ServerEnvFile,
-} from "../lib/langgraph-configs";
+} from "../../lib/langgraph-configs";
 import {
 	langGraphDevCommand,
 	languageOfLangGraphJson,
 	type ProjectLanguage,
 	withoutReload,
-} from "../lib/langgraph-dev-command";
+} from "../../lib/langgraph-dev-command";
 import { VersionRefused } from "./version-refused";
 
 /** `gbench.json`, as read; the store capture's keys (store-capture §4, §5): `store.seed`, `tags`. */
@@ -78,6 +76,7 @@ interface ProjectPlace {
 }
 
 export const PROJECT_CONFIG_FILE = "gbench.json";
+
 /** Its sections, in the order the guide has them. */
 const SECTIONS = [
 	"budget",
@@ -90,7 +89,9 @@ const SECTIONS = [
 	"store",
 	"tags",
 ];
+
 const LANGGRAPH_FILE = "langgraph.json";
+
 /** What the capture hook reads in its folder (store-capture §5). */
 export const HOOK_SETTINGS_FILE = "hook.json";
 
@@ -128,50 +129,7 @@ const serverFolderOf = (projectFolder: string): string =>
 export const settingsFileOf = (projectFolder: string): string =>
 	join(benchFilesFolderOf(projectFolder), PROJECT_CONFIG_FILE);
 
-const DOLLARS_A_DAY = "dollars a day";
-
-/**
- * Writes the daily budget in the project's gbench.json, the rest of the file as it stands, and gives its path; made where
- * there is none. Refused where the file is no JSON.
- */
-export function writeDollarsADay(
-	projectFolder: string,
-	dollars: number,
-): string {
-	const { file } = projectPlaceOf(projectFolder);
-	const path = file ?? settingsFileOf(projectFolder);
-	const text = file ? readFileSync(file, "utf8") : "{}\n";
-	const wanted = JSON.parse(text);
-	wanted.budget = { ...wanted.budget, [DOLLARS_A_DAY]: dollars };
-	const section = `"budget": { "${DOLLARS_A_DAY}": ${dollars} }`;
-	const isEmpty = /^\s*\{\s*\}\s*$/.test(text);
-	const edited = isEmpty
-		? `{\n  ${section}\n}\n`
-		: "budget" in JSON.parse(text)
-			? text.replace(
-					new RegExp(`("${DOLLARS_A_DAY}"\\s*:\\s*)[-+.\\deE]+`),
-					(_, before: string) => before + dollars,
-				)
-			: text.replace(
-					/\{(\s*)/,
-					(_, gap: string) => `{${gap}${section},${gap || " "}`,
-				);
-	// by its words where that says what is wanted, else written anew
-	const isAsWanted = isSameJson(edited, wanted);
-	writeFileSync(
-		path,
-		isAsWanted ? edited : `${JSON.stringify(wanted, null, 2)}\n`,
-	);
-	return path;
-}
-
-function isSameJson(text: string, wanted: unknown): boolean {
-	try {
-		return isDeepStrictEqual(JSON.parse(text), wanted);
-	} catch {
-		return false;
-	}
-}
+export const DOLLARS_A_DAY = "dollars a day";
 
 /** doctor's line: the settings file and what it says, a name the bench doesn't know told, or that there is none. */
 export function settingsLineOf(projectFolder: string): string {
@@ -319,38 +277,6 @@ export function envFileLacking(folder: string): string | undefined {
 	return typeof env === "string" && !existsSync(resolve(folder, served, env))
 		? posix.join(served, env)
 		: undefined;
-}
-
-/** `hook.json` in a capture folder, from the project in these checkouts, when it is missing or says something old: the
- * graphs any of them serves (T15b), the seed the first's; a gbench.json refused takes away the
- * one written before, so the hook goes idle as said: why, for the brief to say. A version's server takes `benchSetup`, the
- * seed read from the caller's checkout, in place of its own (T69). */
-export function writeHookSettings(
-	captureFolder: string,
-	projectFolders: readonly [string, ...string[]],
-	benchSetup?: Omit<CaptureHookSettings, "servedGraphs">,
-): string | undefined {
-	const file = join(captureFolder, HOOK_SETTINGS_FILE);
-	let settings: string;
-	try {
-		const [first, ...others] = projectFolders.map(hookSettingsOf) as [
-			CaptureHookSettings,
-			...CaptureHookSettings[],
-		];
-		const servedGraphs = [
-			...new Set([first, ...others].flatMap((each) => each.servedGraphs)),
-		];
-		settings = `${JSON.stringify({ ...(benchSetup ?? first), servedGraphs })}\n`;
-	} catch (error) {
-		rmSync(file, { force: true });
-		return `hook.json not written: ${(error as Error).message}`;
-	}
-	if (existsSync(file) && readFileSync(file, "utf8") === settings) return;
-	try {
-		writeFileSync(file, settings);
-	} catch (error) {
-		return `hook.json not written: ${(error as Error).message}`;
-	}
 }
 
 /** What the hook reads in a capture folder (`hook.json`, store-capture §5): a folder's served ids and its gbench.json. */

@@ -1,11 +1,12 @@
 // T96 #7: removing the bench's own worktree drops its record alone, never a repo-wide prune that would drop the person's
 // worktrees whose folders are out of reach (a drive unmounted).
+
 import { expect, test } from "bun:test";
 import { renameSync } from "node:fs";
 import { join } from "node:path";
 import { git, scratchRepository } from "../lib/git-fixture";
-import { placeCommit, removeBenchWorktree } from "./version-git";
-import { VersionRefused } from "./version-refused";
+import { placeCommit, removeBenchWorktree } from "./bench-worktrees";
+import { VersionRefused } from "./reading/version-refused";
 
 test("the bench's worktree goes with its record; the person's worktree on an unmounted drive keeps its record", () => {
 	const repo = scratchRepository();

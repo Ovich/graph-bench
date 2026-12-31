@@ -4,8 +4,8 @@
 // answered (a module missing, the error it ended on). Reads the log's text only.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, win32 } from "node:path";
-import { oneLine } from "../lib/command-lines";
-import { isMissingSetting, missingVariableOf } from "../lib/missing-setting";
+import { oneLine } from "../../lib/command-lines";
+import { isMissingSetting, missingVariableOf } from "../../lib/missing-setting";
 
 /** A line that says an error: `Error:`, a named error or exception, a traceback. */
 const ERROR_LINE = /\b\w*(?:Error|Exception)\b|\bTraceback\b|\berror\b/i;

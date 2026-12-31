@@ -1,6 +1,6 @@
 // What the cases of an experiment count as: those of one thread, or of one input, are one.
 import { createHash } from "node:crypto";
-import type { CaseRecord } from "../records";
+import type { CaseRecord } from "../../records/reader";
 
 const UUID = /[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/gi;
 /** What the server puts beside a run's own config. */

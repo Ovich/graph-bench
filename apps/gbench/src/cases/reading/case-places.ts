@@ -1,6 +1,10 @@
 // Where a case's run stands in its thread, as somebody reads it: what the thread opens with, which of its runs it is.
 import type { CaseRecorded } from "@graph-bench/contracts";
-import { type CaseRecord, Records } from "../records";
+import {
+	type CaseRecord,
+	memoryOf,
+	type RecordsReader,
+} from "../../records/reader";
 import { firstMessageOf, lastMessageOf } from "./first-words";
 
 /** The newest runs of a graph that are looked through. */
@@ -36,7 +40,7 @@ export const casePlaceOf = ({
 
 /** Where each of these cases was recorded, by its name. */
 export function casesRecorded(
-	records: Records,
+	records: RecordsReader,
 	cases: readonly CasePlace[],
 ): Map<string, CaseRecorded> {
 	const turnsOf = new Map(
@@ -67,7 +71,7 @@ export function casesRecorded(
 
 /** A graph's runs by thread, the first first: read again as runs come or go, not as each goes on. */
 const threadsOfGraph = (
-	records: Records,
+	records: RecordsReader,
 	graph: string,
 ): ReadonlyMap<string, readonly { name: string }[]> =>
 	records.keptUntilChanged(
@@ -84,8 +88,12 @@ const threadsOfGraph = (
 	);
 
 /** What a run was given never changes: its opening is read once. */
-function openingOfRun(records: Records, graphId: string, name: string): string {
-	const all = Records.memoryOf(
+function openingOfRun(
+	records: RecordsReader,
+	graphId: string,
+	name: string,
+): string {
+	const all = memoryOf(
 		records,
 		"threads' openings",
 		() => new Map<string, string>(),
