@@ -630,22 +630,29 @@ export async function answerIn(
 	throw new Error("the bench ended before it answered: run gbench, then look");
 }
 
-/** A verb through the control API (see-graph#D11): starts the instance when none runs, and says so in one line. */
 /** Whether the folder's bench is up, none started. */
 const isUp = (folder: string): boolean => {
-	const record = readInstanceRecord(canonicalFolder(folder));
+	const record = readInstanceRecord(projectFolderOf(folder));
 	return record !== null && liveInstancePid(record) !== null;
 };
 
-async function call(
+/** A verb of the bench that is up, of this very version; undefined when none is: who asks on its own never brings one back. */
+async function callIfUp(
 	folder: string,
 	verb: VerbName,
 	request: VerbRequest,
+): Promise<VerbAnswer | undefined> {
+	const record = readInstanceRecord(projectFolderOf(folder));
+	return record && (await pingOf(record))?.version === GBENCH_VERSION
+		? asked(record, verb, request)
+		: undefined;
+}
+
+async function asked(
+	record: InstanceRecord,
+	verb: VerbName,
+	request: VerbRequest,
 ): Promise<VerbAnswer> {
-	const refusal = recordsRefusal(folder, verb);
-	if (refusal) return refusal;
-	const running = await runningInstance(folder);
-	const { record } = running;
 	const response = await fetch(
 		`http://127.0.0.1:${record.port}/_instance/verb/${verb}`,
 		{
@@ -663,7 +670,20 @@ async function call(
 		throw new Error(
 			`the instance on port ${record.port} refused ${verb} (${response.status}): run gbench --stop, then gbench`,
 		);
-	const answer = await answerIn(response);
+	return answerIn(response);
+}
+
+/** A verb through the control API (see-graph#D11): starts the instance when none runs, and says so in one line. */
+async function call(
+	folder: string,
+	verb: VerbName,
+	request: VerbRequest,
+): Promise<VerbAnswer> {
+	const refusal = recordsRefusal(folder, verb);
+	if (refusal) return refusal;
+	const running = await runningInstance(folder);
+	const { record } = running;
+	const answer = await asked(record, verb, request);
 	// UP-2: the first answer after an upgrade says what it did, whichever command started the bench; never a judging
 	// agent's, whose words end with it (UP-4)
 	const upgraded =
@@ -891,6 +911,7 @@ async function read(folder: string): Promise<InstanceStanding | null> {
 export const Instance = {
 	startOrJoin,
 	call,
+	callIfUp,
 	isUp,
 	isAct,
 	stop: (folder: string) => stop(folder),

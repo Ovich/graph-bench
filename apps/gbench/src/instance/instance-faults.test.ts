@@ -277,3 +277,36 @@ test("T117c: joining another gbench's start before it wrote even the instance's 
 		releaseStartLock(folder);
 	}
 });
+
+test("who asks a bench on its own, as the judging panel does, never brings one back: not where none is, nor one asked while it ends", async () => {
+	const folder = projectFolder();
+	const ask = () =>
+		Instance.callIfUp(folder, "judge", {
+			verb: "judge",
+			args: [],
+			flags: {},
+			folder,
+		});
+	expect(await ask()).toBeUndefined();
+	// up by its record, its port still held, answering nothing any more
+	const ending = Bun.spawn(
+		[
+			"bun",
+			"-e",
+			'const s = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => Bun.sleep(9_000) }); console.log(s.port); setTimeout(() => process.exit(), 1_000);',
+		],
+		{ stdout: "pipe", windowsHide: true },
+	);
+	const { value } = await ending.stdout.getReader().read();
+	writeInstanceRecord({
+		folder,
+		port: Number(new TextDecoder().decode(value)),
+		secret: "s",
+		pid: ending.pid,
+		startedAt: new Date().toISOString(),
+	});
+	expect(Instance.isUp(folder)).toBe(true);
+	expect(await ask().catch(() => undefined)).toBeUndefined();
+	await ending.exited;
+	expect(Instance.isUp(folder)).toBe(false);
+});

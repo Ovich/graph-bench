@@ -19,7 +19,6 @@ import {
 	PANEL_PLACE_KEY,
 	PANEL_STOPPED,
 	PANEL_VERB,
-	PANEL_WAITING,
 	panelAnswer,
 	saidDone,
 	servePanel,
@@ -645,24 +644,15 @@ if (typed[0] === SERVE_VERB) {
 	await serveScripts(resolve(typed[1] ?? ""), Number(typed[2]));
 } else if (typed[0] === PANEL_VERB) {
 	const at = resolve(typed[1] ?? "");
-	const askBench = (flag: string, value: string | boolean, n?: number) =>
-		Instance.call(at, "judge", {
-			verb: "judge",
-			args: [],
-			flags: { [flag]: value, ...(n ? { exp: String(n) } : {}) },
-			folder: at,
-		});
 	await servePanel(at, {
-		waiting: async (isFirst) =>
-			Instance.isUp(at)
-				? (
-						(await askBench(PANEL_WAITING, isFirst ? "first" : "next"))
-							.data as {
-							experiments?: number[];
-						}
-					).experiments
-				: undefined,
-		stopped: (n, why) => askBench(PANEL_STOPPED, why, n),
+		isUp: () => Instance.isUp(at),
+		stopped: (n, why) =>
+			Instance.callIfUp(at, "judge", {
+				verb: "judge",
+				args: [],
+				flags: { [PANEL_STOPPED]: why, exp: String(n) },
+				folder: at,
+			}),
 	});
 	process.exit();
 } else if (typed[0] === PANEL_NEXT) {

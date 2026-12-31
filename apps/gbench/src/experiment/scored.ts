@@ -8,6 +8,7 @@ import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ComparisonRecord, Records } from "../records";
 import { ASKED_LATELY_MS, noteStep } from "./now-doing";
+import { askPanel, panelPlaceOf } from "./panel-place";
 import { whatChanged } from "./rubric-history";
 import { Stopped } from "./stopped";
 import { Work } from "./work";
@@ -134,6 +135,9 @@ export async function scored(
 const judgeFileOf = ({ setup }: ComparisonRecord): string | undefined =>
 	setup.files.find(({ reused }) => !reused)?.path;
 
+/** Files still free so long after the panel was told: it is told again, one started since among it. */
+const TOLD_AGAIN_MS = 10_000;
+
 /** Comparisons drawn already, once their judges were all heard, or the files left given up: then on what is in. */
 export async function judged(
 	{ records, notes }: Pick<VerbContext<Records>, "records" | "notes">,
@@ -155,6 +159,7 @@ export async function judged(
 	const saidBefore = [...handed].filter(([, { isSaid }]) => isSaid);
 	for (const [path] of saidBefore) handed.delete(path);
 	if (saidBefore.length) Work.keepHanded(records);
+	let toldAt = 0;
 	let left = Number.POSITIVE_INFINITY;
 	let movedAt = performance.now();
 	// a judging panel is there while it asks for files or its answers come in
@@ -167,6 +172,28 @@ export async function judged(
 			// all answered between two looks: they were judged all the same
 			if (its && Number.isFinite(left)) noteStep(records, "judging", its);
 			return drawn;
+		}
+		if (
+			its &&
+			Date.now() - toldAt > TOLD_AGAIN_MS &&
+			files.some(
+				({ path }) => Compare.isFree(path, handed, Date.now()) || !toldAt,
+			)
+		) {
+			toldAt = Date.now();
+			const says = await askPanel(panelPlaceOf(records.project), {
+				ask: "judge",
+				n: its.n,
+			});
+			// a judge said to have one had it from a panel that is gone
+			if (says?.isNew) {
+				Compare.handBack(
+					files.map(({ path }) => path),
+					handed,
+					Date.now(),
+				);
+				Work.keepHanded(records);
+			}
 		}
 		const given = files.filter(({ path }) =>
 			Compare.isGivenUp(path, handed, Date.now()),

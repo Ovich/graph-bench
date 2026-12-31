@@ -10,7 +10,7 @@ import { Compare } from "../compare";
 import { plural } from "../lib/plural";
 import { answerOf } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
-import { Records } from "../records";
+import type { Records } from "../records";
 import { givenUpText, isJudgesStop, judgesUnheardWhy } from "./scored";
 import { Work } from "./work";
 
@@ -47,39 +47,8 @@ const refusalNext = ({ line, next }: { line: string; next: string[] }) => {
 	return handedOn.length ? handedOn : ["gbench show"];
 };
 
-/** Asked by the panel's process, never typed: which experiments wait for a judge; why one's judging stopped short. */
-export const PANEL_WAITING = "panel-waiting";
+/** Said by the panel's process, never typed: why an experiment's judging stopped short. */
 export const PANEL_STOPPED = "panel-stopped";
-
-/** The open experiments whose line at work has files no judge has: one left behind by an earlier line is asked of nobody. */
-function waitingForPanel(
-	context: VerbContext<Records>,
-	isFirst: boolean,
-): VerbAnswer {
-	const experiments = Records.inEveryPlace(context.records).flatMap(
-		(records) => {
-			const running = records.experiments.running();
-			if (!running) return [];
-			const handed = Work.handed(records);
-			if (isFirst) {
-				Compare.handBack([...handed.keys()], handed, Date.now());
-				Work.keepHanded(records);
-			}
-			if (!Work.isUnderway(records)) return [];
-			return Compare.filesToJudge(
-				records,
-				running.n,
-				Work.judgedFor(records),
-			).some((path) => Compare.isFree(path, handed, Date.now()))
-				? [running.n]
-				: [];
-		},
-	);
-	return {
-		...answerOf(context, "judge", "", [], EXIT.done, { experiments }),
-		unsaid: true,
-	};
-}
 
 /** The files its panel left with no answer, free again for the next one; why, for the line that waits on them. */
 function stoppedByPanel(
@@ -124,8 +93,6 @@ export const judgeVerbOf =
 			Work.judgeToldToEnd(records);
 			return answer;
 		};
-		if (request?.flags[PANEL_WAITING])
-			return waitingForPanel(context, request.flags[PANEL_WAITING] === "first");
 		const why = request?.flags[PANEL_STOPPED];
 		if (typeof why === "string") return stoppedByPanel(context, why);
 		Work.panelStopped(records, undefined);

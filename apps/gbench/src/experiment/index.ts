@@ -19,7 +19,7 @@ import { Work } from "./work";
 
 export { caseVerb } from "./case-verb";
 export { finishVerbOf } from "./finish-verb";
-export { judgeVerbOf, PANEL_STOPPED, PANEL_WAITING } from "./judge-verb";
+export { judgeVerbOf, PANEL_STOPPED } from "./judge-verb";
 export {
 	ONLY_THE_PANEL,
 	PANEL_DONE,

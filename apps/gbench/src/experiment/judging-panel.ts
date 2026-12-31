@@ -10,9 +10,15 @@ import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import { invokedCommand } from "../lib/command-lines";
 import { answerOf } from "../lib/verb-answers";
+import { GBENCH_VERSION } from "../lib/version";
 import { Records } from "../records";
 import { Versions } from "../versions";
-import { askPanel, isPanelUp, panelPlaceOf } from "./panel-place";
+import {
+	askPanel,
+	isPanelUp,
+	type PanelSays,
+	panelPlaceOf,
+} from "./panel-place";
 import { ruleOf } from "./permissions";
 
 /** Its folder among the experiment files: its settings alone, git told to see nothing of it. */
@@ -247,14 +253,20 @@ export async function panelAnswer(
 	if (!project) return undefined;
 	const said = (text: string, next: string[], exit: VerbAnswer["exit"]) =>
 		answerOf({ records: { project } }, "judge", text, next, exit);
-	const why = await panelUp(project, start);
-	if (why) return said(why, ["gbench judge --help"], EXIT.refused);
-	const again = await askPanel(panelPlaceOf(project), { ask: "again" });
+	const place = panelPlaceOf(project);
+	const again = { ask: "again", version: GBENCH_VERSION } as const;
+	let says: PanelSays | undefined;
+	do {
+		const why = await panelUp(project, start);
+		if (why) return said(why, ["gbench judge --help"], EXIT.refused);
+		says = await askPanel(place, again);
+		while (says?.isOver && (await isPanelUp(place))) await Bun.sleep(100);
+	} while (says?.isOver);
 	return said(
 		[
 			`${panelNameOf(project)} is up: it judges every experiment of this project as its files come, and ends with the bench. Nothing else to do for it`,
-			...(again?.why
-				? [`trying again what it had stopped on: ${again.why}`]
+			...(says?.why
+				? [`trying again what it had stopped on: ${says.why}`]
 				: []),
 		].join("\n"),
 		["gbench show"],

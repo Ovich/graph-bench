@@ -1,11 +1,12 @@
-// The process that keeps a project's judging panel up beside its bench: it asks the bench which experiments have files
-// waiting for a judge, starts the panel's agent when one has, and hands it each as a request. The agent ends when no
-// request is left and costs nothing until the next; this process ends with the bench.
+// The process that keeps a project's judging panel up beside its bench. A line with files for judges sends it a message,
+// its experiment's number; it starts the panel's agent when none is at work, and hands it each as a request. The agent
+// ends when no request is left and costs nothing until the next; this process ends with the bench, which it never starts.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import { invokedCommand } from "../lib/command-lines";
+import { GBENCH_VERSION } from "../lib/version";
 import { Records } from "../records";
 import {
 	makePanelFolder,
@@ -21,7 +22,7 @@ import {
 } from "./panel-place";
 
 export interface PanelTimes {
-	/** Between two looks at what waits for a judge. */
+	/** Between two looks at whether the bench is still up. */
 	lookMs: number;
 	/** How long the bench may be away, one started again in its place, before the panel ends too. */
 	awayMs: number;
@@ -35,7 +36,7 @@ export interface PanelTimes {
 	endMs: number;
 }
 const TIMES: PanelTimes = {
-	lookMs: 2_000,
+	lookMs: 5_000,
 	awayMs: 60_000,
 	nextMs: 30_000,
 	idleMs: 10_000,
@@ -45,11 +46,7 @@ const TIMES: PanelTimes = {
 
 /** The bench, as the panel's process asks it. */
 export interface PanelBench {
-	/**
-	 * The experiments with files no judge has; undefined when no bench is up. Asked first by a panel just started, those
-	 * said to be with a judge are free too: the panel they were handed to is gone.
-	 */
-	waiting: (isFirst: boolean) => Promise<number[] | undefined>;
+	isUp: () => boolean;
 	/** An experiment's judging stopped short, and why: its files are free again. */
 	stopped: (n: number, why: string) => Promise<unknown>;
 }
@@ -172,10 +169,19 @@ export async function keepPanel(
 
 	const answered = async (asked: PanelAsk): Promise<PanelSays> => {
 		if (asked.ask === "next") return next();
-		if (asked.ask === "end") {
+		if (asked.ask === "judge") {
+			const { n } = asked;
+			if (requests.has(n) || stopped.has(n)) return {};
+			requests.set(n, { id: ++asks, isTaken: false, gaveAt: Date.now() });
+			change();
+			return { isNew: true };
+		}
+		// after an upgrade, the panel is the new version's
+		const isOther = asked.ask === "again" && asked.version !== GBENCH_VERSION;
+		if (asked.ask === "end" || isOther) {
 			isEnded = true;
 			change();
-			return {};
+			return { isOver: true };
 		}
 		if (asked.ask === "again") {
 			const why = [...stopped]
@@ -210,18 +216,8 @@ export async function keepPanel(
 	const server = await holdPanelPlace(place, answered);
 	if (!server) return;
 	let seenAt = Date.now();
-	let isFirst = true;
 	while (!isEnded && Date.now() - seenAt < times.awayMs) {
-		const waiting = await bench.waiting(isFirst).catch(() => undefined);
-		if (waiting) {
-			seenAt = Date.now();
-			isFirst = false;
-		}
-		for (const n of waiting ?? [])
-			if (!requests.has(n) && !stopped.has(n)) {
-				requests.set(n, { id: ++asks, isTaken: false, gaveAt: Date.now() });
-				change();
-			}
+		if (bench.isUp()) seenAt = Date.now();
 		if (requests.size && !agent)
 			void runAgent().catch(async (error: Error) => {
 				agent = undefined;
