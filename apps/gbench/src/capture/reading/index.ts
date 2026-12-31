@@ -1,5 +1,6 @@
 // What is read of the capture: what a server's hook does now, this build's hook, how a seed's namespaces are written, the
 // project's declarations in force among them.
+export { variableValue } from "./env-file";
 export {
 	hookBuildWords,
 	isAnotherBuildsHook,

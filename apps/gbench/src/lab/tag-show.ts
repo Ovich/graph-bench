@@ -6,10 +6,10 @@ import { gbenchLine } from "../lib/command-lines";
 import { moneyText } from "../lib/money-text";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { TryRecord } from "../records";
-import { TAG_SHOWN_TOKENS } from "./consts";
 import { copyWriteFailureOf } from "./context-copy";
 import { currentVariantOf, taggedLabs } from "./lab-batch";
 import type { LabContext } from "./lab-context";
+import { TAG_SHOWN_TOKENS } from "./reading/consts";
 
 type Block = { type: string; text?: string; name?: string; input?: unknown };
 

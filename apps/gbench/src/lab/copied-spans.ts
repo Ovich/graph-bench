@@ -1,6 +1,6 @@
 // Copied from input (exp-reading-2#1250): an answer's spans of at least COPY_MIN_WORDS words found verbatim in the
 // request it was sent with, each named by the first block holding it. A fact about text: counts and places, no judgement.
-import type { SpannedBody } from "./request-body";
+import type { SpannedBody } from "./reading/request-body";
 
 const COPY_MIN_WORDS = 8;
 /** A span covering at least this share of the answer's words reads "mostly kept" (exp-reading-3#1253). */

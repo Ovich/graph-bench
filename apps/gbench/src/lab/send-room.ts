@@ -118,3 +118,9 @@ function roomMade() {
 
 export const roomOf = (records: Records) =>
 	RecordsOf.memoryOf(records, "send room", roomMade);
+
+/** A variant's samples not ended, as the bench that sends them knows. */
+export const inFlightOf = (
+	{ records }: { records: Records },
+	{ name }: { name: string },
+): number => roomOf(records).inFlight(name);

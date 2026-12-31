@@ -1,6 +1,10 @@
 // `--set '<file>:<path>=<value>'` and `--patch` (call-labs#D20): edits written to a lab's files before its snapshot,
 // in memory first so `--dry` writes nothing.
-import { fileOfSpan, type LabFiles, type WrittenBody } from "./lab-files";
+import {
+	fileOfSpan,
+	type LabFiles,
+	type WrittenBody,
+} from "./reading/lab-files";
 
 /** A `--patch` fragment: `old` found exactly once in the block at `at`, replaced by `new`. */
 interface PatchFragment {

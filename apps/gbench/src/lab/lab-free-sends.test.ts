@@ -2,10 +2,11 @@
 // refused while experiments are rebuilt (node-replay#D8).
 import { expect, test } from "bun:test";
 import type { LabRecord } from "../records";
-import { REQUIRED_FILLS, REQUIRED_KEYS } from "./consts";
 import type { LabContext } from "./lab-context";
-import { isFreeSend, matchOf } from "./lab-sending";
+import { matchOf } from "./lab-sending";
 import type { RoundOutcome } from "./lab-tries";
+import { REQUIRED_FILLS, REQUIRED_KEYS } from "./reading/consts";
+import { isFreeSend } from "./reading/planned-variant";
 
 test("the baseline unchanged is free for 3 tries, the planned --n included; a fourth is counted", () => {
 	expect(isFreeSend({ free: true }, 3, 0)).toBe(true);

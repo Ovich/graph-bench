@@ -508,20 +508,7 @@ export const labsResponse = (records: Records): Response =>
 
 /** `GET /api/labs/:name`: `LabPage`. */
 export const labResponse = (records: Records, name: string): Response =>
-	found(
-		// the app's env file is looked for in the folder served: only whether it holds a key is read here
-		Lab.page(
-			{
-				records,
-				folder: records.project.folder,
-				clock: () => new Date(),
-				authHeader: undefined,
-			},
-			name,
-			Runs.withReplay,
-		),
-		`no lab ${name}`,
-	);
+	found(Lab.page({ records }, name, Runs.withReplay), `no lab ${name}`);
 
 const columnAsked = (of: unknown): "recorded" | "files" | undefined =>
 	of === "recorded" || of === "files" ? of : undefined;

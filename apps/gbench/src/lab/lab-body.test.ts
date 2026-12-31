@@ -5,6 +5,12 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Span } from "@graph-bench/langgraph";
+import { writeFiles, writeLab } from "./lab-folder";
+import {
+	acceptedLabNameNear,
+	labNameRefusal,
+	nextVariantName,
+} from "./reading/lab-addresses";
 import {
 	bodyChangesOf,
 	fileChangesOf,
@@ -12,20 +18,9 @@ import {
 	onlyFills,
 	snapshotOf,
 	type WrittenBody,
-} from "./lab-files";
-import {
-	readBody,
-	readFiles,
-	readIndex,
-	writeFiles,
-	writeLab,
-} from "./lab-folder";
-import {
-	acceptedLabNameNear,
-	labNameRefusal,
-	nextVariantName,
-} from "./reading/lab-addresses";
-import { splicedBody } from "./request-body";
+} from "./reading/lab-files";
+import { readBody, readFiles, readIndex } from "./reading/lab-folder";
+import { splicedBody } from "./reading/request-body";
 
 const SYSTEM = 'You write "reports".\nKeep it short: naïve readers.';
 const USER = "Count the words of: the quick brown fox";

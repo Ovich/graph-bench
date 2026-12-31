@@ -10,10 +10,10 @@ import {
 	runWithModelCalls,
 	tagsOf,
 } from "../calls/capture-fixture-files";
-import { LAB_FROM_STREAM, MISSING_IN_REQUEST } from "./consts";
-import { bodyChangesOf } from "./lab-files";
-import { foundCall, rebuiltOf } from "./lab-opening";
-import { splicedBody } from "./request-body";
+import { LAB_FROM_STREAM, MISSING_IN_REQUEST } from "./reading/consts";
+import { foundCall, rebuiltOf } from "./reading/found-call";
+import { bodyChangesOf } from "./reading/lab-files";
+import { splicedBody } from "./reading/request-body";
 
 // As an SDK that pretty-prints and orders keys its own way would send it: whitespace the lab must keep as it is.
 const SENT = `{

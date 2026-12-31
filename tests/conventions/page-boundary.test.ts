@@ -18,7 +18,12 @@ const STARTS_THE_PAGE = `${SOURCES}/instance/index.ts`;
 
 /** What the page's side may take of the two clients of a server: names that send nothing. */
 const SENDS_NOTHING: Record<string, readonly string[]> = {
-	"@graph-bench/langgraph": ["ChatMessages", "ChatUsage", "ChatReplies"],
+	"@graph-bench/langgraph": [
+		"ChatMessages",
+		"ChatUsage",
+		"ChatReplies",
+		"ChatRequest",
+	],
 	// what a captured reply and a copied context are read with
 	"@graph-bench/anthropic": ["AnthropicMessages", "ASKED_INSTEAD"],
 };

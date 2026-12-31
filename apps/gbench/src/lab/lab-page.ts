@@ -12,28 +12,28 @@ import {
 import { ChatReplies, ChatUsage } from "@graph-bench/langgraph";
 import { CallReading } from "../calls/reading";
 import { Cost, usageOfCall } from "../cost";
-import type { LabRecord, Records, RunRow } from "../records";
-import { appKeyOf } from "./app-key";
-import { labCopyOf } from "./context-copy";
-import { type Column, columnOf, isEditedLab } from "./lab-columns";
-import type { LabContext, LabReadContext } from "./lab-context";
-import { readIndex } from "./lab-folder";
-import { foundCall } from "./lab-opening";
-import { noteOf } from "./lab-reads";
-import { replayCallOf } from "./lab-replay";
-import { stopOf } from "./lab-run";
+import type { LabRecord, RecordsReader, RunRow } from "../records/reader";
+import type { LabContext } from "./lab-context";
+import { labCopyOf } from "./reading/context-copy";
+import { foundCall } from "./reading/found-call";
 import { callAddressOf } from "./reading/lab-addresses";
-import { topLevelValues } from "./request-body";
+import { type Column, columnOf, isEditedLab } from "./reading/lab-columns";
+import { readIndex } from "./reading/lab-folder";
+import { noteOf } from "./reading/lab-reads";
+import { replayCallOf } from "./reading/replay-call";
+import { topLevelValues } from "./reading/request-body";
+import { runKeyAt } from "./reading/run-key";
+import { stopOf } from "./run-stop";
 
 /** The samples Run is judged for before the person says how many. */
 const RUNS_JUDGED = 3;
 
 /** A replay read as a run (`Runs.withReplay`), given by the instance: lab/ imports nothing of runs/. */
 export type ReplayAsRun = (
-	records: Records,
+	records: RecordsReader,
 	id: string,
 	name: string,
-) => { records: Records; run: RunRow } | undefined;
+) => { records: RecordsReader; run: RunRow } | undefined;
 
 interface Origin {
 	node: string;
@@ -49,7 +49,7 @@ const callHrefOf = (graphId: string, run: string, n: number) =>
 
 /** The replay's call, where the replay read as a run holds it; else the replay. */
 function replayHrefOf(
-	context: LabReadContext,
+	context: Pick<LabContext, "records" | "notes">,
 	address: string,
 	asRun: ReplayAsRun | undefined,
 ): string | undefined {
@@ -69,7 +69,7 @@ function replayHrefOf(
 
 /** The call a lab comes from, through the variants it was opened from; else the lab itself. */
 function originOf(
-	context: LabReadContext,
+	context: Pick<LabContext, "records" | "notes">,
 	lab: LabRecord,
 	asRun?: ReplayAsRun,
 	depth = 0,
@@ -138,7 +138,7 @@ const numbered = (cost: number | null | undefined, out?: number | null) => ({
 
 /** The answer the call was recorded with, when it still is on record. */
 function recordedAnswer(
-	context: LabContext,
+	context: Pick<LabContext, "records" | "notes">,
 	lab: LabRecord,
 ): LabAnswer | undefined {
 	const { source } = lab;
@@ -173,7 +173,10 @@ function recordedAnswer(
 }
 
 /** The variant's samples, oldest first, `run 1`, `run 2`…; asks are not on the page. */
-function sampleAnswers(context: LabContext, variant: string): LabAnswer[] {
+function sampleAnswers(
+	context: Pick<LabContext, "records" | "notes">,
+	variant: string,
+): LabAnswer[] {
 	return context.records.tries
 		.ofVariant(variant)
 		.filter((each) => each.kind === "try")
@@ -225,7 +228,7 @@ function parametersOf(body: Buffer): Record<string, unknown> {
 }
 
 function drawnColumn(
-	context: LabContext,
+	context: Pick<LabContext, "records" | "notes">,
 	column: Column,
 	hasKey: boolean,
 	asRun: ReplayAsRun,
@@ -242,7 +245,10 @@ function drawnColumn(
 	const costs = answers.flatMap((each) =>
 		each.status === "answered" && each.cost !== undefined ? [each.cost] : [],
 	);
-	const stop = stopOf(context, column, RUNS_JUDGED, hasKey);
+	const stop = stopOf(context, column, RUNS_JUDGED, {
+		hasKey,
+		inFlight: context.records.now.lab(lab.name)?.inFlight[column.name] ?? 0,
+	});
 	const request = asSent(column);
 	return {
 		lab: lab.name,
@@ -265,7 +271,7 @@ function drawnColumn(
 
 /** `GET /api/labs/:name`: the lab's pair, the same from either of the two; alone, the call and its edit once its files changed. */
 export function labPage(
-	context: LabContext,
+	context: Pick<LabContext, "records" | "notes">,
 	name: string,
 	asRun: ReplayAsRun,
 ): LabPage | null {
@@ -285,7 +291,7 @@ export function labPage(
 					[lab, "files"],
 				]
 			: [[lab, "recorded"]];
-	const hasKey = appKeyOf(context.folder) !== undefined;
+	const hasKey = runKeyAt(context.records.project.folder) !== undefined;
 	return {
 		name,
 		columns: asked.flatMap(([each, of]) => {
@@ -297,7 +303,7 @@ export function labPage(
 
 /** `GET /api/labs/:name/copy`: the column's request up to and with a block. */
 export function columnCopy(
-	context: LabReadContext,
+	context: Pick<LabContext, "records" | "notes">,
 	name: string,
 	of: "recorded" | "files",
 	block: string,
@@ -313,7 +319,9 @@ export function columnCopy(
 }
 
 /** `GET /api/labs`, the last used first; a lab beside another is not a row of its own. */
-export function labList(context: LabReadContext): LabList {
+export function labList(
+	context: Pick<LabContext, "records" | "notes">,
+): LabList {
 	const labs = context.records.labs.list();
 	const hidden = new Set(labs.map((lab) => lab.beside));
 	const rows = labs

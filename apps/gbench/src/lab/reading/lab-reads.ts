@@ -1,11 +1,11 @@
 // What a lab's reads share: its latest match, its note, and the labs opened from a call (call-labs#D25, #D27).
 import type { CallLab, MatchVerdict } from "@graph-bench/contracts";
-import { Capture } from "../capture";
-import type { LabRecord } from "../records";
+import { isHookOffFor } from "../../capture/reading";
+import type { LabRecord } from "../../records/reader";
 import { CAPTURE_FOR_EXACT_LAB } from "./consts";
 import type { LabReadContext } from "./lab-context";
 import { readIndex } from "./lab-folder";
-import { nothingToCompare } from "./lab-sending";
+import { nothingToCompare } from "./planned-variant";
 
 /** A lab's latest match verdict (call-labs#D16): its newest variant that has one; opened from a variant, it never has. */
 export function latestMatchOf(
@@ -36,7 +36,7 @@ export function noteOf(
 		return note &&
 			rebuilt &&
 			lab.source.from === "call" &&
-			Capture.isOffFor(context.records, lab.source.graphId)
+			isHookOffFor(context.records, lab.source.graphId)
 			? `${note} · ${CAPTURE_FOR_EXACT_LAB}`
 			: note;
 	} catch {

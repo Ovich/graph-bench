@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { unifiedDiff } from "./file-diff";
-import { keptEndings } from "./lab-files";
+import { keptEndings } from "./reading/lab-files";
 
 describe("an edited file keeps its parent's line endings", () => {
 	const parent = { "a.md": "one\ntwo\nthree\n" };

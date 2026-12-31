@@ -5,11 +5,11 @@ import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Records } from "../records";
-import { spansOfBody } from "./captured-body-spans";
-import { filesOfBody } from "./lab-files";
 import { dropsOf } from "./lab-sending";
 import { labShownFor } from "./lab-show";
-import { splicedBody } from "./request-body";
+import { spansOfBody } from "./reading/captured-body-spans";
+import { filesOfBody } from "./reading/lab-files";
+import { splicedBody } from "./reading/request-body";
 
 function written(json: object) {
 	const body = Buffer.from(JSON.stringify(json));

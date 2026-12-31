@@ -5,8 +5,6 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Records } from "../records";
-import { spansOfBody } from "./captured-body-spans";
-import { LAB_DIR } from "./consts";
 import {
 	answerTextsOf,
 	copiedSpansOf,
@@ -15,7 +13,9 @@ import {
 	linesKeptOf,
 } from "./copied-spans";
 import { labShownFor } from "./lab-show";
-import type { SpannedBody } from "./request-body";
+import { spansOfBody } from "./reading/captured-body-spans";
+import { LAB_DIR } from "./reading/consts";
+import type { SpannedBody } from "./reading/request-body";
 
 const DRAFT =
 	'Built the "platform" team\nfrom zero to twelve engineers across three countries';

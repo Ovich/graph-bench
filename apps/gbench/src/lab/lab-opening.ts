@@ -8,23 +8,18 @@ import {
 	type LabSource,
 	type VerbAnswer,
 } from "@graph-bench/contracts";
-import {
-	type ChatLanguage,
-	ChatRequest,
-	type Message,
-	type Span,
-} from "@graph-bench/langgraph";
-import { CallReading, type CapturedCall, labelsOfCall } from "../calls/reading";
+import type { ChatLanguage, Span } from "@graph-bench/langgraph";
+import { CallReading, labelsOfCall } from "../calls/reading";
 import { Capture } from "../capture";
 import { Cost, callCostText } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
-import { type CallRecord, latestRunOf, type RunRow } from "../records";
+import type { LabContext } from "./lab-context";
+import { writeLab } from "./lab-folder";
+import { reimported, requestBodyOf } from "./lab-reimport";
+import { fromReplay } from "./lab-replay";
 import {
 	CAPTURE_FOR_EXACT_LAB,
-	DECODED_LOSSES,
-	LAB_FROM_STATE,
-	LAB_FROM_STREAM,
 	MISSING_IN_NEW_LAB,
 	MISSING_IN_REQUEST,
 	MISSING_IN_STATE,
@@ -33,124 +28,33 @@ import {
 	NEW_LAB_MODEL,
 	NEW_LAB_USER_FILE,
 	newLabDefaultsLine,
-} from "./consts";
-import type { LabContext, LabReadContext } from "./lab-context";
+} from "./reading/consts";
+import {
+	type FoundCall,
+	foundCall,
+	paramsOf,
+	rebuiltOf,
+	writtenOfRequest,
+} from "./reading/found-call";
+import {
+	acceptedLabNameNear,
+	callAddressOf,
+	labAddressOf,
+	labNameRefusal,
+} from "./reading/lab-addresses";
 import {
 	filesOfBody,
 	missingFiles,
 	missingParams,
 	type WrittenBody,
-} from "./lab-files";
+} from "./reading/lab-files";
 import {
 	labFolderOf,
 	readBody,
 	readFiles,
 	readIndex,
-	writeLab,
-} from "./lab-folder";
-import { reimported, requestBodyOf, writtenOfRequest } from "./lab-reimport";
-import { fromReplay, REPLAY_CALL_FORM } from "./lab-replay";
-import {
-	acceptedLabNameNear,
-	type CallAddress,
-	callAddressOf,
-	callNumber,
-	labAddressOf,
-	labNameRefusal,
-} from "./reading/lab-addresses";
-
-/** A call the records hold, its run and graph language. */
-export interface FoundCall {
-	address: string;
-	run: RunRow;
-	/** The call as read: the stream's record, overlaid by its capture when the hook saw it. */
-	call: CallRecord;
-	/** What the hook captured of it; its request bytes are the lab's start. */
-	captured?: CapturedCall;
-	language: ChatLanguage;
-}
-
-/** `research_py/r1/0004` (or `@last` for the run) → the call the records hold, or why not. */
-export function foundCall(
-	context: LabReadContext,
-	address: CallAddress,
-): FoundCall | string {
-	const run =
-		address.run === "@last"
-			? latestRunOf(context, address.graphId)
-			: context.records.runs.get({
-					graphId: address.graphId,
-					name: address.run,
-				});
-	if (!run) return `no run ${address.graphId}/${address.run}`;
-	const read = CallReading.read(context.records, run).find(
-		(each) => each.record.kind === "model" && each.record.n === address.n,
-	);
-	const call = read?.record;
-	const callText = `${address.graphId}/${run.name}/${callNumber(address.n)}`;
-	if (!call) return `no model call ${callText}`;
-	const language =
-		context.records.graphs.languageOf(address.graphId) === "js"
-			? "js"
-			: "python";
-	return {
-		address: callText,
-		run,
-		call,
-		...(read?.captured ? { captured: read.captured } : {}),
-		language,
-	};
-}
-
-/** The call's params as the stream carried them (G3-D14). */
-function paramsOf(call: CallRecord) {
-	const params = (call.params ?? {}) as {
-		model?: string | null;
-		maxTokens?: number | null;
-		temperature?: number | null;
-	};
-	return {
-		model: params.model ?? call.model ?? "",
-		maxTokens: params.maxTokens ?? null,
-		temperature: params.temperature ?? null,
-	};
-}
-
-/** The call's request rebuilt (call-labs#D11, #D34): from its raw input, else from its decoded messages, said. */
-export function rebuiltOf(
-	found: FoundCall,
-):
-	| { written: WrittenBody; note?: string; capture?: CallCapture; exact?: true }
-	| undefined {
-	const { call, language } = found;
-	const sent = found.captured?.last.requestBody;
-	if (sent) {
-		// capture-hook#D9: the bytes as sent are the lab's recorded body, each block found in them where it is
-		return {
-			written: writtenOfRequest(Buffer.from(sent)),
-			exact: true,
-			capture: "exact",
-		};
-	}
-	const raw = Array.isArray(call.rawInput) ? call.rawInput : undefined;
-	const decoded = Array.isArray(call.context)
-		? (call.context as Message[])
-		: [];
-	if (!raw && (call.source === "state" || decoded.length === 0))
-		return undefined;
-	const capture = call.source === "state" ? "state" : "stream";
-	const lacksWords = capture === "state" ? LAB_FROM_STATE : LAB_FROM_STREAM;
-	const rebuilt = raw
-		? ChatRequest.anthropicBodyOf(raw, paramsOf(call), language)
-		: ChatRequest.anthropicBodyOfDecoded(decoded, paramsOf(call), language);
-	const body = Buffer.from(rebuilt.body, "utf8");
-	const spanned = { body, spans: rebuilt.spans };
-	return {
-		written: { ...spanned, files: filesOfBody(spanned) },
-		note: raw ? lacksWords : `${lacksWords}; ${DECODED_LOSSES}`,
-		capture,
-	};
-}
+} from "./reading/lab-folder";
+import { REPLAY_CALL_FORM } from "./reading/replay-call";
 
 const sizeText = (bytes: number): string =>
 	bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} kB`;

@@ -1,8 +1,9 @@
 // One column of a lab's page (call-lab#D3): the call as recorded, or a lab's files as they stand; what would be sent,
 // the variant that is, and why it cannot go. The page's read, its copy and its Run all ask here.
 
-import { type Records, Records as RecordsOf } from "../records";
+import { type LabRecord, memoryOf } from "../../records/reader";
 import { NEW_LAB_USER_FILE } from "./consts";
+import { nextVariantName } from "./lab-addresses";
 import type { LabReadContext } from "./lab-context";
 import {
 	fileChangesOf,
@@ -17,13 +18,10 @@ import {
 	newVariant,
 	type PlannedVariant,
 	requiredMissingIn,
-} from "./lab-sending";
-import { nextVariantName } from "./reading/lab-addresses";
-
-type Lab = NonNullable<ReturnType<Records["labs"]["get"]>>;
+} from "./planned-variant";
 
 export interface Column {
-	lab: Lab;
+	lab: LabRecord;
 	index: LabIndex;
 	of: "recorded" | "files";
 	isEdited: boolean;
@@ -41,21 +39,17 @@ export interface Column {
 
 /** The last request each lab's files could be read into, so a half-saved file never blanks the page. */
 const lastReadOf = (records: LabReadContext["records"]) =>
-	RecordsOf.memoryOf(
-		records as Records,
-		"lab last read",
-		() => new Map<string, WrittenBody>(),
-	);
+	memoryOf(records, "lab last read", () => new Map<string, WrittenBody>());
 
 /** `<lab>` where no variant has it yet, else the next free one. */
-function freeName(context: LabReadContext, lab: Lab): string {
+function freeName(context: LabReadContext, lab: LabRecord): string {
 	return context.records.variants.get(lab.name)
 		? nextVariantName(lab.name, context.records.variants.takenNames())
 		: lab.name;
 }
 
 /** The lab's files as read back, and whether they differ from the recorded ones. */
-function filesNow(lab: Lab, index: LabIndex, recorded: WrittenBody) {
+function filesNow(lab: LabRecord, index: LabIndex, recorded: WrittenBody) {
 	const files: LabFiles = keptEndings(
 		recorded.files,
 		readFiles(lab.folder, index).files,
@@ -67,7 +61,7 @@ function filesNow(lab: Lab, index: LabIndex, recorded: WrittenBody) {
 	return { files, isEdited };
 }
 
-export function isEditedLab(context: LabReadContext, lab: Lab): boolean {
+export function isEditedLab(context: LabReadContext, lab: LabRecord): boolean {
 	const recorded = readBody(lab.folder, null);
 	if (!recorded) return false;
 	const { isEdited } = filesNow(lab, readIndex(lab.folder), recorded);
@@ -77,7 +71,7 @@ export function isEditedLab(context: LabReadContext, lab: Lab): boolean {
 }
 
 /** Why a body cannot leave whatever its bytes: a required key missing, or a lab written new with no user turn. */
-function unsendable(lab: Lab, files: LabFiles): string | undefined {
+function unsendable(lab: LabRecord, files: LabFiles): string | undefined {
 	const missing = requiredMissingIn(files);
 	if (missing)
 		return `params.json's ${missing} is missing: the API requires it`;
@@ -88,7 +82,7 @@ function unsendable(lab: Lab, files: LabFiles): string | undefined {
 
 export function columnOf(
 	context: LabReadContext,
-	lab: Lab,
+	lab: LabRecord,
 	of: "recorded" | "files",
 ): Column | undefined {
 	const recorded = readBody(lab.folder, null);

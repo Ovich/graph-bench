@@ -6,24 +6,16 @@ import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf } from "../lib/verb-answers";
 import { importedWhy, type LabRecord } from "../records";
-import { spansOfBody } from "./captured-body-spans";
-import { MISSING_IN_REQUEST } from "./consts";
 import type { LabContext } from "./lab-context";
+import { storeVariant, writeFiles, writeIndex } from "./lab-folder";
+import { writtenOfRequest } from "./reading/found-call";
+import { nextVariantName } from "./reading/lab-addresses";
 import {
 	fileChangesOf,
-	filesOfBody,
 	snapshotOf,
 	type WrittenBody,
-} from "./lab-files";
-import {
-	readBody,
-	readFiles,
-	readIndex,
-	storeVariant,
-	writeFiles,
-	writeIndex,
-} from "./lab-folder";
-import { nextVariantName } from "./reading/lab-addresses";
+} from "./reading/lab-files";
+import { readBody, readFiles, readIndex } from "./reading/lab-folder";
 
 /** The file's text as a Messages body, its `stream` dropped so the sender's holds; else the refusal's words. */
 export function requestBodyOf(
@@ -47,12 +39,6 @@ export function requestBodyOf(
 		"utf8",
 	);
 	return { object, body };
-}
-
-/** The body as a lab's files, each block found where it is (capture-hook#D9). */
-export function writtenOfRequest(body: Buffer): WrittenBody {
-	const spanned = { body, spans: spansOfBody(body) };
-	return { ...spanned, files: filesOfBody(spanned, MISSING_IN_REQUEST) };
 }
 
 /**

@@ -5,9 +5,9 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { LabRecord } from "../records";
-import { CAPTURE_FOR_EXACT_LAB, LAB_FROM_STREAM } from "./consts";
-import type { LabReadContext } from "./lab-context";
-import { noteOf } from "./lab-reads";
+import { CAPTURE_FOR_EXACT_LAB, LAB_FROM_STREAM } from "./reading/consts";
+import type { LabReadContext } from "./reading/lab-context";
+import { noteOf } from "./reading/lab-reads";
 
 function labFolderWith(index: object): string {
 	const folder = mkdtempSync(join(tmpdir(), "gbench-lab-note-"));
