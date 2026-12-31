@@ -1,7 +1,7 @@
 // A graph's mark as its recorded runs give it (D4, D28): what a run leaves behind, and what a server that answers again
 // finds, so no server's coming or going hides a thread that waits.
 import type { ActivityMark } from "@graph-bench/contracts";
-import type { Records } from ".";
+import type { RecordsReader } from "./reader";
 
 const RUNS_SCAN_MAX = 10_000;
 /** How many newest Activity rows are read for an attach's `new`. */
@@ -12,7 +12,7 @@ const ACTIVITY_LOOKBACK = 2_000;
  * another run running, else cleared.
  */
 export function graphMarkNow(
-	records: Records,
+	records: RecordsReader,
 	leaving: { graphId: string; name: string; threadId?: string },
 ): ActivityMark | null {
 	const others = records.runs
@@ -35,7 +35,7 @@ export function graphMarkNow(
 }
 
 /** Whether an attach row marked the graph `new` (whether the human opened it since is the page's to say). */
-function wasMarkedNew(records: Records, graphId: string): boolean {
+function wasMarkedNew(records: RecordsReader, graphId: string): boolean {
 	return records.activity
 		.tail(ACTIVITY_LOOKBACK)
 		.some((row) => row.graphId === graphId && row.mark === "new");

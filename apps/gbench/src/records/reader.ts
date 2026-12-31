@@ -34,6 +34,7 @@ import { comparisonReadsOf } from "./comparisons-records";
 import { RECORDS_BUSY_TIMEOUT_MS, RECORDS_SCHEMA_VERSION } from "./consts";
 import { decisionReadsOf } from "./decisions-records";
 import { entryReadsOf, poolOf } from "./entries-records";
+import { placeReadsOf } from "./experiment-place";
 import { experimentReadsOf } from "./experiments-records";
 import { forgottenOf } from "./forgotten";
 import { graphStructureReadsOf } from "./graph-structures";
@@ -57,6 +58,137 @@ import { APP_STARTED_BY, SEEDED_STARTED_BY } from "./starters";
 import { stateReadsOf } from "./state-records";
 import { withStepTimes, withTimes } from "./task-times";
 import { versionReadsOf } from "./versions-records";
+
+/** What is worked out of the records alone, and what is kept in them, by the words of their files. */
+export type {
+	CalibrationPairRecord,
+	CalibrationSetRecord,
+} from "./calibrations-records";
+export type {
+	CallChange,
+	CallCreation,
+	CallRecord,
+	ProjectMarks,
+} from "./calls-records";
+export type {
+	CapturedCallCreation,
+	CapturedCallRecord,
+	PurgedCalls,
+} from "./captured-calls-records";
+export type {
+	CaseParent,
+	CaseRecord,
+	CaseSeed,
+} from "./cases-records";
+export {
+	ACTIVITY_GONE,
+	caseMarkOf,
+	versionMarkOf,
+} from "./change-topics";
+export type { AttachSource, GraphRow, ServerRow } from "./checkout-records";
+export type {
+	ComparisonRecord,
+	ComparisonSetup,
+	DrawnPair,
+	JudgedSide,
+	JudgeFileRecord,
+	JudgementRecord,
+	LeftAlone,
+} from "./comparisons-records";
+export { DRAWN_ANSWER_SOURCES } from "./comparisons-records";
+export {
+	BUDGET_EXTENSION_KEY,
+	DAILY_BUDGET_KEY,
+	EXPERIMENTS_DROPPED_KEY,
+	LINE_MARKS,
+	SPENDING_CAP_KEY,
+	SPENT_UNKEPT_KEY,
+} from "./consts";
+export {
+	type EntryRecord,
+	entryRunOf,
+} from "./entries-records";
+export {
+	forExperiment,
+	inEveryPlace,
+	inPlace,
+	placeOf,
+	placeOfFile,
+	placesAsKept,
+	wholeOf,
+} from "./experiment-place";
+export type {
+	AskedOfVersion,
+	ExperimentRecord,
+	ExperimentSetup,
+	HeldSample,
+	Wave,
+} from "./experiments-records";
+export {
+	isListedIn,
+	listedIn,
+	replayAddressOf,
+	replayIdOf,
+} from "./experiments-records";
+export { graphMarkNow } from "./graph-mark";
+export { isSameStructure } from "./graph-structures";
+export {
+	earlierHookErrorsText,
+	type HookErrorsSplit,
+	hookErrorsAdvice,
+	hookErrorsText,
+} from "./hook-statuses";
+export type {
+	LabRecord,
+	ReadRecord,
+	SentSettings,
+	TryRecord,
+	VariantRecord,
+} from "./labs-records";
+export { importedWhy, isImportedWhy } from "./labs-records";
+export { latestRunOf } from "./latest-run";
+export type {
+	BenchNow,
+	HeldNow,
+	LabNow,
+	LineStep,
+	UnderwayNow,
+} from "./now-records";
+export { memoryOf } from "./project-memory";
+export {
+	isScriptPath,
+	type ScriptPlaces,
+	scriptFileOf,
+	scriptMarkOf,
+} from "./project-scripts";
+export type { NestedEntry, RowMarks, RunRecorded } from "./range-records";
+export type { RecordingRecord } from "./recordings-records";
+export type {
+	SampleCallRecord,
+	SampleHead,
+	SampleRecord,
+} from "./samples-records";
+export { eachNamespace, runIdsOf, seedTemplated } from "./seed-templated";
+export { APP_STARTED_BY, SEEDED_STARTED_BY } from "./starters";
+export type {
+	CheckpointStateRecord,
+	CustomEventRecord,
+	GraphSchemasRecord,
+	TaskIoRecord,
+} from "./state-records";
+export { isSameChannel } from "./state-records";
+export { NO_TIME } from "./task-times";
+export {
+	numberedIn,
+	versionNumbersOf,
+	versionsUntried,
+	withStopped,
+} from "./version-numbers";
+export type {
+	VersionAdding,
+	VersionRecord,
+	VersionServing,
+} from "./versions-records";
 
 /** A database written by a newer gbench: refused, exit 2 (see-graph#D10). */
 export class RecordsTooNew extends Error {
@@ -356,6 +488,25 @@ export function readsOf(
 	const blocks = blocksOf(database);
 	const entryReads = entryReadsOf(database);
 	const keptUntilChanged = keptUntilChangedOf(database);
+	const versionReads = versionReadsOf(database);
+	const meta = {
+		get: (key: string): string | undefined =>
+			database
+				.query<{ value: string }, [string]>(
+					"SELECT value FROM meta WHERE key = ?",
+				)
+				.get(key)?.value,
+		/** Those of these keys there are, in one read; as they are kept, whichever place asks. */
+		getAll: (keys: readonly string[]): ReadonlyMap<string, string> =>
+			new Map(
+				database
+					.query<{ key: string; value: string }, [string]>(
+						"SELECT key, value FROM meta WHERE key IN (SELECT value FROM json_each(?))",
+					)
+					.all(JSON.stringify(keys))
+					.map(({ key, value }) => [key, value]),
+			),
+	};
 	/** Rows after `seq`, oldest first, at most `limit`. */
 	const activitySince = (seq: number, limit: number): ActivityRow[] =>
 		database
@@ -938,7 +1089,7 @@ export function readsOf(
 		poolOf: (graph: string) => poolOf(database, graph),
 		...recordingReadsOf(database, at),
 		...labReadsOf(database),
-		...versionReadsOf(database),
+		...versionReads,
 		...caseReadsOf(database),
 		...sampleReadsOf(database),
 		...experimentReadsOf(database),
@@ -949,26 +1100,11 @@ export function readsOf(
 		...runDollarsReadsOf(database),
 		/** What runs now, as the machinery writes it (page-apart#D4). */
 		...nowReadsOf(database, isBenchUp),
+		/** What an experiment's place has in the stead of the project's (`inPlace`). */
+		ownIn: (place: string) => placeReadsOf({ ...versionReads, meta }, place),
 		/** Moves when a purge deleted something of the runs: in the key of every reading kept over them. */
 		forgotten: (): number => forgottenOf(database),
-		meta: {
-			get: (key: string): string | undefined =>
-				database
-					.query<{ value: string }, [string]>(
-						"SELECT value FROM meta WHERE key = ?",
-					)
-					.get(key)?.value,
-			/** Those of these keys there are, in one read; as they are kept, whichever place asks. */
-			getAll: (keys: readonly string[]): ReadonlyMap<string, string> =>
-				new Map(
-					database
-						.query<{ key: string; value: string }, [string]>(
-							"SELECT key, value FROM meta WHERE key IN (SELECT value FROM json_each(?))",
-						)
-						.all(JSON.stringify(keys))
-						.map(({ key, value }) => [key, value]),
-				),
-		},
+		meta,
 		close: () => database.close(),
 	};
 }

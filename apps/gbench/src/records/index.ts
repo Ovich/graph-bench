@@ -24,6 +24,13 @@ import { ROOT_MARKS } from "./case-hashes";
 import { casesKeyedByGraph, caseWritesOf } from "./cases-records";
 import { TABLE_MARKS } from "./change-topics";
 import { attachedWritesOf, makeCheckoutTables } from "./checkout-records";
+import {
+	commandsMark,
+	dropOldCommands,
+	forgetCommands,
+	keepCommand,
+	keptCommands,
+} from "./commands-kept";
 import { COMPARISON_MARKS, comparisonWritesOf } from "./comparisons-records";
 import {
 	EXPERIMENTS_DROPPED_KEY,
@@ -41,28 +48,6 @@ import {
 import { decisionWritesOf } from "./decisions-records";
 import { ENTRIES_TABLES, entryWritesOf } from "./entries-records";
 import {
-	casesListedOnce,
-	deleteExperiment,
-	experimentWritesOf,
-} from "./experiments-records";
-import { countForgotten } from "./forgotten";
-import { NOW_TABLE, nowWritesOf } from "./now-records";
-
-export {
-	isListedIn,
-	listedIn,
-	replayAddressOf,
-	replayIdOf,
-} from "./experiments-records";
-
-import {
-	commandsMark,
-	dropOldCommands,
-	forgetCommands,
-	keepCommand,
-	keptCommands,
-} from "./commands-kept";
-import {
 	forExperiment,
 	inEveryPlace,
 	inPlace,
@@ -71,6 +56,13 @@ import {
 	placesAsKept,
 	wholeOf,
 } from "./experiment-place";
+import { placeWritesOf } from "./experiment-place-writes";
+import {
+	casesListedOnce,
+	deleteExperiment,
+	experimentWritesOf,
+} from "./experiments-records";
+import { countForgotten } from "./forgotten";
 import {
 	dropEmptyHomes,
 	earlierBenchesOf,
@@ -93,6 +85,7 @@ import {
 	labsBeforeBlocksOf,
 } from "./kept-copies";
 import { labWritesOf } from "./labs-records";
+import { NOW_TABLE, nowWritesOf } from "./now-records";
 import { forgetMemory, memoryOf } from "./project-memory";
 import { folderInRepository, projectDisplayName } from "./project-name";
 import { deleteRuns, type RunKey, runsBefore } from "./purge-before";
@@ -125,7 +118,6 @@ import {
 import { sampleWritesOf } from "./samples-records";
 import { seedsFromReadsOnce } from "./seeds-from-reads";
 import { SETUPS_TABLE, setupWritesOf } from "./setups-records";
-import { APP_STARTED_BY, SEEDED_STARTED_BY } from "./starters";
 import { stateWritesOf } from "./state-records";
 import { purgeStore, type StorePurgeScope } from "./store-purge";
 import {
@@ -136,142 +128,20 @@ import {
 } from "./summary-at";
 import { NO_TIME } from "./task-times";
 
-export {
-	isHookRun,
-	type RecordsReader,
-	RecordsTooNew,
-	type RunCountOfGraph,
-	type RunFacts,
-	type RunHead,
-	type RunListingRow,
-	type RunRow,
-	runOriginOf,
-} from "./reader";
-export { APP_STARTED_BY, NO_TIME, SEEDED_STARTED_BY };
-
 import { versionWritesOf } from "./versions-records";
 
-export type {
-	CalibrationPairRecord,
-	CalibrationSetRecord,
-} from "./calibrations-records";
-export type {
-	CallChange,
-	CallCreation,
-	CallRecord,
-	ProjectMarks,
-} from "./calls-records";
-export type {
-	CapturedCallCreation,
-	CapturedCallRecord,
-	PurgedCalls,
-} from "./captured-calls-records";
-export type {
-	CaseParent,
-	CaseRecord,
-	CaseSeed,
-} from "./cases-records";
-export {
-	ACTIVITY_GONE,
-	caseMarkOf,
-	versionMarkOf,
-} from "./change-topics";
-export type { AttachSource, GraphRow, ServerRow } from "./checkout-records";
-export type {
-	ComparisonRecord,
-	ComparisonSetup,
-	DrawnPair,
-	JudgedSide,
-	JudgeFileRecord,
-	JudgementRecord,
-	LeftAlone,
-} from "./comparisons-records";
-export { DRAWN_ANSWER_SOURCES } from "./comparisons-records";
-export {
-	BUDGET_EXTENSION_KEY,
-	DAILY_BUDGET_KEY,
-	EXPERIMENTS_DROPPED_KEY,
-	LINE_MARKS,
-	SPENDING_CAP_KEY,
-	SPENT_UNKEPT_KEY,
-} from "./consts";
 export { RecordsNotCopied, type UpgradeCopy } from "./copy-before-upgrade";
-export {
-	type EntryRecord,
-	entryRunOf,
-} from "./entries-records";
-export type {
-	AskedOfVersion,
-	ExperimentRecord,
-	ExperimentSetup,
-	HeldSample,
-	Wave,
-} from "./experiments-records";
 export type { GatheredCheckouts } from "./gather-checkouts";
 export { GatherPaused } from "./gather-checkouts";
-export { graphMarkNow } from "./graph-mark";
-export { isSameStructure } from "./graph-structures";
-export {
-	earlierHookErrorsText,
-	type HookErrorsSplit,
-	hookErrorsAdvice,
-	hookErrorsText,
-} from "./hook-statuses";
-export type {
-	LabRecord,
-	ReadRecord,
-	SentSettings,
-	TryRecord,
-	VariantRecord,
-} from "./labs-records";
-export { importedWhy, isImportedWhy } from "./labs-records";
-export { latestRunOf } from "./latest-run";
-export type {
-	BenchNow,
-	HeldNow,
-	LabNow,
-	LineStep,
-	UnderwayNow,
-} from "./now-records";
-export {
-	isScriptPath,
-	type ScriptPlaces,
-	scriptFileOf,
-	scriptMarkOf,
-} from "./project-scripts";
 export type {
 	DeletedRuns,
 	RunKey,
 	RunsBefore,
 } from "./purge-before";
-export type { NestedEntry, RowMarks, RunRecorded } from "./range-records";
-export type { RecordingRecord } from "./recordings-records";
-export type {
-	SampleCallRecord,
-	SampleHead,
-	SampleRecord,
-} from "./samples-records";
-export { eachNamespace, runIdsOf, seedTemplated } from "./seed-templated";
-export type {
-	CheckpointStateRecord,
-	CustomEventRecord,
-	GraphSchemasRecord,
-	TaskIoRecord,
-} from "./state-records";
-export { isSameChannel } from "./state-records";
+/** What is read of the records, and what is worked out of them alone: the page's side takes the same from there. */
+export * from "./reader";
 export type { StorePurge, StorePurgeScope } from "./store-purge";
 export type { HomeSummary } from "./summary-at";
-export {
-	numberedIn,
-	versionNumbersOf,
-	versionsUntried,
-	withStopped,
-} from "./version-numbers";
-export type {
-	VersionAdding,
-	VersionRecord,
-	VersionServing,
-} from "./versions-records";
 
 type RunCreation = Omit<RunRow, "status" | "startedAt" | "recording"> &
 	Partial<Pick<RunRow, "status" | "startedAt">>;
@@ -672,6 +542,16 @@ function open(folder: string, options: RecordsOptions) {
 			},
 		};
 	};
+	const versionWrites = versionWritesOf(database, now);
+	const meta = {
+		...reads.meta,
+		set: (key: string, value: string) => {
+			database.run("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", [
+				key,
+				value,
+			]);
+		},
+	};
 	const project = {
 		...reads,
 		...writesAt(folder),
@@ -766,7 +646,7 @@ function open(folder: string, options: RecordsOptions) {
 		state: stateWritesOf(database, now),
 		entries: { ...reads.entries, ...entryWritesOf(database).entries },
 		...labWritesOf(database, now),
-		...versionWritesOf(database, now),
+		...versionWrites,
 		...caseWritesOf(database, now),
 		...sampleWritesOf(database, now),
 		...experimentWritesOf(database, now),
@@ -776,6 +656,7 @@ function open(folder: string, options: RecordsOptions) {
 		...decisionWritesOf(database, now),
 		...runDollarsWritesOf(database),
 		...nowWritesOf(database),
+		ownIn: (place: string) => placeWritesOf({ ...versionWrites, meta }, place),
 		/** T92: `work`'s writes all made or none, as a gather carries a checkout's spend with its journal. */
 		transaction: <T>(work: () => T): T => database.transaction(work)(),
 		/** `gbench purge --all` (capture-hook#D14): every record of this folder but the servers and graphs it is attached to; the capture files' offsets stay, so a purged call is never read again. */
@@ -837,15 +718,7 @@ function open(folder: string, options: RecordsOptions) {
 		reclaimSpace: () => reclaimSpace(database),
 		/** The blocks no frame references deleted (a purge's sweep, recording-storage#1241); returns how many went. */
 		sweepBlocks: () => blocks.sweep(),
-		meta: {
-			...reads.meta,
-			set: (key: string, value: string) => {
-				database.run("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", [
-					key,
-					value,
-				]);
-			},
-		},
+		meta,
 	};
 	viewMakers.set(project, (checkout) => ({
 		...project,

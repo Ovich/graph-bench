@@ -4,7 +4,9 @@
 // `exp:<n>/`. A version it only looked at (`try --only`, never tried in full) takes no number: it is shown and read by its
 // short commit (C3-1), until a full try gives it the next v<n>; so is one tried in full nowhere, a look under way or one
 // whose server never answered, held by no experiment yet (V7-2).
-import type { ExperimentRecord, Records, VersionRecord } from ".";
+import type { ExperimentRecord } from "./experiments-records";
+import type { RecordsReader } from "./reader";
+import type { VersionRecord } from "./versions-records";
 
 interface VersionNumbers {
 	/** The text with each kept name of the experiment's versions as it shows it. */
@@ -47,7 +49,7 @@ export function withStopped(record: ExperimentRecord): ExperimentRecord {
 
 /** The versions tried in full nowhere: an experiment that says one's name shows it by its commit. */
 export const versionsUntried = (
-	records: Records,
+	records: RecordsReader,
 	experiments: readonly ExperimentRecord[],
 ): VersionRecord[] => {
 	const tried = new Set(experiments.flatMap(numberedIn));
@@ -56,7 +58,7 @@ export const versionsUntried = (
 
 /** The numbering of one experiment; none, the names as they are. */
 export function versionNumbersOf(
-	records: Records,
+	records: RecordsReader,
 	experiment: ExperimentRecord | undefined,
 ): VersionNumbers {
 	const isOriginal = (name: string) =>
