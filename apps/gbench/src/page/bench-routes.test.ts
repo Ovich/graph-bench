@@ -39,5 +39,10 @@ test("the Activity after a row, the commands typed and what one was answered, wi
 		404,
 		"its answer is kept no more",
 	]);
+	const posted = await fetch(`${at}/api/commands`, { method: "POST" });
+	expect([posted.status, posted.headers.get("allow")]).toEqual([
+		405,
+		"GET, HEAD",
+	]);
 	expect(asked).toEqual([]);
 });

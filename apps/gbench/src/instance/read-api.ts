@@ -32,7 +32,6 @@ import {
 } from "../records";
 import { codeOfRun, nestedInOf, Runs } from "../runs";
 import { State } from "../state/reading";
-import { LIVE_CHECK_INTERVAL_MS, NEWEST_RUNS_SIZE } from "./consts";
 import {
 	type MenuServersOptions,
 	notAttachedOf,
@@ -44,7 +43,11 @@ import {
 	commandOutput,
 	commandsListed,
 } from "./reading";
-import { runCallsSummaryOf, runCostSummaryOf } from "./run-calls-summaries";
+import { LIVE_CHECK_INTERVAL_MS, NEWEST_RUNS_SIZE } from "./reading/consts";
+import {
+	runCallsSummaryOf,
+	runCostSummaryOf,
+} from "./reading/run-calls-summaries";
 import type { InstanceContext } from "./verb-routes";
 
 interface BenchFieldsOptions extends MenuServersOptions {

@@ -26,7 +26,7 @@ const MAY_DIFFER: { route: RegExp; path: RegExp; why: string }[] = [
 		why: "drawn as a command is typed, the one that started the bench last; an earlier one is asked by its id",
 	},
 	{
-		route: /^\/api\/graphs\/:graph(Id)?\/structure$/,
+		route: /^\/api\/graphs\/:graphId\/structure$/,
 		path: /^from$/,
 		why: "the drawing kept is given at once, its server asked beside it whether it still holds (page-apart, section 5)",
 	},

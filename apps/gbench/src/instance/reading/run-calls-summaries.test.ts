@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { folderWith } from "../calls/capture-fixture-files";
+import { folderWith } from "../../calls/capture-fixture-files";
 import { runCallsSummaryOf } from "./run-calls-summaries";
 
 const RUN = { graphId: "agent", name: "r1" };

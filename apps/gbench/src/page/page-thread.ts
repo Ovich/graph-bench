@@ -3,7 +3,7 @@
 // `answered-here.ts` lists from the records, and hands the rest on.
 // 127.0.0.1 only; no token, session, Host or Origin check (index#1242 A, rule 0d: a local tool).
 import pageHtml from "@graph-bench/page/src/index.html";
-import { forAnyMethod } from "../lib/allowed-methods";
+import { forAnyMethod, withOtherMethodsRefused } from "../lib/allowed-methods";
 import { serveLoopback } from "../lib/loopback-serve";
 import { onUncaught } from "../lib/process-fault";
 import { openReader } from "../records/reader";
@@ -47,7 +47,9 @@ function servePage(bench: PageThreadStart) {
 			"/*": pageHtml,
 			"/api/*": forAnyMethod(notFound),
 			...stillHandedOn,
-			...answeredHere(answersFrom(readerOf(bench)), { bench, handOn }),
+			...withOtherMethodsRefused(
+				answeredHere(answersFrom(readerOf(bench)), { bench, handOn }),
+			),
 			// graph-bench-connect#D8: every open feed is one page keeping the instance alive
 			"/api/live": {
 				...forAnyMethod(handOn),
