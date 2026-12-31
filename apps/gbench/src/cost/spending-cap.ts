@@ -119,27 +119,16 @@ interface HeldRun {
 	run?: RunRef;
 }
 
-/** By the checkout each was started from. */
-const heldByCheckout = (records: Records): Map<string, Set<HeldRun>> =>
-	RecordsOf.memoryOf(records, "held runs", () => new Map());
-
-function heldRunsOf(records: Records): Set<HeldRun> {
-	const byCheckout = heldByCheckout(records);
-	const { folder } = records.project;
-	const held = byCheckout.get(folder) ?? new Set<HeldRun>();
-	byCheckout.set(folder, held);
-	return held;
-}
+/** Every checkout's: the budget is the project's (page-apart#D12). */
+const heldRunsOf = (records: Records): Set<HeldRun> =>
+	RecordsOf.memoryOf(records, "held runs", () => new Set());
 
 /**
  * What the project's runs under way hold, in the records for the page's thread (page-apart#D4). Asked again by the
  * instance's watch: it shrinks as their calls are priced.
  */
 export function keepHeldNow(records: Records): void {
-	const dollars = [...heldByCheckout(records).values()].reduce(
-		(sum, holds) => sum + heldDollarsOf(records, holds),
-		0,
-	);
+	const dollars = heldDollarsOf(records);
 	records.now.keepHeld(dollars > 0 ? { dollars } : undefined);
 }
 
@@ -169,8 +158,9 @@ export function holdRunEstimate(records: Records, dollars: number): RunHold {
 	};
 }
 
-/** What the runs under way still hold: each one's estimate less what its calls cost so far, until its cost is in. */
-function heldDollarsOf(records: Records, holds = heldRunsOf(records)): number {
+/** What the project's runs under way still hold: each one's estimate less what its calls cost so far, until its cost is in. */
+function heldDollarsOf(records: Records): number {
+	const holds = heldRunsOf(records);
 	if (!holds.size) return 0;
 	const dollarsOf = runPricerOf(records);
 	let dollars = 0;

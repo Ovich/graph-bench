@@ -1,7 +1,7 @@
 // cost (cost-cache plan §3 cost): the price table and each call's, node's and run's cost, and what the day has spent,
 // computed when read from the records and the table (D19). Imports neither cache/ nor runs/, discovery/, instance/.
 import type { CallCost, RunCost, VerbAnswer } from "@graph-bench/contracts";
-import { ChatUsage, type Usage } from "@graph-bench/langgraph";
+import type { Usage } from "@graph-bench/langgraph";
 import { CallReading } from "../../calls/reading";
 import type { CallRecord, RunRow } from "../../records/reader";
 import { VersionsReading } from "../../versions/reading";

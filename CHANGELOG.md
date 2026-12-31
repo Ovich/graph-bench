@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### What changes
+
+- **The day's budget holds across a project's checkouts**: a run under way in one counts, at what it may cost, before another sends anything. Two checkouts at once could pass the budget together.
+
 ## 0.4.24 (2026-12-31)
 
 ### What changes
