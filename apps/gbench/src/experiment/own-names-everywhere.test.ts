@@ -63,6 +63,17 @@ async function twoExperiments() {
 	return { shop, show, tryIt };
 }
 
+/** Under the head of two versions side by side, a line a question; then who read what, and the cases. */
+const questionLinesOf = (text: string): string[] => {
+	const [, ...lines] = text.split("\n");
+	const end = lines.findIndex((line) =>
+		/^ {2}(?:⚠|what judges read)/.test(line),
+	);
+	const its = end < 0 ? lines : lines.slice(0, end);
+	expect(its.length).toBeGreaterThan(0);
+	return its;
+};
+
 test("V7-1: in a later experiment, show original names its versions as it calls them, from its first read on", async () => {
 	const { shop, show, tryIt } = await twoExperiments();
 	// a fresh experiment's first read: no version of its own yet, none of exp:1's named
@@ -125,8 +136,10 @@ test("V7-3: --against reads two versions judged against each other the same eith
 	expect(backward.text).toStartWith("v1 against v2, v2 judged against v1");
 	const counted = /better \d+ · \d+ replays/;
 	for (const answer of [forward, backward])
-		for (const line of answer.text.split("\n").slice(1))
+		for (const line of questionLinesOf(answer.text))
 			expect(line).toMatch(counted);
+	// the one judged against the other has its cases under it
+	expect(forward.text).toContain("\n  cases, a sign a replay: ");
 });
 
 test("V7-6: the hints in exp:1/original's words keep exp:1/", async () => {
@@ -188,7 +201,7 @@ test("V8-2, V8-4: --against reads a version typed with its experiment as it read
 		}[];
 	};
 	expect(data.judged).toBe(true);
-	expect(data.questions).toHaveLength(bare.text.split("\n").length - 1);
+	expect(data.questions).toHaveLength(questionLinesOf(bare.text).length);
 	for (const each of data.questions) {
 		expect(
 			["judge", "check"]
