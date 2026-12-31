@@ -7,7 +7,7 @@ import {
 	type OverviewExperiment,
 	replayCountText,
 } from "@graph-bench/contracts";
-import { Compare } from "../compare";
+import { CompareReading } from "../compare/reading";
 import {
 	type ComparisonRecord,
 	type ExperimentRecord,
@@ -44,7 +44,7 @@ export function nowDoing(
 	const step = Work.step(records);
 	const toJudge = Work.outNow(records).length
 		? []
-		: Compare.comparisonsToJudge(
+		: CompareReading.comparisonsToJudge(
 				records,
 				experiment.n,
 				Work.judgedFor(records),
@@ -174,7 +174,7 @@ function judgingNow(
 	// beside one version the original's own judging is not counted; beside several it is, once, as their stage says
 	const counted = versions.length === 1 ? versions : asked;
 	const replays = counted.flatMap((each) =>
-		Compare.replaysJudged(records, each),
+		CompareReading.replaysJudged(records, each),
 	);
 	const left = new Set(
 		replays.flatMap(({ sample, isJudged }) => (isJudged ? [] : [sample])),
@@ -211,11 +211,13 @@ function askedNow(
 		step?.what === "judging"
 			? step.since
 			: Math.max(...asked.map(({ at }) => Date.parse(at)));
-	const waiting = asked.flatMap((each) => Compare.waitingFiles(records, each));
+	const waiting = asked.flatMap((each) =>
+		CompareReading.waitingFiles(records, each),
+	);
 	const isAsked =
 		!waiting.length ||
 		Work.isJudgeInLoop(records, ASKED_LATELY_MS) ||
-		waiting.some(({ path }) => Compare.isOut(path, handed, now));
+		waiting.some(({ path }) => CompareReading.isOut(path, handed, now));
 	if (!isAsked)
 		return {
 			what: "waiting for a judge",
@@ -224,7 +226,7 @@ function askedNow(
 	// from the first file a judge was given, where that is later
 	const firstHanded = Math.min(
 		...asked.flatMap((each) =>
-			Compare.judgeFilesOf(records, each).flatMap(
+			CompareReading.judgeFilesOf(records, each).flatMap(
 				({ path }) => handed.get(path)?.at ?? [],
 			),
 		),

@@ -1,18 +1,19 @@
 // How far a comparison's judging is, told in replays (runs-cases-waves#D39): one is judged once every question asked of it
 // is answered. And the sum that leads from the replays judged to the judgments that took, each line worked out from the
 // judge files: a factor is never bent to fit, what falls short of it has a line of its own.
+
 import type { SumLine } from "@graph-bench/contracts";
-import { plural } from "../lib/plural";
+import { plural } from "../../lib/plural";
 import type {
 	ComparisonRecord,
 	ComparisonSetup,
 	DrawnPair,
 	JudgeFileRecord,
 	RecordsReader,
-} from "../records";
+} from "../../records/reader";
 import { withItself } from "./drawn-pairs";
-import { answersNameOf } from "./judge-files";
 import { handedIn } from "./judge-turns";
+import { answersNameOf } from "./judges-answers";
 
 /** A replay judged, and the pair it is read in: the version's own of each pair; both of one that is judged against itself. */
 interface ReplayRead {

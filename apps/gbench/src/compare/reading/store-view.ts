@@ -13,9 +13,9 @@ import {
 	type StoreView,
 	writeKindsText,
 } from "@graph-bench/contracts";
-import { seedResolved, undeclaredSearchHint } from "../capture";
-import { plural } from "../lib/plural";
-import type { CaseSeed } from "../records";
+import { seedResolved, undeclaredSearchHint } from "../../capture/reading";
+import { plural } from "../../lib/plural";
+import type { CaseSeed } from "../../records/reader";
 
 /** What LangGraph's store returns of a search that gives no `limit`. */
 const SEARCH_LIMIT = 10;

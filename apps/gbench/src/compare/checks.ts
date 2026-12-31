@@ -12,21 +12,13 @@ import {
 	type ScriptPlaces,
 	scriptFileOf,
 } from "../records";
-import { nodeOutputText, outputText } from "./sample-reading";
+import { shareWords } from "./reading/check-shares";
+import { nodeOutputText, outputText } from "./reading/sample-reading";
 
 export interface CheckMark {
 	/** 1 passed, 0 failed, a share between. */
 	value: number;
 	why?: string;
-}
-
-/** A share as a check's why begins with it: `8 of 11 right`. */
-const shareWords = (right: number, of: number) => `${right} of ${of} right`;
-
-/** How many were right, of how many, where a check gave a share. */
-export function shareOf(why = ""): { right: number; of: number } | undefined {
-	const [, right, of] = /^(\d+) of (\d+) right\b/.exec(why) ?? [];
-	return right && of ? { right: Number(right), of: Number(of) } : undefined;
 }
 
 const wordsIn = (text: string) => text.split(/\s+/).filter(Boolean).length;
@@ -45,7 +37,9 @@ function ignoreOf(arg: string): RegExp | undefined | string {
 }
 
 const NUMBER = /\d+(?:[.,]\d+)*/g;
+
 const digitsOf = (number: string) => number.replace(/[.,](?=\d{3}\b)/g, "");
+
 const withWordsAfter = (text: string, match: RegExpMatchArray): string => {
 	const after = text.slice((match.index ?? 0) + match[0].length);
 	return `${match[0]}${/^(?:[^\S\n]*[^\s\d]+){0,3}/u.exec(after)?.[0] ?? ""}`;

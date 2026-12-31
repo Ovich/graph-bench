@@ -5,7 +5,7 @@ import type {
 	DrawnPair,
 	LeftAlone,
 	SampleRecord,
-} from "../records";
+} from "../../records/reader";
 
 /** A sample's draw number, the `<k>` its id ends on. */
 const drawOf = (sample: SampleRecord): number =>

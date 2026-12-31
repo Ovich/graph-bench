@@ -1,6 +1,7 @@
 // When each stage of the track started and ended, and how long the one under way has left, from the times its records hold
 // (T149, T150): a replay's sample its time in and how long it took, a judge's answer when it was read in, judge files when
 // they were drawn. A time the records lack (older ones) is left out, never guessed.
+
 import {
 	type ExperimentStage,
 	keptBefore,
@@ -8,7 +9,7 @@ import {
 	type StageTimes,
 	type VersionProgress,
 } from "@graph-bench/contracts";
-import { answersNameOf } from "../compare/judge-files";
+import { answersNameOf } from "../compare/reading/judges-answers";
 import { localTimeText } from "../lib/local-time";
 import type {
 	ComparisonRecord,

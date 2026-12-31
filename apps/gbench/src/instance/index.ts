@@ -1082,7 +1082,7 @@ function serveStarted(
 	const checkouts = new Checkouts(verbContext, (context, isFirst) =>
 		startCheckoutWatch(context, isFirst, lifetime),
 	);
-	const judges = startJudgeWatch(verbContext);
+	const judges = startJudgeWatch(verbContext, lifetime.openPages);
 	const startedAt = clock().toISOString();
 	const machinery = serveMachinery({
 		lifetime,

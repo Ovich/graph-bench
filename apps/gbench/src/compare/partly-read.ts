@@ -1,13 +1,12 @@
 // Answers read partly (T49): a judge that says it did not read its file whole is not counted; the items it answered so
 // move out of its file into a smaller one, at half the bytes each time, for a fresh judge. The texts are those the draw
 // kept (`readTexts`), so nothing is read again.
+
 import { randomBytes } from "node:crypto";
 import type { RubricCriterion } from "@graph-bench/contracts";
 import type { ComparisonRecord, JudgeFileRecord, Records } from "../records";
-import { pairsRead } from "./drawn-pairs";
 import { shownLinesOf } from "./hand-outs";
 import {
-	answersNameOf,
 	answersPathOf,
 	type CaseShown,
 	JUDGE_FILE_MOST_BYTES,
@@ -16,6 +15,8 @@ import {
 	singleFileOf,
 	writeJudgeFile,
 } from "./judge-files";
+import { pairsRead } from "./reading/drawn-pairs";
+import { answersNameOf } from "./reading/judges-answers";
 
 /** How often an item is handed out smaller before it is left to the judges' own retries. */
 const SMALLER_MOST = 3;

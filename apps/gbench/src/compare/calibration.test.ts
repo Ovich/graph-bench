@@ -1,6 +1,7 @@
 // The pairs the person may label: offered by themselves once there are enough, blind and shuffled, one question per pass on
 // its own steps, labels editable until confirmed; how far each judge agrees, with its range. Judges' answers are recorded
 // directly: $0.
+
 import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,15 +20,14 @@ import {
 	type SampleRecord,
 } from "../records";
 import { fileListing, setupOf } from "../records/recorded-fixture";
+import { calibrationActed, offerPairs } from "./calibration-draw";
 import {
 	type CalibratedExperiment,
-	calibrationActed,
 	calibrationView,
 	dueCriteria,
 	judgesOf,
 	labelledOtherwise,
-	offerPairs,
-} from "./calibration";
+} from "./reading/calibration";
 
 const later = 0;
 const clock = () => new Date(Date.parse("2026-12-18T12:00:00Z") + later);

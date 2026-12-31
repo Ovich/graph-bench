@@ -3,7 +3,7 @@
 // that is not here (the runs, the spend, the prices) is read beside it, each time. What moved is asked in as many queries
 // however many experiments there are.
 import { statSync } from "node:fs";
-import { Compare } from "../compare";
+import { CompareReading } from "../compare/reading";
 import { dayBudgetOf } from "../cost";
 import {
 	ACTIVITY_GONE,
@@ -87,7 +87,7 @@ function namesIn(records: RecordsReader, record: ExperimentRecord): Names {
 		answers: isOpen(record)
 			? comparisons.flatMap((each) =>
 					each.setup.files
-						? Compare.judgeFilesOf(records, each)
+						? CompareReading.judgeFilesOf(records, each)
 								.filter(({ answered, items }) => answered < items)
 								.map(({ answers }) => answers)
 						: [],
@@ -105,12 +105,12 @@ function handedByComparison(records: RecordsReader): Map<number, string[]> {
 	const now = Date.now();
 	const by = new Map<number, string[]>();
 	// a turn is told in memory first, then kept: a reading may take either
-	for (const handed of [Work.handed(records), Compare.handedIn(records)])
+	for (const handed of [Work.handed(records), CompareReading.handedIn(records)])
 		for (const [path, { at, times, isSaid }] of handed) {
 			const n = comparisonOfFile(path);
 			by.set(n, [
 				...(by.get(n) ?? []),
-				`${path} ${at} ${times} ${isSaid} ${Compare.isGivenUp(path, handed, now)} ${Compare.isOut(path, handed, now)}`,
+				`${path} ${at} ${times} ${isSaid} ${CompareReading.isGivenUp(path, handed, now)} ${CompareReading.isOut(path, handed, now)}`,
 			]);
 		}
 	return by;
@@ -263,9 +263,6 @@ export function experimentsKept(
 		)
 			return held;
 		const its = Records.forExperiment(records, record);
-		// the answers there are, read in before anything is worked out from them
-		if (isOpen(record))
-			Compare.comparisonsToJudge(its, record.n, Work.judgedFor(its));
 		const names = namesIn(its, record);
 		const made: Kept = {
 			names,

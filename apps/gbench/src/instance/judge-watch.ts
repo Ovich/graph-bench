@@ -1,6 +1,7 @@
 // The judges' answers recorded as each file comes in (node-replay §3 compare, kept as at the tag): the page fills in as
 // judges finish; `compare` and `show compare:<n>` stay the reads of the verdict. It reads only while judging can be under
-// way: a line running, or files handed out lately; an idle bench reads nothing, and the next line reads what came in.
+// way: a line running, files handed out lately, or a file waiting while somebody looks (a page's read takes none in,
+// page-apart#D1); an idle bench reads nothing, and the next line reads what came in.
 import { Compare } from "../compare";
 import { Work } from "../experiment/work";
 import { Records } from "../records";
@@ -19,11 +20,18 @@ const isJudging = ({ records }: InstanceContext, now = Date.now()) =>
 			),
 	);
 
-export function startJudgeWatch(context: InstanceContext) {
+export function startJudgeWatch(
+	context: InstanceContext,
+	/** How many pages are open on the bench. */
+	openPages: () => number,
+) {
+	const { records } = context;
+	const isLookedAt = () =>
+		openPages() > 0 && Compare.isJudgeFileWaiting(records);
 	const tick = () => {
-		if (!isJudging(context)) return [];
+		if (!isJudging(context) && !isLookedAt()) return [];
 		try {
-			return Compare.readJudgesNow(context.records);
+			return Compare.readJudgesNow(records);
 		} catch {
 			// a file being written, read half: the next tick reads it whole
 			return [];

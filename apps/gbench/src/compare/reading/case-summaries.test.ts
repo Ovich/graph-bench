@@ -5,7 +5,7 @@ import {
 	casesByWay,
 	type PairRow,
 } from "@graph-bench/contracts";
-import type { ComparisonSetup, JudgementRecord } from "../records";
+import type { ComparisonSetup, JudgementRecord } from "../../records";
 import { caseSummariesOf } from "./case-summaries";
 import { verdictsOf } from "./verdicts";
 

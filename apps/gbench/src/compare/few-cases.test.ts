@@ -8,7 +8,7 @@ import {
 	spreadWordsOf,
 } from "@graph-bench/contracts";
 import type { ComparisonSetup, JudgementRecord } from "../records";
-import { besideSpread, verdictsOf } from "./verdicts";
+import { besideSpread, verdictsOf } from "./reading/verdicts";
 
 type Went = "better" | "same" | "worse";
 /** What the first version's sample and the second's come to, 0 or 1. */

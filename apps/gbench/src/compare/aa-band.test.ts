@@ -2,7 +2,7 @@
 // which of its two draws a self-check shows second is arbitrary, so the band is the same either way round and holds 0.
 import { expect, test } from "bun:test";
 import type { ComparisonSetup, JudgementRecord } from "../records";
-import { besideSpread, verdictsOf } from "./verdicts";
+import { besideSpread, verdictsOf } from "./reading/verdicts";
 
 const THREADS = 10;
 

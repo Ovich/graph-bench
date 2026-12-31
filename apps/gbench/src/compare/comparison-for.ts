@@ -5,10 +5,8 @@
 
 import { createHash } from "node:crypto";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
 import type { RubricCriterion } from "@graph-bench/contracts";
 import { Cases } from "../cases";
-import { selfCommand } from "../lib/self-command";
 import type { VerbContext } from "../lib/verb-handler";
 import {
 	type ComparisonRecord,
@@ -22,22 +20,26 @@ import {
 	type AnsweredHandOuts,
 	type DrawAsked,
 	drawComparison,
-	type Scripts,
 } from "./comparison-draw";
-import { answeredBy, judgesRead, pairsText } from "./comparison-state";
-import { type AskedByWave, drawnPairs, leftAloneOf } from "./drawn-pairs";
 import { recordedHandOutOf } from "./hand-outs";
 import {
 	answersIn,
-	answersNameOf,
 	holdsAnswers,
-	isByJudge,
 	judgeFilePartsOn,
 	judgesFolderOf,
 	writeJudgeFile,
 } from "./judge-files";
-import { replaysAskedAgain } from "./replays-judged";
-import { verdictBarOf } from "./verdict-bar";
+import { judgesRead } from "./judges-read";
+import { answeredBy, pairsText } from "./reading/comparison-state";
+import {
+	type AskedByWave,
+	drawnPairs,
+	leftAloneOf,
+} from "./reading/drawn-pairs";
+import { scriptsOf } from "./reading/experiment-scripts";
+import { answersNameOf, isByJudge } from "./reading/judges-answers";
+import { replaysAskedAgain } from "./reading/replays-judged";
+import { verdictBarOf } from "./reading/verdict-bar";
 
 /** An experiment as its comparisons are judged: its questions, its versions, its cases by name. */
 export interface JudgedExperiment {
@@ -187,16 +189,6 @@ function answeredHandOutsOf(
 			}
 	}
 	return answered;
-}
-
-/** An experiment's own scripts: beside its file, or, by a bare name, in the bench's home. */
-export function scriptsOf(records: Records, experiment: number): Scripts {
-	const path = records.experiments.get(experiment)?.setup.file.path;
-	return {
-		recordsFolder: records.project.recordsFolder,
-		...(path ? { beside: dirname(path) } : {}),
-		self: selfCommand(),
-	};
 }
 
 /** Beside the judges' folder, for whoever reads it (T55), never in it: it names the versions, which no judge is to know. */

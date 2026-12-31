@@ -13,8 +13,8 @@ import {
 	changedStateText,
 	nodeOutputText,
 	samplesRead,
-} from "./sample-reading";
-import { caseStoreView, storeViewOf } from "./store-view";
+} from "./reading/sample-reading";
+import { caseStoreView, storeViewOf } from "./reading/store-view";
 
 test("messages state: the last AI message's text, whichever way the server serialized it", () => {
 	const js = {

@@ -539,6 +539,8 @@ test("a judge's answers as they are written, and its loop that ends with no writ
 	for (const { path, answers } of files) {
 		const before = asShown(records);
 		answerJudgeFile(path);
+		// as the judge watch takes it in: the list only counts it
+		Compare.readJudgesNow(records);
 		expect(expectSame(shop, `answers in ${path}`)).not.toBe(before);
 		// written again, as an answer corrected is
 		utimesSync(answers, new Date(), new Date(Date.now() + 5_000));

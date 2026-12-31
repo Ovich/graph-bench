@@ -2,6 +2,7 @@
 // replay out and the next one, its judges, those nobody asks for, its app being played; nothing at rest.
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import type { NowDoing, VerbRequest } from "@graph-bench/contracts";
+import { Compare } from "../compare";
 import { judgeVerbOf } from "./judge-verb";
 import { Overview } from "./overview";
 import { answerJudgeFile, FILE, type Shop, shopWith } from "./shop.fixture";
@@ -124,6 +125,8 @@ test("its judges: nobody asks, it waits for a judge; asked, it is judging, each 
 		for (const file of files) {
 			expect(nowOf(shop)?.what).toBe("judging");
 			answerJudgeFile(file);
+			// as the judge watch takes it in: what is under way only counts it
+			Compare.readJudgesNow(shop.records);
 			const now = nowOf(shop);
 			if (now?.on !== "v1") continue;
 			expect(now.done ?? 0).toBeGreaterThanOrEqual(judged);

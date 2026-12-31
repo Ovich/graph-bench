@@ -1,5 +1,6 @@
-// A comparison as it stands (node-replay §3 compare): its judges' answers read in, its verdicts, the lines that say it.
-// `show compare:<n>[/<pair>]`, the verdicts and the instance's judge watcher all read it here.
+// A comparison as it stands (node-replay §3 compare): its judges' answers as the records hold them, its verdicts, the lines that
+// say it. `show compare:<n>[/<pair>]`, the verdicts and the page all read it here.
+
 import { dirname } from "node:path";
 import {
 	CONFIDENCE,
@@ -19,35 +20,17 @@ import {
 	spreadWordsOf,
 	standingWordOf,
 } from "@graph-bench/contracts";
-import { plural } from "../lib/plural";
+import { plural } from "../../lib/plural";
 import {
 	type ComparisonRecord,
-	Records,
 	type RecordsReader,
 	replayAddressOf,
-} from "../records";
-import { answersIn, answersNameOf } from "./judge-files";
+} from "../../records/reader";
 import { filesToCome } from "./judge-turns";
+import { answersNameOf } from "./judges-answers";
 import { judgedTakenOut, pairAnswersOf } from "./pair-answers";
-import { handOutSmaller } from "./partly-read";
 import { byChanceOf } from "./verdict-bar";
 import { besideSpread, pairsACase, verdictsOf } from "./verdicts";
-
-/**
- * The answers its judges wrote since the last read, recorded, those read partly handed out again smaller (T49); how many
- * were new or moved. A mere reader records none.
- */
-export function judgesRead(
-	records: RecordsReader,
-	comparison: ComparisonRecord,
-): number {
-	if (!Records.canWrite(records)) return 0;
-	const added = records.comparisons.judged(
-		comparison.n,
-		comparison.setup.files.flatMap(answersIn),
-	);
-	return added + handOutSmaller(records, comparison);
-}
 
 /** The items handed out again smaller, each counted once however often (T49). */
 const handedSmallerOf = ({ files }: ComparisonRecord["setup"]): number =>
@@ -338,6 +321,7 @@ export function comparisonState(
 }
 
 const percent = (share: number) => `${Math.round(share * 100)} %`;
+
 /** `+0.25`, `-0.50`; float noise and −0 read `0.00`, never `-0.00`. */
 /** `97.5 %`. */
 const percentText = (share = CONFIDENCE) =>

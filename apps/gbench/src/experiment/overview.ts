@@ -20,7 +20,7 @@ import {
 	standingWordOf,
 	type VersionStop,
 } from "@graph-bench/contracts";
-import { Compare, judgedTakenOut } from "../compare";
+import { CompareReading, judgedTakenOut } from "../compare/reading";
 import { sameFolderIn } from "../lib/repository";
 import {
 	type ComparisonRecord,
@@ -90,7 +90,7 @@ function verdictsShown(
 	records: RecordsReader,
 	{ n }: ComparisonRecord,
 ): OverviewComparison["verdicts"] {
-	const verdicts = Compare.stateOf(records, n)?.verdicts ?? [];
+	const verdicts = CompareReading.stateOf(records, n)?.verdicts ?? [];
 	return verdicts.map(({ reading, grader, ...each }) =>
 		!hasResult(each)
 			? {
@@ -464,7 +464,7 @@ function haltOn(
 	if (halt.at < opened) return undefined;
 	if (
 		isJudgesStop(halt.cause) &&
-		!Compare.filesToJudge(records, n, Work.judgedFor(records)).length
+		!CompareReading.filesToJudge(records, n, Work.judgedFor(records)).length
 	)
 		return undefined;
 	const { cause, at } = halt;
@@ -762,7 +762,7 @@ function experimentShown(
 	// V2-29: judge files waiting, said on the stage the page shows and the brief prints, one source
 	const judgeFiles =
 		state.phase === "running"
-			? Compare.filesToJudgeByVersion(records, state.n, judgedFor)
+			? CompareReading.filesToJudgeByVersion(records, state.n, judgedFor)
 			: [];
 	const waiting = judgeFiles.length
 		? { waiting: judgeFilesWaitingWords(judgeFiles) }

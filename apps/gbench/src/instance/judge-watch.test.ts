@@ -17,7 +17,10 @@ afterAll(() => records.close());
 
 test("idle, the watch reads nothing; a file handed out lately, it reads the judges' answers", () => {
 	const read = spyOn(Compare, "readJudgesNow").mockReturnValue([]);
-	const watch = startJudgeWatch({ records } as unknown as InstanceContext);
+	const watch = startJudgeWatch(
+		{ records } as unknown as InstanceContext,
+		() => 0,
+	);
 	try {
 		watch.tick();
 		expect(read).not.toHaveBeenCalled();

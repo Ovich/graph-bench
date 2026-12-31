@@ -4,7 +4,7 @@ import {
 	type ComparisonRecord,
 	LINE_MARKS,
 	type RecordsReader,
-} from "../records";
+} from "../../records/reader";
 
 /** How long a judge has with a file before another is asked. */
 const JUDGE_READS_MS = 10 * 60_000;
@@ -38,29 +38,6 @@ export const isFree = (
 	return times < HANDED_MOST && now - at > JUDGE_READS_MS;
 };
 
-/** The files free to hand out now, marked as handed. */
-export function handOut(
-	files: readonly string[],
-	handed: HandedOut,
-	now: number,
-): string[] {
-	const free = files.filter((path) => isFree(path, handed, now));
-	for (const path of free)
-		handed.set(path, { at: now, times: (handed.get(path)?.times ?? 0) + 1 });
-	return free;
-}
-
-/** The files out handed back, their judges gone without an answer: free at once, that turn not counted. */
-export function handBack(
-	files: readonly string[],
-	handed: HandedOut,
-	now: number,
-): void {
-	for (const path of files)
-		if (isOut(path, handed, now))
-			handed.set(path, { at: 0, times: (handed.get(path)?.times ?? 1) - 1 });
-}
-
 /** Whether a judge has it now: handed out, and its judge's time not over. A lease past it is free, whoever took it. */
 export const isOut = (
 	path: string,
@@ -75,6 +52,12 @@ export const isOut = (
 export const handedIn = ({ meta }: Pick<RecordsReader, "meta">): HandedOut =>
 	new Map(JSON.parse(meta.get(LINE_MARKS.handedOut) || "[]"));
 
+/** The comparisons the last line asked the judges of; undefined, never kept. */
+export const lastJudgedFor = ({
+	meta,
+}: Pick<RecordsReader, "meta">): number[] | undefined =>
+	JSON.parse(meta.get(LINE_MARKS.judgedFor) || "null") ?? undefined;
+
 /**
  * SH-13: the judge files of a comparison whose answers are still to come, by path: the last line asked its judges of
  * them, and none is given up. What a version left behind lacks comes no more.
@@ -83,9 +66,7 @@ export function filesToCome(
 	records: Pick<RecordsReader, "meta">,
 	{ n, setup }: ComparisonRecord,
 ): ReadonlySet<string> {
-	const judgedFor: number[] =
-		JSON.parse(records.meta.get(LINE_MARKS.judgedFor) || "null") ?? [];
-	if (!judgedFor.includes(n)) return new Set();
+	if (!lastJudgedFor(records)?.includes(n)) return new Set();
 	const handed = handedIn(records);
 	const now = Date.now();
 	return new Set(

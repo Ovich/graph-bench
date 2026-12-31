@@ -7,7 +7,7 @@ import type {
 	ComparisonSetup,
 	JudgeFileRecord,
 	RecordsReader,
-} from "../records";
+} from "../../records";
 import { judgingSumOf, judgmentsIn, replaysJudged } from "./replays-judged";
 
 const TONE = { name: "tone", asks: "Warmer?", grader: "pairwise" as const };

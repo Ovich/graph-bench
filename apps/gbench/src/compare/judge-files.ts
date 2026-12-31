@@ -14,15 +14,14 @@ import {
 import { basename, dirname, join } from "node:path";
 import type { RubricCriterion } from "@graph-bench/contracts";
 import { restrictToOwner } from "../lib/owner-only-access";
-import {
-	DRAWN_ANSWER_SOURCES,
-	type JudgeFileRecord,
-	type JudgementRecord,
-} from "../records";
+import type { JudgeFileRecord, JudgementRecord } from "../records";
+import { answersNameOf } from "./reading/judges-answers";
 
 /** An agent's file reader cuts longer lines. */
 const LINE_MOST = 1_500;
+
 const WHY_MOST = 300;
+
 /** What the file says of its length (FIX10 NEW-16/17): nothing in it is cut, a long line is wrapped. */
 const WHOLE_WORDS = `Nothing here is cut: an output is shown whole, a line longer than ${LINE_MOST} characters continuing on the next.`;
 
@@ -70,10 +69,6 @@ export function judgesFolderOf(
 /** Answers stand beside their file: `pairwise-tone-1.txt`, `pairwise-tone-1.jsonl`. */
 export const answersPathOf = (file: string): string =>
 	file.replace(/\.txt$/, ".jsonl");
-
-/** How a judgement names the answers file it came from. */
-export const answersNameOf = (file: { answers: string }): string =>
-	basename(file.answers);
 
 /** In a file's name: `no BS` → `no-bs`. */
 export const slugOf = (name: string): string =>
@@ -273,10 +268,6 @@ export const judgeFilePartsOn = (path: string): string[] => {
 			]
 		: [path];
 };
-
-/** An answer a judge wrote, never one a check, or the draw itself, gave. */
-export const isByJudge = ({ from }: Pick<JudgementRecord, "from">): boolean =>
-	!(DRAWN_ANSWER_SOURCES as readonly string[]).includes(from);
 
 /** Whether a judge wrote anything to this answers file: such a file is never removed or drawn again. */
 export const holdsAnswers = (answers: string): boolean =>

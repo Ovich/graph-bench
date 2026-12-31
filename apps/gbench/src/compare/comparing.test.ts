@@ -27,12 +27,12 @@ import {
 import { marksOf } from "./checks";
 import type { JudgedExperiment } from "./comparison-for";
 import { showComparisonAnswer } from "./comparison-show";
-import { comparisonLines } from "./comparison-state";
 import { Compare, readTextsOf, shareOf } from "./index";
 import { JUDGE_FILE_MOST_BYTES, judgeFilePartsOn } from "./judge-files";
-import { pairRowsOf } from "./pair-answers";
-import { samplesRead } from "./sample-reading";
-import { storeViewOf } from "./store-view";
+import { comparisonLines } from "./reading/comparison-state";
+import { pairRowsOf } from "./reading/pair-answers";
+import { samplesRead } from "./reading/sample-reading";
+import { storeViewOf } from "./reading/store-view";
 
 const clock = () => new Date("2026-12-18T12:00:00Z");
 

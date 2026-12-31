@@ -6,7 +6,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { winRateOf } from "../../apps/gbench/src/compare/intervals";
+import { winRateOf } from "../../apps/gbench/src/compare/reading/intervals";
 import { pairwiseFileOf } from "../../apps/gbench/src/compare/judge-files";
 import { freeLoopbackPort } from "../../apps/gbench/src/lib/free-port";
 import { VARIED_PROMPTS } from "./js-feeds";

@@ -1,18 +1,19 @@
 // `gbench show compare:<n>[/<pair>]` (node-replay §3 compare): a comparison's verdicts per criterion, each with its 95 %
 // interval and per-case paired deltas, its judges' files; or one pair with every answer on it.
+
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { Records } from "../records";
-import { judgesOf } from "./calibration";
+import { judgesRead } from "./judges-read";
+import { judgesOf } from "./reading/calibration";
 import {
 	comparisonLines,
 	comparisonState,
-	judgesRead,
 	pairAddressesOf,
 	pairLines,
-} from "./comparison-state";
+} from "./reading/comparison-state";
 
 /** `compare:3`, `compare:3/p2`; a part after them names nothing (V1-52). */
 const ADDRESS = /^compare:(\d+)(?:\/([^/]+)(?:\/(.*))?)?$/;

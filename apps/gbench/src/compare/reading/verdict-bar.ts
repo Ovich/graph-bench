@@ -1,17 +1,18 @@
 // How sure a comparison must be before it says better or worse, fixed at its draw (an earlier verdict is never read again):
 // 95 %; stricter where a "better" would come by chance more often: at each later look at the cases that confirm a version,
 // and at each judging again of the same samples. The fewest cases follow.
+
 import { CONFIDENCE } from "@graph-bench/contracts";
-import { Cases } from "../cases";
+import { CasesReading } from "../../cases/reading";
 import type {
 	ComparisonRecord,
 	ComparisonSetup,
 	DrawnPair,
-	Records,
-} from "../records";
-import type { Asked } from "./comparison-for";
+	RecordsReader,
+} from "../../records/reader";
+import type { Asked } from "../comparison-for";
 import { drawnPairs } from "./drawn-pairs";
-import { isByJudge } from "./judge-files";
+import { isByJudge } from "./judges-answers";
 
 type BarAsked = Pick<
 	Asked,
@@ -26,7 +27,7 @@ type Bar = Pick<
 	"confidence" | "tried" | "look" | "lookedIn" | "judging" | "rubric"
 >;
 
-type ReadForBar = Pick<Records, "comparisons" | "cases">;
+type ReadForBar = Pick<RecordsReader, "comparisons" | "cases">;
 
 /** The looks any experiment took at one of these recorded inputs to confirm a version. */
 export function looksBefore(
@@ -35,7 +36,7 @@ export function looksBefore(
 ) {
 	const inputIn = (n: number) => (name: string) => {
 		const found = records.cases.get(n, name);
-		return found ? Cases.inputOf(found) : name;
+		return found ? CasesReading.inputOf(found) : name;
 	};
 	const inputs = new Set(cases.map(inputIn(experiment.n)));
 	return records.comparisons.confirming().filter(

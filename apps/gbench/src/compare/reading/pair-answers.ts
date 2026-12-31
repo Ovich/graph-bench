@@ -1,6 +1,7 @@
 // Every answer a comparison's judges and checks gave, laid on its pairs (node-replay T11): which pair and side each is on,
 // read from the judge files' items, never from the judges' blind ids alone. `show compare:<n>/<pair>` says one pair's in
 // lines; the page reads them per pair and summed for the cases list.
+
 import type {
 	PairJudgement,
 	PairReadingSummary,
@@ -12,9 +13,9 @@ import type {
 	JudgedSide,
 	JudgementRecord,
 	RecordsReader,
-} from "../records";
+} from "../../records/reader";
 import { pairsRead, withItself } from "./drawn-pairs";
-import { answersNameOf } from "./judge-files";
+import { answersNameOf } from "./judges-answers";
 
 /** Where an answer lands: its pair, and its side there (or the pair itself, for a pick). */
 interface Landing {

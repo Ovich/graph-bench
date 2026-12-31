@@ -5,8 +5,8 @@ import type {
 	ReadText,
 	RubricCriterion,
 } from "@graph-bench/contracts";
-import type { Records, SampleRecord } from "../records";
-import { scriptsOf } from "./comparison-for";
+import type { RecordsReader, SampleRecord } from "../../records/reader";
+import { scriptsOf } from "./experiment-scripts";
 import {
 	EMPTY_SHOWN,
 	sampleReadAside,
@@ -28,7 +28,7 @@ const readAlike = (criteria: readonly RubricCriterion[]) => {
 
 /** The sample as its judges read it, `judged`, then as the criteria no judge answered would have it read, where one of them names a reader. */
 export async function readableReplayOf(
-	records: Records,
+	records: RecordsReader,
 	experiment: number,
 	criteria: readonly RubricCriterion[],
 	sample: SampleRecord | undefined,

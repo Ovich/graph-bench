@@ -1,7 +1,7 @@
 // Cases of one thread count as one in a verdict and for the fewest it needs; what a guardrail says; which bar is read.
 import { expect, test } from "bun:test";
 import { standingWordOf } from "@graph-bench/contracts";
-import type { ComparisonSetup } from "../records";
+import type { ComparisonSetup } from "../../records";
 import { verdictsOf } from "./verdicts";
 
 /** `cases` cases of one check: all fail on `a` and pass on `b`, but `lost`, the other way round. */

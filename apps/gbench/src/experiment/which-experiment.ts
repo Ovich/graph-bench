@@ -8,6 +8,7 @@ import {
 	type VerbName,
 	type VerbRequest,
 } from "@graph-bench/contracts";
+import { Compare } from "../compare";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
@@ -50,6 +51,8 @@ export async function inItsExperiment<C extends VerbContext<Records>>(
 	command: string,
 	act: (context: C, request: VerbRequest) => ReturnType<Act>,
 ): Promise<VerbAnswer> {
+	// where an experiment stands is said from the answers there are: read in first, no read of it does
+	Compare.readAnswersIn(context.records);
 	const meant = meantBy(context, request, command);
 	if (!meant) return act(context, request);
 	if ("asks" in meant) return meant.asks;

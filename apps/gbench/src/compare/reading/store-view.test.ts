@@ -6,7 +6,7 @@ import {
 	type StoreItem,
 	type StoreLine,
 } from "@graph-bench/contracts";
-import type { SampleRecord } from "../records";
+import type { SampleRecord } from "../../records";
 import { samplesRead } from "./sample-reading";
 import {
 	caseStoreView,

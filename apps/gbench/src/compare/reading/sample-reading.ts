@@ -13,13 +13,13 @@ import {
 	runScript,
 	runScriptAside,
 	type ScriptInputAsked,
-} from "../lib/check-scripts";
+} from "../../lib/check-scripts";
 import {
 	isScriptPath,
 	type SampleRecord,
 	type ScriptPlaces,
 	scriptFileOf,
-} from "../records";
+} from "../../records/reader";
 import { READER_GIVES, textInForm } from "./read-forms";
 import { storeChangesText } from "./store-view";
 

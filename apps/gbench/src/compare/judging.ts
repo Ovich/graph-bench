@@ -1,66 +1,46 @@
-// The judges of an experiment's comparisons: the files that wait, one fresh judge each, handed to whoever leads them
-// (`judge-turns.ts`).
-import type { ComparisonRecord, RecordsReader } from "../records";
-import { filesWaiting, judgeFilesOf, judgesRead } from "./comparison-state";
+// The judges of an experiment's comparisons, as the machinery asks after them: their answers read in first, then what still
+// waits (`reading/judging.ts`).
+import { type ComparisonRecord, forExperiment, type Records } from "../records";
+import { judgesRead } from "./judges-read";
+import { lastJudgedFor } from "./reading/judge-turns";
+import {
+	comparisonsStanding,
+	comparisonsToJudge as comparisonsWaiting,
+	filesToJudge as filesWaiting,
+	filesToJudgeByVersion as filesWaitingByVersion,
+	waitingFiles as waitingFilesOf,
+} from "./reading/judging";
 
-/** A comparison's files not answered whole yet, its judges' answers read in first; `left`: the answers still to come. */
-export function waitingFiles(
-	records: RecordsReader,
-	record: ComparisonRecord,
-): { path: string; left: number }[] {
+/** A comparison's files not answered whole yet; `left`: the answers still to come. */
+export function waitingFiles(records: Records, record: ComparisonRecord) {
 	judgesRead(records, record);
-	return filesWaiting({ files: judgeFilesOf(records, record) }).map(
-		({ path, items, answered }) => ({ path, left: items - answered }),
-	);
+	return waitingFilesOf(records, record);
 }
+
+type OfExperiment = [experiment: number, of?: readonly number[]];
+
+/** What `reading` finds of an experiment's comparisons, what their judges wrote since read in. */
+const readInBefore =
+	<T>(reading: (records: Records, ...asked: OfExperiment) => T) =>
+	(records: Records, ...asked: OfExperiment): T => {
+		for (const record of comparisonsStanding(records, ...asked))
+			judgesRead(records, record);
+		return reading(records, ...asked);
+	};
 
 /** The comparisons of an experiment with a file that waits for its judge; of those `of` alone, when said. */
-export const comparisonsToJudge = (
-	records: RecordsReader,
-	experiment: number,
-	of?: readonly number[],
-): ComparisonRecord[] =>
-	newestOf(records, experiment, of).filter(
-		(record) => waitingFiles(records, record).length,
-	);
+export const comparisonsToJudge = readInBefore(comparisonsWaiting);
 
 /** Every file of an experiment that waits for its judge; of the comparisons `of` alone, when said. */
-export const filesToJudge = (
-	records: RecordsReader,
-	experiment: number,
-	of?: readonly number[],
-): string[] =>
-	newestOf(records, experiment, of).flatMap((record) =>
-		waitingFiles(records, record).map(({ path }) => path),
-	);
+export const filesToJudge = readInBefore(filesWaiting);
 
 /** D4-9: how many of an experiment's files wait for their judge, by the version each judges, most first. */
-export function filesToJudgeByVersion(
-	records: RecordsReader,
-	experiment: number,
-	of?: readonly number[],
-): { version: string; files: number }[] {
-	const counted = new Map<string, number>();
-	for (const record of newestOf(records, experiment, of)) {
-		const files = waitingFiles(records, record).length;
-		if (files)
-			counted.set(record.setup.b, (counted.get(record.setup.b) ?? 0) + files);
-	}
-	return [...counted]
-		.map(([version, files]) => ({ version, files }))
-		.sort((one, other) => other.files - one.files);
-}
+export const filesToJudgeByVersion = readInBefore(filesWaitingByVersion);
 
-/** The newest comparison of each two versions, those that confirm one apart: an older one is never asked again. */
-function newestOf(
-	records: RecordsReader,
-	experiment: number,
-	of?: readonly number[],
-): ComparisonRecord[] {
-	const newest = new Map<string, ComparisonRecord>();
-	for (const record of records.comparisons.of(experiment)) {
-		const { a, b, isConfirming } = record.setup;
-		newest.set([a, b, isConfirming].join("\n"), record);
+/** The answers of every open experiment read in: before a command answers from where they stand. */
+export function readAnswersIn(records: Records): void {
+	for (const experiment of records.experiments.open()) {
+		const its = forExperiment(records, experiment);
+		filesToJudge(its, experiment.n, lastJudgedFor(its));
 	}
-	return [...newest.values()].filter(({ n }) => !of || of.includes(n));
 }

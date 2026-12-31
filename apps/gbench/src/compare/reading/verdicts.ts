@@ -20,6 +20,7 @@
 //     one point twice); an unmeasured criterion is never failed; its spread, drawn beside a version's interval and deciding
 //     nothing (runs-cases-waves#D15), is 0 ± the t half-width of its counted values about no change (C3-5): the same
 //     whichever draw is second, always holding 0, narrowed to as many replays as that version has.
+
 import {
 	type CaseInterval,
 	CONFIDENCE,
@@ -32,7 +33,7 @@ import {
 	type SelfCheckMeasure,
 	valueReachOf,
 } from "@graph-bench/contracts";
-import type { ComparisonSetup, JudgementRecord } from "../records";
+import type { ComparisonSetup, JudgementRecord } from "../../records/reader";
 import {
 	intervalOf,
 	mean,
@@ -40,7 +41,7 @@ import {
 	winRateBandOf,
 	winRateOf,
 } from "./intervals";
-import { answersNameOf, isByJudge } from "./judge-files";
+import { answersNameOf, isByJudge } from "./judges-answers";
 
 /** The fewest cases judged against themselves that say how far one moves by chance. */
 const SPREAD_CASES_LEAST = 2;

@@ -1,6 +1,6 @@
 // V9-3: `show compare:<n>` counts its pairs in words that agree with the count.
 import { expect, test } from "bun:test";
-import { comparedText } from "./comparison-state";
+import { comparedText } from "./reading/comparison-state";
 
 test("what a comparison rests on is told in replays; the original against itself, in times two of them", () => {
 	const text = (pairs: number, selfCheck = false, cases = 9, threads = cases) =>
