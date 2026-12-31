@@ -1,10 +1,13 @@
 // What a set of questions changes against the one before: a question's words, or only the program its reader or its check
 // runs, each told as what it is.
 import { expect, test } from "bun:test";
-import type { Rubric, RubricCriterion } from "@graph-bench/contracts";
-import { changesTextOf } from "@graph-bench/contracts";
+import {
+	changesTextOf,
+	type Rubric,
+	type RubricCriterion,
+} from "@graph-bench/contracts";
 import type { ExperimentSetup } from "../records";
-import { rubricsOf } from "./rubric-history";
+import { rubricsOf } from "./reading/rubric-history";
 
 const asked = (
 	name: string,

@@ -4,9 +4,9 @@ import { expect, test } from "bun:test";
 import { join } from "node:path";
 import type { ExperimentsOverview } from "@graph-bench/contracts";
 import { Records } from "../records";
-import { EXPERIMENTS_KEPT } from "./experiments-kept";
 import { experimentsWholeResponse } from "./experiments-whole.fixture";
-import { Overview } from "./overview";
+import { EXPERIMENTS_KEPT } from "./reading/experiments-kept";
+import { Overview } from "./reading/overview";
 import { type Shop, shopWith } from "./shop.fixture";
 
 const SOONER = "Monday it comes, thank you";

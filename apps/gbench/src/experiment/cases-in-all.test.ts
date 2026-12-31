@@ -1,8 +1,8 @@
 // `--cases <n>` is a number in all: a version's own cases count among it, whoever chose them, and the rest are drawn from
 // every case it has not met. The line names them before it sends anything.
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
+import { casesAskedOf, pickedOf } from "./reading/waves";
 import { type Shop, shopWith } from "./shop.fixture";
-import { casesAskedOf, pickedOf } from "./waves";
 
 // git runs several times a version
 setDefaultTimeout(60_000);

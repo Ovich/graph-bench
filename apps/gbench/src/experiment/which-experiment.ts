@@ -14,7 +14,7 @@ import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import { type ExperimentRecord, Records, versionNumbersOf } from "../records";
 import { Versions } from "../versions";
-import { Overview } from "./overview";
+import { Overview } from "./reading/overview";
 import { Work } from "./work";
 
 /** The verbs of one experiment; `start`'s is its file's. */

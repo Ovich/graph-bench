@@ -4,9 +4,6 @@
 // then 90 s, jittered, or longer when the API asked, and goes back in the queue; once its waits would pass 10 minutes it
 // is given up as rate limited.
 
-/** What the line under way says while replays wait out a limit: `show`, `judge` and the page read it. */
-export const RATE_LIMIT_WAITING = "waiting on the model's rate limit";
-
 /** How long the API is left alone after its first, second, third and later limits. */
 export interface RateLimitWaits {
 	waitsMs: readonly number[];
@@ -18,11 +15,14 @@ const RATE_LIMIT_WAITS: RateLimitWaits = {
 	waitsMs: [10_000, 30_000, 90_000],
 	mostMs: 10 * 60_000,
 };
+
 /** Replays sent at once before the API has said anything of its limit (T148). */
 const AT_ONCE_FIRST = 4;
+
 /** Replays sent at once at first under a cap of `most`. */
 export const atOnceFirst = (most: number): number =>
 	Math.min(AT_ONCE_FIRST, most);
+
 /** Clean replays in a row before one more is sent at once, once a limit was met. */
 const CLEAN_TO_RISE = 10;
 

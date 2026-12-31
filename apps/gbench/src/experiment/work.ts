@@ -14,6 +14,7 @@ import {
 	type RecordsReader,
 	type UnderwayNow,
 } from "../records";
+import { WorkNow } from "./reading/work-now";
 
 /** A replay sent and not back yet. */
 interface ReplayOut {
@@ -181,9 +182,7 @@ export const Work = {
 	judgeAsked(records: Records): void {
 		records.meta.set(LINE_MARKS.judgeAsked, String(Date.now()));
 	},
-	/** When a judging panel last asked, epoch ms; 0 when none ever did. */
-	judgeAskedAt: (records: Pick<RecordsReader, "meta">): number =>
-		Number(records.meta.get(LINE_MARKS.judgeAsked) ?? 0),
+	judgeAskedAt: WorkNow.judgeAskedAt,
 	/** Why the panel stopped judging for the line at work, or that its judges are there again. */
 	panelStopped(records: Records, why: string | undefined): void {
 		records.meta.set(
@@ -202,18 +201,7 @@ export const Work = {
 	judgeToldToEnd(records: Records): void {
 		records.meta.set(LINE_MARKS.judgeEnded, String(Date.now()));
 	},
-	/**
-	 * J-1: a judging panel still in its loop: it asked within `withinMs` and was not told to stop since, though busy with
-	 * its judges of the last wave.
-	 */
-	isJudgeInLoop: (
-		records: Pick<RecordsReader, "meta">,
-		withinMs: number,
-	): boolean => {
-		const askedAt = Number(records.meta.get(LINE_MARKS.judgeAsked) ?? 0);
-		const toldAt = Number(records.meta.get(LINE_MARKS.judgeEnded) ?? 0);
-		return askedAt > toldAt && Date.now() - askedAt < withinMs;
-	},
+	isJudgeInLoop: WorkNow.isJudgeInLoop,
 	/**
 	 * J-1: the line that was under way when the bench ended, as typed, while none runs and this bench started not long
 	 * ago: typed again it goes on and hands out more judge files; undefined otherwise.
@@ -454,11 +442,6 @@ export const Work = {
 	sentCount: (records: Records): number => underwayIn(records).sent,
 	/** How many replays are in flight now. */
 	inFlight: (records: RecordsReader): number => underwaySeen(records).out.size,
-	/** When the oldest of them was sent, epoch ms; undefined with none out. */
-	inFlightSince: (records: RecordsReader): number | undefined => {
-		const sentAt = [...underwaySeen(records).out.values()].map(({ at }) => at);
-		return sentAt.length ? Math.min(...sentAt) : undefined;
-	},
 	/** These versions' servers in use, until the function given back is called: it says which no other line uses. */
 	serves: (records: Records, versions: readonly string[]) => {
 		const { serving } = underwayIn(records);
@@ -480,23 +463,10 @@ export const Work = {
 		records.meta.set(LINE_MARKS.judgedFor, JSON.stringify(comparisons));
 		Work.steps(records, "judging");
 	},
-	/** The comparisons the last line asked the judges of: what is left of others waits for its line; undefined, never kept. */
-	judgedFor: (records: RecordsReader): number[] | undefined =>
-		JSON.parse(records.meta.get(LINE_MARKS.judgedFor) || "null") ?? undefined,
+	judgedFor: WorkNow.judgedFor,
 	nextTry: (records: RecordsReader): number | undefined =>
 		underwaySeen(records).nextTry,
 	before: (records: RecordsReader): number => underwaySeen(records).before,
-	/** Changes with what is at work, its step, and which replays are out. */
-	markOf: (records: RecordsReader): string => {
-		const { line, step, next, out } = underwaySeen(records);
-		return [
-			line !== undefined,
-			step?.what,
-			step?.since,
-			...out.keys(),
-			next && [next.version, next.caseName, next.k],
-		].join(" ");
-	},
 	doing: (records: RecordsReader): string => underwaySeen(records).doing,
 	/** The versions the line at work names now, `v2, original: 3 of 18 …`, and the one it works on; none while it knows none. */
 	namedNow: (records: RecordsReader): string[] => {
@@ -507,14 +477,6 @@ export const Work = {
 	},
 	isOn: (records: RecordsReader, version: string): boolean =>
 		Work.namedNow(records).includes(version),
-	/** Its versions' servers are starting: no replay is sent yet. */
-	isBeforeReplays: (records: RecordsReader): boolean => {
-		const { doing, out } = underwaySeen(records);
-		return !out.size && /: starting its server/.test(doing);
-	},
-	/** The line at work is the one that confirms a version. */
-	isConfirming: (records: RecordsReader): boolean =>
-		/ finish .*--confirm/.test(underwaySeen(records).began?.line ?? ""),
 	/** The line under way and when it began; undefined while none runs. */
 	began: (records: RecordsReader): Underway["began"] =>
 		underwaySeen(records).began,

@@ -1,15 +1,15 @@
 // The questions an experiment was judged by: each set with its number and its date, what it changed against the one before,
 // none ever overwritten. The bench keeps them by itself; a comparison names its set by number.
-import type {
-	ExperimentState,
-	HeldRubric,
-	Rubric,
-	RubricChange,
-	RubricCriterion,
+import {
+	changesTextOf,
+	type ExperimentState,
+	type HeldRubric,
+	type Rubric,
+	type RubricChange,
+	type RubricCriterion,
 } from "@graph-bench/contracts";
-import { changesTextOf } from "@graph-bench/contracts";
-import { localTimeText } from "../lib/local-time";
-import type { ExperimentSetup } from "../records";
+import { localTimeText } from "../../lib/local-time";
+import type { ExperimentSetup } from "../../records/reader";
 
 /** A question in one line: what it asks, who answers it, what its grades mean. */
 export const questionText = (each: RubricCriterion): string =>

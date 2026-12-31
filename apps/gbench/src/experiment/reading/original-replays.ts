@@ -1,8 +1,12 @@
 // The original's replays as they are read, case by case: two and two, judged against each other or to be, then the one left
 // over (runs-cases-waves#D8).
 import type { OwnAnswers } from "@graph-bench/contracts";
-import { Compare } from "../compare";
-import type { ComparisonRecord, DrawnPair, Records } from "../records";
+import { CompareReading } from "../../compare/reading";
+import type {
+	ComparisonRecord,
+	DrawnPair,
+	RecordsReader,
+} from "../../records/reader";
 import { itselfReadOf } from "./original-alone";
 import { type ReplayPair, replaysOf } from "./replay-pairs";
 import { newestComparisonOf } from "./standing-comparison";
@@ -21,7 +25,7 @@ interface OriginalReplay extends ReplayPair {
 
 /** By its first replay, each pair of the original against itself: the last judged, and what a later wave drew since. */
 function pairsJudged(
-	records: Records,
+	records: RecordsReader,
 	n: number,
 ): Map<string, Required<OriginalReplay>["judgedIn"]> {
 	const experiment = records.experiments.get(n);
@@ -43,7 +47,7 @@ function pairsJudged(
 
 /** What the original answered alone, by question, on every answer there is: those of a wave its judges are still at too. */
 export function originalAnswersOf(
-	records: Records,
+	records: RecordsReader,
 	n: number,
 ): Record<string, OwnAnswers> {
 	const experiment = records.experiments.get(n);
@@ -51,7 +55,7 @@ export function originalAnswersOf(
 	if (!judged) return {};
 	const { a, b, rubric } = judged.setup;
 	const newest = newestComparisonOf(records, experiment, a, b);
-	return Compare.ownAnswersOf(
+	return CompareReading.ownAnswersOf(
 		records,
 		// answers to other questions never stand beside the verdicts shown
 		newest?.setup.rubric === rubric ? newest : judged,
@@ -60,7 +64,7 @@ export function originalAnswersOf(
 
 /** Two together go by the name of the first, `p1` of `p1` and `p2`, from before they are in to after they are judged. */
 export function originalReplaysOf(
-	records: Records,
+	records: RecordsReader,
 	n: number,
 	original: string,
 ): OriginalReplay[] {

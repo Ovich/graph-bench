@@ -1,15 +1,16 @@
 // The threads of an experiment's graph that no case names: `gbench case` lists them all, the page those that came in since
 // it opened, while cases of its list wait for their run.
 import { idSaidOf, type ThreadsUnnamed } from "@graph-bench/contracts";
-import { inputInShort } from "../cases";
-import { type ExperimentRecord, Records } from "../records";
+import { inputInShort } from "../../cases/reading";
+import type { ExperimentRecord, RecordsReader } from "../../records/reader";
+import { keptOverRuns } from "./kept-over-runs";
 
 /** The newest runs of the graph its threads are told from. */
 const RUNS_READ = 2_000;
 /** Threads the page is given, the latest; the others are counted. */
 const THREADS_SHOWN = 12;
 
-type ThreadRun = ReturnType<Records["runs"]["withThreads"]>[number];
+type ThreadRun = ReturnType<RecordsReader["runs"]["withThreads"]>[number];
 
 /** A thread with its runs of the graph, the oldest first; `thread` is the run's own name where it had none. */
 export interface ThreadThere {
@@ -24,7 +25,7 @@ const threadsOf = (newestFirst: readonly ThreadRun[]): ThreadThere[] =>
 	);
 
 /** The graph's threads, the one with the newest run first. */
-export const threadsOfGraph = (records: Records, graph: string) =>
+export const threadsOfGraph = (records: RecordsReader, graph: string) =>
 	threadsOf(records.runs.withThreads(graph, RUNS_READ));
 
 /** Those none of whose runs fills a case. */
@@ -38,16 +39,12 @@ export function threadsFree(
 
 /** What a run was given, in a few words: how one is known among others. */
 export function saidTo(
-	records: Records,
+	records: RecordsReader,
 	graph: string,
 	{ run, runId }: ThreadRun,
 ): string {
 	// the app's own input first: it is there once and for good, the run's row holds its final state too, heavy to read
-	const said = Records.memoryOf(
-		records,
-		"what runs were given",
-		() => new Map<string, string>(),
-	);
+	const said = keptOverRuns<string>(records, "what runs were given");
 	const known = said.get(`${graph}/${runId}`);
 	if (known !== undefined) return known;
 	const entry = records.entries.ofGraphRun(graph, runId);
@@ -60,7 +57,7 @@ export function saidTo(
 
 /** The cases of an experiment with a run, by the run; none where no thread is to be named: every case has its run, or it ended. */
 export function runsFilling(
-	records: Records,
+	records: RecordsReader,
 	{ n, ended, setup }: ExperimentRecord,
 ): { sourceRun: string }[] | undefined {
 	if (ended) return undefined;
@@ -73,7 +70,7 @@ export function runsFilling(
 
 /** None once every case of the list has its run, or it ended: nothing is read then. */
 export function threadsUnnamed(
-	records: Records,
+	records: RecordsReader,
 	{ opened, setup }: ExperimentRecord,
 	filled: ReturnType<typeof runsFilling>,
 ): ThreadsUnnamed | undefined {

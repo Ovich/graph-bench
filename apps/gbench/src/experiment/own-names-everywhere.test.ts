@@ -17,11 +17,11 @@ import {
 	experimentsWholeResponse,
 } from "./experiments-whole.fixture";
 import { judgeVerbOf } from "./judge-verb";
-import { Overview } from "./overview";
+import { Overview } from "./reading/overview";
+import { casesDrawn } from "./reading/waves";
 import { FILE, shopWith } from "./shop.fixture";
 import { tryVerbOf } from "./try-verb";
 import { inOwnNumbers, thrownInOwnNumbers } from "./version-numbers";
-import { casesDrawn } from "./waves";
 
 setDefaultTimeout(240_000);
 

@@ -4,7 +4,7 @@ import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import type { NowDoing, VerbRequest } from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import { judgeVerbOf } from "./judge-verb";
-import { Overview } from "./overview";
+import { Overview } from "./reading/overview";
 import { answerJudgeFile, FILE, type Shop, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 

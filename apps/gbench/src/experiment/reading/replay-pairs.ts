@@ -1,8 +1,12 @@
 // A version's replays beside those of what it is judged against, case by case: every pair a comparison of the two will have, those still to be
 // replayed too, so that nothing moves from the first replay to the last answer.
-import { Cases } from "../cases";
-import { pairNamesOf } from "../compare";
-import { type ComparisonRecord, type Records, withStopped } from "../records";
+import { CasesReading } from "../../cases/reading";
+import { pairNamesOf } from "../../compare/reading";
+import {
+	type ComparisonRecord,
+	type RecordsReader,
+	withStopped,
+} from "../../records/reader";
 import { originalIn, referenceOf } from "./experiment-state";
 import { heldReplays } from "./held-replays";
 import { isJudged } from "./standing-comparison";
@@ -27,7 +31,7 @@ export interface ReplayPair {
 }
 
 export function replaysOf(
-	records: Records,
+	records: RecordsReader,
 	n: number,
 	version: string,
 	/** Those that confirm it, in place of those it is worked on. */
@@ -61,8 +65,8 @@ export function replaysOf(
 			.sort((one, other) => one.k - other.k);
 	// the order a comparison has its cases in, and its pairs: the first replay of the one beside the first of the other
 	const wanted = (isConfirming ? confirmingOn : wantedOf)(setup, version);
-	const cases = Cases.named(records, n, [...wanted.keys()]).sort((one, other) =>
-		one.name.localeCompare(other.name),
+	const cases = CasesReading.named(records, n, [...wanted.keys()]).sort(
+		(one, other) => one.name.localeCompare(other.name),
 	);
 	const byWave = isConfirming ? confirmedByWave : addedByWave;
 	const nameOf = pairNamesOf(wavesAsShown(setup, byWave(setup, version)));
@@ -99,7 +103,7 @@ export function replaysOf(
 	return {
 		against,
 		pairs,
-		conversations: Cases.countedOf(cases).threads,
+		conversations: CasesReading.countedOf(cases).threads,
 		picked,
 	};
 }
@@ -107,7 +111,7 @@ export function replaysOf(
 /** The pairs a version was asked since a comparison of it was drawn: none of them in it. A later one judged on other
  * questions takes none of them away: a page may read this one still (F40). */
 export function pairsSince(
-	records: Records,
+	records: RecordsReader,
 	{ n, setup }: ComparisonRecord,
 ): ReplayPair[] {
 	const { experiment } = setup;

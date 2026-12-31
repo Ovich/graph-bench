@@ -7,11 +7,12 @@ import { invokedCommand } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ComparisonRecord, Records } from "../records";
-import { ASKED_LATELY_MS, noteStep } from "./now-doing";
+import { noteStep } from "./note-step";
 import { askPanel, panelPlaceOf } from "./panel-place";
-import { whatChanged } from "./rubric-history";
+import { ASKED_LATELY_MS } from "./reading/now-doing";
+import { whatChanged } from "./reading/rubric-history";
+import { Stopped } from "./reading/stopped";
 import { goneText } from "./sent-by-version";
-import { Stopped } from "./stopped";
 import { whoReadsWhat } from "./who-reads-what";
 import { Work } from "./work";
 
@@ -277,12 +278,6 @@ const durationText = (ms: number): string =>
 	ms < 120_000
 		? `${Math.round(ms / 1000)} s`
 		: `${Math.round(ms / 60_000)} min`;
-
-/** A line's stop on judge files no agent asked for or answered (the two `judged` throws): over once none waits (SH3-3, V5-1). */
-export const isJudgesStop = (cause: string): boolean =>
-	/files? (not judged, no result|to judge and no judging (?:panel|agent) asked|taken and not answered)/.test(
-		cause,
-	);
 
 /** The judge files nobody answered, by name. */
 export const givenUpText = (paths: readonly string[]): string =>

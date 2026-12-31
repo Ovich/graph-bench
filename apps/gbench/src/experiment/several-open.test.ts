@@ -12,7 +12,7 @@ import type { VerbHandler } from "../lib/verb-handler";
 import { Records } from "../records";
 import { finishVerbOf } from "./finish-verb";
 import { judgeVerbOf } from "./judge-verb";
-import { Overview } from "./overview";
+import { Overview } from "./reading/overview";
 import { answerJudgeFile, type Shop, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 import { startVerb } from "./start-verb";

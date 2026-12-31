@@ -5,8 +5,8 @@ import type {
 	CriterionVerdict,
 	RubricCriterion,
 } from "@graph-bench/contracts";
-import { type Confirmation, confirmationOf } from "../compare";
-import type { ExperimentSetup } from "../records";
+import { type Confirmation, confirmationOf } from "../../compare/reading";
+import type { ExperimentSetup } from "../../records/reader";
 
 /** No question of a file has a name like this. */
 const FIRST = " (first)";

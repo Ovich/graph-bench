@@ -10,8 +10,8 @@ import {
 import { answersByPair, Compare, pairRowsOf } from "../compare";
 import { gbenchLine } from "../lib/command-lines";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
-import { finalStepOf } from "./final-step";
-import { asListed } from "./waves";
+import { finalStepOf } from "./reading/final-step";
+import { asListed } from "./reading/waves";
 
 const WHY_LOST_MOST = 8;
 /** Of them, the main criterion's own, however many others were lost. */

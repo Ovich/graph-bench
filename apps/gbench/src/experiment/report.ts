@@ -11,15 +11,15 @@ import {
 	type Records,
 	versionNumbersOf,
 } from "../records";
+import { type Finished, worseEverywhere } from "./finished";
 import {
 	comparisonsOf,
 	experimentAddress,
 	originalIn,
 	stateOf,
 	stepText,
-} from "./experiment-state";
-import { questionsOf } from "./final-step";
-import { type Finished, worseEverywhere } from "./finished";
+} from "./reading/experiment-state";
+import { questionsOf } from "./reading/final-step";
 import {
 	askedLines,
 	finalUseLines,

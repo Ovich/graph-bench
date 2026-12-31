@@ -23,11 +23,11 @@ import {
 	ownPrefix,
 	referenceOf,
 	samplesOf,
-} from "./experiment-state";
-import { finalStepOf } from "./final-step";
+} from "./reading/experiment-state";
+import { finalStepOf } from "./reading/final-step";
+import { comparisonOf, stillToJudge } from "./reading/standing-comparison";
+import { confirmingOn, wantedOf } from "./reading/waves";
 import { sentCallLines, sentData, sentHead } from "./sent-changes";
-import { comparisonOf, stillToJudge } from "./standing-comparison";
-import { confirmingOn, wantedOf } from "./waves";
 
 /** A model call's raw answer printed up to here among a case's lines; the call alone shows it whole. */
 const SHOWN_MOST = 4_000;

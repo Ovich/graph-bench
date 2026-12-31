@@ -4,7 +4,7 @@ import type {
 	OverviewExperiment,
 } from "@graph-bench/contracts";
 import type { Records } from "../records";
-import { Overview } from "./overview";
+import { Overview } from "./reading/overview";
 
 export function experimentsWhole(records: Records): {
 	experiments: OverviewExperiment[];

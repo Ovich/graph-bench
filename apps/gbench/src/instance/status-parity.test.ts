@@ -610,7 +610,7 @@ test("V2-3 parity: the page's status, read as /api/state reads it through the ch
 }, 60_000);
 test("round 2 parity: the stage's words and judge files waiting as the brief says them (V2-28, V2-29); can't tell in the CLI's word (V2-30)", async () => {
 	const { shopWith } = await import("../experiment/shop.fixture");
-	const { Overview } = await import("../experiment/overview");
+	const { Overview } = await import("../experiment/reading/overview");
 	const { Compare } = await import("../compare");
 	const shop = shopWith({ conversations: 24 });
 	await shop.start();
@@ -672,7 +672,7 @@ test("SH3-3 parity: the stage the page reads is the brief's, in the experiment's
 	const { shopWith, FILE, answerJudgeFile } = await import(
 		"../experiment/shop.fixture"
 	);
-	const { Overview } = await import("../experiment/overview");
+	const { Overview } = await import("../experiment/reading/overview");
 	const { Halts } = await import("../experiment/halts");
 	const { judgeVerbOf } = await import("../experiment/judge-verb");
 	const { Compare } = await import("../compare");
@@ -942,7 +942,7 @@ test("V3-1 parity: a graph up whose last run failed, its mark said 'last run fai
 test("D1-2 parity: a try stopped on judge files no agent took stands on the version it tried, never the original; show's state word is the page's, stopped", async () => {
 	const { shopWith } = await import("../experiment/shop.fixture");
 	const { showExperiment } = await import("../experiment/show-verb");
-	const { Overview } = await import("../experiment/overview");
+	const { Overview } = await import("../experiment/reading/overview");
 	const { Halts } = await import("../experiment/halts");
 	const shop = shopWith({ conversations: 24 });
 	await shop.start();
@@ -1454,7 +1454,7 @@ test("C3-2-13 parity: a version that gave the original's outputs: show and the p
 
 test("V5-9 parity: a try that gave up on its judge files, no judging panel: the experiment page says them waiting as bare gbench does", async () => {
 	const { shopWith } = await import("../experiment/shop.fixture");
-	const { Overview } = await import("../experiment/overview");
+	const { Overview } = await import("../experiment/reading/overview");
 	const { experimentsWholeResponse } = await import(
 		"../experiment/experiments-whole.fixture"
 	);
@@ -1522,7 +1522,7 @@ test("T144, V5-m6, T150 parity: judging's count, rate and time left, from the re
 	const { shopWith, answerJudgeFile } = await import(
 		"../experiment/shop.fixture"
 	);
-	const { Overview } = await import("../experiment/overview");
+	const { Overview } = await import("../experiment/reading/overview");
 	const { judgeVerbOf } = await import("../experiment/judge-verb");
 	const { Compare } = await import("../compare");
 	const { experimentsWholeResponse } = await import(
@@ -1678,7 +1678,7 @@ test("F-status: bare gbench exits 5 while an attached server can't be reached, a
 
 test("CL-1 parity: a version mid-replay is named one way, the experiment's own: bare gbench, the page's experiment and its version's stage track, show exp:N, a held line's said words, the version's show", async () => {
 	const { shopWith, FILE } = await import("../experiment/shop.fixture");
-	const { Overview } = await import("../experiment/overview");
+	const { Overview } = await import("../experiment/reading/overview");
 	const { experimentsWholeResponse } = await import(
 		"../experiment/experiments-whole.fixture"
 	);
@@ -1764,7 +1764,7 @@ test("CL-1 parity: a version mid-replay is named one way, the experiment's own: 
 test("W-3b parity: a stage of replays counts those in, never those in flight; once it has not moved for a minute, those in flight beside it, alike in bare gbench and the page", async () => {
 	const { setSystemTime } = await import("bun:test");
 	const { shopWith } = await import("../experiment/shop.fixture");
-	const { Overview } = await import("../experiment/overview");
+	const { Overview } = await import("../experiment/reading/overview");
 	const { experimentsWholeResponse } = await import(
 		"../experiment/experiments-whole.fixture"
 	);

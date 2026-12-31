@@ -16,6 +16,9 @@ import type { VerbContext } from "../lib/verb-handler";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import { Versions } from "../versions";
 import { casesChecked } from "./cases-checked";
+import { casesOnLineText } from "./cases-on-line";
+import { selfCheckIn, stopKeptServers } from "./file-taken";
+import { type Finished, finishedOf } from "./finished";
 import {
 	CASES_FORM,
 	type CasesTyped,
@@ -24,21 +27,19 @@ import {
 	casesUnmet,
 	LIST_LINE,
 	noRunText,
-} from "./cases-listed";
-import { casesOnLineText } from "./cases-on-line";
+} from "./reading/cases-listed";
 import {
 	experimentOfVersion,
 	originalIn,
 	referenceOf,
-} from "./experiment-state";
-import { selfCheckIn, stopKeptServers } from "./file-taken";
-import { confirmingOf, type Finished, finishedOf } from "./finished";
-import { changedSince } from "./first-asked";
+} from "./reading/experiment-state";
+import { changedSince } from "./reading/first-asked";
+import { comparisonOf, confirmingOf } from "./reading/standing-comparison";
+import { Stopped } from "./reading/stopped";
+import { confirmingOn, wantedOf } from "./reading/waves";
 import { replaysText } from "./replays-text";
 import { finishedLines, learntLines, writeReport } from "./report";
 import { judged, judgingAgentBeside, scored } from "./scored";
-import { comparisonOf } from "./standing-comparison";
-import { Stopped } from "./stopped";
 import {
 	besideIt,
 	experimentToTry,
@@ -55,7 +56,6 @@ import {
 	withWave,
 } from "./trying";
 import { line as lineOf, pageOf } from "./verdict";
-import { confirmingOn, wantedOf } from "./waves";
 import { Work } from "./work";
 import { nextVersionOn } from "./work-folder";
 import { type Ways, working } from "./working";

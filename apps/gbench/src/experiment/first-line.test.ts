@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { OverviewExperiment } from "@graph-bench/contracts";
 import { setDailyBudget } from "../cost/daily-budget";
 import { Halts } from "./halts";
-import { Overview } from "./overview";
+import { Overview } from "./reading/overview";
 import { FILE, type Shop, type ShopMade, shopWith } from "./shop.fixture";
 
 // git runs several times a version

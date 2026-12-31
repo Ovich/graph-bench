@@ -4,7 +4,7 @@
 import { expect, test } from "bun:test";
 import { REPLAYS } from "@graph-bench/contracts";
 import { Compare } from "../compare";
-import { Overview } from "./overview";
+import { Overview } from "./reading/overview";
 import { shopWith } from "./shop.fixture";
 
 const FIRST = "Monday it comes, thank you";

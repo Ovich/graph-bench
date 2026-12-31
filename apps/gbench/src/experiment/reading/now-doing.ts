@@ -1,24 +1,25 @@
 // What goes on on an experiment at this moment (S40.2), one reading for whoever says it: the line at work, from the moment
-// it is typed; else its judges, whom an ended line leaves at work. Told from what the bench holds
-// in memory and its records, for the page alone: no command waits for it.
+// it is typed; else its judges, whom an ended line leaves at work. Told from
+// the records, for the page alone: no command waits for it.
 import {
 	keptBefore,
 	type NowDoing,
 	type OverviewExperiment,
 	replayCountText,
 } from "@graph-bench/contracts";
-import { CompareReading } from "../compare/reading";
+import { CompareReading } from "../../compare/reading";
 import {
 	type ComparisonRecord,
 	type ExperimentRecord,
-	type Records,
+	type RecordsReader,
 	versionNumbersOf,
-} from "../records";
+} from "../../records/reader";
 import { originalIn } from "./experiment-state";
 import { durationWords } from "./stage-times";
-import { Work } from "./work";
+import { WorkNow } from "./work-now";
 
 type Shown = Pick<OverviewExperiment, "versions">;
+
 type Unfinished = NonNullable<NowDoing["replays"]>[number];
 
 /** How long after a judging panel last asked it is still there: it asks every half second, or is reading its next line. */
@@ -27,7 +28,7 @@ export const ASKED_LATELY_MS = 30_000;
 const iso = (at: number): string => new Date(at).toISOString();
 
 export function nowDoing(
-	records: Records,
+	records: RecordsReader,
 	experiment: ExperimentRecord,
 	shown: Shown,
 ): NowDoing | undefined {
@@ -37,23 +38,23 @@ export function nowDoing(
 		shown.versions[experiment.setup.versions.indexOf(kept)]?.name ??
 		// only looked at, it has no number: its commit
 		versionNumbersOf(records, experiment).shown(kept);
-	const began = Work.began(records);
+	const began = WorkNow.began(records);
 	const line = began && {
 		line: { typed: began.line, at: iso(began.at) },
 	};
-	const step = Work.step(records);
-	const toJudge = Work.outNow(records).length
+	const step = WorkNow.step(records);
+	const toJudge = WorkNow.outNow(records).length
 		? []
 		: CompareReading.comparisonsToJudge(
 				records,
 				experiment.n,
-				Work.judgedFor(records),
+				WorkNow.judgedFor(records),
 			);
 	// every answer in, its line reads them still
 	const judging =
 		toJudge.length || step?.what !== "judging"
 			? toJudge
-			: (Work.judgedFor(records) ?? []).flatMap(
+			: (WorkNow.judgedFor(records) ?? []).flatMap(
 					(each) => records.comparisons.get(each) ?? [],
 				);
 	if (judging.length)
@@ -97,7 +98,10 @@ export function nowDoing(
 }
 
 /** What it does, on what: `replaying v1`, `waiting for a judge · v1`; the Activity's, and the head of what `show` says. */
-const stepWords = ({ what, on }: Pick<NowDoing, "what" | "on">): string => {
+export const stepWords = ({
+	what,
+	on,
+}: Pick<NowDoing, "what" | "on">): string => {
 	if (!on) return what;
 	if (what === "getting ready") return `getting ${on} ready`;
 	return what === "replaying" || what === "judging"
@@ -124,24 +128,9 @@ export function nowWords(now: NowDoing): string {
 	].join(" · ");
 }
 
-/** A step of the line at work, in the Activity as it begins, once a line, in the words the page and `show` say it by. */
-export function noteStep(
-	records: Records,
-	what: NowDoing["what"],
-	of?: { n: number; versions: readonly string[] },
-): void {
-	const experiment = of && records.experiments.get(of.n);
-	const { shown } = versionNumbersOf(records, experiment);
-	const on =
-		experiment && besideOriginal(records, experiment, of.versions, shown);
-	const text = stepWords({ what, ...(on ? { on } : {}) });
-	if (Work.isFirstNote(records, text))
-		records.activity.add({ kind: "event", act: false, text });
-}
-
 /** These versions by name, the original beside another left out. */
-function besideOriginal(
-	records: Records,
+export function besideOriginal(
+	records: RecordsReader,
 	experiment: ExperimentRecord,
 	versions: readonly string[],
 	nameOf: (kept: string) => string,
@@ -153,11 +142,11 @@ function besideOriginal(
 
 /** The versions its line names; none while it knows none. */
 function namedNow(
-	records: Records,
+	records: RecordsReader,
 	experiment: ExperimentRecord,
 	nameOf: (kept: string) => string,
 ): string {
-	const named = Work.namedNow(records).filter((name) =>
+	const named = WorkNow.namedNow(records).filter((name) =>
 		records.versions.get(name),
 	);
 	return besideOriginal(records, experiment, named, nameOf);
@@ -165,7 +154,7 @@ function namedNow(
 
 /** The replays judged of those these comparisons judge, and whether anybody asks for what is left. */
 function judgingNow(
-	records: Records,
+	records: RecordsReader,
 	experiment: ExperimentRecord,
 	asked: readonly ComparisonRecord[],
 	nameOf: (kept: string) => string,
@@ -200,12 +189,12 @@ function judgingNow(
 
 /** Whether a judge reads a file now, or an agent asks for one; since when. */
 function askedNow(
-	records: Records,
+	records: RecordsReader,
 	asked: readonly ComparisonRecord[],
 ): Pick<NowDoing, "what" | "since"> {
-	const handed = Work.handed(records);
+	const handed = CompareReading.handedIn(records);
 	const now = Date.now();
-	const step = Work.step(records);
+	const step = WorkNow.step(records);
 	// when its files were there: this line's own moment, else, its line ended, as they were drawn
 	const filesAt =
 		step?.what === "judging"
@@ -216,12 +205,12 @@ function askedNow(
 	);
 	const isAsked =
 		!waiting.length ||
-		Work.isJudgeInLoop(records, ASKED_LATELY_MS) ||
+		WorkNow.isJudgeInLoop(records, ASKED_LATELY_MS) ||
 		waiting.some(({ path }) => CompareReading.isOut(path, handed, now));
 	if (!isAsked)
 		return {
 			what: "waiting for a judge",
-			since: iso(Math.max(filesAt, Work.judgeAskedAt(records))),
+			since: iso(Math.max(filesAt, WorkNow.judgeAskedAt(records))),
 		};
 	// from the first file a judge was given, where that is later
 	const firstHanded = Math.min(
@@ -241,13 +230,13 @@ function askedNow(
 
 /** Those out, and the one that goes next. */
 function replaysOut(
-	records: Records,
+	records: RecordsReader,
 	experiment: ExperimentRecord,
 	isNextSent: boolean,
 	nameOf: (kept: string) => string,
 ): Unfinished[] {
-	const out = Work.outNow(records).filter(({ n }) => n === experiment.n);
-	const next = isNextSent ? Work.next(records) : undefined;
+	const out = WorkNow.outNow(records).filter(({ n }) => n === experiment.n);
+	const next = isNextSent ? WorkNow.next(records) : undefined;
 	const coming = [
 		...out.map((each) => ({ ...each, is: "running" as const })),
 		...(next?.n === experiment.n ? [{ ...next, is: "next" as const }] : []),
@@ -285,7 +274,7 @@ const placeKey = ({ version, caseName, k }: Placed): string =>
 
 /** The experiment's replays and those `coming`, each with its place among its case's, as `v1/r3/2` names it. */
 function placesOf(
-	records: Records,
+	records: RecordsReader,
 	{ n }: ExperimentRecord,
 	coming: readonly Placed[] = [],
 ): (Placed & { replay: number })[] {

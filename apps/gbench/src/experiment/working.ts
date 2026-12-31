@@ -13,10 +13,13 @@ import {
 	VersionServerEnded,
 	Versions,
 } from "../versions";
-import { finalStepOf } from "./final-step";
-import { noteStep } from "./now-doing";
-import { Overview } from "./overview";
+import { noteStep } from "./note-step";
 import type { RateLimitWaits } from "./rate-limit-room";
+import { finalStepOf } from "./reading/final-step";
+import { Overview } from "./reading/overview";
+import { replaysMissing } from "./reading/replays-missing";
+import { Stopped } from "./reading/stopped";
+import { wantedOf } from "./reading/waves";
 import {
 	atOnceOf,
 	type ReplayReach,
@@ -24,12 +27,9 @@ import {
 	type ReplaysAsked,
 	replayed,
 	replaySender,
-	replaysMissing,
 } from "./replays";
 import type { ReplaysDone } from "./replays-text";
 import type { JudgesWait } from "./scored";
-import { Stopped } from "./stopped";
-import { wantedOf } from "./waves";
 import { LineLeft, Work } from "./work";
 import { lostStepLine } from "./work-folder";
 

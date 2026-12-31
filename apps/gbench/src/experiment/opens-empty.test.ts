@@ -6,11 +6,11 @@ import type { VerbRequest } from "@graph-bench/contracts";
 import { git } from "../lib/git-fixture";
 import { recordVerb } from "../recording";
 import type { ExperimentRecord } from "../records";
-import { Overview } from "./overview";
-import { setupNoted } from "./setups";
+import { Overview } from "./reading/overview";
+import { casesAskedOf } from "./reading/waves";
+import { setupNoted } from "./setup-noted";
 import { FILE, type Shop, type ShopMade, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
-import { casesAskedOf } from "./waves";
 
 // git runs several times a version
 setDefaultTimeout(60_000);

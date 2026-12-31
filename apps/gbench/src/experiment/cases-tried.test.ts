@@ -8,11 +8,11 @@ import {
 	versionReplaysResponse,
 } from "../instance/comparison-route";
 import { caseVerb } from "./case-verb";
-import { partlyJudged } from "./cases-tried";
-import { Overview } from "./overview";
+import { partlyJudged } from "./reading/cases-tried";
+import { Overview } from "./reading/overview";
+import { WorkNow } from "./reading/work-now";
 import { FILE, type Shop, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
-import { Work } from "./work";
 
 setDefaultTimeout(60_000);
 
@@ -413,7 +413,7 @@ test("each against has its own cases: a box is filled only where the list under 
 	};
 	// until its judges are asked, the replays that confirm it show on the version, as they come in
 	shop.ways.onReplay = () => {
-		if (!Work.isConfirming(shop.records)) return;
+		if (!WorkNow.isConfirming(shop.records)) return;
 		const [its] = Overview.of(shop.records).experiments;
 		const v2 = its?.versions.find(({ name }) => name === "v2");
 		if (v2?.confirmation !== undefined) return;
@@ -507,7 +507,7 @@ test("confirmed again on a rubric changed since: from its first replay the new f
 	const looks: ReturnType<typeof lookOf>[] = [];
 	const seen: string[] = [];
 	shop.ways.onReplay = () => {
-		if (!Work.isConfirming(shop.records)) return;
+		if (!WorkNow.isConfirming(shop.records)) return;
 		const [its] = Overview.of(shop.records).experiments;
 		const version = its?.versions.at(-1);
 		if (version?.confirmation === undefined) looks.push(lookOf(shop));

@@ -7,7 +7,7 @@ import { EXIT } from "@graph-bench/contracts";
 import { gbenchLine } from "../lib/command-lines";
 import { git } from "../lib/git-fixture";
 import type { ComparisonRecord, ExperimentRecord } from "../records";
-import { stateOf } from "./experiment-state";
+import { stateOf } from "./reading/experiment-state";
 import { FILE, MODEL, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 import type { VersionVerdict } from "./verdict";

@@ -1,23 +1,24 @@
 // Where a version stands in its round, from its records: its replays, then its judges, then the same on what confirms it;
 // each count with its times and the stages it went through (T149). The overview words and times them.
+
 import { isDeepStrictEqual } from "node:util";
 import type {
 	OverviewVersion,
 	SumLine,
 	VersionProgress,
 } from "@graph-bench/contracts";
-import { Compare } from "../compare";
+import { CompareReading } from "../../compare/reading";
 import type {
 	ComparisonRecord,
 	ExperimentRecord,
 	RecordsReader,
-} from "../records";
+} from "../../records/reader";
 import { originalIn } from "./experiment-state";
 import { heldReplays } from "./held-replays";
-import { RATE_LIMIT_WAITING } from "./rate-limit-room";
+
 import { judgingTimedOf, replaysTimedOf, type StageTimed } from "./stage-times";
 import { addedByWave, confirmingOn, wantedOf } from "./waves";
-import { Work } from "./work";
+import { WorkNow } from "./work-now";
 
 /**
  * How far a version is, in a stage: its replays, then its judges, then the same on what confirms it; with its times, and
@@ -86,12 +87,14 @@ export function judgingIn(
 	comparisons: readonly ComparisonRecord[],
 ): Standing {
 	const replays = comparisons.flatMap((each) =>
-		Compare.replaysJudged(records, each),
+		CompareReading.replaysJudged(records, each),
 	);
-	const answers = comparisons.map((each) => Compare.judgmentsIn(records, each));
+	const answers = comparisons.map((each) =>
+		CompareReading.judgmentsIn(records, each),
+	);
 	const asked = answers.reduce((sum, { of }) => sum + of, 0);
 	const sum = comparisons.flatMap(
-		(each) => Compare.judgingSumOf(records, each) ?? [],
+		(each) => CompareReading.judgingSumOf(records, each) ?? [],
 	);
 	const timedBy = comparisons.flatMap((each) => askedByWave(records, each));
 	return {
@@ -194,7 +197,7 @@ export function byWaveOf(
 		}
 		for (const { case: name, sample } of setup.alone ?? [])
 			placeOfPair.set(sample, `${name}\n${2 * (seen.get(name) ?? 0)}`);
-		const replays = Compare.replaysJudged(records, judgedIn).map(
+		const replays = CompareReading.replaysJudged(records, judgedIn).map(
 			({ pair, isJudged }) => ({
 				place: placeOfPair.get(pair) ?? "",
 				isJudged,
@@ -237,7 +240,7 @@ export function standingOf(
 	isNamed: boolean | undefined,
 ): Standing | undefined {
 	const { setup } = experiment;
-	const isWaiting = Work.doing(records).includes(RATE_LIMIT_WAITING);
+	const isWaiting = WorkNow.doing(records).includes(RATE_LIMIT_WAITING);
 	const replaysIn = (
 		wanted: ReadonlyMap<string, number>,
 		at: Standing["at"],
@@ -255,14 +258,14 @@ export function standingOf(
 	const worked = replaysIn(wanted, isOriginal ? 1 : 2);
 	// all in, they stand until its judges are asked
 	if (isLeft(worked) || (!judgedIn && !confirmedIn)) return worked;
-	const before = isNamed ? Work.before(records) : 0;
+	const before = isNamed ? WorkNow.before(records) : 0;
 	const judging = {
 		...judgingIn(records, judgedIn ? [judgedIn] : []),
 		track: [worked],
 	};
 	// W-5: until its judges are asked, it stands at its replays
 	const isAsked = (judgedIn?.n ?? 0) > before || isLeft(judging);
-	const isConfirmingNow = isNamed === true && Work.isConfirming(records);
+	const isConfirmingNow = isNamed === true && WorkNow.isConfirming(records);
 	if (isLeft(judging) || isOriginal || (isNamed && !isConfirmingNow))
 		return isAsked ? judging : worked;
 	// what confirms it is one stage (V1-19): its replays, then its judges, those before it as they stood
@@ -285,3 +288,6 @@ export function standingOf(
 				track,
 			};
 }
+
+/** What the line under way says while replays wait out a limit: `show`, `judge` and the page read it. */
+export const RATE_LIMIT_WAITING = "waiting on the model's rate limit";

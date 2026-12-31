@@ -1,12 +1,13 @@
 // An experiment as it stands: its file's lines, its cases, what its replays cost. One runs at a time.
+
 import type { ExperimentState, WorkOn } from "@graph-bench/contracts";
-import type { JudgedExperiment } from "../compare";
+import type { CalibratedExperiment, JudgedExperiment } from "../../compare";
 import type {
+	CaseRecord,
 	ExperimentRecord,
-	Records,
 	RecordsReader,
 	SampleRecord,
-} from "../records";
+} from "../../records/reader";
 import { rubricsOf } from "./rubric-history";
 import {
 	addedByWave,
@@ -40,7 +41,7 @@ export const referenceOf = (
 
 /** The experiment a version was tried in: the running one, else the newest that holds it. */
 export function experimentOfVersion(
-	records: Records,
+	records: RecordsReader,
 	version: string,
 ): ExperimentRecord | undefined {
 	const holds = (each: ExperimentRecord) =>
@@ -54,7 +55,7 @@ export function experimentOfVersion(
 
 /** The newest experiment, ended or not, of the file at this path. */
 export const experimentOfFile = (
-	records: Records,
+	records: RecordsReader,
 	path: string,
 ): ExperimentRecord | undefined =>
 	records.experiments.list().find(({ setup }) => setup.file.path === path);
@@ -115,7 +116,7 @@ export function stateOf(
 
 /** Experiment `n`'s samples on one version, those reused from another experiment included. */
 export function samplesOf(
-	records: Records,
+	records: RecordsReader,
 	n: number,
 	version: string,
 	/** One case's alone. */
@@ -136,7 +137,7 @@ export function samplesOf(
 
 /** A version's comparisons with what it is judged against on the cases worked on, oldest first. */
 export const comparisonsOf = (
-	records: Records,
+	records: RecordsReader,
 	experiment: Pick<ExperimentRecord, "n" | "setup">,
 	version: string,
 ) => {
@@ -151,7 +152,7 @@ export const comparisonsOf = (
 
 /** The questions a version's results were last judged on, by their number; none while it has none. */
 export const judgedOnOf = (
-	records: Records,
+	records: RecordsReader,
 	experiment: ExperimentRecord,
 	version: string,
 ): number | undefined =>
@@ -159,7 +160,7 @@ export const judgedOnOf = (
 
 /** The experiment as compare/ is handed it; `references` as its file holds them now. */
 export function judgedOf(
-	records: Records,
+	records: RecordsReader,
 	{ n, setup }: ExperimentRecord,
 	references?: Record<string, unknown>,
 ): JudgedExperiment {
@@ -189,7 +190,7 @@ export function judgedOf(
  * against in it: one, its pin, unless baselines were mixed.
  */
 export function originalsOf(
-	records: Records,
+	records: RecordsReader,
 	experiment: ExperimentRecord,
 ): { original: string; judgedAgainst: Record<string, string[]> } {
 	const { n, setup } = experiment;
@@ -203,3 +204,17 @@ export function originalsOf(
 		judgedAgainst: Object.fromEntries(judged.map((name) => [name, commits])),
 	};
 }
+
+export const runAddressOf = ({
+	graph,
+	sourceRun,
+}: Pick<CaseRecord, "graph" | "sourceRun">): string => `${graph}/${sourceRun}`;
+
+/** An experiment as the labels' side reads it. */
+export const calibratedOf = ({
+	n,
+	setup,
+}: ExperimentRecord): CalibratedExperiment => ({
+	n,
+	rubric: setup.rubric,
+});

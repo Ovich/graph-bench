@@ -16,10 +16,10 @@ import {
 	partsWithin,
 	widerLine,
 } from "./answer-parts";
-import { originalIn, referenceOf, samplesOf } from "./experiment-state";
+import { originalIn, referenceOf, samplesOf } from "./reading/experiment-state";
+import { asListed } from "./reading/waves";
 import { plain, type SentPair, sentOf } from "./sent-changes";
 import { caseOf } from "./show-case";
-import { asListed } from "./waves";
 
 /** Said before a judging, no more than these: `--sent` has them all. */
 const SAID_MOST = 3;

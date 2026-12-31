@@ -1,26 +1,30 @@
 // Which comparison says what a version came to: the newest on the questions in force. A further wave's holds every answer of
 // those before it, so it takes their place from the start and fills as its own come in; one on changed questions begins
 // from nothing, so the last one judged stands until it is judged too (runs-cases-waves#D4). Read from the records alone: no judge file is read here.
-import { aloneRowsOf, Compare, pairRowsOf } from "../compare";
+
+import { aloneRowsOf, CompareReading, pairRowsOf } from "../../compare/reading";
 import type {
 	ComparisonRecord,
 	ExperimentRecord,
 	RecordsReader,
-} from "../records";
+} from "../../records/reader";
 import { rubricsOf } from "./rubric-history";
 import { judgingTimedOf, replaysTimedOf } from "./stage-times";
 import { wavesOf } from "./waves";
-import { Work } from "./work";
 
 /** How many of its judge files answers are still to come of: not answered whole, nor given up. */
 export const filesLeftOf = (
 	records: RecordsReader,
 	comparison: ComparisonRecord,
 ): number =>
-	Compare.judgeFilesOf(records, comparison).filter(
+	CompareReading.judgeFilesOf(records, comparison).filter(
 		({ path, items, answered }) =>
 			answered < items &&
-			!Compare.isGivenUp(path, Work.handed(records), Date.now()),
+			!CompareReading.isGivenUp(
+				path,
+				CompareReading.handedIn(records),
+				Date.now(),
+			),
 	).length;
 
 /** Whether nothing more is coming in: each of its judge files answered, or given up, read then on the answers there are. */
@@ -133,7 +137,7 @@ export function comparisonsShown(
 	records: RecordsReader,
 	comparisons: readonly ComparisonRecord[],
 ): { comparison: ComparisonRecord; tookOn: number[] }[] {
-	const shown = Compare.notOutgrown(
+	const shown = CompareReading.notOutgrown(
 		comparisons.filter((each) => {
 			const alike = comparisons.filter((other) => isOfTheSame(other, each));
 			const said = saying(records, alike);
@@ -185,4 +189,19 @@ export function comparisonTimesOf(
 				}
 			: {}),
 	};
+}
+
+/** The comparison that confirms a version under the questions in force, when it was drawn. */
+export function confirmingOf(
+	records: RecordsReader,
+	experiment: ExperimentRecord,
+	version: string,
+): ComparisonRecord | undefined {
+	const rubric = rubricsOf(experiment.setup).length;
+	return records.comparisons
+		.of(experiment.n)
+		.findLast(
+			({ setup }) =>
+				setup.b === version && setup.isConfirming && setup.rubric === rubric,
+		);
 }

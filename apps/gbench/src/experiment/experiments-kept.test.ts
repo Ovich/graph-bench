@@ -7,10 +7,10 @@ import { dirname } from "node:path";
 import { Compare } from "../compare";
 import { setDailyBudget } from "../cost/daily-budget";
 import { LINE_MARKS, Records, type RecordsReader } from "../records";
-import { EXPERIMENTS_KEPT } from "./experiments-kept";
 import { experimentsWhole } from "./experiments-whole.fixture";
 import { Halts } from "./halts";
-import { Overview } from "./overview";
+import { EXPERIMENTS_KEPT } from "./reading/experiments-kept";
+import { Overview } from "./reading/overview";
 import { answerJudgeFile, FILE, type Shop, shopWith } from "./shop.fixture";
 import { Work } from "./work";
 
@@ -112,6 +112,31 @@ interface Write {
 
 /** Every write of a table the experiments are read from, in an order each finds what it needs. */
 const WRITES: Record<string, Write> = {
+	// what a line does now, while there is an experiment open
+	"now.keepLine": {
+		make: ({ records }) => {
+			const at = Date.now();
+			records.now.keepLine(records.project.place, {
+				line: { typed: "gbench try v1", version: "v1" },
+				doing: "v1: 1 of 6 replays in",
+				step: { what: "replaying", since: at },
+				out: [],
+				before: 0,
+				began: { line: "gbench try v1", at, recordedAt: at },
+			});
+		},
+		moves: true,
+	},
+	"now.keepBench": {
+		make: ({ records }) => records.now.keepBench({} as never),
+	},
+	"now.keepLab": {
+		make: ({ records }) => records.now.keepLab("1", { inFlight: { a: 1 } }),
+	},
+	"now.keepHeld": {
+		make: ({ records }) => records.now.keepHeld({ dollars: 1 }),
+	},
+	"now.clear": { make: ({ records }) => records.now.clear(), moves: true },
 	// a case with no run yet: the threads none is named after are said from here on
 	"experiments.setup": {
 		make: (shop) => {
@@ -387,14 +412,6 @@ const WRITES_UNREAD: Record<string, readonly string[]> = {
 	snapshots: ["entries.addSnapshot"],
 	items: ["entries.addItem", "purgeStore"],
 	outside_reads: ["entries.addOutsideRead", "entries.setNotHermetic"],
-	// what runs now: a reading with the writer beside it takes it from the line itself
-	now: [
-		"now.keepLine",
-		"now.keepBench",
-		"now.keepLab",
-		"now.keepHeld",
-		"now.clear",
-	],
 };
 
 /** The writes of what is read again at each look, never kept, by table: a second look makes the same queries of it. */

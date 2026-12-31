@@ -2,9 +2,13 @@
 // outputs comes from an output of the step worked on. Where nothing that step writes is seen there, improving it may change
 // nothing the person sees: told before anything else is paid for, and again until a version has changed it.
 import type { ExperimentFile, RubricCriterion } from "@graph-bench/contracts";
-import { Compare } from "../compare";
-import { plural } from "../lib/plural";
-import type { ExperimentRecord, Records, SampleRecord } from "../records";
+import { CompareReading } from "../../compare/reading";
+import { plural } from "../../lib/plural";
+import type {
+	ExperimentRecord,
+	RecordsReader,
+	SampleRecord,
+} from "../../records/reader";
 import { originalIn, samplesOf } from "./experiment-state";
 
 /** The final step's name, when it is another than the one worked on. */
@@ -50,7 +54,7 @@ function useOf(samples: readonly SampleRecord[], step: string) {
  * whose output never varied over the original's replays gives another.
  */
 function isChangedBy(
-	records: Records,
+	records: RecordsReader,
 	experiment: ExperimentRecord,
 	step: string,
 	version: string,
@@ -62,7 +66,7 @@ function isChangedBy(
 		.of(experiment.n)
 		.filter(({ setup }) => setup.b === version)
 		.some(({ n }) =>
-			Compare.stateOf(records, n)?.verdicts.some(
+			CompareReading.stateOf(records, n)?.verdicts.some(
 				({ nodes, standing }) =>
 					nodes.includes(step) &&
 					(standing === "better" || standing === "worse"),
@@ -91,7 +95,7 @@ export interface FinalUse {
 }
 
 export function finalUseOf(
-	records: Records,
+	records: RecordsReader,
 	experiment: ExperimentRecord,
 ): FinalUse | undefined {
 	const { setup } = experiment;

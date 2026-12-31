@@ -39,19 +39,20 @@ import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
-import { referenceOf } from "./experiment-state";
+import { Halts } from "./halts";
+import { referenceOf } from "./reading/experiment-state";
 import {
 	type FinalUse,
 	finalStepOf,
 	finalUseLine,
 	finalUseOf,
-} from "./final-step";
-import { isFirstAsked } from "./first-asked";
-import { Halts, stopTextOf } from "./halts";
-import { rubricsOf } from "./rubric-history";
-import { shortList } from "./short-list";
-import { comparisonOf } from "./standing-comparison";
-import { casesAskedOf, pickedOf, wantedOf } from "./waves";
+} from "./reading/final-step";
+import { isFirstAsked } from "./reading/first-asked";
+import { stopTextOf } from "./reading/halts";
+import { rubricsOf } from "./reading/rubric-history";
+import { shortList } from "./reading/short-list";
+import { comparisonOf } from "./reading/standing-comparison";
+import { casesAskedOf, pickedOf, wantedOf } from "./reading/waves";
 import { hasNo, yesAnswersOf, yesWordsOf } from "./yes-answers";
 
 /** Who answers a question: a judge that reads the outputs, or a check, a script. */

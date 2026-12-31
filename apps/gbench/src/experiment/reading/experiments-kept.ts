@@ -3,22 +3,25 @@
 // that is not here (the runs, the spend, the prices) is read beside it, each time. What moved is asked in as many queries
 // however many experiments there are.
 import { statSync } from "node:fs";
-import { CompareReading } from "../compare/reading";
-import { dayBudgetOf } from "../cost";
+import { CompareReading } from "../../compare/reading";
+import { dayBudgetOf } from "../../cost/reading";
 import {
 	ACTIVITY_GONE,
 	caseMarkOf,
 	type ExperimentRecord,
+	forExperiment,
 	LINE_MARKS,
+	memoryOf,
 	numberedIn,
-	Records,
+	placeOf,
+	placesAsKept,
 	type RecordsReader,
 	versionMarkOf,
-} from "../records";
+} from "../../records/reader";
 import { ownPrefix } from "./experiment-state";
-import { Halts } from "./halts";
+import { HaltsReading } from "./halts";
 import { ASKED_LATELY_MS } from "./now-doing";
-import { Work } from "./work";
+import { WorkNow } from "./work-now";
 
 /** What an experiment names, as it was read: which rows, and which of the judges' files, may move it. */
 interface Names {
@@ -52,7 +55,7 @@ interface ExperimentsKept {
 }
 
 const keptIn = (records: RecordsReader): ExperimentsKept =>
-	Records.memoryOf(records, EXPERIMENTS_KEPT, () => ({
+	memoryOf(records, EXPERIMENTS_KEPT, () => ({
 		byNumber: new Map(),
 		verbs: { gone: 0, since: new Map() },
 	}));
@@ -104,15 +107,14 @@ const comparisonOfFile = (path: string): number =>
 function handedByComparison(records: RecordsReader): Map<number, string[]> {
 	const now = Date.now();
 	const by = new Map<number, string[]>();
-	// a turn is told in memory first, then kept: a reading may take either
-	for (const handed of [Work.handed(records), CompareReading.handedIn(records)])
-		for (const [path, { at, times, isSaid }] of handed) {
-			const n = comparisonOfFile(path);
-			by.set(n, [
-				...(by.get(n) ?? []),
-				`${path} ${at} ${times} ${isSaid} ${CompareReading.isGivenUp(path, handed, now)} ${CompareReading.isOut(path, handed, now)}`,
-			]);
-		}
+	const handed = CompareReading.handedIn(records);
+	for (const [path, { at, times, isSaid }] of handed) {
+		const n = comparisonOfFile(path);
+		by.set(n, [
+			...(by.get(n) ?? []),
+			`${path} ${at} ${times} ${isSaid} ${CompareReading.isGivenUp(path, handed, now)} ${CompareReading.isOut(path, handed, now)}`,
+		]);
+	}
 	return by;
 }
 
@@ -123,9 +125,9 @@ const stampOf = (path: string): string => {
 
 /** What every experiment's readings may move with, as it stands now. */
 function standingNow(records: RecordsReader, all: readonly ExperimentRecord[]) {
-	const placeAt = Records.placesAsKept(
+	const placeAt = placesAsKept(
 		records,
-		all.map((each) => Records.placeOf(each)),
+		all.map((each) => placeOf(each)),
 	);
 	const ofPlace = <T>(read: (its: RecordsReader) => T) => {
 		const known = new Map<string, T>();
@@ -138,9 +140,13 @@ function standingNow(records: RecordsReader, all: readonly ExperimentRecord[]) {
 	let budgetAt: string | undefined;
 	return {
 		rows: records.everyMark(),
+		/** What a purge took of the runs moves no row of an experiment's. */
+		forgotten: records.forgotten(),
 		placeAt,
 		handedIn: ofPlace(handedByComparison),
-		judgedFor: ofPlace((its) => Work.judgedFor(its) ?? []),
+		judgedFor: ofPlace((its) => WorkNow.judgedFor(its) ?? []),
+		/** The versions its line works on. */
+		namedNow: ofPlace(WorkNow.namedNow),
 		stops: Object.entries(
 			JSON.parse(records.meta.get(LINE_MARKS.versionStops) || "{}"),
 		),
@@ -159,21 +165,22 @@ function lineMark(
 	records: RecordsReader,
 	{ rows, budgetAt }: Standing,
 ): unknown[] {
-	const halt = Halts.last(records);
-	const began = Work.began(records);
+	const halt = HaltsReading.last(records);
+	const began = WorkNow.began(records);
 	return [
 		halt,
 		// a budget given since, or a new day: the line it stopped is the agent's again
-		halt && Halts.isBudgets(halt) && budgetAt(),
-		Work.judgedFor(records),
-		Work.isJudgeInLoop(records, ASKED_LATELY_MS) || Work.judgeAskedAt(records),
-		Work.markOf(records),
-		Work.doing(records),
+		halt && HaltsReading.isBudgets(halt) && budgetAt(),
+		WorkNow.judgedFor(records),
+		WorkNow.isJudgeInLoop(records, ASKED_LATELY_MS) ||
+			WorkNow.judgeAskedAt(records),
+		WorkNow.markOf(records),
+		WorkNow.doing(records),
 		// how long its replays are out is said by the minute, and a version it only looks at may be none of the experiment's
 		began && [
 			began,
-			Work.nextTry(records),
-			Work.before(records),
+			WorkNow.nextTry(records),
+			WorkNow.before(records),
 			Math.floor(Date.now() / 60_000),
 			rows?.get("versions"),
 			rows?.get("experiments"),
@@ -187,13 +194,15 @@ function movedByOf(
 	{ cases, versions, comparisons, answers }: Names,
 	endedAs: string | undefined,
 ): string {
-	const { rows, placeAt, handedIn, judgedFor, stops } = standing;
-	const place = Records.placeOf(record);
+	const { rows, forgotten, placeAt, handedIn, judgedFor, namedNow, stops } =
+		standing;
+	const place = placeOf(record);
 	const { records, original } = placeAt(place);
 	const { graph } = record.setup.file.read.workOn;
-	const named = Work.namedNow(records);
+	const named = namedNow(place);
 	return JSON.stringify([
 		records.project.folder,
+		forgotten,
 		rows?.get(`exp:${record.n}`),
 		cases.map((name) => rows?.get(caseMarkOf(graph, name))),
 		versions.map((name) => rows?.get(versionMarkOf(name))),
@@ -262,7 +271,7 @@ export function experimentsKept(
 			held.movedBy === movedByOf(standing, record, held.names, endedAs(record))
 		)
 			return held;
-		const its = Records.forExperiment(records, record);
+		const its = forExperiment(records, record);
 		const names = namesIn(its, record);
 		const made: Kept = {
 			names,

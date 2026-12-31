@@ -5,7 +5,7 @@ import { EXIT, type OverviewExperiment } from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import { budgetBriefLine } from "../cost";
 import { Halts } from "./halts";
-import { Overview } from "./overview";
+import { Overview } from "./reading/overview";
 import { type Shop, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 
@@ -525,7 +525,7 @@ test("V5-m12: bare gbench's experiment line says stopped once: in its state word
 });
 
 test("D4-9: judge files of several versions waiting say how many each, so a stopped line's own count is found in them", async () => {
-	const { judgeFilesWaitingWords } = await import("./overview");
+	const { judgeFilesWaitingWords } = await import("./reading/overview");
 	expect(judgeFilesWaitingWords([{ version: "v2", files: 4 }])).toBe(
 		"4 judge files waiting: gbench judge --panel",
 	);

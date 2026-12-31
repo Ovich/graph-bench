@@ -4,7 +4,7 @@
 // the later of the last one in and the line's start, the estimate is stale and not said (D4-2): a count that stands still
 // never keeps a time left that does not move.
 import type { StageTimeLeft } from "@graph-bench/contracts";
-import { plural } from "../lib/plural";
+import { plural } from "../../lib/plural";
 
 /** The minutes the rate is read over: items before them are how it went, not how it goes (T148's at-once, slowdowns). */
 const RECENT_MS = 5 * 60_000;

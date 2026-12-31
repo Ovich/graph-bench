@@ -6,7 +6,7 @@ import {
 	isListedIn,
 	listedIn,
 	type Wave,
-} from "../records";
+} from "../../records/reader";
 
 type Asking = Pick<ExperimentSetup, "asked" | "versions" | "file">;
 

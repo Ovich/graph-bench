@@ -13,10 +13,10 @@ import {
 	partsWithin,
 	widerLine,
 } from "./answer-parts";
-import { originalIn } from "./experiment-state";
 import { changedLines, textDiff } from "./output-diff";
+import { originalIn } from "./reading/experiment-state";
+import { shortList } from "./reading/short-list";
 import { sentData, sentLines } from "./sent-changes";
-import { shortList } from "./short-list";
 import { block, type CaseShown, caseOf, rawAnswer } from "./show-case";
 
 /** A call in its place on its side, from 1; its answer, or why there is none. */

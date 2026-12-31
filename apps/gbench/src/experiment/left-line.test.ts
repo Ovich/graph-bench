@@ -5,7 +5,8 @@ import { Compare } from "../compare";
 import { Checkouts } from "../instance/checkouts";
 import type { InstanceContext } from "../instance/verb-routes";
 import { judgeVerbOf } from "./judge-verb";
-import { Overview } from "./overview";
+import { Overview } from "./reading/overview";
+import { WorkNow } from "./reading/work-now";
 import { answerJudgeFile, shopWith } from "./shop.fixture";
 import { Work } from "./work";
 
@@ -239,17 +240,17 @@ test("a version's server still starting is before its replays, never one late; a
 		return { text: "done", exit: 0, next: [] } as never;
 	});
 	await Bun.sleep(5);
-	expect(Work.isBeforeReplays(records)).toBe(true);
+	expect(WorkNow.isBeforeReplays(records)).toBe(true);
 	const back = Work.sent(records, "a", {
 		n: 1,
 		version: "v1",
 		caseName: "r1",
 		k: 1,
 	});
-	expect(Work.isBeforeReplays(records)).toBe(false);
+	expect(WorkNow.isBeforeReplays(records)).toBe(false);
 	back();
 	Work.says(records, "replaying v1");
-	expect(Work.isBeforeReplays(records)).toBe(false);
+	expect(WorkNow.isBeforeReplays(records)).toBe(false);
 	go.resolve();
 	await line;
 });

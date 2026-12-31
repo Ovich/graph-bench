@@ -8,7 +8,7 @@ import {
 	comparisonDetailResponse,
 	pairDetailResponse,
 } from "../instance/comparison-route";
-import { Overview } from "./overview";
+import { Overview } from "./reading/overview";
 import { FILE, type Shop, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 

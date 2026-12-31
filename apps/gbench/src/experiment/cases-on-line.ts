@@ -2,9 +2,9 @@
 import { Cases } from "../cases";
 import { plural } from "../lib/plural";
 import type { ExperimentRecord, Records } from "../records";
-import type { CasesTyped } from "./cases-listed";
-import { finalStepOf } from "./final-step";
-import { replaysMissing } from "./replays";
+import type { CasesTyped } from "./reading/cases-listed";
+import { finalStepOf } from "./reading/final-step";
+import { replaysMissing } from "./reading/replays-missing";
 
 /** Names listed on the line, a long list by its first ones. */
 const NAMED = 20;

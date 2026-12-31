@@ -3,7 +3,7 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import type { CriterionVerdict } from "@graph-bench/contracts";
 import { judgeVerbOf } from "./judge-verb";
-import { Overview } from "./overview";
+import { Overview } from "./reading/overview";
 import { answerJudgeFile, type Shop, shopWith } from "./shop.fixture";
 
 // git runs several times a version

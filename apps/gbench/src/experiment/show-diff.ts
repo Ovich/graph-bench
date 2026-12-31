@@ -16,16 +16,16 @@ import {
 	partsWithin,
 	widerLine,
 } from "./answer-parts";
-import { originalIn, referenceOf, samplesOf } from "./experiment-state";
 import {
 	changedLines,
 	type LinesDiff,
 	outputDiff,
 	textDiff,
 } from "./output-diff";
-import { shortList } from "./short-list";
+import { originalIn, referenceOf, samplesOf } from "./reading/experiment-state";
+import { shortList } from "./reading/short-list";
+import { asListed } from "./reading/waves";
 import { type CaseShown, caseOf, lossesOf, outputsOf } from "./show-case";
-import { asListed } from "./waves";
 
 /** What one text of a replay came to beside the reference's: a judge's reading of it, where its questions read several. */
 interface TextDiff extends LinesDiff {

@@ -3,8 +3,8 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { git } from "../lib/git-fixture";
 import type { ExperimentRecord } from "../records";
-import { stateOf } from "./experiment-state";
-import { Overview } from "./overview";
+import { stateOf } from "./reading/experiment-state";
+import { Overview } from "./reading/overview";
 import { FILE, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 

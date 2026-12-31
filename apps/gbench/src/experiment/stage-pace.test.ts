@@ -2,7 +2,7 @@
 // recent rate (the last 5 min up to the read, or since the stage started if shorter), with how it was told; nothing before
 // 2 are in; stale once none came in for long (D4-2).
 import { expect, test } from "bun:test";
-import { inFlightWords, paceWordsOf, timeLeftOf } from "./stage-pace";
+import { inFlightWords, paceWordsOf, timeLeftOf } from "./reading/stage-pace";
 
 const MINUTE = 60_000;
 const T0 = Date.parse("2026-12-22T22:00:00.000Z");

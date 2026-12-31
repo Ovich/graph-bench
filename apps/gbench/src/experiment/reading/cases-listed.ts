@@ -5,12 +5,15 @@ import type {
 	ListedCase,
 	OverviewExperiment,
 } from "@graph-bench/contracts";
-import { Cases, casePlaceOf, casesRecorded } from "../cases";
-import { plural } from "../lib/plural";
-import type { CaseRecord, ExperimentRecord, Records } from "../records";
-import { Versions } from "../versions";
-import { runAddressOf } from "./case-naming";
-import { originalIn, stepText } from "./experiment-state";
+import { CasesReading, casePlaceOf, casesRecorded } from "../../cases/reading";
+import { plural } from "../../lib/plural";
+import type {
+	CaseRecord,
+	ExperimentRecord,
+	RecordsReader,
+} from "../../records/reader";
+import { VersionsReading } from "../../versions/reading";
+import { originalIn, runAddressOf, stepText } from "./experiment-state";
 import { shortList } from "./short-list";
 import { Stopped } from "./stopped";
 import {
@@ -49,7 +52,7 @@ export interface CaseInList extends ListedCase {
 
 /** Every case of the list, in its order, with a run or not. */
 export function casesListed(
-	records: Records,
+	records: RecordsReader,
 	{ n, setup }: ExperimentRecord,
 ): CaseInList[] {
 	const listed = records.keptUntilChanged(
@@ -57,7 +60,7 @@ export function casesListed(
 		() => {
 			const { cases } = setup.file.read;
 			const filled = new Map(
-				Cases.named(records, n, Object.keys(cases)).map((each) => [
+				CasesReading.named(records, n, Object.keys(cases)).map((each) => [
 					each.name,
 					each,
 				]),
@@ -91,20 +94,20 @@ export function casesListed(
 
 /** What the thread of each case opens with, by its place in the list; none where its run is not there yet. */
 export const openingsOf = (
-	records: Records,
+	records: RecordsReader,
 	experiment: ExperimentRecord,
 ): (string | undefined)[] =>
 	casesListed(records, experiment).map(({ opens }) => opens);
 
 /** Those with a run. */
 export const casesSoFar = (
-	records: Records,
+	records: RecordsReader,
 	experiment: ExperimentRecord,
 ): CaseInList[] => casesListed(records, experiment).filter(({ run }) => run);
 
 /** The list as the overview gives it, counted: those a version was asked to run on, of those with a run. */
 export function casesShown(
-	records: Records,
+	records: RecordsReader,
 	experiment: ExperimentRecord,
 ): Pick<OverviewExperiment, "cases" | "recorded" | "everyCase"> {
 	const listed = casesListed(records, experiment);
@@ -132,7 +135,7 @@ export interface CasesThere {
  * the same ones, then the others, as the list has them.
  */
 export function casesThere(
-	records: Records,
+	records: RecordsReader,
 	experiment: ExperimentRecord,
 	version?: string,
 ): CasesThere {
@@ -154,7 +157,7 @@ export function casesThere(
 
 /** The cases that can confirm a version: those it is confirmed on already, then those no version ran on: the original is none. */
 export function casesUnmet(
-	records: Records,
+	records: RecordsReader,
 	experiment: ExperimentRecord,
 	version: string,
 ): CasesThere {
@@ -196,21 +199,21 @@ export function listText({
 
 /** `6 cases`; `9 cases, counted as 2` where some are of one thread, or have the same input (runs-cases-waves#D41). */
 export const casesCountedText = (
-	records: Records,
+	records: RecordsReader,
 	experiment: number,
 	names: readonly string[],
 	/** Which cases, in the words that follow them. */
 	which = "",
 ): string => {
-	const { count, threads } = Cases.countedOf(
-		Cases.named(records, experiment, names),
+	const { count, threads } = CasesReading.countedOf(
+		CasesReading.named(records, experiment, names),
 	);
 	return `${plural(count, "case")}${which}${threads < count ? `, counted as ${threads}` : ""}`;
 };
 
 /** `3 of 8 ran on 5f2de22a, not on the original's 9b81f20`; none where all did on it, or nobody knows. */
 export function ranElsewhereText(
-	records: Records,
+	records: RecordsReader,
 	{ setup }: ExperimentRecord,
 	cases: readonly CaseRecord[],
 ): string | undefined {
@@ -219,7 +222,7 @@ export function ranElsewhereText(
 			records.runs.factsOf({ graphId: graph, name: sourceRun }) ?? {};
 		// what was not committed there is not told apart: the experiment's own file is such a change
 		const [sha] = /^[0-9a-f]{7,40}/.exec(commit ?? "") ?? [];
-		return sha && !Versions.isSameCommit(sha, setup.original)
+		return sha && !VersionsReading.isSameCommit(sha, setup.original)
 			? [sha.slice(0, 7)]
 			: [];
 	});

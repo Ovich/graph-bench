@@ -10,9 +10,14 @@ import {
 	isListedIn,
 	type Records,
 } from "../records";
-import { experimentAddress, originalIn } from "./experiment-state";
+import {
+	experimentAddress,
+	originalIn,
+	runAddressOf,
+} from "./reading/experiment-state";
 
 type Context = Pick<VerbContext<Records>, "records" | "folder">;
+
 type Listing = Pick<ExperimentFile, "workOn" | "cases">;
 
 /** `support/r41` under the name it is to fill. */
@@ -35,11 +40,6 @@ export interface Filling {
 }
 
 const RUN_ADDRESS = /^([^/\s]+)\/([^/\s]+)$/;
-
-export const runAddressOf = ({
-	graph,
-	sourceRun,
-}: Pick<CaseRecord, "graph" | "sourceRun">): string => `${graph}/${sourceRun}`;
 
 export const caseLine = (name = "<name>", run = "<graph>/<run>"): string =>
 	gbenchLine("case", name, run);

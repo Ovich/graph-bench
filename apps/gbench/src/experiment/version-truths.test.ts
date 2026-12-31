@@ -17,7 +17,7 @@ import { ReplayEnded } from "../replay";
 import { VersionNotReady, VersionServerEnded } from "../versions";
 import { finishVerbOf } from "./finish-verb";
 import { Halts } from "./halts";
-import { Overview } from "./overview";
+import { Overview } from "./reading/overview";
 import { type Shop, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 import { tryVerbOf } from "./try-verb";

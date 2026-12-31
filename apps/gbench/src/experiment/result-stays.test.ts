@@ -15,7 +15,7 @@ import {
 } from "../instance/comparison-route";
 import { git } from "../lib/git-fixture";
 import { ReplayEnded } from "../replay";
-import { Overview } from "./overview";
+import { Overview } from "./reading/overview";
 import { answerJudgeFile, FILE, type Shop, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 

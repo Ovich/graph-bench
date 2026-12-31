@@ -9,17 +9,16 @@ import {
 	type StageTimes,
 	type VersionProgress,
 } from "@graph-bench/contracts";
-import { answersNameOf } from "../compare/reading/judges-answers";
-import { localTimeText } from "../lib/local-time";
+import { answersNameOf } from "../../compare/reading/judges-answers";
+import { localTimeText } from "../../lib/local-time";
 import type {
 	ComparisonRecord,
 	ExperimentRecord,
-	Records,
 	RecordsReader,
-} from "../records";
+} from "../../records/reader";
 import type { heldReplays } from "./held-replays";
 import { paceWordsOf, timeLeftOf } from "./stage-pace";
-import { Work } from "./work";
+import { WorkNow } from "./work-now";
 
 /** A stage's items in, each when it came in, and when it started; none where its records have no time. */
 export interface StageTimed {
@@ -75,7 +74,7 @@ export function startTimesOf(
 	beside: StageTimed | undefined,
 	linesBegan: readonly number[],
 	atWork?: Pick<
-		NonNullable<ReturnType<typeof Work.began>>,
+		NonNullable<ReturnType<typeof WorkNow.began>>,
 		"recordedAt" | "sentAt"
 	>,
 ): ExperimentStage["start"] {
@@ -230,14 +229,14 @@ export function stageTimesOf(
 
 /** T150: a try or start line's time left, told from its versions' replays in the records, as the stage tells its own. */
 export function linePaceWordsOf(
-	records: Records,
+	records: RecordsReader,
 	n: number,
 	versions: readonly string[],
 	toGo: number,
 ): string {
 	const experiment = records.experiments.get(n);
 	if (!experiment) return "";
-	const lineBegan = Work.began(records);
+	const lineBegan = WorkNow.began(records);
 	const timed = replaysTimedOf(
 		records,
 		experiment,

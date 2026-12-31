@@ -17,8 +17,8 @@ import {
 	versionNumbersOf,
 } from "../records";
 import { Versions } from "../versions";
-import { samplesOf } from "./experiment-state";
 import { Halts } from "./halts";
+import { samplesOf } from "./reading/experiment-state";
 import { Work } from "./work";
 
 /** `v2`, `v2/r3`, `exp:2/v2`. */

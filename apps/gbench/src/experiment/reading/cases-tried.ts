@@ -6,23 +6,23 @@ import type {
 	PerCase,
 	UntriedCase,
 } from "@graph-bench/contracts";
-import { aloneRowsOf, pairRowsOf } from "../compare";
-import { gbenchLine } from "../lib/command-lines";
-import { plural } from "../lib/plural";
-import type { VerbContext } from "../lib/verb-handler";
-import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
-import { casesSoFar, casesThere } from "./cases-listed";
+import { aloneRowsOf, pairRowsOf } from "../../compare/reading";
+import { plural } from "../../lib/plural";
+import type {
+	ComparisonRecord,
+	ExperimentRecord,
+	RecordsReader,
+} from "../../records/reader";
+import { casesSoFar } from "./cases-listed";
 import { originalIn, referenceOf } from "./experiment-state";
 import { itselfOf } from "./original-alone";
 import { originalReplaysOf } from "./original-replays";
 import { isJudged, judgedAnewIn, workedOnBy } from "./standing-comparison";
-import type { VersionVerdict } from "./verdict";
 import { casesAskedOf, confirmingOn, pickedOf, wantedOf } from "./waves";
-import { nextVersionOn } from "./work-folder";
 
 /** Those with a run, in the list's order, whatever the version; one asked of it is tried, its replays in or not. */
 export function untriedOf(
-	records: Records,
+	records: RecordsReader,
 	experiment: ExperimentRecord,
 	version: string,
 ): UntriedCase[] {
@@ -58,7 +58,7 @@ export function untriedOf(
 
 /** The cases of a comparison with an answer on every criterion, those of a replay left alone too. */
 const casesAnswered = (
-	records: Records,
+	records: RecordsReader,
 	comparison: ComparisonRecord,
 ): string[] =>
 	[
@@ -76,7 +76,7 @@ const casesAnswered = (
  * an earlier rubric, or before a wave brought the case more replays, it is judged (runs-cases-waves#D4). `judgedAnew`, while
  * they are judged again, those that are by now. */
 const replayedAndJudged = (
-	records: Records,
+	records: RecordsReader,
 	experiment: ExperimentRecord,
 	version: string,
 ): {
@@ -120,7 +120,7 @@ const replayedAndJudged = (
 /** The cases answered in every comparison like this one: the same two, on those worked on or on those that confirm; with a
  * rubric, by that one alone. */
 const judgedOn = (
-	records: Records,
+	records: RecordsReader,
 	{ n }: ExperimentRecord,
 	{
 		a,
@@ -150,7 +150,7 @@ const judgedOn = (
 
 /** The cases of the original judged beside a version they confirm. */
 const judgedConfirming = (
-	records: Records,
+	records: RecordsReader,
 	experiment: ExperimentRecord,
 	original: string,
 ): ReadonlySet<string> =>
@@ -170,7 +170,7 @@ const judgedConfirming = (
 
 /** The cases the original has one replay of, which nothing of its own is judged against: judged as a version's beside it is. */
 const judgedBesideVersions = (
-	records: Records,
+	records: RecordsReader,
 	{ n, setup }: ExperimentRecord,
 	original: string,
 ): ReadonlySet<string> =>
@@ -210,7 +210,7 @@ interface PartlyJudged {
 
 /** How far short of every case a version's judging is. The original is its own reference: only its cases can lack. */
 export function partlyJudged(
-	records: Records,
+	records: RecordsReader,
 	experiment: ExperimentRecord,
 	version: string,
 ): PartlyJudged | undefined {
@@ -245,7 +245,7 @@ const askedOn = (
 
 /** How many replays of a version are in on every case, by its place among them, of those asked. */
 export function replaysInOf(
-	records: Records,
+	records: RecordsReader,
 	experiment: ExperimentRecord,
 	version: string,
 ): NonNullable<OverviewVersion["replaysIn"]> {
@@ -285,7 +285,7 @@ const standWhileAsked = (
 /** Where a version stands on every case in one comparison of it, by its place among them: each against has cases of its own,
  * and those of another one are none of its list. Those of the newest on the cases worked on are the version's own. */
 export function caseStandsIn(
-	records: Records,
+	records: RecordsReader,
 	experiment: ExperimentRecord,
 	/** Without pairs: not drawn yet, and nothing judged in it. */
 	of: Pick<ComparisonRecord["setup"], "a" | "b" | "isConfirming"> &
@@ -324,7 +324,7 @@ export function caseStandsIn(
 /** Where a version stands on every case, by its place among them, its result read on those worked on; none while it has no
  * replay and no line runs it. */
 export function caseStandsOf(
-	records: Records,
+	records: RecordsReader,
 	experiment: ExperimentRecord,
 	version: string,
 	atWork: AtWork = {},
@@ -374,7 +374,7 @@ export function caseStandsOf(
 
 /** What a case of it took so far; none before a replay of its own is in. */
 export const perCaseOf = (
-	records: Records,
+	records: RecordsReader,
 	{ n, opened }: ExperimentRecord,
 	version: string,
 ): PerCase | undefined =>
@@ -407,8 +407,8 @@ export const perCaseOf = (
 	);
 
 /** Whether `finish` confirmed it: decided, whatever it was tried on. */
-const isConfirmed = (
-	records: Records,
+export const isConfirmed = (
+	records: RecordsReader,
 	{ n }: ExperimentRecord,
 	version: string,
 ): boolean =>
@@ -416,11 +416,14 @@ const isConfirmed = (
 	"confirmed";
 
 /** `2 of 16 cases`. */
-const judgedOf = ({ judged, of }: PartlyJudged) =>
+export const judgedOf = ({ judged, of }: PartlyJudged) =>
 	`${judged} of ${plural(of, "case")}`;
 
 /** `, both picked`, `, 2 of them picked`: how many of those it was tried on were given by name; none, nothing said. */
-function pickedAmong({ setup }: ExperimentRecord, version: string): string {
+export function pickedAmong(
+	{ setup }: ExperimentRecord,
+	version: string,
+): string {
 	const tried = casesAskedOf(setup, version).length;
 	const picked = pickedOf(setup, version).length;
 	if (!picked) return "";
@@ -434,7 +437,7 @@ function pickedAmong({ setup }: ExperimentRecord, version: string): string {
 
 /** Beside a result, in one line of many: `partial · 2 of 16 cases`; none once it is judged on all, or confirmed. */
 export function partialMarkOf(
-	records: Records,
+	records: RecordsReader,
 	experiment: ExperimentRecord,
 	version: string,
 ): string | undefined {
@@ -444,117 +447,4 @@ export function partialMarkOf(
 	return (
 		partly && `partial · ${judgedOf(partly)}${pickedAmong(experiment, version)}`
 	);
-}
-
-/**
- * `partial: 2 of 16 cases, both picked. 14 more ready: the original is judged on them`; none once it is judged on all. Whoever reads a result on some cases must be told that others are there.
- */
-export function partialText(
-	records: Records,
-	experiment: ExperimentRecord,
-	version: string,
-): string | undefined {
-	const partly = partlyJudged(records, experiment, version);
-	if (!partly) return undefined;
-	const by = Map.groupBy(
-		untriedOf(records, experiment, version),
-		({ original }) => original ?? "none",
-	);
-	const [ready = 0, replayed = 0, untried = 0] = (
-		["judged", "replayed", "none"] as const
-	).map((has) => by.get(has)?.length);
-	const lacks = [
-		...(ready
-			? [`${ready} more ready: the original is judged on ${itOrThem(ready)}`]
-			: []),
-		...(replayed ? [`${replayed} the original ran on, not judged`] : []),
-		...(untried ? [`${untried} it has not run on`] : []),
-		...(partly.unjudged ? [`${partly.unjudged} replayed, not judged`] : []),
-	].join("; ");
-	return `partial: ${judgedOf(partly)}${pickedAmong(experiment, version)}. ${lacks}`;
-}
-
-/** How many more cases a version tried on few is offered at first. */
-const MORE_AT_FIRST = 6;
-
-const itOrThem = (count: number) => (count === 1 ? "it" : "them");
-
-/**
- * The line that tries a version on more: `MORE_AT_FIRST` more while it was asked fewer than that, then every one left; those
- * a line named by hand, by their names (runs-cases-waves#D29).
- */
-export function restLineOf(
-	context: Pick<VerbContext<Records>, "records" | "folder">,
-	experiment: ExperimentRecord,
-	version: string,
-): string | undefined {
-	const { records } = context;
-	const untried = untriedOf(records, experiment, version);
-	if (
-		experiment.state === "ended" ||
-		!untried.length ||
-		isConfirmed(records, experiment, version)
-	)
-		return undefined;
-	const { order } = casesThere(records, experiment, version);
-	const drawn = new Set(order);
-	const { setup } = experiment;
-	const asked = casesAskedOf(setup, version).length;
-	const more = asked + MORE_AT_FIRST;
-	const against = setup.asked?.[version]?.against;
-	return gbenchLine(
-		"try",
-		version,
-		"--cases",
-		untried.some((each) => drawn.has(each.case))
-			? asked < MORE_AT_FIRST && order.length > more
-				? String(more)
-				: "all"
-			: untried.map((each) => each.case).join(","),
-		...(against ? ["--against", against] : []),
-	);
-}
-
-/**
- * What follows a verdict, in order: tried on few, more cases first (runs-cases-waves#D29); then what to read of it, the
- * reasons behind each no, then the case it lost most on, before another is written; the rest where it gained; else the next
- * version, then the rest. An older version's rest comes last. A second line to read takes the place of the next version's
- * where `how` says it, as `try` does; `show`, which doesn't, has room for it.
- */
-export function nextOfPartial(
-	context: VerbContext<Records>,
-	experiment: ExperimentRecord,
-	{ version, questions, lost }: VersionVerdict,
-	{ isShown = false } = {},
-): { lines: string[]; how?: string } {
-	const built = nextVersionOn(context, version);
-	const rest = restLineOf(context, experiment, version);
-	const [most] = lost;
-	const hasNo = questions.some((each) => each.hasNo);
-	const reads = [
-		...(hasNo ? [gbenchLine("show", version, "--no")] : []),
-		...(most ? [gbenchLine("show", `${version}/${most.case}`)] : []),
-	];
-	const isNewest = experiment.setup.versions.at(-1) === version;
-	const partly = partlyJudged(context.records, experiment, version);
-	const isFew =
-		isNewest && partly !== undefined && partly.judged < MORE_AT_FIRST;
-	const isHowSaid = rest ? isNewest && !isFew : !most;
-	const atLeast = most ? 1 : 0;
-	const isInItsPlace =
-		!isShown &&
-		isHowSaid &&
-		built.how.includes(built.line) &&
-		reads.length > atLeast;
-	const own = [
-		...reads.slice(0, atLeast + Number(isShown ? hasNo : isInItsPlace)),
-		...((most && !isHowSaid) || isInItsPlace ? [] : [built.line]),
-	];
-	const isRestFirst =
-		isFew ||
-		(isNewest && !most && questions.some(({ says }) => says === "better"));
-	return {
-		lines: !rest ? own : isRestFirst ? [rest, ...own] : [...own, rest],
-		...(isHowSaid ? { how: built.how } : {}),
-	};
 }

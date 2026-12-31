@@ -6,13 +6,13 @@ import { git } from "../lib/git-fixture";
 import { type ExperimentRecord, versionNumbersOf } from "../records";
 import { Experiment } from ".";
 import { judgeVerbOf } from "./judge-verb";
-import { Overview } from "./overview";
-import { replaysOf } from "./replay-pairs";
+import { Overview } from "./reading/overview";
+import { replaysOf } from "./reading/replay-pairs";
+import { casesOfVersions, wantedOf } from "./reading/waves";
 import { answerJudgeFile, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 import { tryVerbOf } from "./try-verb";
 import { inOwnNumbers } from "./version-numbers";
-import { casesOfVersions, wantedOf } from "./waves";
 import { Work } from "./work";
 
 // git runs several times a version

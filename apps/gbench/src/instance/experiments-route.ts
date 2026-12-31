@@ -1,5 +1,5 @@
 // The page's read of the experiments, on the records as they stand. Each is worked out again only when what it is read
-// from moved (experiment/experiments-kept.ts; AGENTS.md rule 0f: a page open never slows a command).
+// from moved (experiment/reading/experiments-kept.ts; AGENTS.md rule 0f: a page open never slows a command).
 import type {
 	ExperimentsOverview,
 	OverviewExperiment,

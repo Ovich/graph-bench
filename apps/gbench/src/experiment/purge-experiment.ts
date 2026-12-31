@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { Compare } from "../compare";
 import type { Records } from "../records";
 import { Versions } from "../versions";
-import { ownPrefix } from "./experiment-state";
+import { ownPrefix } from "./reading/experiment-state";
 import { reportPathOf } from "./report";
 
 interface PurgedExperiment {

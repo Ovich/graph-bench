@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { VerbRequest } from "@graph-bench/contracts";
 import { Compare } from "../compare";
-import { Overview } from "./overview";
+import { Overview } from "./reading/overview";
 import { FILE, shopWith } from "./shop.fixture";
 import { tryVerbOf } from "./try-verb";
 import { inOwnNumbers } from "./version-numbers";

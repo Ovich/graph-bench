@@ -7,17 +7,17 @@ import type { OverviewExperiment, StageTimes } from "@graph-bench/contracts";
 import { localTimeText } from "../lib/local-time";
 import { type ExperimentRecord, Records } from "../records";
 import { experimentsWholeResponse } from "./experiments-whole.fixture";
-import { heldReplays } from "./held-replays";
-import { Overview } from "./overview";
-import { type Shop, shopWith } from "./shop.fixture";
-import { showExperiment } from "./show-verb";
+import { heldReplays } from "./reading/held-replays";
+import { Overview } from "./reading/overview";
 import {
 	durationWords,
 	replaysTimedOf,
 	stageTimeLine,
 	stageTimesOf,
 	startTimesOf,
-} from "./stage-times";
+} from "./reading/stage-times";
+import { type Shop, shopWith } from "./shop.fixture";
+import { showExperiment } from "./show-verb";
 import { Work } from "./work";
 
 const SOONER = "Monday it comes, thank you";

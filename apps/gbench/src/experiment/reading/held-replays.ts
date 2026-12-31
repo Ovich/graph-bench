@@ -1,8 +1,8 @@
 // The replays an experiment holds of a version that count towards what is asked now: run on to the step finally seen.
-import type { ExperimentRecord, Records, RecordsReader } from "../records";
+import type { ExperimentRecord, RecordsReader } from "../../records/reader";
 import { finalStepOf } from "./final-step";
 
-type HeldReplay = ReturnType<Records["experiments"]["held"]>[number];
+type HeldReplay = ReturnType<RecordsReader["experiments"]["held"]>[number];
 
 export function heldReplays(
 	records: RecordsReader,

@@ -9,10 +9,10 @@ import {
 } from "../instance/comparison-route";
 import type { Wave } from "../records";
 import { fileListing } from "../records/recorded-fixture";
-import { Overview } from "./overview";
+import { Overview } from "./reading/overview";
+import { addedByWave, pickedOf } from "./reading/waves";
 import { FILE, type Shop, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
-import { addedByWave, pickedOf } from "./waves";
 
 setDefaultTimeout(30_000);
 

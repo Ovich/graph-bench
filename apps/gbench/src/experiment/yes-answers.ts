@@ -20,11 +20,15 @@ import {
 	partsWithin,
 	widerLine,
 } from "./answer-parts";
-import { originalIn, referenceOf } from "./experiment-state";
-import { shortList } from "./short-list";
+import { originalIn, referenceOf } from "./reading/experiment-state";
+import { shortList } from "./reading/short-list";
+import {
+	comparisonOf,
+	filesLeftOf,
+	stillToJudge,
+} from "./reading/standing-comparison";
+import { wantedOf } from "./reading/waves";
 import { replaysOn } from "./show-case";
-import { comparisonOf, filesLeftOf, stillToJudge } from "./standing-comparison";
-import { wantedOf } from "./waves";
 import { Work } from "./work";
 
 const SIDES = ["a", "b"] as const;

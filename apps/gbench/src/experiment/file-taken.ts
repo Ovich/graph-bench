@@ -15,17 +15,17 @@ import type {
 } from "../records";
 import { Versions } from "../versions";
 import { casesKept } from "./case-naming";
+import type { Plan } from "./plan";
 import {
 	judgedOf,
 	originalIn,
 	referenceOf,
 	samplesOf,
-} from "./experiment-state";
-import { questionsOf } from "./final-step";
-import type { Plan } from "./plan";
+} from "./reading/experiment-state";
+import { questionsOf } from "./reading/final-step";
+import { rubricsOf } from "./reading/rubric-history";
+import { confirmingOn, wantedOf } from "./reading/waves";
 import { comparisonsSetAside, isOriginalAlone } from "./resetting";
-import { rubricsOf } from "./rubric-history";
-import { confirmingOn, wantedOf } from "./waves";
 import { Work } from "./work";
 
 /** Whether a file still asks for this experiment: the same step, final step and original. Its questions and

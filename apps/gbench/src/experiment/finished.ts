@@ -1,6 +1,5 @@
 // What an experiment came to, read from the records alone: a version confirmed, not, or neither to tell, on which conversations, by the
 // questions in force and by those first asked; or, with no version, what each one showed.
-
 import {
 	type ComparisonState,
 	type CriterionVerdict,
@@ -8,14 +7,14 @@ import {
 } from "@graph-bench/contracts";
 import { Compare, type Confirmation, confirmationOf } from "../compare";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
-import { casesCountedText } from "./cases-listed";
-import { referenceOf } from "./experiment-state";
-import { isFirstAsked, underFirst } from "./first-asked";
-import { rubricsOf } from "./rubric-history";
-import { comparisonOf } from "./standing-comparison";
+import { casesCountedText } from "./reading/cases-listed";
+import { referenceOf } from "./reading/experiment-state";
+import { isFirstAsked, underFirst } from "./reading/first-asked";
+import { rubricsOf } from "./reading/rubric-history";
+import { comparisonOf, confirmingOf } from "./reading/standing-comparison";
+import { judgingIn } from "./reading/version-standing";
+import { confirmingOn } from "./reading/waves";
 import { type VersionVerdict, verdictOf } from "./verdict";
-import { judgingIn } from "./version-standing";
-import { confirmingOn } from "./waves";
 
 export interface Finished extends Confirmation {
 	version: string;
@@ -30,21 +29,6 @@ export interface Finished extends Confirmation {
 	first?: Confirmation;
 	/** Every comparison of it that reads worse somewhere. */
 	worse: string[];
-}
-
-/** The comparison that confirms a version under the questions in force, when it was drawn. */
-export function confirmingOf(
-	records: Records,
-	experiment: ExperimentRecord,
-	version: string,
-): ComparisonRecord | undefined {
-	const rubric = rubricsOf(experiment.setup).length;
-	return records.comparisons
-		.of(experiment.n)
-		.findLast(
-			({ setup }) =>
-				setup.b === version && setup.isConfirming && setup.rubric === rubric,
-		);
 }
 
 /** What a version is confirmed on, in words. */

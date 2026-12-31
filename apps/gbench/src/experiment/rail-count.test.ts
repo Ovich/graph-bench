@@ -7,7 +7,7 @@ import { join } from "node:path";
 import type { ExperimentSetup } from "@graph-bench/contracts";
 import { stateOf } from "../instance/read-api";
 import { Records } from "../records";
-import { Overview } from "./overview";
+import { Overview } from "./reading/overview";
 
 test("the rail counts every line the list holds: experiments and the drafted ones not started", () => {
 	const home = mkdtempSync(join(tmpdir(), "gbench-rail-count-"));
