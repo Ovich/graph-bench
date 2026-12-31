@@ -39,6 +39,8 @@ interface StepSent {
 
 export interface VersionSent {
 	cases: number;
+	/** Those whose every request was recorded on both sides: `gone` counts in these alone. */
+	wholeCases: number;
 	/** In most cases' requests of the other side, in none of this one's: its words in the first of them, in how many. */
 	gone: { text: string; cases: number }[];
 	steps: StepSent[];
@@ -180,17 +182,17 @@ export function versionSentOf(pairs: readonly SentPair[]): VersionSent {
 			others: step.lines.size - always.length + step.passedOn.size,
 		};
 	});
+	const whole = read
+		.map(({ pair }) => pair)
+		.filter(({ sample, against }) =>
+			[...sample.calls, ...(against?.calls ?? [])].every(
+				({ request }) => request !== undefined,
+			),
+		);
 	return {
 		cases: read.length,
-		gone: goneOf(
-			read
-				.map(({ pair }) => pair)
-				.filter(({ sample, against }) =>
-					[...sample.calls, ...(against?.calls ?? [])].every(
-						({ request }) => request !== undefined,
-					),
-				),
-		),
+		wholeCases: whole.length,
+		gone: goneOf(whole),
 		steps: byStep,
 		alone: [...alone.values()],
 	};
@@ -214,14 +216,14 @@ export function goneText(
 			? [{ against, sample, reference: a, version: b }]
 			: [];
 	});
-	const { gone, cases } = versionSentOf(pairs);
+	const { gone, wholeCases } = versionSentOf(pairs);
 	if (!gone.length) return undefined;
 	const more = gone.length - SAID_MOST;
 	return `gone from the requests: ${gone
 		.slice(0, SAID_MOST)
 		.map(
 			(each) =>
-				`"${short(each.text)}" (${inWords(records, a)} ${each.cases} of ${cases} cases, ${b} 0)`,
+				`"${short(each.text)}" (${inWords(records, a)} ${each.cases} of ${wholeCases} cases, ${b} 0)`,
 		)
 		.join(
 			", ",
@@ -273,7 +275,8 @@ export function sentAnswer(
 						address: version,
 						head: `gone: in most cases of ${inWords(records, reference)}, in none of ${version}'s`,
 						lines: sent.gone.map(
-							({ text, cases }) => `  - ${text} · ${cases} of ${sent.cases}`,
+							({ text, cases }) =>
+								`  - ${text} · ${cases} of ${sent.wholeCases}`,
 						),
 					},
 				]

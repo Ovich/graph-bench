@@ -139,8 +139,20 @@ test("a call one side alone made is said, in how many cases; no pair, nothing", 
 	).toEqual([{ name: "check", only: "v1", cases: 1 }]);
 	expect(versionSentOf([])).toEqual({
 		cases: 0,
+		wholeCases: 0,
 		gone: [],
 		steps: [],
 		alone: [],
 	});
+});
+
+test("a case with a request not recorded is no part of what gone counts in", () => {
+	const dated = call("write", "The year is 2026. Write kindly.");
+	const undated = call("write", "Write kindly.");
+	const { cases, wholeCases, gone } = versionSentOf([
+		pair([dated], [undated]),
+		pair([dated], [{ ...undated, request: undefined }]),
+	]);
+	expect([cases, wholeCases]).toEqual([2, 1]);
+	expect(gone).toEqual([{ text: "The year is 2026", cases: 1 }]);
 });
