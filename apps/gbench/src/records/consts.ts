@@ -27,8 +27,10 @@ export const LINE_MARKS = {
 	judgedFor: "judged_for_line",
 	/** When each judge file was handed out. */
 	handedOut: "judge_files_handed_out",
-	/** When a judging agent last asked for files (`gbench judge`), epoch ms: every checkout's lines read it. */
+	/** When a judging panel last asked for files (`gbench judge`), epoch ms: every checkout's lines read it. */
 	judgeAsked: "judge_asked_at",
 	/** When `gbench judge` last told its agent to stop (nothing left, or a stop), epoch ms: one that asked since is still in its loop. */
 	judgeEnded: "judge_ended_at",
+	/** Why the judging panel stopped short, and when. */
+	panelStopped: "panel_stopped",
 } as const;

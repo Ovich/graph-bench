@@ -59,7 +59,9 @@ function timesOf(line: ActivityLine, rows: ActivityRow[]): string {
 }
 
 /** How much the agent asked, and what it had to read for it. */
-function headOf(commands: readonly AgentCommand[]): string {
+export function headOf(all: readonly AgentCommand[]): string {
+	// the judging panel's are read in a context of its own
+	const commands = all.filter(({ by }) => !by);
 	if (commands.length === 0) return "";
 	const tokens = commands.reduce((sum, each) => sum + each.tokens, 0);
 	return `${countOf(commands.length, "command")}, ${aboutTokens(tokens)} tokens read by the agent`;

@@ -313,8 +313,8 @@ const notStarted = (
 });
 
 /**
- * V2-29: `4 judge files waiting: gbench judge`; D4-9: files of several versions, how many each, so the count a stopped
- * line says of its own version is found in it: `95 judge files waiting (92 of v2, 3 of v1): gbench judge`.
+ * V2-29: `4 judge files waiting: gbench judge --panel`; D4-9: files of several versions, how many each, so the count a stopped
+ * line says of its own version is found in it: `95 judge files waiting (92 of v2, 3 of v1): gbench judge --panel`.
  */
 export function judgeFilesWaitingWords(
 	byVersion: readonly { version: string; files: number }[],
@@ -324,7 +324,7 @@ export function judgeFilesWaitingWords(
 		byVersion.length > 1
 			? ` (${byVersion.map(({ version, files }) => `${files} of ${version}`).join(", ")})`
 			: "";
-	return `${files} judge file${files === 1 ? "" : "s"} waiting${split}: gbench judge`;
+	return `${files} judge file${files === 1 ? "" : "s"} waiting${split}: gbench judge --panel`;
 }
 
 /** D3-4: some of its replays still to judge. */
@@ -1150,11 +1150,11 @@ export const Overview = {
 			: "idle";
 	},
 	/**
-	 * The line next where it stands, show's and the brief's first: V2-29 the judging agent's while judge files wait; none
+	 * The line next where it stands, show's and the brief's first: V2-29 the judging panel's while judge files wait; none
 	 * else.
 	 */
 	nextLineOf: (stage: ExperimentStage | undefined): string | undefined =>
-		stage?.waiting ? "gbench judge" : undefined,
+		stage?.waiting ? "gbench judge --panel" : undefined,
 	/** Where an experiment stands, in the words the page shows: its stage under way, what stopped it, or how it ended. */
 	stageIn: (records: Records, experiment: ExperimentRecord): ExperimentStage =>
 		experimentShown(records, experiment).stage as ExperimentStage,

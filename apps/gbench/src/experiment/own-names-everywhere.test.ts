@@ -251,7 +251,7 @@ test("V8-3: every address show prints of the experiments and their comparisons r
 	expect(byId.text).toBe((await show(address ?? "")).text);
 });
 
-test("V1-1: a version that stops a line is named the same by try, show, the page and the judging agent's answer, whatever the project keeps it as", async () => {
+test("V1-1: a version that stops a line is named the same by try, show, the page and the judging panel's answer, whatever the project keeps it as", async () => {
 	const shop = shopWith({ conversations: 24 });
 	await shop.start();
 	await shop.judged(shop.tryIt(shop.worktree("a", FIRST)));

@@ -48,6 +48,8 @@ export interface GbenchJson extends ProjectSettings {
 	dollarsADay?: number;
 	/** `lab`: what the app's env file calls the key and the base URL a call lab's Run sends with; names, never values. */
 	lab?: { key?: string; baseUrl?: string };
+	/** `judges.command`: the agent that is the judging panel, its instructions on its standard input; absent: Claude Code. */
+	judgesCommand?: string;
 	/** `prices`: a model's, $ per million tokens, over the bench's own table. */
 	prices?: Record<string, PriceRow>;
 }
@@ -81,6 +83,7 @@ const SECTIONS = [
 	"budget",
 	"versions",
 	"replay",
+	"judges",
 	"prices",
 	"capture",
 	"lab",
@@ -457,6 +460,18 @@ function configOf(parsed: unknown, path: string): GbenchJson {
 				`fix ${path}: { "prices": { "<model>": { "input": 1, "output": 5, "cache_read": 0.1, "write_5m": 1.25, "write_1h": 2 } } }`,
 			],
 		);
+	const { command: judgesCommand } = (config.judges ?? {}) as Record<
+		string,
+		unknown
+	>;
+	if (
+		judgesCommand !== undefined &&
+		!(typeof judgesCommand === "string" && judgesCommand.trim())
+	)
+		throw new VersionRefused(
+			`${path}: judges.command is a command that starts an agent, its instructions on its standard input`,
+			[`fix ${path}: { "judges": { "command": "codex exec -" } }`],
+		);
 	const lab = (config.lab ?? {}) as Record<string, unknown>;
 	const { key, "base url": baseUrl } = lab;
 	// never quoted: a key pasted there by mistake would be printed
@@ -546,6 +561,9 @@ function configOf(parsed: unknown, path: string): GbenchJson {
 		...(dollarsADay === undefined
 			? {}
 			: { dollarsADay: dollarsADay as number }),
+		...(judgesCommand === undefined
+			? {}
+			: { judgesCommand: judgesCommand as string }),
 		...(config.prices === undefined
 			? {}
 			: { prices: prices as Record<string, PriceRow> }),

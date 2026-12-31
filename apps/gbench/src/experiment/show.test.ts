@@ -231,9 +231,9 @@ test("V5-m1: show exp:<n> says its judge files waiting and gbench judge, in the 
 	}
 	const answer = show(shop, "exp:1");
 	expect(answer.text).toMatch(
-		/\n {2}\d+ judge files? waiting(?: \(.*\))?: gbench judge(\n|$)/,
+		/\n {2}\d+ judge files? waiting(?: \(.*\))?: gbench judge --panel(\n|$)/,
 	);
-	expect(answer.next[0]).toBe("gbench judge");
+	expect(answer.next[0]).toBe("gbench judge --panel");
 	await shop.judged(trying);
 	expect(show(shop, "exp:1").text).not.toContain("judge file");
 });
@@ -281,7 +281,7 @@ test("V6-1: a version not judged yet reads not judged, never a verdict word; whi
 	const ended = await shop.tryIt(
 		shop.worktree("a", "Monday it comes, thank you"),
 	);
-	expect(ended.text).toContain("no judging agent asked");
+	expect(ended.text).toContain("no judging panel asked");
 	Halts.note(shop.records, "try", ended);
 	const stands = show(shop, "exp:1").text.split("\n");
 	const notJudged = stands
@@ -290,9 +290,11 @@ test("V6-1: a version not judged yet reads not judged, never a verdict word; whi
 		?.split(" · partial")[0];
 	expect(notJudged).toBeTruthy();
 	const cause = stands.find((each) => each.startsWith("  stopped: "));
-	expect(cause).toContain("no judging agent asked");
+	expect(cause).toContain("no judging panel asked");
 	const waiting = stands.find((each) => each.includes("judge file"));
-	expect(waiting).toMatch(/judge files? waiting(?: \(.*\))?: gbench judge$/);
+	expect(waiting).toMatch(
+		/judge files? waiting(?: \(.*\))?: gbench judge --panel$/,
+	);
 	for (const address of ["v1", "exp:1/v1"]) {
 		const answer = show(shop, address);
 		const lines = answer.text.split("\n");
@@ -304,7 +306,7 @@ test("V6-1: a version not judged yet reads not judged, never a verdict word; whi
 		expect(lines).toContain(`  ${"not judged".padEnd(14)}${notJudged}`);
 		expect(lines).toContain(cause as string);
 		expect(lines).toContain(waiting as string);
-		expect(answer.next[0]).toBe("gbench judge");
+		expect(answer.next[0]).toBe("gbench judge --panel");
 	}
 	await shop.judging();
 	expect(show(shop, "v1").text).not.toContain("not judged");

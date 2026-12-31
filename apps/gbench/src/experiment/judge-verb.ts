@@ -1,12 +1,16 @@
-// `gbench judge`: what the judging agent runs, again and again: it waits for judge files, hands each out once, and ends by
+// `gbench judge`: what the judging panel runs, again and again: it waits for judge files, hands each out once, and ends by
 // itself when nothing is left to judge, or at once when the line it was started for was refused (V5-10b). Nothing is left
 // only once the line has finished handing files out, never because the list is empty now (J-1).
-import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
+import {
+	EXIT,
+	type VerbAnswer,
+	type VerbRequest,
+} from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import { plural } from "../lib/plural";
 import { answerOf } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
-import type { Records } from "../records";
+import { Records } from "../records";
 import { givenUpText, isJudgesStop, judgesUnheardWhy } from "./scored";
 import { Work } from "./work";
 
@@ -43,8 +47,62 @@ const refusalNext = ({ line, next }: { line: string; next: string[] }) => {
 	return handedOn.length ? handedOn : ["gbench show"];
 };
 
+/** Asked by the panel's process, never typed: which experiments wait for a judge; why one's judging stopped short. */
+export const PANEL_WAITING = "panel-waiting";
+export const PANEL_STOPPED = "panel-stopped";
+
+/** The open experiments whose line at work has files no judge has: one left behind by an earlier line is asked of nobody. */
+function waitingForPanel(
+	context: VerbContext<Records>,
+	isFirst: boolean,
+): VerbAnswer {
+	const experiments = Records.inEveryPlace(context.records).flatMap(
+		(records) => {
+			const running = records.experiments.running();
+			if (!running) return [];
+			const handed = Work.handed(records);
+			if (isFirst) {
+				Compare.handBack([...handed.keys()], handed, Date.now());
+				Work.keepHanded(records);
+			}
+			if (!Work.isUnderway(records)) return [];
+			return Compare.filesToJudge(
+				records,
+				running.n,
+				Work.judgedFor(records),
+			).some((path) => Compare.isFree(path, handed, Date.now()))
+				? [running.n]
+				: [];
+		},
+	);
+	return {
+		...answerOf(context, "judge", "", [], EXIT.done, { experiments }),
+		unsaid: true,
+	};
+}
+
+/** The files its panel left with no answer, free again for the next one; why, for the line that waits on them. */
+function stoppedByPanel(
+	context: VerbContext<Records>,
+	why: string,
+): VerbAnswer {
+	const { records } = context;
+	const running = records.experiments.running();
+	const files = running
+		? Compare.filesToJudge(records, running.n, Work.judgedFor(records))
+		: [];
+	Compare.handBack(files, Work.handed(records), Date.now());
+	if (files.length) Work.keepHanded(records);
+	Work.judgeToldToEnd(records);
+	Work.panelStopped(records, why);
+	return {
+		...answerOf(context, "judge", "", [], EXIT.done, { files }),
+		unsaid: true,
+	};
+}
+
 interface JudgeWaits {
-	/** How long one answer is waited for: the judging agent asks again. */
+	/** How long one answer is waited for: the judging panel asks again. */
 	answerMs: number;
 	/** How long nothing may be under way before it ends: the line it was started beside may still be on its way. */
 	startMs: number;
@@ -54,7 +112,10 @@ interface JudgeWaits {
 
 export const judgeVerbOf =
 	(waits: JudgeWaits = { answerMs: 90_000, startMs: 15_000 }) =>
-	async (context: VerbContext<Records>): Promise<VerbAnswer> => {
+	async (
+		context: VerbContext<Records>,
+		request?: Pick<VerbRequest, "flags">,
+	): Promise<VerbAnswer> => {
 		const { records } = context;
 		const said = (text: string, next: string[], exit: VerbAnswer["exit"]) =>
 			answerOf(context, "judge", text, next, exit);
@@ -63,6 +124,11 @@ export const judgeVerbOf =
 			Work.judgeToldToEnd(records);
 			return answer;
 		};
+		if (request?.flags[PANEL_WAITING])
+			return waitingForPanel(context, request.flags[PANEL_WAITING] === "first");
+		const why = request?.flags[PANEL_STOPPED];
+		if (typeof why === "string") return stoppedByPanel(context, why);
+		Work.panelStopped(records, undefined);
 		const began = performance.now();
 		let idleSince = began;
 		for (;;) {
@@ -139,10 +205,13 @@ export const judgeVerbOf =
 				if (given.length && given.length === waiting.length)
 					return ends(said(givenUpText(given), ["gbench show"], EXIT.failed));
 				if (waiting.length)
-					return said(
+					return answerOf(
+						context,
+						"judge",
 						`${plural(waiting.length, "file")} still with the judges${unheardText(records, waiting, handed)}`,
 						[JUDGE_LINE],
 						EXIT.stillRunning,
+						{ files: [], withJudges: waiting.length },
 					);
 				// J-1: exit 3, its agent asks again: the line's next files may still come
 				const { text, next } = nextFilesAwaited(
@@ -207,5 +276,5 @@ function unheardText(
 	const unheardMs = Date.now() - Math.max(...handedAt);
 	return unheardMs < JUDGES_UNHEARD_MS
 		? ""
-		: `; no judge answered in ${Math.floor(unheardMs / 60_000)} min: ${judgesUnheardWhy(records.project.folder)}`;
+		: `; no judge answered in ${Math.floor(unheardMs / 60_000)} min: ${judgesUnheardWhy(records)}`;
 }

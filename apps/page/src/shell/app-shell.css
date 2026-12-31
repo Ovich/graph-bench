@@ -734,6 +734,9 @@ button.cl:hover {
 .cl .ag {
 	color: var(--acc);
 }
+.cl .ag.panel {
+	color: var(--ink);
+}
 .cl .eff {
 	color: var(--mute);
 }

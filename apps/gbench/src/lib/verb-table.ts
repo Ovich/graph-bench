@@ -129,7 +129,7 @@ const WAIT_HELP =
 const verbTable: VerbEntry[] = [
 	{
 		verb: "start",
-		// CLI decision 7: no judging agent asked for the files within about 60 s
+		// CLI decision 7: no judging panel asked for the files within about 60 s
 		exits: [
 			EXIT.done,
 			EXIT.failed,
@@ -141,7 +141,7 @@ const verbTable: VerbEntry[] = [
 			"gbench start <file>   open the experiment a file says, on a goal and a graph or its step: no case, no rubric needed, nothing sent; every fault of the file at its line. Its cases are those its file lists by name, each filled by the run gbench case names; no other run counts",
 			"gbench start <graph> [<the person's goal>]   draft experiments/<graph>.yaml, untracked, recorded or not, each value to write a <fill: …>",
 			"  versions are measured from today's commit, or the file's original:. The same line again goes on from the same one; another step, final or original, or any start after gbench finish, opens a new experiment; another rubric or other cases don't",
-			"  --beside   the experiment open goes on beside it, each with its own line at work, servers and judging agent; without it, that one ends. With several open, --exp <n> says which one a line of try, case, judge, finish or show is about",
+			"  --beside   the experiment open goes on beside it, each with its own line at work, servers and judging panel; without it, that one ends. With several open, --exp <n> says which one a line of try, case, judge, finish or show is about",
 			"  it says the cases with a run and those without, what is asked, what may stop to ask the person",
 			WAIT_HELP,
 			FILE_FORM,
@@ -166,7 +166,7 @@ const verbTable: VerbEntry[] = [
 	},
 	{
 		verb: "try",
-		// CLI decision 7: no judging agent asked for the files within about 60 s
+		// CLI decision 7: no judging panel asked for the files within about 60 s
 		exits: [
 			EXIT.done,
 			EXIT.failed,
@@ -175,7 +175,7 @@ const verbTable: VerbEntry[] = [
 			EXIT.noProgress,
 		],
 		usage: [
-			"gbench try <folder> | <version> | original [--cases <n>] [--replays <n>] [--against <version>] [--only <case>]   the folder's last commit as the next version (v1, v2, named by its subject), or a version there is: replayed on the cases asked, judged against the original on them: better, worse or can't tell by its interval, on however few, with how its replays went. Beside it, the judging agent: gbench judge",
+			"gbench try <folder> | <version> | original [--cases <n>] [--replays <n>] [--against <version>] [--only <case>]   the folder's last commit as the next version (v1, v2, named by its subject), or a version there is: replayed on the cases asked, judged against the original on them: better, worse or can't tell by its interval, on however few, with how its replays went. The project's judging panel judges it, started with this line",
 			"  the same line again goes on, nothing sent twice; after another commit it is the next version, so one folder is enough; a line typed while another is at work begins at once and stops the other: nothing more of it is sent, and gbench try <its version> picks it up",
 			"  the bench replays the commit from a copy of its own: go on editing meanwhile; files not committed are named in the answer, not measured",
 			'  its packages: the lockfile\'s install, or gbench.json { "versions": { "install": "<command>" } }; "none" installs nothing',
@@ -183,7 +183,7 @@ const verbTable: VerbEntry[] = [
 			"  --cases <n> | '<case>,<case>' | all   which cases: n in all, those with a run, in the file's order: those the version has, then every one it has not met; or the cases named, beside the ones it has. It names them before it sends anything. Fewer there than n: it takes those, and the same line takes more once they have a run. Again with more, only what is missing is sent and judged, and the result is over all of it. Not given: those it was last asked, else those the experiment has used so far",
 			"  --replays <n>   n a case in all, 3 when not given, each compared with one of the original's. Again with more, only what is missing is sent: with --cases '<case>', that case alone; without, every case the version has. With 1 the original is not judged against itself",
 			"  --against <version>   judged against that version, whatever its result, on the cases both ran on, instead of the original",
-			"  the original is replayed on a case once, for every version; from the first case on it is judged against itself too, two replays of a case against each other, which says how far it moves by chance and decides nothing. gbench try original replays it alone, the judging agent beside it once criteria are written: its outputs read before any change; first on a few cases, a rehearsal, --cases 3 --replays 2, which tries the experiment itself, then --cases all",
+			"  the original is replayed on a case once, for every version; from the first case on it is judged against itself too, two replays of a case against each other, which says how far it moves by chance and decides nothing. gbench try original replays it alone, judged once criteria are written: its outputs read before any change; first on a few cases, a rehearsal, --cases 3 --replays 2, which tries the experiment itself, then --cases all",
 			"  --only <case>   one replay of one case, and one of the original where it has none, no judge: a cheap try before it",
 			"  --stop   gbench try <folder> | <version> --stop: that version stops, at work or not, and counts in nothing, as if never tried; the next one tried has the next number and starts at 0 replays. For one started too soon: the person says wait, or the change is not agreed. The experiment goes on, the original's replays stay; its own are kept, and gbench try <version> takes it up again. One already judged stops and keeps its result. (gbench --stop is another thing: this checkout's use of the bench)",
 			"  --reset   gbench try original --reset, while no version was tried: the original starts again from nothing. Its replays and their judging count no more, what they cost still does, and a case may take another run. For a rehearsal whose cases or inputs changed; a criterion or a reader changed needs none: the same line judges again and sends nothing",
@@ -203,7 +203,7 @@ const verbTable: VerbEntry[] = [
 	},
 	{
 		verb: "finish",
-		// CLI decision 7: no judging agent asked for the files within about 60 s
+		// CLI decision 7: no judging panel asked for the files within about 60 s
 		exits: [
 			EXIT.done,
 			EXIT.failed,
@@ -213,7 +213,7 @@ const verbTable: VerbEntry[] = [
 		],
 		usage: [
 			"gbench finish [<folder> | <version> --confirm --cases <n>]   the experiment ends, with what was learnt: its report written beside its file, nothing sent, it costs nothing",
-			"  <version> --confirm   check it on cases no version of the experiment has run on, and at the final step: it costs money, the version and the original are replayed there and judged (beside it, the judging agent: gbench judge). Confirmed, not confirmed or can't tell, by the criterion it was better on; one that must not get worse and did is named beside it. The experiment goes on",
+			"  <version> --confirm   check it on cases no version of the experiment has run on, and at the final step: it costs money, the version and the original are replayed there and judged by the judging panel. Confirmed, not confirmed or can't tell, by the criterion it was better on; one that must not get worse and did is named beside it. The experiment goes on",
 			"  --cases <n> | '<case>,<case>' | all   how many of them, or which: those with a run no version ran on; again with more, they add up. None left: name new cases in the file, each with its run, then the same line",
 			"  the same line again goes on, and once done says the same",
 			WAIT_HELP,
@@ -311,10 +311,13 @@ const verbTable: VerbEntry[] = [
 	},
 	{
 		verb: "judge",
-		exits: [EXIT.done, EXIT.stillRunning],
-		usage:
-			"gbench judge   the judging agent's alone: waits for judge files and hands each out once, for one fresh judge each; run again until it says nothing is left",
-		flags: { exp: "text" },
+		exits: [EXIT.done, EXIT.failed, EXIT.refused, EXIT.stillRunning],
+		usage: [
+			"gbench judge --panel   has the project's judging panel up, at once: one agent process of its own, told nothing of your conversation, that has every waiting output judged blind by fresh judges, for every experiment open. try and finish --confirm start it by themselves; typed, it also tries again what it had stopped on. Its session is named judging panel · <project>; never send it a message",
+			'  Claude Code, on the plan it is logged in with; another agent: gbench.json { "judges": { "command": "<command>" } }, its instructions on its standard input. It works in experiments/judging-panel, under the settings.json written there',
+			"gbench judge   the panel's own, refused to anyone else: waits for judge files and hands each out once, for one fresh judge each",
+		].join("\n"),
+		flags: { exp: "text", panel: "switch" },
 		answeredBy: "judge",
 	},
 	{

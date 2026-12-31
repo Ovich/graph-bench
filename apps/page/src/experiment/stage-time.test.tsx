@@ -161,7 +161,7 @@ test("T149: a stage its records never timed says no time, never a guess", () => 
 });
 
 test("D2-6: a stopped judging box's tip says when it stopped and why; the check after it waits on the stop; replays all reused say so", () => {
-	const cause = "12 files to judge and no judging agent asked for them in 60 s";
+	const cause = "12 files to judge and no judging panel asked for them in 60 s";
 	const halted: ExperimentStage = {
 		at: 3,
 		words: "judging v1 · 0 of 72 replays judged, stopped",

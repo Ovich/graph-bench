@@ -119,7 +119,7 @@ export interface Shop {
 	finish: () => Promise<VerbAnswer>;
 	/** `finish <version> --confirm`, on so many cases no version has run on. */
 	confirm: (worktree: string, cases?: string) => Promise<VerbAnswer>;
-	/** A judging agent until nothing is left: the files it was given. */
+	/** A judging panel until nothing is left: the files it was given. */
 	judging: () => Promise<string[]>;
 	/** Both at once, as an agent sends them. */
 	judged: (line: Promise<VerbAnswer>) => Promise<VerbAnswer>;

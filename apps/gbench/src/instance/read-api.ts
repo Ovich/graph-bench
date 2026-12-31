@@ -613,30 +613,33 @@ export function commandsResponse({
 }: Pick<InstanceContext, "records">): Response {
 	const commands = Records.keptCommands(records.project.recordsFolder)
 		.slice(-COMMANDS_LISTED_MOST)
-		.map(({ id, at, command, exit, address, isAct, chars }): AgentCommand => {
-			const { graphId, run, lab } = placedRow(
-				{ records },
-				{
-					seq: 0,
+		.map(
+			({ id, at, command, exit, address, isAct, chars, by }): AgentCommand => {
+				const { graphId, run, lab } = placedRow(
+					{ records },
+					{
+						seq: 0,
+						at,
+						kind: "verb",
+						act: isAct,
+						text: "",
+						...addressedPlace(address),
+					},
+				);
+				return {
+					id,
 					at,
-					kind: "verb",
+					command,
+					exit,
 					act: isAct,
-					text: "",
-					...addressedPlace(address),
-				},
-			);
-			return {
-				id,
-				at,
-				command,
-				exit,
-				act: isAct,
-				tokens: Math.ceil(chars / CHARS_A_TOKEN),
-				...(graphId && { graphId }),
-				...(run && { run }),
-				...(lab !== undefined && { lab }),
-			};
-		});
+					tokens: Math.ceil(chars / CHARS_A_TOKEN),
+					...(by && { by }),
+					...(graphId && { graphId }),
+					...(run && { run }),
+					...(lab !== undefined && { lab }),
+				};
+			},
+		);
 	return Response.json(commands);
 }
 

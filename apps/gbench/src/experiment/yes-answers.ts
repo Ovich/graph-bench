@@ -164,7 +164,7 @@ const goesOnLine = (
 	{ n, setup }: ComparisonRecord,
 ): string =>
 	(Work.judgedFor(records)?.includes(n) ?? true)
-		? "gbench judge"
+		? "gbench judge --panel"
 		: gbenchLine("try", setup.b);
 
 /** `show <version>[/<case>] --no [<question>]`. */

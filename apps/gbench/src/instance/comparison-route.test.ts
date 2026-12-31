@@ -44,7 +44,7 @@ test("a version replayed and not judged: its cases and both outputs, no result; 
 		).json()) as ComparisonDetail;
 	const early: Promise<ComparisonDetail>[] = [];
 	shop.ways.onReplay = () => early.push(read());
-	// no judging agent beside it: its replays are in, its judge files wait
+	// no judging panel beside it: its replays are in, its judge files wait
 	shop.ways.wait = { pollMs: 5, takenMs: 100, answerMs: 60_000 };
 	await shop.tryIt(made);
 	const detail = await read();
@@ -178,7 +178,7 @@ test("a version finished with: both outputs of the final step; replays made to c
 	);
 	shop.write(FILE.replace("  safe to replay:", `${atFinal}  safe to replay:`));
 	await shop.start();
-	// no judging agent beside it: its replays are in, its judge files wait
+	// no judging panel beside it: its replays are in, its judge files wait
 	shop.ways.wait = { pollMs: 5, takenMs: 100, answerMs: 60_000 };
 	const made = shop.worktree("a", "Monday it comes, thank you");
 	await shop.tryIt(made);
@@ -367,7 +367,7 @@ test("F19: every replay is read through the project's reader where a question na
 		(await (
 			await replayPairResponse(shop.records, "1", version, id)
 		).json()) as PairDetail;
-	// no judging agent beside it: replayed, not judged
+	// no judging panel beside it: replayed, not judged
 	shop.ways.wait = { pollMs: 5, takenMs: 100, answerMs: 60_000 };
 	const made = shop.worktree("a", "Monday it comes, thank you");
 	await shop.tryIt(made);

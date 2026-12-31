@@ -1,4 +1,4 @@
-// The dev field's judging agent (dev tooling, never shipped): it runs `gbench judge` as the judging agent would and
+// The dev field's judging panel (dev tooling, never shipped): it runs `gbench judge` as the judging panel would and
 // answers each file it is handed from the file's own answer line, so an experiment's judgments come in at $0 and the
 // same every time. It judges nothing: a pick goes to the output the examples' stand-in gave the higher quality in
 // "[vary]" (T136d), the first shown when the two are within NEAR_TIE (a judge's lean to position, so the two orders of a

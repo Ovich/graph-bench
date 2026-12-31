@@ -76,19 +76,19 @@ interface Underway {
 	unheard?: string;
 	/** The versions each replay stage has servers up for: a server two of them use outlives the first to end. */
 	serving: Set<readonly string[]>;
-	/** How the last line ended, and when, until another starts: a judging agent stays for one that did not end done. */
+	/** How the last line ended, and when, until another starts: a judging panel stays for one that did not end done. */
 	ended?: {
 		line: string;
 		exit: VerbAnswer["exit"];
 		why: string;
 		at: number;
-		/** The lines its answer offered next: a refusal's are what the judging agent hands on (V5-10b). */
+		/** The lines its answer offered next: a refusal's are what the judging panel hands on (V5-10b). */
 		next: string[];
 	};
 	/** The newest comparison there was when what is under way began: a later one is its own. */
 	before: number;
 	/**
-	 * The line under way, as typed, and when it began, epoch ms: a judging agent that asked since is there (C3-4); and by
+	 * The line under way, as typed, and when it began, epoch ms: a judging panel that asked since is there (C3-4); and by
 	 * the records' clock, what its items are timed by: those in before it are an earlier line's (V8-8).
 	 */
 	began?: {
@@ -145,19 +145,33 @@ const underwaySeen = (records: RecordsReader): Omit<Underway, "records"> =>
 const CUT_OFF_WAIT_MS = 10 * 60_000;
 
 export const Work = {
-	/** A judging agent is there: `gbench judge` asked now, or still waits. */
+	/** A judging panel is there: `gbench judge` asked now, or still waits. */
 	judgeAsked(records: Records): void {
 		records.meta.set(LINE_MARKS.judgeAsked, String(Date.now()));
 	},
-	/** When a judging agent last asked, epoch ms; 0 when none ever did. */
+	/** When a judging panel last asked, epoch ms; 0 when none ever did. */
 	judgeAskedAt: (records: Records): number =>
 		Number(records.meta.get(LINE_MARKS.judgeAsked) ?? 0),
+	/** Why the panel stopped judging for the line at work, or that its judges are there again. */
+	panelStopped(records: Records, why: string | undefined): void {
+		records.meta.set(
+			LINE_MARKS.panelStopped,
+			why === undefined ? "" : JSON.stringify({ at: Date.now(), why }),
+		);
+	},
+	/** An earlier line's is over: this one asks the panel again. */
+	panelStoppedWhy: (records: Records): string | undefined => {
+		const kept = records.meta.get(LINE_MARKS.panelStopped);
+		if (!kept) return undefined;
+		const { at, why } = JSON.parse(kept) as { at: number; why: string };
+		return at < (Work.began(records)?.at ?? 0) ? undefined : why;
+	},
 	/** `gbench judge` told its agent to stop: an ask before it is no agent in its loop any more. */
 	judgeToldToEnd(records: Records): void {
 		records.meta.set(LINE_MARKS.judgeEnded, String(Date.now()));
 	},
 	/**
-	 * J-1: a judging agent still in its loop: it asked within `withinMs` and was not told to stop since, though busy with
+	 * J-1: a judging panel still in its loop: it asked within `withinMs` and was not told to stop since, though busy with
 	 * its judges of the last wave.
 	 */
 	isJudgeInLoop: (records: Records, withinMs: number): boolean => {
@@ -269,7 +283,7 @@ export const Work = {
 		const its = line.version ? [line.version] : [line.key];
 		return its.some((each) => each !== "" && [name, commit].includes(each));
 	},
-	/** The line at work ended where it is: it sends and asks for nothing more, and its judging agent has nothing left. */
+	/** The line at work ended where it is: it sends and asks for nothing more, and its judging panel has nothing left. */
 	stop: (records: Records): void => {
 		const now = underwayIn(records);
 		if (!now.line) return;
@@ -306,7 +320,7 @@ export const Work = {
 		lineOf.getStore()?.left ?? new Promise(() => {}),
 	isUnderway: (records: RecordsReader): boolean =>
 		underwaySeen(records).line !== undefined,
-	/** Says what is being done now; read by the judging agent while it waits. */
+	/** Says what is being done now; read by the judging panel while it waits. */
 	says: (records: Records, doing: string, nextTry?: number) => {
 		if (isLeft()) return;
 		const now = underwayIn(records);

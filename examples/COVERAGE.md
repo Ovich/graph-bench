@@ -66,7 +66,7 @@ Scenarios: `agent`, `thread`, `steps` (with thinking and an effort), `state`, `c
 | `run`, `wait`, `resume` | `agent`, `thread` (`--thread`), `client` (`resume`) |
 | `show` (graph, run, call, `--state`, `--client`, `--cost`, `--cache`, `--changed`, `--check`) | after any scenario |
 | `lab`, `resend` | `lab` |
-| `start`, `try`, `judge`, `finish`, `budget` | `experiment` (the judging agent played by the scripted judge); `budget` is set by the JS feeds |
+| `start`, `try`, `judge`, `finish`, `budget` | `experiment` (the judging panel played by the scripted judge); `budget` is set by the JS feeds |
 | `run --seed`, `run --seed --thread`, `record -- <app>` | `store` |
 | `capture` | `--examples` runs `capture on` for the example project and `capture off` at Ctrl+C |
 | `purge` | not scripted: it deletes the records the page shows |

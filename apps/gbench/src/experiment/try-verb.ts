@@ -202,7 +202,7 @@ async function tried(
 				]),
 	])
 		context.say?.(each);
-	// T116c: the judging agent's line, once, wherever this line judges
+	// T116c: the judging panel's line, once, wherever this line judges
 	if (!only && isForJudges(records, experiment, name))
 		context.say?.(judgingAgentBeside());
 	return withBeside(
@@ -349,7 +349,7 @@ async function measured(
 			{ version: name },
 		);
 	if (done.sent)
-		context.say?.(`${spent.trim()}; its outputs wait for the judging agent`);
+		context.say?.(`${spent.trim()}; its outputs wait for the judging panel`);
 	const [selfCheck] = (
 		await versionJudged(context, ways, experiment, name, line)
 	).filter(({ setup: { a, b } }) => a === b);

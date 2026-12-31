@@ -631,6 +631,12 @@ export async function answerIn(
 }
 
 /** A verb through the control API (see-graph#D11): starts the instance when none runs, and says so in one line. */
+/** Whether the folder's bench is up, none started. */
+const isUp = (folder: string): boolean => {
+	const record = readInstanceRecord(canonicalFolder(folder));
+	return record !== null && liveInstancePid(record) !== null;
+};
+
 async function call(
 	folder: string,
 	verb: VerbName,
@@ -885,6 +891,7 @@ async function read(folder: string): Promise<InstanceStanding | null> {
 export const Instance = {
 	startOrJoin,
 	call,
+	isUp,
 	isAct,
 	stop: (folder: string) => stop(folder),
 	read,

@@ -346,7 +346,7 @@ export const experimentFeed = (devHome: string): Step[] => {
 					devHome,
 					"intake_js-open.yaml",
 					"intake_js",
-					wholeGraph("the profile written says plainly what the person did"),
+					wholeGraph("the profile says plainly what happened"),
 				),
 			args: ["start", "experiments/intake_js-open.yaml"],
 			fixture: "exp-judging",
@@ -359,7 +359,7 @@ export const experimentFeed = (devHome: string): Step[] => {
 					context.worktree ?? "",
 					VARIED_PROMPTS.unjudged,
 				),
-			// nobody judges: the bench waits 90 s for a judging agent, then leaves the files for one (exit 4)
+			// nobody judges: the bench waits 90 s for a judging panel, then leaves the files for one (exit 4)
 			args: (context) => triedOnAll(context, "0"),
 			expect: [3, 4],
 		},

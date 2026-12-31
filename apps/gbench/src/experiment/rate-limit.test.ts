@@ -1,5 +1,5 @@
 // T45: a model's API that takes only so many requests at once. Replays met by its rate limit wait and go back in the queue,
-// fewer at once, never counted as failed; past their most waiting the experiment pauses, and the judging agent stays.
+// fewer at once, never counted as failed; past their most waiting the experiment pauses, and the judging panel stays.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -79,7 +79,7 @@ test('gbench.json\'s replay."at once" is the most sent at once', async () => {
 	expect(seen).toMatchObject({ most: 1, limited: 0 });
 });
 
-test("limited past its most waiting: the experiment pauses, nothing failed, the same line goes on; the judging agent stays", async () => {
+test("limited past its most waiting: the experiment pauses, nothing failed, the same line goes on; the judging panel stays", async () => {
 	const shop = shopWith();
 	limitedTo(shop, 0);
 	shop.ways.rateLimitWaits = { waitsMs: [5, 10, 20], mostMs: 60 };

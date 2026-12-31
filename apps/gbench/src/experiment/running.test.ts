@@ -220,7 +220,7 @@ test("what breaks one replay stops the others before the line ends: nothing goes
 	expect(Work.isUnderway(shop.records)).toBe(false);
 });
 
-test("the same line twice is one, and two judging agents share its files", async () => {
+test("the same line twice is one, and two judging panels share its files", async () => {
 	const shop = shopWith();
 	await shop.start();
 	const a = shop.worktree("a", FIRST);
@@ -436,28 +436,28 @@ test("the budget is the project's: over it nothing is sent, and the line that ra
 	expect(none.sent).toHaveLength(0);
 });
 
-test("CLI decision 7: no judging agent asking is exit 4, the same line to go on and the agent's line named; it goes on", async () => {
+test("CLI decision 7: no judging panel asking is exit 4, the same line to go on and the agent's line named; it goes on", async () => {
 	const shop = shopWith();
 	shop.ways.wait = { pollMs: 5, takenMs: 40, answerMs: 4_000 };
 	const said: string[] = [];
 	shop.context.say = (line) => {
 		// T85: said before any replay is sent, so a line past its bound still told it
-		if (line.includes("judging agent"))
+		if (line.includes("judging panel"))
 			said.push(`${shop.sent.length} ${line}`);
 	};
 	await shop.start();
 	const alone = await shop.tryIt(shop.worktree("a", FIRST));
 	expect(alone.exit).toBe(4);
-	expect(alone.text).toContain("no judging agent asked for them");
+	expect(alone.text).toContain("no judging panel asked for them");
 	expect(alone.next[0]).toStartWith("gbench try ");
-	// T72: a home other than the default is told to the judging agent; the default one goes unsaid
+	// T72: a home other than the default is told to the judging panel; the default one goes unsaid
 	const home = process.env.GBENCH_HOME;
 	const judgeLine = home
-		? `gbench judge, with GBENCH_HOME=${home} in its environment`
+		? `gbench judge --panel, with GBENCH_HOME=${home} in its environment`
 		: "gbench judge";
 	expect(alone.next[1]).toEndWith(`: ${judgeLine}`);
 	expect(said[0]).toBe(
-		`0   the judging agent, beside this line in a shell of its own: ${judgeLine}`,
+		`0   judged by the project's judging panel, started with this line`,
 	);
 	expect((await shop.judged(shop.tryIt("v1"))).exit).toBe(0);
 	expect(shop.sent).toHaveLength(36);

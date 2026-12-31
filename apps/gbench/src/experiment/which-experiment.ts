@@ -13,6 +13,7 @@ import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import { type ExperimentRecord, Records, versionNumbersOf } from "../records";
 import { Versions } from "../versions";
+import { PANEL_WAITING } from "./judge-verb";
 import { Overview } from "./overview";
 import { Work } from "./work";
 
@@ -82,7 +83,8 @@ function meantBy(
 	const verb = request.verb as VerbName;
 	if (verb === "start")
 		return { place: placeToStart(context, request), request };
-	if (!OF_ONE.includes(verb)) return undefined;
+	// the panel's process asks about all of them at once
+	if (!OF_ONE.includes(verb) || request.flags[PANEL_WAITING]) return undefined;
 	const { exp, ...flags } = request.flags;
 	const word = request.typed ?? request.args[0];
 	const [, byWord, rest] = (word?.includes("exp:") && NAMED.exec(word)) || [];

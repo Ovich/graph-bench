@@ -55,7 +55,7 @@ function typed(
 	);
 }
 
-/** The judging agent of one experiment, until nothing is left: the files it was given. */
+/** The judging panel of one experiment, until nothing is left: the files it was given. */
 async function judging(shop: Shop, exp: number): Promise<string[]> {
 	const given: string[] = [];
 	for (;;) {
@@ -94,7 +94,7 @@ test("start --beside leaves the one open; without it, the one open ends as ever"
 	expect(statesOf(shop)).toEqual(["3 running", "2 running", "1 ended"]);
 });
 
-test("two tries at once, each judged by its own judging agent: both go to their end, none leaves the other", async () => {
+test("two tries at once, each judged by its own judging panel: both go to their end, none leaves the other", async () => {
 	const { shop } = await twoOpen();
 	const [one, two] = [
 		shop.worktree("one", "your order comes Tuesday, thank you"),

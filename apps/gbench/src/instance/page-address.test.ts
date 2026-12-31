@@ -9,7 +9,7 @@ test("an address of the page is the thing it names for show, its project before 
 	const shop = shopWith({ conversations: 8 });
 	await shop.start();
 	const made = shop.worktree("a", "Monday it comes, thank you");
-	// no judging agent beside it: its replays are in, its judge files wait
+	// no judging panel beside it: its replays are in, its judge files wait
 	shop.ways.wait = { pollMs: 5, takenMs: 100, answerMs: 60_000 };
 	await shop.tryIt(made);
 	const asked = (typed: string) => shownAs(shop.records, typed);

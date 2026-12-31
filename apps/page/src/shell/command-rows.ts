@@ -16,11 +16,17 @@ export type ShownCommand = Pick<
 /** A command is kept once it has printed: so long after the bench noted what it did, at most. */
 const KEPT_WITHIN_MS = 30_000;
 
+/** The bench notes a command without how its answer was to be printed. */
+const withoutForm = (command: string) =>
+	command.replace(/ --(?:json|pretty)(?= |$)/g, "");
+
 const isNoted = (row: ActivityRow, commands: readonly AgentCommand[]) =>
 	commands.some((each) => {
 		const after = Date.parse(each.at) - Date.parse(row.at);
 		return (
-			each.command === row.command && after > -1_000 && after < KEPT_WITHIN_MS
+			withoutForm(each.command) === withoutForm(row.command ?? "") &&
+			after > -1_000 &&
+			after < KEPT_WITHIN_MS
 		);
 	});
 

@@ -284,7 +284,8 @@ function judgeAlongside(place: FeedPlace, code: Promise<number>) {
 	return judgeWhile(code, async () => {
 		const judge = Bun.spawn([...place.gbench, "judge", "--json"], {
 			cwd: place.cwd,
-			env: place.env,
+			// it stands in for the judging panel, the one that is handed files
+			env: { ...place.env, GBENCH_PANEL: "scripted" },
 			stdout: "pipe",
 			stderr: "ignore",
 			windowsHide: true,

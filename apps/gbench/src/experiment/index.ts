@@ -19,8 +19,24 @@ import { Work } from "./work";
 
 export { caseVerb } from "./case-verb";
 export { finishVerbOf } from "./finish-verb";
-export { judgeVerbOf } from "./judge-verb";
+export { judgeVerbOf, PANEL_STOPPED, PANEL_WAITING } from "./judge-verb";
+export {
+	ONLY_THE_PANEL,
+	PANEL_DONE,
+	PANEL_NEXT,
+	panelAnswer,
+	panelUp,
+} from "./judging-panel";
 export { type ExperimentShown, Overview } from "./overview";
+export {
+	endPanel,
+	nextRequestText,
+	PANEL_PLACE_KEY,
+	PANEL_VERB,
+	saidDone,
+	servePanel,
+	toldPanel,
+} from "./panel-process";
 export { withSentOfPair } from "./sent-changes";
 export { isExperimentAddress, showExperiment } from "./show-verb";
 export { startVerb } from "./start-verb";

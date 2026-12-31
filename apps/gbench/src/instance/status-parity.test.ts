@@ -636,7 +636,7 @@ test("round 2 parity: the stage's words and judge files waiting as the brief say
 	);
 }, 60_000);
 
-test("m8: bare gbench with judge files waiting has the judging agent's line first in its next", async () => {
+test("m8: bare gbench with judge files waiting has the judging panel's line first in its next", async () => {
 	const { shopWith } = await import("../experiment/shop.fixture");
 	const { Compare } = await import("../compare");
 	const shop = shopWith({ conversations: 24 });
@@ -655,7 +655,7 @@ test("m8: bare gbench with judge files waiting has the judging agent's line firs
 		} as InstanceContext,
 		{ verb: "brief", args: [], flags: {}, folder: shop.folder },
 	);
-	expect(brief.next[0]).toBe("gbench judge");
+	expect(brief.next[0]).toBe("gbench judge --panel");
 	await shop.judged(line);
 }, 60_000);
 
@@ -944,7 +944,7 @@ test("D1-2 parity: a try stopped on judge files no agent took stands on the vers
 	const { Halts } = await import("../experiment/halts");
 	const shop = shopWith({ conversations: 24 });
 	await shop.start();
-	// no judging agent: the try stops after the shop's wait, its files left to judge
+	// no judging panel: the try stops after the shop's wait, its files left to judge
 	const stopped = await shop.tryIt(shop.worktree("a", "it comes Monday"));
 	Halts.note(shop.records, "try", stopped);
 	const [experiment] = Overview.of(shop.records).experiments;
@@ -1444,13 +1444,13 @@ test("C3-2-13 parity: a version that gave the original's outputs: show and the p
 	);
 }, 60_000);
 
-test("V5-9 parity: a try that gave up on its judge files, no judging agent: the experiment page says them waiting as bare gbench does", async () => {
+test("V5-9 parity: a try that gave up on its judge files, no judging panel: the experiment page says them waiting as bare gbench does", async () => {
 	const { shopWith } = await import("../experiment/shop.fixture");
 	const { Overview } = await import("../experiment/overview");
 	const { experimentsOverviewResponse } = await import("./experiments-route");
 	const shop = shopWith({ conversations: 24 });
 	await shop.start();
-	// no judging agent: the try stops after the shop's wait, its files left to judge
+	// no judging panel: the try stops after the shop's wait, its files left to judge
 	await shop.tryIt(shop.worktree("a", "Monday it comes, thank you"));
 	const page = (await experimentsOverviewResponse(shop.records).json()) as {
 		experiments: (ExperimentLine & { versions: unknown[] })[];
@@ -1463,7 +1463,7 @@ test("V5-9 parity: a try that gave up on its judge files, no judging agent: the 
 		halt: undefined,
 	});
 	expect(line.stage?.waiting).toMatch(
-		/^\d+ judge files? waiting( \(4 of original, 4 of v1\))?: gbench judge$/,
+		/^\d+ judge files? waiting( \(4 of original, 4 of v1\))?: gbench judge --panel$/,
 	);
 	const brief = Overview.briefLines(shop.records);
 	expect(brief.join("\n")).toContain(

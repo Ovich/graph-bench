@@ -256,7 +256,7 @@ test("UP-3: an earlier build's bench still opening a checkout's records, no word
 	}
 }, 60_000);
 
-test("UP-4: a judging agent's line leaves what the upgrade did to the next answer of any other verb", async () => {
+test("UP-4: a judging panel's line leaves what the upgrade did to the next answer of any other verb", async () => {
 	const { folder } = olderRecords({ experiments: 2, drafts: 1 }, 0);
 	expect((await said(folder, "judge", "exp:1")).text).not.toContain(
 		"records upgraded",

@@ -153,7 +153,7 @@ A full walk splits the groups among two or three verifiers, each walking CLI and
 - **Covers:** `start` → `try` → `finish`, `judge`, `show <version>`; the page's Experiments list, `#exp:<n>`, compare, a version, a case.
 - **Env:** prepared · **Fixtures:** exp-judging, exp-finished.
 - **Steps:**
-  1. Bare `gbench` and `show <exp-judging>`: the judge files waiting. Answer them as the judging agent (`gbench judge` until nothing is left), with the page held on the experiment.
+  1. Bare `gbench` and `show <exp-judging>`: the judge files waiting. Answer them as the judging panel (`gbench judge` until nothing is left), with the page held on the experiment.
   2. `show <exp-finished>`, a version, `compare`, a case; the same on the page.
   3. Ask the setup seat for the stand-in's `[slow]` mode; `try <version> --wait 2`.
   4. `finish` with no version on `exp-finished`; then `start` on it again.

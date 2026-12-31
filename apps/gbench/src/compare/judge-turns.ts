@@ -28,19 +28,37 @@ export const isGivenUp = (
 	return isSaid ?? (times >= HANDED_MOST && now - at > JUDGE_READS_MS);
 };
 
+/** Whether a file may be handed out now: no judge has it, and it was not handed out too often. */
+export const isFree = (
+	path: string,
+	handed: HandedOut,
+	now: number,
+): boolean => {
+	const { at, times } = handed.get(path) ?? { at: 0, times: 0 };
+	return times < HANDED_MOST && now - at > JUDGE_READS_MS;
+};
+
 /** The files free to hand out now, marked as handed. */
 export function handOut(
 	files: readonly string[],
 	handed: HandedOut,
 	now: number,
 ): string[] {
-	const free = files.filter((path) => {
-		const { at, times } = handed.get(path) ?? { at: 0, times: 0 };
-		return times < HANDED_MOST && now - at > JUDGE_READS_MS;
-	});
+	const free = files.filter((path) => isFree(path, handed, now));
 	for (const path of free)
 		handed.set(path, { at: now, times: (handed.get(path)?.times ?? 0) + 1 });
 	return free;
+}
+
+/** The files out handed back, their judges gone without an answer: free at once, that turn not counted. */
+export function handBack(
+	files: readonly string[],
+	handed: HandedOut,
+	now: number,
+): void {
+	for (const path of files)
+		if (isOut(path, handed, now))
+			handed.set(path, { at: 0, times: (handed.get(path)?.times ?? 1) - 1 });
 }
 
 /** Whether a judge has it now: handed out, and its judge's time not over. A lease past it is free, whoever took it. */
