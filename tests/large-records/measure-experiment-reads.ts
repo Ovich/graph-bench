@@ -6,7 +6,6 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { versionReplaysResponse } from "../../apps/gbench/src/instance/reading/experiment-detail";
 import {
 	experimentShownResponse,
 	experimentsListedResponse,
@@ -15,6 +14,7 @@ import {
 	activityResponse,
 	stateOf,
 } from "../../apps/gbench/src/instance/read-api";
+import { versionReplaysResponse } from "../../apps/gbench/src/instance/reading/experiment-detail";
 import { Records } from "../../apps/gbench/src/records";
 
 const { values } = parseArgs({
