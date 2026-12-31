@@ -42,10 +42,7 @@ export function casesRecorded(
 	const turnsOf = new Map(
 		[...new Set(cases.map(({ graph }) => graph))].map((graph) => [
 			graph,
-			Map.groupBy(
-				records.runs.heads({ graphId: graph, limit: RUNS_READ }).reverse(),
-				({ threadId }) => threadId,
-			),
+			threadsOfGraph(records, graph),
 		]),
 	);
 	return new Map(
@@ -67,6 +64,24 @@ export function casesRecorded(
 		}),
 	);
 }
+
+/** A graph's runs by thread, the first first: read again as runs come or go, not as each goes on. */
+const threadsOfGraph = (
+	records: Records,
+	graph: string,
+): ReadonlyMap<string, readonly { name: string }[]> =>
+	records.keptUntilChanged(
+		`threads of ${graph}`,
+		() =>
+			Map.groupBy(
+				records.runs
+					.heads({ graphId: graph, limit: RUNS_READ })
+					.reverse()
+					.map(({ name, threadId }) => ({ name, threadId })),
+				({ threadId }) => threadId,
+			),
+		records.runsMadeMark,
+	);
 
 /** What a run was given never changes: its opening is read once. */
 function openingOfRun(records: Records, graphId: string, name: string): string {

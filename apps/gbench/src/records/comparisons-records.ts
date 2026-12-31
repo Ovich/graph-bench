@@ -270,8 +270,18 @@ export function comparisonReadsOf(database: Database) {
 	};
 	const listed = (comparison: ComparisonRecord): ComparisonRecord =>
 		onListed(comparison, isListedOf(database, comparison.setup.experiment));
-	const isCounted = ({ n, setup }: ComparisonRecord): boolean =>
-		n > (startedOverOf(database, setup.experiment)?.comparison ?? 0);
+	/** Whether one counts: drawn since its experiment was last started over, which is read once for all of it. */
+	const countedOf = (): ((comparison: ComparisonRecord) => boolean) => {
+		const setAside = new Map<number, number>();
+		return ({ n, setup: { experiment } }) => {
+			const last =
+				setAside.get(experiment) ??
+				startedOverOf(database, experiment)?.comparison ??
+				0;
+			setAside.set(experiment, last);
+			return n > last;
+		};
+	};
 	const drawn = (n: number): ComparisonRecord | undefined =>
 		kept(`comparison ${n} as drawn`, () => {
 			const row = database
@@ -280,15 +290,15 @@ export function comparisonReadsOf(database: Database) {
 			return row ? comparisonOf(row) : undefined;
 		});
 	const comparisonsEver = (experiment: number): ComparisonRecord[] =>
-		kept(`comparisons of ${experiment}`, () =>
-			database
+		kept(`comparisons of ${experiment}`, () => {
+			const isListed = isListedOf(database, experiment);
+			return database
 				.query<ComparisonRow, [number]>(
 					"SELECT * FROM comparisons WHERE experiment = ? ORDER BY n",
 				)
 				.all(experiment)
-				.map(comparisonOf)
-				.map(listed),
-		);
+				.map((row) => onListed(comparisonOf(row), isListed));
+		});
 	return {
 		comparisons: {
 			get: (n: number): ComparisonRecord | undefined =>
@@ -307,7 +317,7 @@ export function comparisonReadsOf(database: Database) {
 						)
 						.all(most)
 						.map(comparisonOf)
-						.filter(isCounted)
+						.filter(countedOf())
 						.map(listed),
 				),
 			/** Every comparison that confirms a version, of any experiment, oldest first. */
@@ -322,7 +332,9 @@ export function comparisonReadsOf(database: Database) {
 				),
 			/** An experiment's comparisons, oldest first: those that count. */
 			of: (experiment: number): ComparisonRecord[] =>
-				comparisonsEver(experiment).filter(isCounted),
+				kept(`comparisons of ${experiment} that count`, () =>
+					comparisonsEver(experiment).filter(countedOf()),
+				),
 			/** Those set aside before any version was tried, too: what a judge said of the same outputs stands. */
 			ofEver: comparisonsEver,
 			judgements: (n: number): JudgementRecord[] =>

@@ -68,6 +68,7 @@ import {
 	inPlace,
 	placeOf,
 	placeOfFile,
+	placesAsKept,
 	wholeOf,
 } from "./experiment-place";
 import {
@@ -170,6 +171,11 @@ export type {
 	CaseRecord,
 	CaseSeed,
 } from "./cases-records";
+export {
+	ACTIVITY_GONE,
+	caseMarkOf,
+	versionMarkOf,
+} from "./change-topics";
 export type { AttachSource, GraphRow, ServerRow } from "./checkout-records";
 export type {
 	ComparisonRecord,
@@ -255,7 +261,12 @@ export type {
 export { isSameChannel } from "./state-records";
 export type { StorePurge, StorePurgeScope } from "./store-purge";
 export type { HomeSummary } from "./summary-at";
-export { numberedIn, versionNumbersOf, withStopped } from "./version-numbers";
+export {
+	numberedIn,
+	versionNumbersOf,
+	versionsUntried,
+	withStopped,
+} from "./version-numbers";
 export type {
 	VersionAdding,
 	VersionRecord,
@@ -946,6 +957,7 @@ export const Records = {
 	/** Several experiments open at once: the records as the one open in a place sees them (experiment-place.ts). */
 	inPlace,
 	inEveryPlace,
+	placesAsKept,
 	forExperiment,
 	placeOf,
 	placeOfFile,

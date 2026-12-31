@@ -37,7 +37,14 @@ import {
 	judgesFolderOf,
 	judgesHomeOf,
 } from "./judge-files";
-import { handBack, handOut, isFree, isGivenUp, isOut } from "./judge-turns";
+import {
+	handBack,
+	handedIn,
+	handOut,
+	isFree,
+	isGivenUp,
+	isOut,
+} from "./judge-turns";
 import {
 	comparisonsToJudge,
 	filesToJudge,
@@ -175,6 +182,7 @@ export const Compare = {
 	isGivenUp,
 	judgeFilesOf,
 	isOut,
+	handedIn,
 	/** Where this project's judge files are: the folder an agent must be allowed to read and write. */
 	judgesFolder: judgesHomeOf,
 	/** Where they stood before T96 #11, kept for what was judged there. */

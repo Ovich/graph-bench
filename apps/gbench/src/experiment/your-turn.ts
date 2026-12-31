@@ -94,8 +94,16 @@ export function yourTurnOf(
 		Work.isUnderway(records)
 	)
 		return undefined;
-	return records.keptUntilChanged(`your turn on exp:${experiment.n}`, () =>
-		turnNow(records, experiment),
+	return records.keptUntilChanged(
+		`your turn on exp:${experiment.n}`,
+		() => turnNow(records, experiment),
+		// the budget and the prices stand in the project's file, which no write of the records tells; a day ends with none
+		() =>
+			[
+				records.changeMark(),
+				Cost.pricesStamp(records.project.folder),
+				records.today().startedAt,
+			].join("\n"),
 	);
 }
 
@@ -183,6 +191,7 @@ function estimateOf(
 		Cost.pricesStamp(records.project.folder),
 		experiment.n,
 		found.name,
+		found.sourceRun,
 	].join("\n");
 	const known = held.get(key) ?? Replay.estimate(records, found, through);
 	held.set(key, known);

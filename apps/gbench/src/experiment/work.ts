@@ -182,7 +182,7 @@ export const Work = {
 		records.meta.set(LINE_MARKS.judgeAsked, String(Date.now()));
 	},
 	/** When a judging panel last asked, epoch ms; 0 when none ever did. */
-	judgeAskedAt: (records: Records): number =>
+	judgeAskedAt: (records: Pick<RecordsReader, "meta">): number =>
 		Number(records.meta.get(LINE_MARKS.judgeAsked) ?? 0),
 	/** Why the panel stopped judging for the line at work, or that its judges are there again. */
 	panelStopped(records: Records, why: string | undefined): void {
@@ -206,7 +206,10 @@ export const Work = {
 	 * J-1: a judging panel still in its loop: it asked within `withinMs` and was not told to stop since, though busy with
 	 * its judges of the last wave.
 	 */
-	isJudgeInLoop: (records: Records, withinMs: number): boolean => {
+	isJudgeInLoop: (
+		records: Pick<RecordsReader, "meta">,
+		withinMs: number,
+	): boolean => {
 		const askedAt = Number(records.meta.get(LINE_MARKS.judgeAsked) ?? 0);
 		const toldAt = Number(records.meta.get(LINE_MARKS.judgeEnded) ?? 0);
 		return askedAt > toldAt && Date.now() - askedAt < withinMs;

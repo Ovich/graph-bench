@@ -28,9 +28,10 @@ import {
 	Records,
 	type RecordsReader,
 	versionNumbersOf,
+	versionsUntried,
 	withStopped,
 } from "../records";
-import { casesShown } from "./cases-listed";
+import { casesShown, openingsOf } from "./cases-listed";
 import {
 	caseStandsIn,
 	caseStandsOf,
@@ -39,6 +40,7 @@ import {
 	replaysInOf,
 } from "./cases-tried";
 import { originalIn, referenceOf, stateOf } from "./experiment-state";
+import { experimentsKept, type KeptReading } from "./experiments-kept";
 import { confirmingOf } from "./finished";
 import { Halts } from "./halts";
 import { heldReplays } from "./held-replays";
@@ -61,7 +63,7 @@ import {
 	judgedAnewIn,
 	newestComparisonOf,
 } from "./standing-comparison";
-import { threadsUnnamed } from "./threads-free";
+import { runsFilling, threadsUnnamed } from "./threads-free";
 import {
 	byWaveOf,
 	isLeft,
@@ -833,46 +835,22 @@ const workMarkOf = (records: Records): string =>
 const lineMarkOf = (records: Records): string =>
 	`${Work.markOf(records)} ${Work.doing(records)} ${Work.judgedFor(records)} ${Work.isJudgeInLoop(records, ASKED_LATELY_MS)}${Work.isUnderway(records) ? ` ${Math.floor(Date.now() / 60_000)}` : ""}`;
 
-/** What was read of the experiments that ended, by what was read and their number. */
-const ENDED_READ = "ended experiments, as last read";
-
-/**
- * An experiment that ended is read once, and again only when its own rows, the cases or the versions move, or the line
- * that ended it is said: the running one's every write would read them all again.
- */
-function keptOnceEnded<T>(
+/** An experiment as the list shows it, before what its cases and this moment add. */
+const shownOnce = (
 	records: RecordsReader,
 	record: ExperimentRecord,
-	what: string,
-	read: () => T,
-	/** What it is made from beside the records. */
-	from?: unknown,
-): T {
-	if (!record.ended) return read();
-	const kept = Records.memoryOf(
-		records,
-		ENDED_READ,
-		() => new Map<string, { mark: string; from: unknown; value: unknown }>(),
+	kept: KeptReading,
+): ExperimentShown =>
+	kept("shown", () =>
+		experimentShown(Records.forExperiment(records, record), record),
 	);
-	const key = `${what} ${record.n}`;
-	const mark = `${endedAs(records, record)} ${records.markOfExperiment(record.n)}`;
-	const held = kept.get(key);
-	if (held && held.mark === mark && held.from === from) return held.value as T;
-	const value = read();
-	kept.set(key, { mark, from, value });
-	return value;
-}
 
 /** Every experiment as the list shows it, newest first. */
-const experimentsShown = (records: RecordsReader): ExperimentShown[] =>
-	records.experiments
-		.list()
-		.map((each) =>
-			keptOnceEnded(records, each, "shown", () =>
-				experimentShown(Records.forExperiment(records, each), each),
-			),
-		)
-		.sort((one, other) => other.n - one.n);
+function experimentsShown(records: RecordsReader): ExperimentShown[] {
+	const all = records.experiments.list();
+	const keptOf = experimentsKept(records, all);
+	return all.map((each) => shownOnce(records, each, keptOf(each)));
+}
 
 /**
  * The name of the version to come, while the original stands alone: once it is judged, or replayed where no judge is to be
@@ -1008,15 +986,13 @@ function stoppedShown(
 	};
 }
 
-/** An experiment with its cases and what goes on on it now. */
+/** An experiment with its cases and what goes on on it now, by its own rows and its line. */
 function withItsCases(
 	records: Records,
 	record: ExperimentRecord,
 	each: ExperimentShown,
 ): OverviewExperiment {
 	const nextToCome = nextToComeOf(records, record);
-	const yourTurn = yourTurnOf(records, record);
-	const unnamed = threadsUnnamed(records, record);
 	const now = nowDoing(records, record, each);
 	const covered = each.versions.map((version, at) => {
 		const kept = record.setup.versions[at];
@@ -1044,7 +1020,6 @@ function withItsCases(
 			records.project.folder,
 		),
 		...casesShown(records, record),
-		...(unnamed ? { unnamed } : {}),
 		// by their place: shown, a version may go by the experiment's own number
 		versions: each.versions.map((version, at) => {
 			const kept = record.setup.versions[at];
@@ -1063,23 +1038,94 @@ function withItsCases(
 			};
 		}),
 		...(nextToCome ? { nextToCome } : {}),
+		...(now ? { now } : {}),
+	};
+}
+
+/** What the runs, the spend and the budget decide of an experiment, beside what is kept of it: by what each stands at. */
+function withItsRuns(
+	records: Records,
+	record: ExperimentRecord,
+	{ now, nextToCome, everyCase, ...each }: OverviewExperiment,
+	kept: KeptReading,
+	/** What the runs stand at: which there are, and every write of them. */
+	runs: { made: string; written: string },
+): OverviewExperiment {
+	const yourTurn = yourTurnOf(records, record);
+	const filled = kept("the runs of its cases", () =>
+		runsFilling(records, record),
+	);
+	const unnamed = kept(
+		"threads unnamed",
+		() => threadsUnnamed(records, record, filled),
+		[runs.written],
+	);
+	const readOpenings = () => openingsOf(records, record);
+	const there = kept("openings", readOpenings, [runs.made]);
+	// one still to be written is looked for again
+	const openings = there.includes("")
+		? kept("openings, some to come", readOpenings, [runs.written])
+		: there;
+	return {
+		...each,
+		everyCase: everyCase.map(({ opens: _, ...listed }, at) => {
+			const opens = openings[at];
+			return { ...listed, ...(opens === undefined ? {} : { opens }) };
+		}),
+		...(unnamed ? { unnamed } : {}),
+		...(nextToCome ? { nextToCome } : {}),
 		...(yourTurn ? { yourTurn } : {}),
 		...(now ? { now } : {}),
 	};
 }
 
-/** Each with its cases and what goes on on it now. */
-const withCases = (
+/** Whether the versions take the names each experiment shows them by, or stay in those the records keep. */
+type NamedAs = "shown" | "kept";
+
+/** Each experiment whole, newest first. */
+function experimentsWhole(
 	records: Records,
-	experiments: readonly ExperimentShown[],
-): OverviewExperiment[] =>
-	experiments.flatMap((each) => {
-		const record = records.experiments.get(each.n);
-		if (!record) return [];
-		const read = () =>
-			withItsCases(Records.forExperiment(records, record), record, each);
-		return [keptOnceEnded(records, record, "with its cases", read, each)];
+	namedAs: NamedAs,
+): OverviewExperiment[] {
+	const all = records.experiments.list();
+	const keptOf = experimentsKept(records, all);
+	const numbering = namedAs === "shown" && numberingOf(records, all);
+	const runs = { made: records.runsMadeMark(), written: records.runsMark() };
+	return all.map((record) => {
+		const kept = keptOf(record);
+		const its = Records.forExperiment(records, record);
+		const asKept = shownOnce(records, record, kept);
+		const shown = numbering ? numbering(record, asKept, kept) : asKept;
+		const whole = kept(
+			`with its cases, versions as ${namedAs}`,
+			() => withItsCases(its, record, shown),
+			[shown],
+		);
+		return withItsRuns(its, record, whole, kept, runs);
 	});
+}
+
+/** An experiment with its versions in its own numbering (T16). */
+function numberingOf(
+	records: Records,
+	all: readonly ExperimentRecord[],
+): (
+	record: ExperimentRecord,
+	shown: ExperimentShown,
+	kept: KeptReading,
+) => ExperimentShown {
+	const untried = versionsUntried(records, all);
+	return (record, shown, kept) => {
+		const text = kept("as text", () => JSON.stringify(shown), [shown]);
+		// beyond its own versions, those it says the name of
+		const said = untried.filter(({ name }) => text.includes(name));
+		return kept(
+			"in its own numbering",
+			() => JSON.parse(versionNumbersOf(records, record).shown(text)),
+			[shown, said.map(({ name, commit }) => `${name} ${commit}`).join()],
+		);
+	};
+}
 
 /** The brief's lines of the experiment open in a place: its stage, its judge files waiting. */
 function runningLines(records: Records): string[] {
@@ -1120,13 +1166,20 @@ export const Overview = {
 	of: (records: Records): ExperimentsOverview => {
 		const setups = setupsOf(records);
 		return {
-			experiments: withCases(records, experimentsShown(records)),
+			experiments: experimentsWhole(records, "kept"),
+			...(setups.length ? { setups } : {}),
+		};
+	},
+	/** The same, each experiment's versions in its own numbering: the page's answer. */
+	inOwnNumbers: (records: Records): ExperimentsOverview => {
+		const setups = setupsOf(records);
+		return {
+			experiments: experimentsWhole(records, "shown"),
 			...(setups.length ? { setups } : {}),
 		};
 	},
 	/** G-2: the experiments alone, read from their own tables; the setups apart, their spend read from the records. */
 	experimentsOf: experimentsShown,
-	withCases,
 	setupsOf,
 	/** How many lines `of` lists, experiments and setups alike, counted without reading them: the rail's count (D1-11). */
 	lineCount: (records: Records): number =>
@@ -1201,9 +1254,6 @@ export const Overview = {
 	/** Changes when what it says may have: the records, what a line is doing, or a minute more of it. */
 	markOf: (records: Records): string =>
 		`${records.project.recordsFolder}\n${records.changeMark()}\n${workMarkOf(records)}`,
-	/** G-2: as `markOf`, the experiments' own tables for the records: what a recording writes moves none of it. */
-	experimentsMarkOf: (records: Records): string =>
-		`${records.project.recordsFolder}\n${records.markOf("experiments")}\n${workMarkOf(records)}`,
 	/** An experiment in its line alone. */
 	lineOf: ({
 		n,

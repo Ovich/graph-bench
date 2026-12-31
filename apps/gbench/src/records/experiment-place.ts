@@ -57,12 +57,55 @@ export function inPlace<R extends RecordsReader>(from: R, place: string): R {
 	return view;
 }
 
+const LINE_KEYS: ReadonlySet<string> = new Set(Object.values(LINE_MARKS));
+
+/** The key a place keeps a mark by. */
+const keyIn = (place: string, key: string): string =>
+	place && OF_A_PLACE.has(key) ? `${key}:${place}` : key;
+
+/** Where a place beside the first keeps its versions. */
+const versionsKey = (place: string): string => `versions_in:${place}`;
+
+/**
+ * The records as each of these places sees them, what a line leaves there read once for all of them; and a place's own
+ * original, its servers aside, as text: "" where it is the project's.
+ */
+export function placesAsKept<R extends RecordsReader>(
+	from: R,
+	places: readonly string[],
+): (place: string) => { records: R; original: string } {
+	const each = [...new Set(["", ...places])];
+	const kept = from.meta.getAll(
+		each.flatMap((place) => [
+			...[...LINE_KEYS].map((key) => keyIn(place, key)),
+			versionsKey(place),
+		]),
+	);
+	const seen = new Map(
+		each.map((place) => {
+			const its = inPlace(from, place);
+			const { original }: KeptVersions = JSON.parse(
+				kept.get(versionsKey(place)) || '{"serving":{}}',
+			);
+			const get = (key: string) =>
+				LINE_KEYS.has(key) ? kept.get(keyIn(place, key)) : its.meta.get(key);
+			return [
+				place,
+				{
+					records: { ...its, meta: { ...its.meta, get } },
+					original: original ? JSON.stringify(original) : "",
+				},
+			] as const;
+		}),
+	);
+	return (place) => seen.get(place) as { records: R; original: string };
+}
+
 /** What a place beside the first has in the stead of the project's. */
 function ownOf(whole: RecordsReader, place: string) {
 	const { meta, versions } = whole as Records;
-	const keyOf = (key: string) =>
-		OF_A_PLACE.has(key) ? `${key}:${place}` : key;
-	const keptKey = `versions_in:${place}`;
+	const keyOf = (key: string) => keyIn(place, key);
+	const keptKey = versionsKey(place);
 	const kept = (): KeptVersions =>
 		JSON.parse(meta.get(keptKey) || '{"serving":{}}');
 	const keep = (change: Partial<KeptVersions>) =>

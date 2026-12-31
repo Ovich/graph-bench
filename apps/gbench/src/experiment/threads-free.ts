@@ -58,48 +58,57 @@ export function saidTo(
 	return words;
 }
 
+/** The cases of an experiment with a run, by the run; none where no thread is to be named: every case has its run, or it ended. */
+export function runsFilling(
+	records: Records,
+	{ n, ended, setup }: ExperimentRecord,
+): { sourceRun: string }[] | undefined {
+	if (ended) return undefined;
+	const names = Object.keys(setup.file.read.cases);
+	const filled = names.flatMap((name) => records.cases.get(n, name) ?? []);
+	return filled.length === names.length
+		? undefined
+		: filled.map(({ sourceRun }) => ({ sourceRun }));
+}
+
 /** None once every case of the list has its run, or it ended: nothing is read then. */
 export function threadsUnnamed(
 	records: Records,
-	{ n, opened, ended, setup }: ExperimentRecord,
+	{ opened, setup }: ExperimentRecord,
+	filled: ReturnType<typeof runsFilling>,
 ): ThreadsUnnamed | undefined {
-	if (ended) return undefined;
-	const { workOn, cases } = setup.file.read;
-	const names = Object.keys(cases);
-	const filled = names.flatMap((name) => records.cases.get(n, name) ?? []);
-	if (filled.length === names.length) return undefined;
-	return records.keptUntilChanged(`threads unnamed of exp:${n}`, () => {
-		// a case may name a run from before it opened, its thread gone on since: read too, so that its thread is told
-		const runs = [
-			{ since: opened },
-			{ names: filled.map(({ sourceRun }) => sourceRun) },
-		].flatMap((which) => records.runs.withThreads(workOn.graph, -1, which));
-		const threads = threadsFree(threadsOf(runs), filled)
-			.toReversed()
-			// by when each began: one that goes on stays where it is
-			.sort(({ runs: [one] }, { runs: [other] }) =>
-				(one as ThreadRun).startedAt < (other as ThreadRun).startedAt ? -1 : 1,
-			);
-		if (!threads.length) return undefined;
-		const isRunning = ({ runs }: ThreadThere) =>
-			runs.some(({ status, isAsking }) => status === "running" && !isAsking);
-		const ids = threads.map(({ thread }) => thread);
-		return {
-			count: threads.length,
-			running: threads.filter(isRunning).length,
-			latest: threads.slice(-THREADS_SHOWN).map((each) => {
-				const last = each.runs.at(-1) as ThreadRun;
-				return {
-					thread: idSaidOf(each.thread, ids),
-					said: saidTo(records, workOn.graph, each.runs[0] as ThreadRun),
-					runs: each.runs.length,
-					...(isRunning(each)
-						? { is: "running" as const }
-						: last.isAsking
-							? { is: "interrupted" as const }
-							: { endedAt: last.endedAt ?? last.startedAt }),
-				};
-			}),
-		};
-	});
+	if (!filled) return undefined;
+	const { workOn } = setup.file.read;
+	// a case may name a run from before it opened, its thread gone on since: read too, so that its thread is told
+	const runs = [
+		{ since: opened },
+		{ names: filled.map(({ sourceRun }) => sourceRun) },
+	].flatMap((which) => records.runs.withThreads(workOn.graph, -1, which));
+	const threads = threadsFree(threadsOf(runs), filled)
+		.toReversed()
+		// by when each began: one that goes on stays where it is
+		.sort(({ runs: [one] }, { runs: [other] }) =>
+			(one as ThreadRun).startedAt < (other as ThreadRun).startedAt ? -1 : 1,
+		);
+	if (!threads.length) return undefined;
+	const isRunning = ({ runs }: ThreadThere) =>
+		runs.some(({ status, isAsking }) => status === "running" && !isAsking);
+	const ids = threads.map(({ thread }) => thread);
+	return {
+		count: threads.length,
+		running: threads.filter(isRunning).length,
+		latest: threads.slice(-THREADS_SHOWN).map((each) => {
+			const last = each.runs.at(-1) as ThreadRun;
+			return {
+				thread: idSaidOf(each.thread, ids),
+				said: saidTo(records, workOn.graph, each.runs[0] as ThreadRun),
+				runs: each.runs.length,
+				...(isRunning(each)
+					? { is: "running" as const }
+					: last.isAsking
+						? { is: "interrupted" as const }
+						: { endedAt: last.endedAt ?? last.startedAt }),
+			};
+		}),
+	};
 }

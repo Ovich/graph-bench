@@ -23,9 +23,11 @@ import { caseReadsOf } from "./cases-records";
 import { changeMarkOf } from "./change-mark";
 import {
 	type ChangeTopic,
+	everyMark,
 	keptUntilChangedOf,
-	markOfExperiment,
 	markOfTopic,
+	runsMadeMarkOf,
+	runsMarkOf,
 } from "./change-topics";
 import { attachedReadsOf, type CheckoutOf } from "./checkout-records";
 import { comparisonReadsOf } from "./comparisons-records";
@@ -917,8 +919,12 @@ export function readsOf(
 		keptUntilChanged,
 		/** G-2: what a topic's writes stand at (`records/change-topics.ts`). */
 		markOf: (topic: ChangeTopic): string => markOfTopic(database, topic),
-		/** Moves with what experiment `n` alone is read from. */
-		markOfExperiment: (n: number): string => markOfExperiment(database, n),
+		/** Every count of writes there is, by name (`records/change-topics.ts`); none where the rows were never counted. */
+		everyMark: () => everyMark(database),
+		/** Moves as runs come, go or are told to have begun at another time: with a graph's threads. */
+		runsMadeMark: (): string => runsMadeMarkOf(database),
+		/** Moves with every write of the runs and of their entries. */
+		runsMark: (): string => runsMarkOf(database),
 		calls: callReadsOf(database),
 		captured: capturedCallReadsOf(database),
 		state: stateReadsOf(database),
@@ -952,6 +958,16 @@ export function readsOf(
 						"SELECT value FROM meta WHERE key = ?",
 					)
 					.get(key)?.value,
+			/** Those of these keys there are, in one read; as they are kept, whichever place asks. */
+			getAll: (keys: readonly string[]): ReadonlyMap<string, string> =>
+				new Map(
+					database
+						.query<{ key: string; value: string }, [string]>(
+							"SELECT key, value FROM meta WHERE key IN (SELECT value FROM json_each(?))",
+						)
+						.all(JSON.stringify(keys))
+						.map(({ key, value }) => [key, value]),
+				),
 		},
 		close: () => database.close(),
 	};

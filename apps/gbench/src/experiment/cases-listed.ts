@@ -48,11 +48,11 @@ export interface CaseInList extends ListedCase {
 }
 
 /** Every case of the list, in its order, with a run or not. */
-export const casesListed = (
+export function casesListed(
 	records: Records,
 	{ n, setup }: ExperimentRecord,
-): CaseInList[] =>
-	records.keptUntilChanged(
+): CaseInList[] {
+	const listed = records.keptUntilChanged(
 		`cases listed of exp:${n}`,
 		() => {
 			const { cases } = setup.file.read;
@@ -62,23 +62,39 @@ export const casesListed = (
 					each,
 				]),
 			);
-			const places = casesRecorded(
-				records,
-				[...filled.values()].map(casePlaceOf),
-			);
-			return Object.entries(cases).map(([name, { shows }]): CaseInList => {
+			return Object.entries(cases).map(([name, { shows }]) => {
 				const found = filled.get(name);
-				const recorded = places.get(name);
 				return {
 					case: name,
 					...(shows ? { shows } : {}),
-					...(found ? { run: runAddressOf(found) } : {}),
-					...(recorded ? { opens: recorded.opens, recorded } : {}),
+					...(found
+						? { run: runAddressOf(found), place: casePlaceOf(found) }
+						: {}),
 				};
 			});
 		},
 		"experiments",
 	);
+	// beside what is kept: a run may come, go, or be written since
+	const places = casesRecorded(
+		records,
+		listed.flatMap(({ place }) => place ?? []),
+	);
+	return listed.map(({ place: _, ...each }): CaseInList => {
+		const recorded = places.get(each.case);
+		return {
+			...each,
+			...(recorded ? { opens: recorded.opens, recorded } : {}),
+		};
+	});
+}
+
+/** What the thread of each case opens with, by its place in the list; none where its run is not there yet. */
+export const openingsOf = (
+	records: Records,
+	experiment: ExperimentRecord,
+): (string | undefined)[] =>
+	casesListed(records, experiment).map(({ opens }) => opens);
 
 /** Those with a run. */
 export const casesSoFar = (

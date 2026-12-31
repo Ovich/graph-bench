@@ -70,6 +70,83 @@ BEGIN INSERT INTO table_marks (name, n) SELECT 'exp:' || its.n, 1 FROM (${experi
 	)
 	.join("\n");
 
+/** A count of its own that some writes of a table move; `when`: those that change something, where a write may not. */
+const markedOn = (
+	mark: string,
+	{
+		table,
+		on,
+		name,
+		when = "",
+	}: { table: string; on: string; name: string; when?: string },
+): string => `CREATE TRIGGER IF NOT EXISTS ${table}_${mark}_on_${on.toLowerCase().split(" ")[0]} AFTER ${on} ON ${table}${when}
+BEGIN INSERT INTO table_marks (name, n) VALUES (${name}, 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;`;
+
+/** Each write, by the row it leaves or took away. */
+const EACH_WRITE = [
+	{ write: "INSERT", row: "NEW" },
+	{ write: "UPDATE", row: "NEW" },
+	{ write: "DELETE", row: "OLD" },
+] as const;
+
+/** What a version is, its server's state aside. */
+const VERSION_COLUMNS = [
+	"name",
+	"ref",
+	"commit_sha",
+	"worktree",
+	"why",
+	"original",
+	"added",
+];
+
+/** The mark of a case by its graph and its name, and of a version by the name the records keep it by. */
+export const caseMarkOf = (graph: string, name: string): string =>
+	`case:${graph}/${name}`;
+export const versionMarkOf = (name: string): string => `version:${name}`;
+
+/** Runs come, gone, or told to have begun at another time: what a graph's threads are; `runs` counts every write. */
+const RUNS_MADE = "runs made";
+/** Rows of the Activity deleted: what was read of it stands until then. */
+export const ACTIVITY_GONE = "activity gone";
+/** There since the rows below are counted: without it a write of a case or a version may have moved nothing. */
+const ROWS_COUNTED = "rows counted";
+
+/** The counts of one row, or of some writes alone, beside the tables' own. */
+const ROW_MARKS = [
+	...EACH_WRITE.map(({ write, row }) =>
+		markedOn("marked_its_row", {
+			table: "cases",
+			on: write,
+			name: `'case:' || ${row}.graph_id || '/' || ${row}.name`,
+		}),
+	),
+	...EACH_WRITE.map(({ write, row }) =>
+		markedOn("marked_its_row", {
+			table: "versions",
+			on: write,
+			name: `'version:' || ${row}.name`,
+			when:
+				write === "UPDATE"
+					? ` WHEN ${VERSION_COLUMNS.map((column) => `OLD.${column} IS NOT NEW.${column}`).join(" OR ")}`
+					: "",
+		}),
+	),
+	...["runs", "entries"].flatMap((table) =>
+		EACH_WRITE.map(({ write }) =>
+			markedOn("counted", { table, on: write, name: `'${table}'` }),
+		),
+	),
+	...["INSERT", "UPDATE OF started_at, thread_id, name", "DELETE"].map((on) =>
+		markedOn("counted_made", { table: "runs", on, name: `'${RUNS_MADE}'` }),
+	),
+	markedOn("counted_gone", {
+		table: "activity",
+		on: "DELETE",
+		name: `'${ACTIVITY_GONE}'`,
+	}),
+].join("\n");
+
 /** The counts and the triggers that move them, made at open (`IF NOT EXISTS`: an existing home gains them in place). */
 export const TABLE_MARKS = `
 CREATE TABLE IF NOT EXISTS table_marks (name TEXT PRIMARY KEY, n INTEGER NOT NULL) WITHOUT ROWID;
@@ -82,13 +159,15 @@ BEGIN INSERT INTO table_marks (name, n) VALUES ('${table}', 1) ON CONFLICT (name
 	),
 ).join("\n")}
 ${EXPERIMENT_MARKS}
+${ROW_MARKS}
+INSERT OR IGNORE INTO table_marks (name, n) VALUES ('${ROWS_COUNTED}', 0);
 INSERT OR IGNORE INTO table_marks (name, n) SELECT 'exp:' || n, 0 FROM experiments;
 `;
 
 /** What the tables' writes stand at: a read that names its own tables moves with no other's. Records opened before the counts were made (a read-only reader's) answer the change mark. */
 export function tablesMarkOf(
 	database: Database,
-	tables: readonly (MarkedTable | `exp:${number}`)[],
+	tables: readonly string[],
 ): string {
 	try {
 		return database
@@ -102,6 +181,39 @@ export function tablesMarkOf(
 		return changeMarkOf(database);
 	}
 }
+
+/** Every count there is, by its name, in one read; none where these records' rows were never counted (a bench from before). */
+export function everyMark(
+	database: Database,
+): ReadonlyMap<string, number> | undefined {
+	try {
+		const marks = new Map(
+			database
+				.query<{ name: string; n: number }, []>(
+					"SELECT name, n FROM table_marks",
+				)
+				.all()
+				.map(({ name, n }) => [name, n]),
+		);
+		return marks.has(ROWS_COUNTED) ? marks : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+/** What these counts stand at; the change mark where these records' rows were never counted. */
+const countsMarkOf = (database: Database, names: readonly string[]): string => {
+	const mark = tablesMarkOf(database, [ROWS_COUNTED, ...names]);
+	return mark.includes(ROWS_COUNTED) ? mark : changeMarkOf(database);
+};
+
+/** Moves with which runs there are, never as one goes on: with a graph's threads. */
+export const runsMadeMarkOf = (database: Database): string =>
+	countsMarkOf(database, [RUNS_MADE]);
+
+/** Moves with every write of a run, or of what the hook kept of it. */
+export const runsMarkOf = (database: Database): string =>
+	countsMarkOf(database, ["runs", "entries"]);
 
 /** What a view may be read from. */
 export type ChangeTopic = "records" | "experiments" | "spend";
@@ -119,13 +231,6 @@ export const markOfTopic = (database: Database, topic: ChangeTopic): string =>
 	topic === "records"
 		? changeMarkOf(database)
 		: tablesMarkOf(database, TOPIC_TABLES[topic]);
-
-/** What experiment `n` alone is read from: its rows, the cases and the versions. */
-export function markOfExperiment(database: Database, n: number): string {
-	const mark = tablesMarkOf(database, [`exp:${n}`, "cases", "versions"]);
-	// written by a bench from before these counts, it has none: any write may be its
-	return mark.includes(`exp:${n}:`) ? mark : changeMarkOf(database);
-}
 
 /** A read kept while what it is read from stands as it was: the records (by default), a topic, or a mark of its own. */
 type KeptUntilChanged = <T>(
