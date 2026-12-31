@@ -657,21 +657,9 @@ export function commandOutputResponse(
 }
 
 /** `GET /api/live` (SSE): the newest seq, now and on every records change and version start (see-graph#D25, GUI-13). */
-export function liveResponse(
-	records: Records,
-	request: Request,
-	/** Called once when the page's feed closes: the page is gone (graph-bench-connect#D8). */
-	onClosed: () => void = () => undefined,
-): Response {
+export function liveResponse(records: Records, request: Request): Response {
 	const encoder = new TextEncoder();
 	let timer: ReturnType<typeof setInterval> | undefined;
-	let closed = false;
-	const closeOnce = () => {
-		clearInterval(timer);
-		if (closed) return;
-		closed = true;
-		onClosed();
-	};
 	const stream = new ReadableStream<Uint8Array>({
 		start(controller) {
 			// calls#D23 (T6): the seq moves on every records write, a call row's included, which adds no Activity row; the
@@ -696,12 +684,12 @@ export function liveResponse(
 				send();
 			}, LIVE_CHECK_INTERVAL_MS);
 			request.signal.addEventListener("abort", () => {
-				closeOnce();
+				clearInterval(timer);
 				controller.close();
 			});
 		},
 		cancel() {
-			closeOnce();
+			clearInterval(timer);
 		},
 	});
 	return new Response(stream, {

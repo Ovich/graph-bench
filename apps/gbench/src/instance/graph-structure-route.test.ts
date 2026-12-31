@@ -8,7 +8,7 @@ import type { GraphStructure } from "@graph-bench/contracts";
 import { Discovery } from "../discovery";
 import { freeLoopbackPort } from "../lib/free-port";
 import { Records } from "../records";
-import { servePage } from "./page-server";
+import { serveMachinery } from "./machinery-server";
 
 const home = mkdtempSync(join(tmpdir(), "gbench-structure-route-"));
 const folder = join(home, "project");
@@ -17,8 +17,9 @@ const clock = () => new Date();
 const records = Records.open(folder, { home, clock });
 const port = freeLoopbackPort();
 const context = { folder, clock, authHeader: undefined, records };
-const page = servePage({
+const page = serveMachinery({
 	folder,
+	pagePort: port,
 	port,
 	secret: "test-secret",
 	verbContext: context,

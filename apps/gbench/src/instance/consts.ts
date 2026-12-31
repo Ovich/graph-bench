@@ -31,6 +31,8 @@ export const START_LOCK_STALE_MS =
 	INSTANCE_FORCED_END_MS +
 	INSTANCE_START_LIMIT_MS +
 	5_000;
+/** How long an instance waits for its own pid in its record, which the command that starts it writes last. */
+export const OWN_PID_RECORDED_WITHIN_MS = 10_000;
 /** One request from the CLI to its instance. */
 export const INSTANCE_REQUEST_TIMEOUT_MS = 1_000;
 /** How long the first verbs wait on the instance's start attach, so its rows come before theirs (experience-fixes#D16, w3-R18). */

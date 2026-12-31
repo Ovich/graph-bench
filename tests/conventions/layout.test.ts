@@ -1,6 +1,6 @@
 // The layout's convention test (grounding#D32): holds D13's feature folders and §3's forbidden imports.
 import { expect, test } from "bun:test";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 
 const repoRoot = resolve(import.meta.dir, "../..");
@@ -125,6 +125,17 @@ test("each app's src/ holds only the product map's folders (D13, D27)", () => {
 						`${srcFolder}/${folder}/ is not in AGENTS.md's product map`,
 				),
 	);
+	expect(offenders).toEqual([]);
+});
+
+test("a feature's reading/ has its own index.ts, its second entry (rule 1)", () => {
+	const src = join(repoRoot, "apps/gbench/src");
+	const offenders = readdirSync(src)
+		.map((feature) => join(src, feature, "reading"))
+		.filter(
+			(reading) =>
+				existsSync(reading) && !existsSync(join(reading, "index.ts")),
+		);
 	expect(offenders).toEqual([]);
 });
 

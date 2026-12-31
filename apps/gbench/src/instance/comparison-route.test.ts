@@ -25,7 +25,7 @@ import {
 	versionDiffResponse,
 	versionReplaysResponse,
 } from "./comparison-route";
-import { servePage } from "./page-server";
+import { serveMachinery } from "./machinery-server";
 
 setDefaultTimeout(30_000);
 
@@ -508,8 +508,9 @@ test("F19: a reader that never ends is said over both outputs by the page's serv
 	await shop.tryIt(shop.worktree("a", "Monday it comes, thank you"));
 	writeFileSync(reader, "export default () => { for (;;) {} };");
 	const port = freeLoopbackPort();
-	const server = servePage({
+	const server = serveMachinery({
 		folder: shop.folder,
+		pagePort: port,
 		port,
 		secret: "test-secret",
 		verbContext: shop.context,
@@ -542,8 +543,9 @@ test("a replay opened from its pair is found in every experiment: its version re
 	// exp:2's v1, kept as the project's v2
 	await shop.tryIt(shop.worktree("b", "thank you, on Monday"));
 	const port = freeLoopbackPort();
-	const server = servePage({
+	const server = serveMachinery({
 		folder: shop.folder,
+		pagePort: port,
 		port,
 		secret: "test-secret",
 		verbContext: shop.context,

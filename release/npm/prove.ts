@@ -25,7 +25,7 @@ interface GbenchCheck {
 	args: string[];
 	exits: number[];
 	prints: string;
-	/** After it, the page address it printed answers 200 (`page`), or nothing answers on that port (`gone`). */
+	/** After it, the page address it printed answers 200, and its state behind it (`page`), or nothing answers on that port (`gone`). */
 	thenPage?: "page" | "gone";
 }
 
@@ -57,6 +57,12 @@ const gbenchChecks: GbenchCheck[] = [
  */
 const aloneHere = { GBENCH_NO_HUB: "1", GBENCH_NO_DISCOVER: "1" };
 
+/** What the page's thread has to answer: the page, and what it hands on to the bench. */
+const pageReads = [
+	{ path: "/", name: "the page link" },
+	{ path: "/api/state", name: "the page's /api/state" },
+];
+
 const pageLinkPattern = /http:\/\/(localhost|127\.0\.0\.1):[0-9]+\/\S*/;
 
 function tarballsFor(target: Target): string[] {
@@ -86,14 +92,14 @@ function lineOf(check: GbenchCheck): string {
 }
 
 /**
- * Node source printing what the page's plain address answers (index#1242 A: no token, no session), or `none` when
+ * Node source printing what a path at the page's plain address answers (index#1242 A: no token, no session), or `none` when
  * nothing listens; run by `node -e` here and in the container alike.
  */
-const pageStatusScript = `fetch(new URL(process.argv[1]), { signal: AbortSignal.timeout(5000) })
+const pageStatusScript = `fetch(new URL(process.argv[2] ?? "/", process.argv[1]), { signal: AbortSignal.timeout(5000) })
 	.then((page) => console.log(page.status), () => console.log("none"));`;
 
-function pageStatus(link: string): string {
-	return Bun.spawnSync(["node", "-e", pageStatusScript, link], {
+function pageStatus(link: string, path = "/"): string {
+	return Bun.spawnSync(["node", "-e", pageStatusScript, link, path], {
 		windowsHide: true,
 	})
 		.stdout.toString()
@@ -154,9 +160,12 @@ function proveOnThisMachine(): void {
 			if (check.thenPage === "page") {
 				instanceRunning = true;
 				pageLink = pageLinkPattern.exec(output)?.[0] ?? "";
-				const status = pageStatus(pageLink);
-				if (status !== "200") fail(`GET ${pageLink}`, `answered ${status}`);
-				pass(`GET the page link  (200)`);
+				for (const { path, name } of pageReads) {
+					const status = pageStatus(pageLink, path);
+					if (status !== "200")
+						fail(`GET ${path} of ${pageLink}`, `answered ${status}`);
+					pass(`GET ${name}  (200)`);
+				}
 			}
 			if (check.thenPage === "gone") {
 				instanceRunning = false;
@@ -198,8 +207,10 @@ function linuxScript(tarballs: string[]): string {
 		if (check.thenPage === "page")
 			lines.push(
 				`link=$(printf '%s\\n' "$out" | grep -Eo '${pageLinkPattern.source}' | head -n 1)`,
-				`status=$(${fetchStatus} "$link"); [ "$status" = 200 ] || { echo "FAIL  GET $link"; echo "answered $status"; exit 1; }`,
-				'echo "ok    GET the page link  (200)"',
+				...pageReads.flatMap(({ path, name }) => [
+					`status=$(${fetchStatus} "$link" ${path}); [ "$status" = 200 ] || { echo "FAIL  GET ${path} of $link"; echo "answered $status"; exit 1; }`,
+					`echo "ok    GET ${name}  (200)"`,
+				]),
 			);
 		if (check.thenPage === "gone")
 			lines.push(

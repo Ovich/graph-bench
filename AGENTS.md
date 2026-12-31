@@ -56,7 +56,7 @@ The product's words, the identifiers that carry them and where they live. One co
 
 ## Layout
 
-1. **MUST name folders after the product's features, the same name in `apps/gbench/src/` and `apps/page/src/` (the product map below), each with `index.ts` as its only entry; `lib/` holds only what names no product concept.** Layer folders (`cli/`, `services/`, `utils/`) hide where a feature lives. Plan `grounding#D13`, the map `calls#D27`; `tests/conventions/layout.test.ts` reads its folders from the map, so a new feature folder is a new row here first.
+1. **MUST name folders after the product's features, the same name in `apps/gbench/src/` and `apps/page/src/` (the product map below), each with `index.ts` as its only entry, but for a feature of `apps/gbench/src/` the page reads, which has a second, `<feature>/reading/index.ts`: what is worked out from the records alone, for the page and the commands alike; `lib/` holds only what names no product concept.** Layer folders (`cli/`, `services/`, `utils/`) hide where a feature lives. Plan `grounding#D13`, the map `calls#D27`; `tests/conventions/layout.test.ts` reads its folders from the map, so a new feature folder is a new row here first.
 
    **The product map**: each product area and its folder on each side (— where a side has none).
 
@@ -82,6 +82,7 @@ The product's words, the identifiers that carry them and where they live. One co
    | the person's LangGraph project                                       | `project/`         | —                |
    | the records                                                          | `records/`         | —                |
    | the instance                                                         | `instance/`        | —                |
+   | the page's server, on a thread of its own                            | `page/`            | —                |
    | the index at localhost:4174: every project home, purge               | `hub/`             | `hub/`           |
    | the frame: sidebar, top bar, tools                                   | —                  | `shell/`         |
    | the graph                                                            | —                  | `graph/`         |

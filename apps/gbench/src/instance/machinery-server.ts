@@ -1,6 +1,7 @@
-// The instance's server (grounding#D9, #D12): the embedded page at a plain `http://localhost:<port>/` and every deep path,
-// the read API and its live feed (see-graph#D25), and the CLI's own routes behind the instance's secret. 127.0.0.1 only;
-// no token, session, Host or Origin check (index#1242 A, rule 0d: a local tool); every POST takes only JSON (T98).
+// The machinery's own server, on a loopback port the system picks: the CLI's routes behind the instance's secret, which
+// a command goes to straight, and what the page's thread (`page/`) hands on to it: the read API and its live feed
+// (see-graph#D25). No token, session, Host or Origin check (index#1242 A, rule 0d: a local tool); every POST takes only
+// JSON (T98).
 import {
 	type InstancePing,
 	isReplayName,
@@ -12,12 +13,10 @@ import {
 	type VerbName,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import pageHtml from "@graph-bench/page/src/index.html";
 import { Discovery, startPort } from "../discovery";
 import { Experiment } from "../experiment";
-import { forAnyMethod } from "../lib/allowed-methods";
+import { withOtherMethodsRefused } from "../lib/allowed-methods";
 import { jsonPostOnly } from "../lib/json-post-only";
-import { serveLoopback } from "../lib/loopback-serve";
 import { processFaultLine } from "../lib/process-fault";
 import { GBENCH_VERSION } from "../lib/version";
 import { isSameStructure, Records } from "../records";
@@ -78,19 +77,20 @@ export interface StopAnswer {
 	sending?: string[];
 }
 
-interface PageServerOptions {
+export interface MachineryServerOptions {
 	folder: string;
-	port: number;
+	/** The page's address, as its state says it. */
+	pagePort: number;
+	/** Its own port; none, one the system picks. */
+	port?: number;
 	secret: string;
+	startedAt?: string;
 	/** The project's own context, the page's. */
 	verbContext: InstanceContext;
 	/** The checkouts served, each verb answered in its own; none, every verb is the page context's. */
 	checkouts?: Checkouts;
-	/** Told of every page's feed and every verb, so the instance ends once unused (graph-bench-connect#D3); absent, none. */
-	lifetime?: Pick<
-		InstanceLifetime,
-		"pageOpened" | "pageClosed" | "verbStarted" | "verbEnded"
-	>;
+	/** Told of every verb, so the instance ends once unused (graph-bench-connect#D3); absent, none. */
+	lifetime?: Pick<InstanceLifetime, "verbStarted" | "verbEnded">;
 	/** Called once the stop route has answered. */
 	onStopAsked: () => void;
 }
@@ -120,8 +120,8 @@ function verbLines(
 	});
 }
 
-export function servePage(options: PageServerOptions) {
-	const { folder, port, secret } = options;
+export function serveMachinery(options: MachineryServerOptions) {
+	const { folder, secret } = options;
 	const { records } = options.verbContext;
 	const checkouts =
 		options.checkouts ??
@@ -129,12 +129,11 @@ export function servePage(options: PageServerOptions) {
 			stop: () => undefined,
 			startAttached: Promise.resolve(),
 		}));
-	const startedAt = new Date().toISOString();
 	const fromSecretHolder = (request: Request) =>
 		request.headers.get("authorization") === `Bearer ${secret}`;
 	const instance = {
-		port,
-		startedAt,
+		port: options.pagePort,
+		startedAt: options.startedAt ?? new Date().toISOString(),
 		version: GBENCH_VERSION,
 		...(process.env.GBENCH_BUILD ? { build: process.env.GBENCH_BUILD } : {}),
 	};
@@ -204,18 +203,11 @@ export function servePage(options: PageServerOptions) {
 	const experimentOfComparison = (n: string | undefined) =>
 		records.comparisons.get(Number(n))?.setup.experiment;
 
-	return serveLoopback({
-		port,
-		// GBENCH_HOT (dev tooling): the page bundled again from source on each change, and reloaded in the open browser
-		development: process.env.GBENCH_HOT ? { hmr: true } : false,
-		routes: {
-			// The page at `/` and at every deep path; unknown API and instance routes stay 404 below.
-			"/": pageHtml,
-			"/*": pageHtml,
-			"/api/*": forAnyMethod(() => new Response("not found", { status: 404 })),
-			"/_instance/*": forAnyMethod(
-				() => new Response("not found", { status: 404 }),
-			),
+	return Bun.serve({
+		hostname: "127.0.0.1",
+		port: options.port ?? 0,
+		development: false,
+		routes: withOtherMethodsRefused({
 			"/api/state": forPage(async () => {
 				await checkouts.checked();
 				const { servers } = checkouts.page.records;
@@ -337,7 +329,7 @@ export function servePage(options: PageServerOptions) {
 					),
 			),
 			"/api/experiments/:n/versions/:version/pairs/:pair": forPage(
-				({ params }) =>
+				({ params }: Bun.BunRequest<string>) =>
 					ownNumbers(params.n, (kept, records) =>
 						replayPairResponse(
 							records,
@@ -394,10 +386,11 @@ export function servePage(options: PageServerOptions) {
 					comparisonDetailResponse(records, params.n),
 				),
 			),
-			"/api/comparisons/:n/pairs/:pair": forPage(({ params }) =>
-				ownNumbers(experimentOfComparison(params.n), (_, records) =>
-					pairDetailResponse(records, params.n, params.pair),
-				),
+			"/api/comparisons/:n/pairs/:pair": forPage(
+				({ params }: Bun.BunRequest<string>) =>
+					ownNumbers(experimentOfComparison(params.n), (_, records) =>
+						pairDetailResponse(records, params.n, params.pair),
+					),
 			),
 			"/api/activity": forPage((request) =>
 				activityResponse(options.verbContext, new URL(request.url)),
@@ -406,14 +399,8 @@ export function servePage(options: PageServerOptions) {
 			"/api/commands/:id": forPage(({ params }: Bun.BunRequest<string>) =>
 				commandOutputResponse(options.verbContext, params.id ?? ""),
 			),
-			"/api/live": forPage((live) => {
-				// graph-bench-connect#D8: every open feed is one page keeping the instance alive
-				options.lifetime?.pageOpened();
-				return liveResponse(records, live, () =>
-					options.lifetime?.pageClosed(),
-				);
-			}),
-			"/_instance/ping": (request) => {
+			"/api/live": forPage((live) => liveResponse(records, live)),
+			"/_instance/ping": (request: Request) => {
 				if (!fromSecretHolder(request))
 					return new Response(null, { status: 401 });
 				const ping: InstancePing = {
@@ -485,7 +472,7 @@ export function servePage(options: PageServerOptions) {
 					return Response.json({ stopping: true });
 				}),
 			},
-		},
+		}),
 		fetch() {
 			return new Response("not found", { status: 404 });
 		},

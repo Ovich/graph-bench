@@ -50,8 +50,8 @@ export const areServersUnused = (
 ): boolean => use.serversKept && nowMs - use.lastKeptUseMs >= nothingAttachedMs;
 
 export interface InstanceLifetime {
-	pageOpened(): void;
-	pageClosed(): void;
+	/** How many pages are open now. */
+	pagesOpen(count: number): void;
 	verbStarted(): void;
 	verbEnded(): void;
 	/** Work that goes on past its verb's answer (a batch's queue, its sends) counts as a verb in progress until it ends. */
@@ -118,12 +118,8 @@ function start(
 		used();
 	};
 	return {
-		pageOpened: () => {
-			use.openPages++;
-			used();
-		},
-		pageClosed: () => {
-			use.openPages = Math.max(0, use.openPages - 1);
+		pagesOpen: (count) => {
+			use.openPages = count;
 			used();
 		},
 		verbStarted,

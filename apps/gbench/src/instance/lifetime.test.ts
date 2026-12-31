@@ -61,7 +61,7 @@ test("S20.2: kept servers are stopped 10 min after the last line at work ended, 
 		},
 		durations,
 	);
-	lifetime.pageOpened();
+	lifetime.pagesOpen(1);
 	const later = async (minutes: number) => {
 		nowMs += minutes * 60_000;
 		await Bun.sleep(1_100);
@@ -123,10 +123,10 @@ test("an attached server that never answers ends the instance once, after the si
 		{ onIdle: () => idleCalls++ },
 		{ serversSilentMs: 10, nothingAttachedMs: 10 },
 	);
-	lifetime.pageOpened();
+	lifetime.pagesOpen(1);
 	await Bun.sleep(1_200);
 	expect(idleCalls).toBe(0);
-	lifetime.pageClosed();
+	lifetime.pagesOpen(0);
 	await Bun.sleep(2_200);
 	lifetime.stop();
 	records.close();

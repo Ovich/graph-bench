@@ -20,7 +20,7 @@ import { appKeyOf, noKeyText } from "../lab/app-key";
 import { freeLoopbackPort } from "../lib/free-port";
 import { Records } from "../records";
 import { setupOf } from "../records/recorded-fixture";
-import { servePage } from "./page-server";
+import { serveMachinery } from "./machinery-server";
 
 const KEY = "sk-fake-app-key-0123456789";
 
@@ -78,8 +78,9 @@ const clock = () => new Date();
 const records = Records.open(folder, { home, clock });
 const context = { folder, clock, authHeader: undefined, records };
 const port = freeLoopbackPort();
-const server = servePage({
+const server = serveMachinery({
 	folder,
+	pagePort: port,
 	port,
 	secret: "s",
 	verbContext: context,
