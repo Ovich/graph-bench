@@ -139,6 +139,25 @@ test("the hooks' probes moved, with no record written: worked out again", async 
 	expect(status.servers[server.url]?.capture).not.toBe(before);
 });
 
+test("a server every graph of which is gone is out of the records and of what the page is told", async () => {
+	const { records, pages, watch } = await benchServing();
+	const url = "http://127.0.0.1:9";
+	records.servers.upsert({ url, language: "js", state: "up" });
+	records.graphs.upsert({
+		graphId: "refunds",
+		url,
+		language: "js",
+		state: "gone",
+	});
+	pages.open = 1;
+	watch.pageOpened();
+	await ticks(4);
+	expect(records.servers.list().map((server) => server.url)).not.toContain(url);
+	expect(
+		records.now.bench()?.servers.map((server) => server.url),
+	).not.toContain(url);
+});
+
 test("what a killed bench left as under way is gone once the next one answers", async () => {
 	const saved = {
 		GBENCH_HOME: process.env.GBENCH_HOME,

@@ -11,7 +11,7 @@ import { RunReading } from "../runs/reading";
 type Answer = Response | Promise<Response>;
 
 /** SQLite's own word that another connection holds the file, once the reader's wait is over (`RECORDS_BUSY_TIMEOUT_MS`). */
-const isLocked = (error: unknown): boolean =>
+export const isLocked = (error: unknown): boolean =>
 	String((error as { code?: unknown } | null)?.code).startsWith("SQLITE_BUSY");
 
 const locked = () =>

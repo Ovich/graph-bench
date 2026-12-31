@@ -80,6 +80,26 @@ function checkouts(...names: string[]) {
 	return { scratch, main, folders, servers };
 }
 
+/** What a page open on the bench reads, once it is told of `servers` of them: the bench says them anew as one opens. */
+async function pageRead<State extends { servers: object[] }>(
+	port: number,
+	servers: number,
+): Promise<State> {
+	const left = new AbortController();
+	try {
+		await fetch(`http://127.0.0.1:${port}/api/live`, { signal: left.signal });
+		for (let tries = 0; tries < 100; tries++) {
+			const read = await fetch(`http://127.0.0.1:${port}/api/state`);
+			const state = (await read.json()) as State;
+			if (state.servers.length === servers) return state;
+			await Bun.sleep(100);
+		}
+		throw new Error(`not ${servers} servers within 10 s`);
+	} finally {
+		left.abort();
+	}
+}
+
 const runGraph = (
 	gbench: ReturnType<typeof bench>["gbench"],
 	folder: string,
@@ -135,13 +155,13 @@ test("two checkouts with two servers, interleaved: attach, run, @last and --stop
 	// an absolute address is the project's
 	expect((await gbench(one, "show", "agent/r3")).text).toContain("agent/r3");
 
-	const state = async () =>
-		(await (await fetch(`http://127.0.0.1:${port}/api/state`)).json()) as {
+	const state = () =>
+		pageRead<{
 			home?: string;
 			runs: { name: string; code?: { at: string; checkout: string } }[];
 			recording: unknown;
 			servers: { url: string; checkout?: unknown }[];
-		};
+		}>(port, 2);
 	expect((await state()).recording).toMatchObject({ on: true });
 	const graphRuns = (await (
 		await fetch(`http://127.0.0.1:${port}/api/runs?graph=agent`)
@@ -248,12 +268,8 @@ test("a removed worktree uses nothing, and its runs stay", async () => {
 	const { gbench, record } = bench(scratch);
 	await gbench(one, "attach", (servers[0] as { url: string }).url);
 	// alone, its server is said as ever
-	const alone = await (
-		await fetch(`http://127.0.0.1:${record().port}/api/state`)
-	).json();
-	expect((alone as { servers: object[] }).servers[0]).not.toHaveProperty(
-		"checkout",
-	);
+	const alone = await pageRead(record().port, 1);
+	expect(alone.servers[0]).not.toHaveProperty("checkout");
 	await runGraph(gbench, one);
 	rmSync(one, { recursive: true, force: true });
 	expect((await gbench(two, "show", "agent/r1")).text).toContain("agent/r1");

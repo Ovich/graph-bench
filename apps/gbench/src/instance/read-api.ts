@@ -1,38 +1,17 @@
 // The page's read API (see-graph#D25), behind the page session: state, runs, activity and the live feed.
 import { join } from "node:path";
 import type {
-	ExperimentsDropped,
 	InstanceState,
 	LanggraphConfigState,
 	LiveMessage,
-	RunDetail,
-	RunListing,
-	RunSummary,
-	StoreView,
 } from "@graph-bench/contracts";
-import { isRangeView } from "@graph-bench/contracts";
-import { CacheReading } from "../cache/reading";
-import { CallReading } from "../calls/reading";
 import { Capture } from "../capture";
-import { Client } from "../client/reading";
-import { Cost, daysBeforeOf, spendingOf, spendLogOf } from "../cost";
 import { Overview } from "../experiment";
 import { Lab } from "../lab";
-import { benchHomeOf, isOwnHome } from "../lib/bench-home";
-import { homeHubUrlOf } from "../lib/home-hub";
 import { invokedText } from "../lib/invoked-text";
 import { Project } from "../project";
-import { Recording } from "../recording";
-import {
-	EXPERIMENTS_DROPPED_KEY,
-	type Records,
-	type RunFacts,
-	type RunListingRow,
-	type RunRow,
-} from "../records";
+import type { Records } from "../records";
 import { Runs } from "../runs";
-import { RunReading } from "../runs/reading";
-import { State } from "../state/reading";
 import {
 	type MenuServersOptions,
 	notAttachedOf,
@@ -40,11 +19,12 @@ import {
 } from "./menu-servers";
 import {
 	activitySince,
-	activityTail,
 	commandOutput,
 	commandsListed,
+	LIVE_CHECK_INTERVAL_MS,
+	recordedStateOf,
 } from "./reading";
-import { LIVE_CHECK_INTERVAL_MS } from "./reading/consts";
+
 import type { InstanceContext } from "./verb-routes";
 
 export {
@@ -103,12 +83,6 @@ function langgraphConfigOf(
 		: null;
 }
 
-function homeField(): Pick<InstanceState, "home" | "hub"> {
-	const home = benchHomeOf();
-	const hub = homeHubUrlOf(home);
-	return { ...(isOwnHome(home) ? {} : { home }), ...(hub ? { hub } : {}) };
-}
-
 /** What the poll says that the instance alone knows: the project, how it is served, its servers. */
 export function benchFieldsOf(
 	options: BenchFieldsOptions,
@@ -131,56 +105,9 @@ export function stateOf(options: ReadApiOptions): InstanceState {
 	const { records } = options;
 	return {
 		...benchFieldsOf(options),
-		...homeField(),
 		instance: options.instance,
-		runs: RunReading.listed(records),
-		activity: activityTail(records),
-		recording: Recording.switchOf(records),
-		...spendingField(records),
-		...experimentsField(records),
-		...gatheredField(records),
+		...recordedStateOf(records),
 	};
-}
-
-/** T56, T151b: the banner's notices of the last day, every poll's: the CLI's line is never taken here. */
-function gatheredField(records: Records): Pick<InstanceState, "gathered"> {
-	const gathered = records.recentSaidOnce();
-	return gathered.length ? { gathered } : {};
-}
-
-/** The rail's count of experiments, the list's lines; absent while there is none. */
-function experimentsField(
-	records: Records,
-): Pick<InstanceState, "experiments"> {
-	const count = Overview.lineCount(records);
-	const dropped = droppedOf(records.meta.get(EXPERIMENTS_DROPPED_KEY));
-	return count || dropped
-		? { experiments: { count, ...(dropped ? { dropped } : {}) } }
-		: {};
-}
-
-/** The last drop of older experiments, as the upgrade kept it; none when it did not, or it does not read. */
-function droppedOf(kept: string | undefined): ExperimentsDropped | undefined {
-	if (!kept) return undefined;
-	try {
-		return JSON.parse(kept) as ExperimentsDropped;
-	} catch {
-		return undefined;
-	}
-}
-
-/** The cap's spend (node-replay#D17): sums in the database, an ended run's dollars read once. */
-function spendingField(records: Records): Pick<InstanceState, "spending"> {
-	const spending = spendingOf(records);
-	return spending
-		? {
-				spending: {
-					...spending,
-					log: spendLogOf(records, spending.spent),
-					daysBefore: daysBeforeOf(records),
-				},
-			}
-		: {};
 }
 
 const found = (value: unknown, missing: string): Response =>

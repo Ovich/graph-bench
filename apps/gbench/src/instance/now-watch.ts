@@ -57,6 +57,8 @@ export function startNowWatch(
 			asked.push(urls);
 			return Capture.hooksOfServersOnPoll(urls);
 		};
+		// first: the rows of a server gone go as its status is worked out, and what is listed is read after
+		const status = pageCliStatusNow(checkouts, hooksOf);
 		const bench: BenchNow = {
 			...benchFieldsOf({
 				records,
@@ -64,7 +66,7 @@ export function startNowWatch(
 				hooksOf,
 				...port,
 			}),
-			status: pageCliStatusNow(checkouts, hooksOf),
+			status,
 			folder: records.project.folder,
 		};
 		records.now.keepBench(bench);

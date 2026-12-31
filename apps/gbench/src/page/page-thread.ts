@@ -11,7 +11,6 @@ import { openReader, type RecordsReader } from "../records/reader";
 import { answeredHere } from "./answered-here";
 import { answersFrom } from "./answers";
 import { handingOnTo } from "./hand-on";
-import { countingOpen } from "./open-pages";
 import { STILL_HANDED_ON } from "./still-handed-on";
 import type { PageThreadSays, PageThreadStart } from "./thread-messages";
 
@@ -61,13 +60,12 @@ function servePage(bench: PageThreadStart) {
 			"/api/*": forAnyMethod(notFound),
 			...stillHandedOn,
 			...withOtherMethodsRefused(
-				answeredHere(answersFrom(records), { bench, handOn }),
+				answeredHere(answersFrom(records), {
+					bench,
+					handOn,
+					onPagesOpen: (open) => say({ kind: "pages", open }),
+				}),
 			),
-			// graph-bench-connect#D8: every open feed is one page keeping the instance alive
-			"/api/live": {
-				...forAnyMethod(handOn),
-				GET: countingOpen(handOn, (open) => say({ kind: "pages", open })),
-			},
 			// call-lab#D7: the page's Run, the machinery's for good
 			"/api/labs/:name/run": forAnyMethod(handOn),
 			// a CLI from before `commandsPort`, which knows no other address

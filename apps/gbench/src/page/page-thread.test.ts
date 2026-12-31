@@ -74,8 +74,10 @@ async function until(isSo: () => boolean | Promise<boolean>) {
 	}
 	throw new Error("not so within 10 s");
 }
+/** A drawing nobody kept: the one read handed on for good. */
+const HANDED_ON = "/api/graphs/shop/structure";
 const answers = (at: string) =>
-	fetch(`${at}/api/state`).then(
+	fetch(`${at}${HANDED_ON}`).then(
 		({ ok }) => ok,
 		() => false,
 	);
@@ -122,9 +124,9 @@ test("an address of the page's that nobody answers is 404, the machinery not ask
 	expect(asked).toBe(0);
 });
 
-test("an answer is streamed as it is made, its caller's leaving passed on, the pages open counted", async () => {
+test("an answer is streamed as it is made, its caller's leaving passed on", async () => {
 	let isLeft = false;
-	const { at, told } = await served(
+	const { at } = await served(
 		(request) =>
 			new Response(
 				new ReadableStream({
@@ -139,22 +141,33 @@ test("an answer is streamed as it is made, its caller's leaving passed on, the p
 			),
 	);
 	const leaving = new AbortController();
-	const feed = await fetch(`${at}/api/live`, { signal: leaving.signal });
+	const feed = await fetch(`${at}${HANDED_ON}`, { signal: leaving.signal });
 	expect(feed.headers.get("content-type")).toBe("text/event-stream");
 	// the first piece is here while the answer goes on
 	const first = await feed.body?.getReader().read();
 	expect(new TextDecoder().decode(first?.value)).toBe("data: 1\n\n");
-	await until(() => told.pages.at(-1) === 1);
 	expect(isLeft).toBe(false);
 	leaving.abort();
-	await until(() => isLeft && told.pages.at(-1) === 0);
+	await until(() => isLeft);
+});
+
+test("the feed tells an open page to look, and the pages open are counted", async () => {
+	const { at, told } = await served(() => new Response(""));
+	const leaving = new AbortController();
+	const feed = await fetch(`${at}/api/live`, { signal: leaving.signal });
+	expect(feed.headers.get("content-type")).toBe("text/event-stream");
+	const first = await feed.body?.getReader().read();
+	expect(new TextDecoder().decode(first?.value)).toBe('data: {"seq":0}\n\n');
+	await until(() => told.pages.at(-1) === 1);
+	leaving.abort();
+	await until(() => told.pages.at(-1) === 0);
 	expect(told.pages).toEqual([1, 0]);
 });
 
 test("no answer from the machinery: 502, the page itself still served", async () => {
 	const { at, machinery } = await served(() => new Response(""));
 	await machinery.stop(true);
-	const refused = await fetch(`${at}/api/state`);
+	const refused = await fetch(`${at}${HANDED_ON}`);
 	expect([refused.status, await refused.text()]).toEqual([
 		502,
 		"the bench is not answering",
