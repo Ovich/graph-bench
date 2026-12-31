@@ -1005,6 +1005,7 @@ function serveStarted(
 	startedFrom: string,
 	record: InstanceRecord,
 ): Promise<void> {
+	PageThread.loadAhead();
 	Capture.installHook();
 	const clock = () => new Date();
 	const verbContext: InstanceContext = {

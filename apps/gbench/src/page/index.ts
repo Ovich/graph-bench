@@ -1,6 +1,6 @@
 // The page's server, on a thread of its own: it holds the address the person knows, so nothing the machinery does keeps
 // the page waiting, nor the page a command. Hides the Worker, its routes, the page's assets, and starting it again after
-// it ends; the machinery sees `PageThread.start` alone.
+// it ends; the machinery sees `PageThread` alone: its code read ahead, then its start.
 
 import type { ProcessFault } from "../lib/process-fault";
 import { isCompiled } from "../lib/self-command";
@@ -35,11 +35,8 @@ const threadEntry = () =>
 	new URL(`./page/page-thread.js`, import.meta.url).href;
 const threadSource = () => new URL("./page-thread.ts", import.meta.url).href;
 
-/** Starts one thread; resolves once it listens, rejects with why it can't. */
-function openThread(
-	start: PageThreadStart,
-	{ onPages, onFault }: Pick<PageThreadOptions, "onPages" | "onFault">,
-): Promise<OpenThread> {
+/** A thread whose code is being read, told nothing yet; `ended` says why it ended, once it has. */
+function loadThread(): { worker: Worker; ended: Promise<string> } {
 	const worker = new Worker(isCompiled() ? threadEntry() : threadSource(), {
 		// as it is now, one bench home for both: left out, Bun gives the environment this process was born with
 		env: { ...process.env } as Record<string, string>,
@@ -53,6 +50,23 @@ function openThread(
 			resolve(lastError ?? `it ended with code ${code}`),
 		);
 	});
+	return { worker, ended };
+}
+
+let loadedAhead: ReturnType<typeof loadThread> | undefined;
+
+/** Reads the first thread's code beside whatever the bench does before it can start it: its records opened. */
+function loadAhead(): void {
+	loadedAhead ??= loadThread();
+}
+
+/** Starts one thread; resolves once it listens, rejects with why it can't. */
+function openThread(
+	start: PageThreadStart,
+	{ onPages, onFault }: Pick<PageThreadOptions, "onPages" | "onFault">,
+): Promise<OpenThread> {
+	const { worker, ended } = loadedAhead ?? loadThread();
+	loadedAhead = undefined;
 	return new Promise((resolve, reject) => {
 		const heard = {
 			listening: ({ port }) =>
@@ -137,4 +151,4 @@ async function start(
 	};
 }
 
-export const PageThread = { start };
+export const PageThread = { loadAhead, start };

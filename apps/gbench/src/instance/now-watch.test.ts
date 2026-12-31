@@ -4,7 +4,8 @@ import { afterEach, expect, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Capture } from "../capture";
+import { Capture, type ProcessProbe } from "../capture";
+import { systemProbe } from "../capture/capture-writers";
 import { Discovery } from "../discovery";
 import { Records } from "../records";
 import { Checkouts } from "./checkouts";
@@ -23,10 +24,26 @@ afterEach(async () => {
 });
 
 const EVERY_MS = 20;
+/** The system's answers at once: this very process holds every port, and began before any file of it. */
+const ownProbe: ProcessProbe = {
+	listeningPid: () => process.pid,
+	parents: () => new Map(),
+	startedAt: (pids) => new Map(pids.map((pid) => [pid, 0])),
+	commandLines: () => new Map(),
+};
 const ticks = (count: number) => Bun.sleep(EVERY_MS * count);
 
+/** This very process writes the project's capture folder, as a hooked server does. */
+function writeAsHooked({ project: { captureFolder } }: Records): void {
+	mkdirSync(captureFolder, { recursive: true });
+	writeFileSync(
+		join(captureFolder, `${process.pid}.jsonl`),
+		`${JSON.stringify({ type: "start", t: Date.now(), pid: process.pid })}\n`,
+	);
+}
+
 /** A project with one server up, its checkouts, and how many pages are open. */
-async function benchServing() {
+async function benchServing(prepare: (records: Records) => void = () => {}) {
 	const home = mkdtempSync(join(tmpdir(), "gbench-now-watch-"));
 	const folder = join(home, "app");
 	mkdirSync(folder);
@@ -38,6 +55,7 @@ async function benchServing() {
 	stops.push(server.stop);
 	const records = Records.open(folder, { home, clock: () => new Date() });
 	stops.push(() => records.close());
+	prepare(records);
 	const page: InstanceContext = {
 		folder,
 		clock: () => new Date(),
@@ -55,10 +73,12 @@ async function benchServing() {
 	await Discovery.open(context.records, context).attach(server.url, "attach");
 	const pages = { open: 0 };
 	const keepBench = spyOn(records.now, "keepBench");
-	const watch = startNowWatch(checkouts, () => pages.open, {
-		held: EVERY_MS,
-		bench: EVERY_MS,
-	});
+	const watch = startNowWatch(
+		checkouts,
+		() => pages.open,
+		{ held: EVERY_MS, bench: EVERY_MS },
+		async () => ownProbe,
+	);
 	stops.push(watch.stop);
 	/** What `/api/state` answers now, of what the row holds. */
 	const polled = async () => {
@@ -120,6 +140,21 @@ test("as the bench starts, then only while a page is open, and only once somethi
 			?.servers.flatMap(({ graphs }) => graphs.map((each) => each.graph_id)),
 	).toContain("orders");
 	expect(records.now.bench()).toEqual(await polled());
+});
+
+test("a start asks the system of its processes without holding the commands, a hooked server up", async () => {
+	const held = (["listeningPid", "parents", "startedAt"] as const).map(
+		(asked) => spyOn(systemProbe, asked),
+	);
+	stops.push(() => {
+		for (const spy of held) spy.mockRestore();
+	});
+	const { records, server } = await benchServing(writeAsHooked);
+	await ticks(4);
+	expect(records.now.bench()?.servers.map(({ url }) => url)).toContain(
+		server.url,
+	);
+	for (const spy of held) expect(spy).not.toHaveBeenCalled();
 });
 
 test("the hooks' probes moved, with no record written: worked out again", async () => {

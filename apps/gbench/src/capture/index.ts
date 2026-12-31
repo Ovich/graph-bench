@@ -43,6 +43,7 @@ import { askYesNo } from "./confirm";
 import { hookLoadsOf, recordedAppPids } from "./hook-files";
 import { captureFolderOf, type PinnedHook } from "./hook-location";
 import {
+	firstProbeSoon,
 	hooksOfLoads,
 	hooksOfServersOnPoll,
 	type ServerHooks,
@@ -401,8 +402,7 @@ export const Capture = {
 	hookedAppRunning: (captureFolder: string): boolean =>
 		isHookedAppRunning(captureFolder),
 	/** The project's folder in each checkout such a process runs in now: every checkout's hook writes one folder. */
-	hookedAppFolders: (captureFolder: string, project: string): string[] =>
-		hookedAppFolders(captureFolder, project),
+	hookedAppFolders,
 	/** Whether one runs in this folder's own checkout. */
 	hookedAppRunsIn,
 	/** The live processes of the app a `gbench record` of this folder's project runs, by their load marks (T84). */
@@ -528,6 +528,8 @@ export const Capture = {
 
 	/** The same for a page's poll (P-1): the process probe read once per change, then at most every two seconds, unblocking. */
 	hooksOfServersOnPoll,
+	/** What a bench's first reading asks the system, read without holding it: to answer what is asked after. */
+	firstProbeSoon,
 
 	/** The same, read from a capture folder an instance's records name (purge's "left" lines). */
 	writersIn(
