@@ -16,6 +16,8 @@
 		"typecheck": "bun run --sequential --filter '*' typecheck",
 		"dev:field": "bun tools/dev-field/dev.ts",
 		"dev:loop": "bun tools/dev-loop/dev-loop.ts",
+		"page:answers": "bun tools/page-proofs/page-answers.ts",
+		"page:wait": "bun tools/page-proofs/page-wait.ts",
 		"lint": "biome check .",
 		"pack:npm": "bun release/npm/pack.ts",
 		"prove:npm": "bun release/npm/prove.ts"
