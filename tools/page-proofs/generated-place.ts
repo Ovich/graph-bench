@@ -1,7 +1,7 @@
 // The records the proofs run on when none are given (dev tooling, never shipped): 20 experiments, 9 of them never ended,
 // about 5,000 replays, made by the build's own code; then, through its bench, the runs of the stand-in's graph, the
 // experiment that replays them, a call lab.
-import { writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { git } from "../../apps/gbench/src/lib/git-fixture";
 import {
@@ -58,6 +58,17 @@ export function settingsWritten(
 			},
 			judges: { command: "git --version" },
 		}),
+	);
+}
+
+/** The same over the settings a project has: its own panel and servers are replaced, the rest is kept. */
+export function standInSettled(project: string, graph: string): void {
+	const settings = join(project, "gbench.json");
+	settingsWritten(
+		project,
+		graph,
+		PACE.measured,
+		existsSync(settings) ? JSON.parse(readFileSync(settings, "utf8")) : {},
 	);
 }
 

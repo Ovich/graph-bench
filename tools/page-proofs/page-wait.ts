@@ -7,7 +7,7 @@
 //   --project <folder>   the repository those records are of; cloned
 //   --exp <n>            the experiment replayed: a whole graph's, open; else the newest such
 import { Database } from "bun:sqlite";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { git } from "../../apps/gbench/src/lib/git-fixture";
@@ -25,10 +25,9 @@ import {
 } from "./bench";
 import {
 	generatedPlace,
-	PACE,
 	QUESTION,
 	SEED_FILE,
-	settingsWritten,
+	standInSettled,
 } from "./generated-place";
 import { givenPlace } from "./given-place";
 import { type OpenPage, pageOpened, type Watched } from "./open-page";
@@ -97,13 +96,7 @@ function subjectIn(place: Place, asked: string | undefined): Subject {
 
 /** The project served by the stand-in, at a small model's pace, its settings otherwise its own. */
 function standInWritten({ project }: Place, graph: string): void {
-	const settings = join(project, "gbench.json");
-	settingsWritten(
-		project,
-		graph,
-		PACE.measured,
-		existsSync(settings) ? JSON.parse(readFileSync(settings, "utf8")) : {},
-	);
+	standInSettled(project, graph);
 	const config = join(project, "langgraph.json");
 	if (!existsSync(config))
 		writeFileSync(
@@ -141,7 +134,10 @@ async function measured(
 	const steps: StepMeasured[] = [];
 	const step = async (
 		name: string,
-		work: (typed: (...args: string[]) => Promise<void>) => Promise<unknown>,
+		work: (
+			typed: (...args: string[]) => Promise<void>,
+			refused: (words: string) => void,
+		) => Promise<void>,
 	) => {
 		const tookMs: number[] = [];
 		const refusals: string[] = [];
@@ -152,7 +148,7 @@ async function measured(
 				refusals.push(`gbench ${args[0]}: exit ${exit}: ${text.trim()}`);
 		};
 		const from = performance.now();
-		await work(typed);
+		await work(typed, (words) => refusals.push(words));
 		await Bun.sleep(PAUSE_MS);
 		steps.push({
 			name,
@@ -176,20 +172,33 @@ async function measured(
 		);
 		await step("run --seed, its server started", run);
 		await step("run --seed, server reused", run);
-		await step(`try, ${REPLAYED_FOR_MS / 1000} s of replays`, () =>
-			Promise.race([
-				bench.command(
-					...["try", "original", "--exp", exp, "--cases", "all"],
-					...["--replays", "3", "--wait", "0"],
-				),
-				Bun.sleep(REPLAYED_FOR_MS),
-			]),
+		await step(`try, ${REPLAYED_FOR_MS / 1000} s of replays`, (_, refused) =>
+			replayedMeanwhile(bench, exp, refused),
 		);
 		return steps;
 	} finally {
 		page.close();
 		waiting.stop();
 	}
+}
+
+/** The experiment replayed for as long as is measured: a `try` over before then left the rest of it at rest. */
+async function replayedMeanwhile(
+	bench: Bench,
+	exp: string,
+	refused: (words: string) => void,
+): Promise<void> {
+	const ended = await Promise.race([
+		bench.command(
+			...["try", "original", "--exp", exp, "--cases", "all"],
+			...["--replays", "3", "--wait", "0"],
+		),
+		Bun.sleep(REPLAYED_FOR_MS),
+	]);
+	if (ended)
+		refused(
+			`gbench try: over after ${inSeconds(ended.ms)}, exit ${ended.exit}: ${ended.text.trim()}`,
+		);
 }
 
 /** A command that only reads, typed as the page begins to read what a write moved; at once with no page open. */

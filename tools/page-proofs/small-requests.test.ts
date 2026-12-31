@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { waitsBetween } from "./small-requests";
+import { waitsBetween, waitsWatched } from "./small-requests";
 
 test("time waited is counted once, however many requests waited through it", () => {
 	const waits = [
@@ -31,4 +31,17 @@ test("95 of 100 waited no longer than the 95th", () => {
 	const { ninetyFifth } = waitsBetween(waits, 0, 100);
 	expect(ninetyFifth).toBeGreaterThanOrEqual(95);
 	expect(ninetyFifth).toBeLessThanOrEqual(96);
+});
+
+test("a server that has no such route is not measured as one that never waits", async () => {
+	const server = Bun.serve({
+		hostname: "127.0.0.1",
+		port: 0,
+		fetch: () => new Response("not found", { status: 404 }),
+	});
+	const waiting = waitsWatched(`http://127.0.0.1:${server.port}`);
+	await Bun.sleep(150);
+	waiting.stop();
+	await expect(waiting.soFar()).rejects.toThrow("not answered by their route");
+	await server.stop(true);
 });

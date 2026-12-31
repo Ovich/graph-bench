@@ -5,6 +5,11 @@ const EVERY_MS = 50;
 /** A wait a person may notice, and what is counted as one. */
 const WAITED_MS = 60;
 const REQUEST_LIMIT_MS = 2 * 60_000;
+/** A command's kept answer, of one that never was: an address of the page's, so whoever answers the page answers it, and
+ * next to nothing to read. */
+const ASKED = "/api/commands/never-typed";
+/** What only that route says: a 404 for no route at all would be said by a server that has nothing else to do. */
+const ITS_ANSWER = "its answer is kept no more";
 
 /** One request: when it was sent (`performance.now()`), how long its answer took. */
 export interface Wait {
@@ -21,7 +26,7 @@ export interface Waits {
 }
 
 export interface WaitsWatched {
-	/** Every wait until now, those still under way included, once over. */
+	/** Every wait until now, those still under way included, once over; throws when one was not answered by its route. */
 	soFar: () => Promise<Wait[]>;
 	stop: () => void;
 }
@@ -29,15 +34,16 @@ export interface WaitsWatched {
 export function waitsWatched(url: string): WaitsWatched {
 	const waits: Wait[] = [];
 	const underWay = new Set<Promise<void>>();
+	const notAnswered: string[] = [];
 	const send = () => {
 		const at = performance.now();
-		// an address no route answers: nothing is read for it
-		const sent = fetch(`${url}/api/no-such-address`, {
+		const sent = fetch(`${url}${ASKED}`, {
 			signal: AbortSignal.timeout(REQUEST_LIMIT_MS),
 		})
 			.then((answer) => answer.text())
-			.catch(() => undefined)
-			.then(() => {
+			.catch((error: Error) => error.message)
+			.then((text) => {
+				if (text !== ITS_ANSWER) notAnswered.push(text);
 				waits.push({ at, ms: performance.now() - at });
 				underWay.delete(sent);
 			});
@@ -47,6 +53,10 @@ export function waitsWatched(url: string): WaitsWatched {
 	return {
 		soFar: async () => {
 			await Promise.all(underWay);
+			if (notAnswered.length)
+				throw new Error(
+					`${notAnswered.length} small requests (${ASKED}) not answered by their route: ${notAnswered[0]}`,
+				);
 			return [...waits];
 		},
 		stop: () => clearInterval(timer),

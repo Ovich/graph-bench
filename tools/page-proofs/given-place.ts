@@ -14,6 +14,7 @@ import {
 import { dirname, join, resolve } from "node:path";
 import { git } from "../../apps/gbench/src/lib/git-fixture";
 import { type Place, recordsFolderOf } from "./bench";
+import { standInSettled } from "./generated-place";
 
 const RECORDS_FILE = "records.sqlite";
 /** Beside the records and read by no page: the versions' code and what the hook wrote. */
@@ -34,46 +35,50 @@ function projectMade(folder: string, project: string | undefined): void {
 	git(folder, "commit", "-qm", "the project");
 }
 
-/** Every folder the records name as a checkout of their project becomes `project`, and no server or process is known. */
-function madeOwn(database: Database, project: string): void {
+/** Where the records name a folder or a process the bench acts on; what a run said or was given stays as it was. */
+const ACTED_ON = [
+	["runs", "worktree"],
+	["recordings", "checkout"],
+	["checkout_graphs", "checkout"],
+	["versions", "worktree"],
+	["labs", "folder"],
+	["experiments", "setup"],
+	["comparisons", "setup"],
+	["meta", "key"],
+	["meta", "value"],
+] as const;
+/** Those that hold a folder and nothing else. */
+const FOLDERS = ACTED_ON.filter(
+	([, column]) => !["setup", "key", "value"].includes(column),
+);
+/** A project's records folder in a bench's home, in a path as it is or inside JSON, at any depth of quoting. */
+const A_RECORDS_FOLDER =
+	/(?:[A-Za-z]:|(?<![\w.])[\\/])[^"'\n:*?<>|]*?[\\/]projects[\\/]+[0-9a-f]{16}(?![0-9a-f])/g;
+
+const asInJson = (path: string) => JSON.stringify(path).slice(1, -1);
+
+/** Every folder the records act on becomes `place`'s own, and no server or process is known. */
+export function madeOwn(database: Database, place: Place): void {
 	const all = <Row>(sql: string) => database.query<Row, []>(sql).all();
 	const tables = new Set(
 		all<{ name: string }>(
 			"SELECT name FROM sqlite_master WHERE type = 'table'",
 		).map(({ name }) => name),
 	);
-	const checkouts = [
-		"SELECT worktree AS folder FROM runs",
-		"SELECT checkout AS folder FROM recordings",
-		...(tables.has("checkout_graphs")
-			? ["SELECT checkout AS folder FROM checkout_graphs"]
-			: []),
-	].join(" UNION ");
-	const folders = all<{ folder: string | null }>(checkouts)
-		.flatMap(({ folder }) => folder || [])
-		// the longest first: one may hold another
-		.sort((one, other) => other.length - one.length);
-	const texts = [
-		["runs", "worktree"],
-		["recordings", "checkout"],
-		["checkout_graphs", "checkout"],
-		["versions", "worktree"],
-		["experiments", "setup"],
-		["meta", "value"],
-	].filter(([table]) => tables.has(table as string));
-	const inJson = (folder: string) => JSON.stringify(folder).slice(1, -1);
-	for (const folder of folders)
-		for (const [table, column] of texts)
-			for (const [was, is] of [
-				[inJson(folder), inJson(project)],
-				[folder, project],
-			] as const)
-				database.run(
-					`UPDATE OR IGNORE ${table} SET ${column} = replace(${column}, ?, ?)`,
-					[was, is],
-				);
+	const valuesOf = ([table, column]: (typeof ACTED_ON)[number]) =>
+		tables.has(table)
+			? all<{ value: string | null }>(
+					`SELECT DISTINCT ${column} AS value FROM ${table}`,
+				).flatMap(({ value }) => value || [])
+			: [];
+	const project = realpathSync.native(place.project);
+	const records = realpathSync.native(recordsFolderOf(place));
+	const root = realpathSync.native(place.root);
+
 	database.run("UPDATE versions SET port = NULL, pid = NULL, log = NULL");
-	database.run("DELETE FROM meta WHERE key LIKE 'started:%'");
+	database.run(
+		"DELETE FROM meta WHERE key LIKE 'started:%' OR key LIKE 'hooked:%' OR key LIKE 'ready:%'",
+	);
 	for (const { key, value } of all<{ key: string; value: string }>(
 		"SELECT key, value FROM meta WHERE key LIKE 'versions_in:%'",
 	))
@@ -85,6 +90,47 @@ function madeOwn(database: Database, project: string): void {
 		if (tables.has(table)) database.run(`DELETE FROM ${table}`);
 	for (const table of ["graphs", "checkout_graphs"])
 		if (tables.has(table)) database.run(`UPDATE ${table} SET state = 'gone'`);
+
+	const recordsFolders = ACTED_ON.flatMap(valuesOf).flatMap((value) =>
+		// as quoted once or more in JSON, its separators are many
+		[...value.matchAll(A_RECORDS_FOLDER)].map(([folder]) => folder),
+	);
+	const isIn = (folder: string, holder: string) =>
+		resolve(folder).toLowerCase().startsWith(resolve(holder).toLowerCase());
+	const checkouts = FOLDERS.flatMap(valuesOf).filter(
+		(folder) => !folder.match(A_RECORDS_FOLDER),
+	);
+	const moved = new Map<string, string>();
+	for (const folder of recordsFolders)
+		moved.set(folder, folder.includes("\\\\") ? asInJson(records) : records);
+	for (const folder of checkouts) {
+		moved.set(folder, project);
+		moved.set(asInJson(folder), asInJson(project));
+	}
+	// the longest first: one may hold another
+	const longestFirst = [...moved].sort(
+		([one], [other]) => other.length - one.length,
+	);
+	for (const [table, column] of ACTED_ON)
+		if (tables.has(table))
+			for (const [was, is] of longestFirst)
+				database.run(
+					`UPDATE OR REPLACE ${table} SET ${column} = replace(${column}, ?, ?) WHERE instr(${column}, ?) > 0`,
+					[was, is, was],
+				);
+
+	// a copy that still names what it came from is not served: a command would write there
+	const leftFolders = FOLDERS.flatMap(valuesOf).filter(
+		(folder) => !isIn(folder, root),
+	);
+	const leftRecords = ACTED_ON.flatMap(valuesOf)
+		.flatMap((value) => value.match(A_RECORDS_FOLDER) ?? [])
+		.filter((folder) => !isIn(folder.replaceAll("\\\\", "\\"), records));
+	const left = new Set([...leftFolders, ...leftRecords]);
+	if (left.size)
+		throw new Error(
+			`the copy still names ${left.size} folders of the records given: not served`,
+		);
 }
 
 /** The place of the records at `given`, their file or its folder, copied; `project`, the repository they are of. */
@@ -104,6 +150,8 @@ export function givenPlace(
 	};
 	mkdirSync(place.home, { recursive: true });
 	projectMade(place.project, project);
+	// its own judging agents and servers are never started
+	standInSettled(place.project, "given");
 	const to = recordsFolderOf(place);
 	mkdirSync(to, { recursive: true });
 	const isKept = (name: string) =>
@@ -116,7 +164,7 @@ export function givenPlace(
 		cpSync(join(from, name), join(to, name), { recursive: true });
 	const database = new Database(join(to, RECORDS_FILE));
 	try {
-		madeOwn(database, realpathSync.native(place.project));
+		madeOwn(database, place);
 	} finally {
 		database.close();
 	}
