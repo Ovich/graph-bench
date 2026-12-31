@@ -11,7 +11,7 @@ import { isRateLimited } from "../lib/rate-limit";
 import { benchKeyMissing } from "../lib/send-key";
 import { refused } from "../lib/verb-answers";
 import { type LabRecord, type Records, Records as RecordsOf } from "../records";
-import { paidSendRefusal, planRefusal, sendKindOf } from "./free-sends";
+import { paidSendRefusal, plannedKindOf, planRefusal } from "./free-sends";
 import type { LabContext } from "./lab-context";
 import {
 	boundOf,
@@ -39,8 +39,8 @@ import {
 	type PlannedVariant,
 	requiredMissingIn,
 } from "./reading/planned-variant";
-import { inFlightOf, roomOf } from "./send-room";
-import { modelOf } from "./sent-model";
+import { modelOf } from "./reading/sent-model";
+import { roomOf } from "./send-room";
 
 /** A lab's current variant: its index's base, else its recorded baseline (named as the lab, never sent). */
 export const currentVariantOf = (lab: LabRecord): string =>
@@ -298,12 +298,7 @@ function turnOf(
 		return undefined;
 	}
 	// node-replay#D8, #D17: what is no longer free goes only within the project's cap
-	const stoppedNow = planRefusal(
-		context,
-		now.plan,
-		sent.tries,
-		inFlightOf(context, now.plan),
-	);
+	const stoppedNow = planRefusal(context, now.plan, sent.tries);
 	if (stoppedNow) {
 		sent.why = stoppedNow.why;
 		return undefined;
@@ -478,12 +473,7 @@ function agreedOrRefused(
 	const counted = labs.filter(
 		(each) =>
 			dayBudgetOf(context.records) !== undefined ||
-			sendKindOf(
-				context,
-				each.plan,
-				each.tries,
-				inFlightOf(context, each.plan),
-			) === "counted",
+			plannedKindOf(context, each.plan, each.tries) === "counted",
 	);
 	if (counted.length) {
 		const most = estimateOfAll(context, counted);

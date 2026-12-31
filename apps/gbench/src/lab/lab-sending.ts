@@ -19,7 +19,7 @@ import { BENCH_KEY_VARIABLE, benchKeyMissing, KEY_HINT } from "../lib/send-key";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { LabRecord } from "../records";
 import { editedFiles } from "./file-edits";
-import { paidSendRefusal, planRefusal, type SendRefusal } from "./free-sends";
+import { paidSendRefusal, planRefusal } from "./free-sends";
 import type { LabContext } from "./lab-context";
 import { storeVariant, writeFiles, writeIndex } from "./lab-folder";
 import { type RoundOutcome, sentRound } from "./lab-tries";
@@ -34,6 +34,7 @@ import {
 	TRIES_MOST,
 } from "./reading/consts";
 import { foundCall } from "./reading/found-call";
+import type { SendRefusal } from "./reading/free-sends";
 import { JsonBytes } from "./reading/json-bytes";
 import {
 	callAddressOf,
@@ -66,8 +67,7 @@ import {
 	sendable,
 } from "./reading/planned-variant";
 import { type BodyChange, topLevelValues } from "./reading/request-body";
-import { inFlightOf } from "./send-room";
-import { modelOf } from "./sent-model";
+import { modelOf } from "./reading/sent-model";
 
 export interface SendOptions {
 	n?: number;
@@ -558,7 +558,7 @@ function checkedPlans(
 	const keyMissing = context.send ? benchKeyMissing(context.send) : undefined;
 	if (keyMissing) return keyRefusal(keyMissing, context);
 	for (const plan of send.plans) {
-		const stopped = planRefusal(context, plan, n, inFlightOf(context, plan));
+		const stopped = planRefusal(context, plan, n);
 		if (stopped)
 			return { sendable: false, why: stopped.why, next: stopped.next };
 	}
@@ -750,7 +750,7 @@ export async function sentLab(
 	let refusal: VerbAnswer | undefined;
 	for (const plan of send.plans) {
 		// node-replay#D8, #D17: every round asks the send policy; a refused one writes no variant
-		const stopped = planRefusal(context, plan, n, inFlightOf(context, plan));
+		const stopped = planRefusal(context, plan, n);
 		if (stopped) {
 			refusal = sendRefusal(context, lab.name, stopped);
 			break;

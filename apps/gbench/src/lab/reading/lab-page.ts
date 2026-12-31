@@ -10,19 +10,20 @@ import {
 	replayNameOf,
 } from "@graph-bench/contracts";
 import { ChatReplies, ChatUsage } from "@graph-bench/langgraph";
-import { CallReading } from "../calls/reading";
-import { Cost, usageOfCall } from "../cost";
-import type { LabRecord, RecordsReader, RunRow } from "../records/reader";
-import type { LabContext } from "./lab-context";
-import { labCopyOf } from "./reading/context-copy";
-import { foundCall } from "./reading/found-call";
-import { callAddressOf } from "./reading/lab-addresses";
-import { type Column, columnOf, isEditedLab } from "./reading/lab-columns";
-import { readIndex } from "./reading/lab-folder";
-import { noteOf } from "./reading/lab-reads";
-import { replayCallOf } from "./reading/replay-call";
-import { topLevelValues } from "./reading/request-body";
-import { runKeyAt } from "./reading/run-key";
+import { CallReading } from "../../calls/reading";
+import { CostReading, refusedByCap, usageOfCall } from "../../cost/reading";
+import type { LabRecord, RecordsReader, RunRow } from "../../records/reader";
+import { labCopyOf } from "./context-copy";
+import { foundCall } from "./found-call";
+import type { SendsUnderWay } from "./free-sends";
+import { callAddressOf } from "./lab-addresses";
+import { type Column, columnOf, isEditedLab } from "./lab-columns";
+import type { LabReadContext } from "./lab-context";
+import { readIndex } from "./lab-folder";
+import { noteOf } from "./lab-reads";
+import { replayCallOf } from "./replay-call";
+import { topLevelValues } from "./request-body";
+import { runKeyAt } from "./run-key";
 import { stopOf } from "./run-stop";
 
 /** The samples Run is judged for before the person says how many. */
@@ -34,6 +35,16 @@ export type ReplayAsRun = (
 	id: string,
 	name: string,
 ) => { records: RecordsReader; run: RunRow } | undefined;
+
+/** What is under way, as the bench keeps it in the records (`now`). */
+const underWayAsKept = (
+	records: RecordsReader,
+	lab: string,
+): SendsUnderWay => ({
+	inFlight: (variant) => records.now.lab(lab)?.inFlight[variant] ?? 0,
+	refusedByCap: (...asked) =>
+		refusedByCap(records, records.now.held()?.dollars ?? 0, ...asked),
+});
 
 interface Origin {
 	node: string;
@@ -49,7 +60,7 @@ const callHrefOf = (graphId: string, run: string, n: number) =>
 
 /** The replay's call, where the replay read as a run holds it; else the replay. */
 function replayHrefOf(
-	context: Pick<LabContext, "records" | "notes">,
+	context: LabReadContext,
 	address: string,
 	asRun: ReplayAsRun | undefined,
 ): string | undefined {
@@ -69,7 +80,7 @@ function replayHrefOf(
 
 /** The call a lab comes from, through the variants it was opened from; else the lab itself. */
 function originOf(
-	context: Pick<LabContext, "records" | "notes">,
+	context: LabReadContext,
 	lab: LabRecord,
 	asRun?: ReplayAsRun,
 	depth = 0,
@@ -138,7 +149,7 @@ const numbered = (cost: number | null | undefined, out?: number | null) => ({
 
 /** The answer the call was recorded with, when it still is on record. */
 function recordedAnswer(
-	context: Pick<LabContext, "records" | "notes">,
+	context: LabReadContext,
 	lab: LabRecord,
 ): LabAnswer | undefined {
 	const { source } = lab;
@@ -167,16 +178,16 @@ function recordedAnswer(
 		...(call.sentMs !== undefined && call.endedMs !== undefined
 			? { tookMs: call.endedMs - call.sentMs }
 			: {}),
-		...numbered(Cost.ofCall(context, call).cost, usageOfCall(call).output),
+		...numbered(
+			CostReading.ofCall(context, call).cost,
+			usageOfCall(call).output,
+		),
 		...(isFailed ? { error: call.error ?? "the call failed" } : {}),
 	};
 }
 
 /** The variant's samples, oldest first, `run 1`, `run 2`…; asks are not on the page. */
-function sampleAnswers(
-	context: Pick<LabContext, "records" | "notes">,
-	variant: string,
-): LabAnswer[] {
+function sampleAnswers(context: LabReadContext, variant: string): LabAnswer[] {
 	return context.records.tries
 		.ofVariant(variant)
 		.filter((each) => each.kind === "try")
@@ -228,7 +239,7 @@ function parametersOf(body: Buffer): Record<string, unknown> {
 }
 
 function drawnColumn(
-	context: Pick<LabContext, "records" | "notes">,
+	context: LabReadContext,
 	column: Column,
 	hasKey: boolean,
 	asRun: ReplayAsRun,
@@ -245,10 +256,12 @@ function drawnColumn(
 	const costs = answers.flatMap((each) =>
 		each.status === "answered" && each.cost !== undefined ? [each.cost] : [],
 	);
-	const stop = stopOf(context, column, RUNS_JUDGED, {
+	const stop = stopOf(
+		{ ...context, underWay: underWayAsKept(context.records, lab.name) },
+		column,
+		RUNS_JUDGED,
 		hasKey,
-		inFlight: context.records.now.lab(lab.name)?.inFlight[column.name] ?? 0,
-	});
+	);
 	const request = asSent(column);
 	return {
 		lab: lab.name,
@@ -271,7 +284,7 @@ function drawnColumn(
 
 /** `GET /api/labs/:name`: the lab's pair, the same from either of the two; alone, the call and its edit once its files changed. */
 export function labPage(
-	context: Pick<LabContext, "records" | "notes">,
+	context: LabReadContext,
 	name: string,
 	asRun: ReplayAsRun,
 ): LabPage | null {
@@ -303,7 +316,7 @@ export function labPage(
 
 /** `GET /api/labs/:name/copy`: the column's request up to and with a block. */
 export function columnCopy(
-	context: Pick<LabContext, "records" | "notes">,
+	context: LabReadContext,
 	name: string,
 	of: "recorded" | "files",
 	block: string,
@@ -319,9 +332,7 @@ export function columnCopy(
 }
 
 /** `GET /api/labs`, the last used first; a lab beside another is not a row of its own. */
-export function labList(
-	context: Pick<LabContext, "records" | "notes">,
-): LabList {
+export function labList(context: LabReadContext): LabList {
 	const labs = context.records.labs.list();
 	const hidden = new Set(labs.map((lab) => lab.beside));
 	const rows = labs

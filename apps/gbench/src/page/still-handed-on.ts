@@ -16,9 +16,6 @@ export const STILL_HANDED_ON: readonly string[] = [
 	"/api/runs/:graphId/:run/cache",
 	"/api/runs/:graphId/:run/calls/:call",
 	"/api/runs/:graphId/:run/calls/:call/copy",
-	"/api/labs",
-	"/api/labs/:name",
-	"/api/labs/:name/copy",
 	// when none is kept (`graph-routes.ts`)
 	"/api/graphs/:graphId/structure",
 	"/api/experiments",

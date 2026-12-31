@@ -1,85 +1,43 @@
-// What a lab may send (node-replay#D8, #D17): a lab is a scratch pad. While no budget is set, the original context's first
-// samples and its asks go as they are; every other send, and once one is set every send, only within it, counted on the lab
-// alone, never on an experiment.
-import { EXIT } from "@graph-bench/contracts";
-import { Cost, capGate, dayBudgetOf } from "../cost";
-import { plural } from "../lib/plural";
+// Whether a lab's send may go (`reading/free-sends.ts`), what is under way told by the bench that sends it.
+import { capGate } from "../cost";
 import type { LabContext } from "./lab-context";
-import { isFreeSend, type PlannedVariant } from "./reading/planned-variant";
-import { modelOf } from "./sent-model";
+import {
+	planRefusal as planRefusalOf,
+	type SendAsked,
+	type SendKind,
+	type SendRefusal,
+	sendKindOf,
+	paidSendRefusal as sendRefusalOf,
+} from "./reading/free-sends";
+import type { PlannedVariant } from "./reading/planned-variant";
+import { roomOf } from "./send-room";
 
-/** What a send is: the unchanged original context within its free samples, an ask, or a counted send. */
-export type SendKind = "free" | "counted" | "ask";
+/** The act that asks, with what is under way as it goes. */
+export const askedNow = (context: LabContext): LabContext & SendAsked => ({
+	...context,
+	underWay: {
+		inFlight: (variant) => roomOf(context.records).inFlight(variant),
+		refusedByCap: (...asked) => capGate(context.records, ...asked),
+	},
+});
 
-/** Why a send does not go, its exit and `next:`. */
-export interface SendRefusal {
-	exit: 2;
-	why: string;
-	next: string[];
-}
-
-/** The line that asks for the send, and what the person took as $0 for it. */
-export type SendAsked = Pick<LabContext, "records" | "notes"> & {
-	unpricedOk?: string;
-	command?: string;
-};
-
-/**
- * The refusal of a send, undefined when it goes: a free send or an ask goes while no cap is set; any other only within the
- * project's cap, `estimate` the most it may cost (null: no price known, so nothing to hold against what is left);
- * `unpricedModels`, the models it calls that have no price.
- */
-export function paidSendRefusal(
-	context: SendAsked,
+export const paidSendRefusal = (
+	context: LabContext,
 	kind: SendKind,
 	estimate: number | null,
 	what: string,
-	unpricedModels: readonly string[] = [],
-): SendRefusal | undefined {
-	if (kind !== "counted" && !dayBudgetOf(context.records)) return undefined;
-	// FIX4: a model with no price is refused as the other sends' are, unless the person took it as $0 for this send
-	const stopped = capGate(context.records, estimate, what, {
-		models: unpricedModels,
-		...(context.unpricedOk ? { ok: context.unpricedOk } : {}),
-		...(context.command ? { sendLine: context.command } : {}),
-	});
-	return stopped
-		? { exit: EXIT.refused, why: stopped.refused, next: stopped.next }
-		: undefined;
-}
+	unpricedModels?: readonly string[],
+): SendRefusal | undefined =>
+	sendRefusalOf(askedNow(context), kind, estimate, what, unpricedModels);
 
-/** What a planned send is: free within the original context's free samples, else counted. */
-export function sendKindOf(
-	context: SendAsked,
+export const planRefusal = (
+	context: LabContext,
 	plan: PlannedVariant,
 	n: number,
-	/** Of its samples, those not ended, whoever says so: the bench's memory, or the records for a view. */
-	inFlight: number,
-): SendKind {
-	// a failed try gave no answer: it uses up no free one; one in flight does, sent yet or not
-	const held = context.records.tries.answeredOf(plan.name).count + inFlight;
-	return isFreeSend(plan, n, held) ? "free" : "counted";
-}
+): SendRefusal | undefined => planRefusalOf(askedNow(context), plan, n);
 
-/** Whether this plan's `n` samples may go: free ones always, a changed send within the project's cap (node-replay#D17). */
-export function planRefusal(
-	context: SendAsked,
+export const plannedKindOf = (
+	context: LabContext,
 	plan: PlannedVariant,
 	n: number,
-	inFlight: number,
-): SendRefusal | undefined {
-	const kind = sendKindOf(context, plan, n, inFlight);
-	const model = modelOf(plan.written);
-	const price = Cost.mostOfSend(
-		context,
-		model,
-		plan.written.body.toString("utf8"),
-	);
-	return paidSendRefusal(
-		context,
-		kind,
-		price === null ? null : price * n,
-		`a ${kind === "counted" ? "changed " : ""}send of v:${plan.name} (${plural(n, "sample")}, priced at their max_tokens)`,
-		price === null && model ? [model] : [],
-	);
-}
+): SendKind => sendKindOf(askedNow(context), plan, n);

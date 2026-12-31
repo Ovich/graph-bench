@@ -1,13 +1,13 @@
 // Why samples of a lab's column cannot go now, in the page's words: said beside Run before it is pressed, and to who presses
 // it.
 
-import { budgetWords, Cost, spendingOf } from "../cost";
-import { moneyText } from "../lib/money-text";
-import { plural } from "../lib/plural";
+import { budgetWords, CostReading, spendingOf } from "../../cost/reading";
+import { moneyText } from "../../lib/money-text";
+import { plural } from "../../lib/plural";
 import type { SendAsked } from "./free-sends";
 import { planRefusal } from "./free-sends";
-import type { Column } from "./reading/lab-columns";
-import { noKeyText } from "./reading/run-key";
+import type { Column } from "./lab-columns";
+import { noKeyText } from "./run-key";
 import { modelOf } from "./sent-model";
 
 /** Why `n` samples of the column cannot go now, in the page's words; undefined when they may. */
@@ -15,13 +15,13 @@ export function stopOf(
 	context: SendAsked,
 	column: Column,
 	n: number,
-	{ hasKey, inFlight }: { hasKey: boolean; inFlight: number },
+	hasKey: boolean,
 ): string | undefined {
 	if (column.cannot || !column.plan) return column.cannot;
 	if (!hasKey) return noKeyText(context.records.project.folder);
-	if (!planRefusal(context, column.plan, n, inFlight)) return undefined;
+	if (!planRefusal(context, column.plan, n)) return undefined;
 	const model = modelOf(column.plan.written);
-	const price = Cost.mostOfSend(
+	const price = CostReading.mostOfSend(
 		context,
 		model,
 		column.plan.written.body.toString("utf8"),

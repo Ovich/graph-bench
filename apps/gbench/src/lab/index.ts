@@ -21,13 +21,11 @@ import { labsFromRuns } from "./lab-from-runs";
 import { importedFiles } from "./lab-import";
 import { resendNextLines } from "./lab-next-lines";
 import { openedLab } from "./lab-opening";
-import { columnCopy, labList, labPage } from "./lab-page";
 import { ranFromPage } from "./lab-run";
 import { askedTry, type SendOptions, sentLab } from "./lab-sending";
 import { type LabShowOptions, labShownFor } from "./lab-show";
 import { LabReading } from "./reading";
 import { WHY_MOST } from "./reading/consts";
-import type { LabReadContext } from "./reading/lab-context";
 import { labsFolderOf } from "./reading/lab-folder";
 import { tagShown } from "./tag-show";
 
@@ -316,11 +314,8 @@ export const Lab = {
 	copyOutLine,
 	/** `show '<call>[:<block>]' --find 'words'`. */
 	find: foundWords,
-	/** The read API (call-labs#D25). */
-	list: labList,
-	page: labPage,
-	columnCopy,
 	run: ranFromPage,
+	/** The read API (call-labs#D25). */
 	...LabReading,
 	/** `rates --tag` (lab-tags#1256). */
 	showTag: tagShown,

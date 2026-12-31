@@ -3,12 +3,13 @@
 
 import type { LabRunAnswer, LabRunAsk } from "@graph-bench/contracts";
 import { appKeyOf } from "./app-key";
+import { askedNow } from "./free-sends";
 import type { LabContext } from "./lab-context";
 import { launchedPlan } from "./lab-sending";
 import { columnOf } from "./reading/lab-columns";
 import { noKeyText } from "./reading/run-key";
-import { stopOf } from "./run-stop";
-import { inFlightOf } from "./send-room";
+import { stopOf } from "./reading/run-stop";
+import { roomOf } from "./send-room";
 
 const STILL_SENDING = "Samples are still under way.";
 
@@ -21,10 +22,10 @@ export function ranFromPage(
 	const lab = context.records.labs.get(name);
 	const column = lab ? columnOf(context, lab, of) : undefined;
 	if (!column) return null;
-	const inFlight = inFlightOf(context, column);
-	if (inFlight > 0) return { stop: STILL_SENDING };
+	if (roomOf(context.records).inFlight(column.name) > 0)
+		return { stop: STILL_SENDING };
 	const key = appKeyOf(context.folder);
-	const stop = stopOf(context, column, n, { hasKey: !!key, inFlight });
+	const stop = stopOf(askedNow(context), column, n, !!key);
 	if (stop !== undefined || !column.plan)
 		return { stop: stop ?? noKeyText(context.records.project.folder) };
 	// the recorded call moves nothing: not the files, not the base a resend compares them with
