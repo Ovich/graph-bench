@@ -1,9 +1,9 @@
 // A sample's price before it is sent (node-replay §3 replay `estimate`): what the recorded calls of the node cost, and,
 // `--through` a later node, those of the tasks up to it, priced by the table as it is now.
-import { CallReading } from "../calls/reading";
-import { Cases, callsOfTask, parentTaskOf } from "../cases";
-import { Cost, unpricedModelsOf } from "../cost";
-import type { CaseRecord, Records } from "../records";
+import { CallReading } from "../../calls/reading";
+import { CasesReading, callsOfTask, parentTaskOf } from "../../cases/reading";
+import { CostReading, unpricedModelsOf } from "../../cost/reading";
+import type { CaseRecord, RecordsReader } from "../../records/reader";
 
 export interface Estimate {
 	cost: number;
@@ -16,7 +16,7 @@ export interface Estimate {
 }
 
 export function estimateSample(
-	records: Records,
+	records: RecordsReader,
 	found: CaseRecord,
 	through?: string,
 ): Estimate {
@@ -45,13 +45,13 @@ export function estimateSample(
 				)
 			: [];
 	// a whole graph's case replays every call its run made (store-capture §3)
-	const priced = Cases.isWholeGraph(found)
+	const priced = CasesReading.isWholeGraph(found)
 		? recorded.filter((call) => call.kind === "model")
 		: [
 				...callsOfTask(recorded, found),
 				...later.flatMap((task) => callsOfTask(recorded, task)),
 			];
-	const pricer = Cost.pricer({ records });
+	const pricer = CostReading.pricer({ records });
 	return {
 		cost: priced.reduce(
 			(sum, call) => sum + (pricer.ofCall(call).cost ?? 0),
