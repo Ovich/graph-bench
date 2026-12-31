@@ -19,6 +19,7 @@ export const STILL_HANDED_ON: readonly string[] = [
 	"/api/labs",
 	"/api/labs/:name",
 	"/api/labs/:name/copy",
+	// when none is kept (`graph-routes.ts`)
 	"/api/graphs/:graphId/structure",
 	"/api/experiments",
 	"/api/experiments/:n/versions/:version",
@@ -29,8 +30,5 @@ export const STILL_HANDED_ON: readonly string[] = [
 	"/api/experiments/:n/calibration",
 	"/api/comparisons/:n",
 	"/api/comparisons/:n/pairs/:pair",
-	"/api/activity",
-	"/api/commands",
-	"/api/commands/:id",
 	"/api/live",
 ];
