@@ -11,9 +11,15 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { GBENCH_VERSION } from "../lib/version";
 import { Records } from "../records";
 import { makePanelFolder, panelAnswer, panelProcessOf } from "./judging-panel";
-import { askPanel, holdPanelPlace, panelPlaceOf } from "./panel-place";
+import {
+	askPanel,
+	holdPanelPlace,
+	isPanelUp,
+	panelPlaceOf,
+} from "./panel-place";
 import { keepPanel } from "./panel-process";
 
 const root = mkdtempSync(join(tmpdir(), "gbench-panel-"));
@@ -222,11 +228,12 @@ ${TAKES}`),
 		waiting.delete(3);
 		if (notedIn(shop.at).endsWith("over ") && !again) {
 			again = {};
-			void askPanel(panelPlaceOf(shop.project), { ask: "again" }).then(
-				(says) => {
-					again = says;
-				},
-			);
+			void askPanel(panelPlaceOf(shop.project), {
+				ask: "again",
+				version: GBENCH_VERSION,
+			}).then((says) => {
+				again = says;
+			});
 		}
 		return notedIn(shop.at).split("in1").length === 3;
 	});
@@ -314,3 +321,31 @@ ${TAKES}`)}`,
 	expect(stopped.size).toBe(0);
 	shop.records.close();
 }, 30_000);
+
+test("after an upgrade the panel is the new version's: the earlier one ends, and one is started", async () => {
+	const shop = project("upgraded", "0;");
+	const bench = { isUp: () => true, stopped: async () => {} };
+	const keep = () =>
+		keepPanel(shop.project, () => panelProcessOf(shop.project), bench, TIMES);
+	const place = panelPlaceOf(shop.project);
+	const earlier = keep();
+	while (!(await isPanelUp(place))) await Bun.sleep(5);
+	expect(await askPanel(place, { ask: "again", version: "0.0.1" })).toEqual({
+		isOver: true,
+	});
+	await earlier;
+	// one that says it is over is waited out, then replaced
+	const old = await holdPanelPlace(place, async () => {
+		setTimeout(() => old?.close(), 50);
+		return { isOver: true };
+	});
+	let now: Promise<void> | undefined;
+	const up = await panelAnswer(shop.folder, () => {
+		now = keep();
+	});
+	expect(up?.exit).toBe(0);
+	expect(now).toBeDefined();
+	await askPanel(place, { ask: "end" });
+	await now;
+	shop.records.close();
+}, 20_000);

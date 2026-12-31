@@ -8,8 +8,8 @@ import { join } from "node:path";
 export type PanelAsk =
 	/** A line at work has files for judges: its experiment's number, and not a word more. */
 	| { ask: "judge"; n: number }
-	/** Started again by its line: what it had stopped on is tried once more. */
-	| { ask: "again" }
+	/** Started again by its line: what it had stopped on is tried once more. One of another version ends instead. */
+	| { ask: "again"; version: string }
 	/** The panel's agent: the next request to give an orchestrator. */
 	| { ask: "next" }
 	/** What `gbench judge` just told an orchestrator: files, given or still with its judges, a wait for more (exit 3), or its end. */
@@ -27,7 +27,7 @@ export type PanelSays = {
 	/** `next`: a request's number, and the experiment it is about; none when none came yet. */
 	id?: number;
 	n?: number;
-	/** `next`: no request is left; `gave`: a line that gave nothing for so long is waited for no more. */
+	/** `again`: it ends, being of another version; `next`: no request is left; `gave`: a line that gave nothing for so long is waited for no more. */
 	isOver?: boolean;
 };
 

@@ -636,14 +636,14 @@ const isUp = (folder: string): boolean => {
 	return record !== null && liveInstancePid(record) !== null;
 };
 
-/** A verb of the bench that is up; undefined when none is: who asks on its own, again and again, never brings one back. */
+/** A verb of the bench that is up, of this very version; undefined when none is: who asks on its own never brings one back. */
 async function callIfUp(
 	folder: string,
 	verb: VerbName,
 	request: VerbRequest,
 ): Promise<VerbAnswer | undefined> {
 	const record = readInstanceRecord(projectFolderOf(folder));
-	return record && liveInstancePid(record) !== null
+	return record && (await pingOf(record))?.version === GBENCH_VERSION
 		? asked(record, verb, request)
 		: undefined;
 }

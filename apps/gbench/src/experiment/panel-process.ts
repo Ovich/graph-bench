@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import { invokedCommand } from "../lib/command-lines";
+import { GBENCH_VERSION } from "../lib/version";
 import { Records } from "../records";
 import {
 	makePanelFolder,
@@ -175,10 +176,12 @@ export async function keepPanel(
 			change();
 			return { isNew: true };
 		}
-		if (asked.ask === "end") {
+		// after an upgrade, the panel is the new version's
+		const isOther = asked.ask === "again" && asked.version !== GBENCH_VERSION;
+		if (asked.ask === "end" || isOther) {
 			isEnded = true;
 			change();
-			return {};
+			return { isOver: true };
 		}
 		if (asked.ask === "again") {
 			const why = [...stopped]
