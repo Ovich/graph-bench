@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.24 (2026-12-31)
+
+### What changes
+
+- **The page says `Rehearsal`, in amber, from the opening of an experiment**, whatever the agent looks at meanwhile, until the original has run on every case. It waited for the original's first replays. None with three cases or fewer, nor where checks alone decide.
+
 ## 0.4.23 (2026-12-31)
 
 ### What changes

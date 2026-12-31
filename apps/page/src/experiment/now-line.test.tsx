@@ -422,3 +422,42 @@ test("the original on a part of the cases, before any version: the line says it 
 		textOf(rehearsed(["judged", "judged", "judged", "judged"])),
 	).not.toContain("Rehearsal");
 });
+
+test("a rehearsal from the experiment's opening, a commit looked at meanwhile, until the original has run on every case; none for a short list, nor where programs alone decide", () => {
+	const stood = (
+		tried: number,
+		of: number,
+		more: Partial<OverviewExperiment> = {},
+	): OverviewExperiment => ({
+		...listed(of, of),
+		versions: [
+			versionNamed("original", {
+				stands: Array.from({ length: of }, (_, at) =>
+					at < tried ? ("in this wave" as const) : ("not tried" as const),
+				),
+			}),
+		],
+		...more,
+	});
+	const isSaid = (its: OverviewExperiment) => textOf(its).includes("Rehearsal");
+	const look: Partial<OverviewExperiment> = {
+		now: { what: "replaying", on: "5536b3f", since: agoIso(75) },
+	};
+	expect(isSaid(stood(0, 12))).toBe(true);
+	expect(textOf(stood(0, 12, look))).toStartWith(
+		"Rehearsal Looking at 5536b3f on one case",
+	);
+	expect(
+		renderToStaticMarkup(<NowLine experiment={stood(0, 12, look)} />),
+	).toContain("amber");
+	expect(isSaid(stood(0, 0, { recorded: 0 }))).toBe(true);
+	expect(isSaid(stood(3, 12))).toBe(true);
+	expect(isSaid(stood(12, 12))).toBe(false);
+	expect(isSaid(stood(0, 3))).toBe(false);
+	const checks = experiment.questions.map((each) => ({
+		...each,
+		grader: "programmatic" as const,
+	}));
+	expect(isSaid(stood(0, 12, { questions: checks }))).toBe(false);
+	expect(isSaid(stood(0, 12, { phase: "ended" }))).toBe(false);
+});

@@ -44,13 +44,32 @@ export const isBeforeFirstVersion = ({
 	versions,
 }: OverviewExperiment): boolean => versions.every(({ original }) => original);
 
-/** The original alone, run on a part of the cases: the experiment itself is being tried before any version is. */
+/** As many cases or fewer are run whole at once (gbench's your-turn.ts, `isWorthRehearsing`). */
+const REHEARSED_ON = 3;
+
+/** Programs alone decide nothing a judge could get wrong; a short list is no part of a longer one. None written yet: it may be. */
+const isWorthRehearsing = ({
+	everyCase,
+	questions,
+}: OverviewExperiment): boolean =>
+	(!everyCase.length || everyCase.length > REHEARSED_ON) &&
+	(!questions.length ||
+		questions.some(({ grader }) => grader !== "programmatic"));
+
+/**
+ * The experiment itself is being tried before any version is: from its opening, whatever is looked at meanwhile, until the
+ * original has run on every case.
+ */
 export function isRehearsal(experiment: OverviewExperiment): boolean {
-	const { versions, everyCase, phase } = experiment;
-	if (phase !== "running" || !isBeforeFirstVersion(experiment)) return false;
-	const stands = standsOnRuns(versions[0]?.stands, everyCase);
+	const { n, versions, everyCase, recorded, phase } = experiment;
+	if (!n || phase !== "running" || !isBeforeFirstVersion(experiment))
+		return false;
+	const its = versions[0]?.stands;
+	// where it stands isn't said: nothing to go by
+	if (!its && (everyCase.length || recorded)) return false;
+	const stands = standsOnRuns(its, everyCase);
 	const left = stands.filter((each) => each === "not tried").length;
-	return left > 0 && left < stands.length;
+	return left === stands.length ? isWorthRehearsing(experiment) : left > 0;
 }
 
 /** ` on 3 of 14 cases`: the part a rehearsal takes. */
@@ -60,7 +79,7 @@ export function rehearsedOn({
 }: OverviewExperiment): string {
 	const stands = standsOnRuns(versions[0]?.stands, everyCase);
 	const tried = stands.filter((each) => each !== "not tried").length;
-	return ` on ${tried} of ${countOf(stands.length, "case")}`;
+	return tried ? ` on ${tried} of ${countOf(stands.length, "case")}` : "";
 }
 
 /** No version judged yet, whatever was tried. */
