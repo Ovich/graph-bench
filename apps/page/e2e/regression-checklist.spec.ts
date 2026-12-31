@@ -74,6 +74,9 @@ async function untilAnswers(url: string, limitMs: number) {
 /** Opens an address with the address bar's field, until the address bar says it. */
 async function goTo(page: Page, address: string) {
 	await expect(async () => {
+		// typed before the project was read, it was refused, and its field stands open in the bar's place
+		if (await page.getByTestId("address-input").isVisible())
+			await page.keyboard.press("Escape");
 		await page.getByTestId("address-bar").click({ timeout: 2_000 });
 		await page
 			.getByTestId("address-input")
