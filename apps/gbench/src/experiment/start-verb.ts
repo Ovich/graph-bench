@@ -36,6 +36,7 @@ import { questionsOf } from "./final-step";
 import { permissionsMissing } from "./permissions";
 import { askedLines, noGradeLines, type Plan, planOf } from "./plan";
 import { setupNoted } from "./setups";
+import { whoReadsWhat } from "./who-reads-what";
 import { keepProposedFolder, workFolderOf } from "./work-folder";
 import { working } from "./working";
 import { beforeFirstVersion } from "./your-turn";
@@ -202,6 +203,9 @@ async function started(
 				: []),
 			...(dropped.length ? [`  asked no more: ${dropped.join(", ")}`] : []),
 			...plan.told.map((each) => `  ${each}`),
+			...[
+				whoReadsWhat(questionsOf(plan.read), { common: plan.read.read }),
+			].flatMap((each) => (each ? [`  ${each}`] : [])),
 			...(long ? [`  ${long}`] : []),
 			...(hasRuns && !newest && !left ? [`  ${first.how}`] : []),
 		].join("\n"),

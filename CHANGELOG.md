@@ -8,6 +8,7 @@
 - **A pair is what its judges read and said**: `gbench show <version>/<case>` gives each judgement with its reasons, then the readers' texts, both sides beside each other, a line printed once. What the calls were sent and their raw answers are asked for: `--sent`, `--calls all`.
 - **`gbench show <version> --sent`**: what the version changed in what the model is sent, once, instead of in every pair.
 - **`gbench try` warns before the judging** when words the other side was sent in most cases are in none of this version's requests, such as a date left out by mistake. It stops nothing.
+- **Who reads what is said** by `gbench start`, `gbench try` before the judging, and `gbench show <version>`: each reader with the criteria it serves and about how much it gives a judge. A criterion with no reader is marked: its judges read the whole output.
 
 ## 0.4.22 (2026-12-31)
 

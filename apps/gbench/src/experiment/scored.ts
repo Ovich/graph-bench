@@ -12,6 +12,7 @@ import { askPanel, panelPlaceOf } from "./panel-place";
 import { whatChanged } from "./rubric-history";
 import { goneText } from "./sent-by-version";
 import { Stopped } from "./stopped";
+import { whoReadsWhat } from "./who-reads-what";
 import { Work } from "./work";
 
 /**
@@ -125,6 +126,14 @@ export async function scored(
 		const gone = goneText(records, each);
 		if (gone) say?.(`  ⚠ ${gone}`);
 	}
+	const { setup } = drawn.findLast(judgeFileOf) ?? {};
+	const reads =
+		setup &&
+		whoReadsWhat(setup.criteria, {
+			common: records.experiments.get(experiment.n)?.setup.file.read.read,
+			readTexts: setup.readTexts,
+		});
+	if (reads) say?.(`  ${reads}`);
 	const file = isFirstOfRubric
 		? drawn.map(judgeFileOf).findLast((path) => path !== undefined)
 		: undefined;

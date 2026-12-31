@@ -100,6 +100,7 @@ import {
 } from "./verdict";
 import { experimentOfWords } from "./version-numbers";
 import { confirmingOn, wantedOf } from "./waves";
+import { whoReadsWhat } from "./who-reads-what";
 import { Work } from "./work";
 import { nextVersionOn } from "./work-folder";
 import { noAnswer } from "./yes-answers";
@@ -735,6 +736,12 @@ function versionAnswer(
 				...rest,
 				...(table
 					? [
+							...[
+								whoReadsWhat((record as ComparisonRecord).setup.criteria, {
+									common: experiment.setup.file.read.read,
+									readTexts: (record as ComparisonRecord).setup.readTexts,
+								}),
+							].flatMap((each) => (each ? [`  ${each}`] : [])),
 							...casesTableLines(table),
 							...whyLostLines(records, record as ComparisonRecord, table),
 						]
