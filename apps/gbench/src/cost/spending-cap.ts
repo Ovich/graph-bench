@@ -73,6 +73,20 @@ const endedRunDollarsOf = (
 	return kept.dollars;
 };
 
+/** The prices one reading goes by, however many runs it prices: their files are read once for it. */
+interface RunPricing {
+	table: PriceTable;
+	prices: string;
+	/** The dollars of the runs known at these prices. */
+	known: Map<string, number>;
+}
+
+function runPricingOf(records: RecordsReader): RunPricing {
+	const table = priceTableOf(records.project.folder);
+	const prices = pricesMarkOf(table);
+	return { table, prices, known: endedRunDollarsOf(records, prices) };
+}
+
 /** A purge deleted captured calls or runs: every ended run's dollars read again from what is left (T93). */
 export const forgetEndedRunDollars = (
 	records: Pick<Records, "project" | "runDollars">,
@@ -94,16 +108,17 @@ const isSettled = (run: RunFacts): boolean =>
 	run.endedAt !== undefined &&
 	Date.now() - Date.parse(run.endedAt) > CAPTURES_SETTLED_MS;
 
-function runDollars(records: RecordsReader, run: RunFacts): number {
-	const table = priceTableOf(records.project.folder);
-	const prices = pricesMarkOf(table);
-	const kept = endedRunDollarsOf(records, prices);
-	const known = kept.get(run.runId);
-	if (known !== undefined) return known;
+function runDollars(
+	records: RecordsReader,
+	run: RunFacts,
+	{ table, prices, known }: RunPricing,
+): number {
+	const before = known.get(run.runId);
+	if (before !== undefined) return before;
 	const calls = Calls.read(records, run).map((read) => read.record);
 	const dollars = runCostOf(table, calls).cost ?? 0;
 	if (isSettled(run)) {
-		kept.set(run.runId, dollars);
+		known.set(run.runId, dollars);
 		if (RecordsOf.canWrite(records))
 			records.runDollars.keep(run.runId, dollars, prices);
 	}
@@ -174,9 +189,10 @@ export function recountSeededRuns(records: Records): void {
 	);
 	if (!marked.length) return;
 	const { startedAt } = records.today();
+	const pricing = runPricingOf(records);
 	const dollars = marked
 		.filter((run) => run.startedAt >= startedAt)
-		.reduce((sum, run) => sum + runDollars(records, run), 0);
+		.reduce((sum, run) => sum + runDollars(records, run, pricing), 0);
 	RecordsOf.sayOnce(
 		records.project.recordsFolder,
 		`${marked.length} seeded run${marked.length === 1 ? "" : "s"} counted: +${moneyText(dollars)} in recordings`,
@@ -203,10 +219,15 @@ function repriceSamples(records: RecordsReader, since: string): number {
 }
 
 /** The runs gbench started since then, each with its cost. */
-export const runDollarsSince = (records: RecordsReader, since: string) =>
-	records.runs
-		.byBenchSince(since)
-		.map((run) => ({ run, dollars: runDollars(records, run) }));
+export function runDollarsSince(records: RecordsReader, since: string) {
+	const runs = records.runs.byBenchSince(since);
+	if (!runs.length) return [];
+	const pricing = runPricingOf(records);
+	return runs.map((run) => ({
+		run,
+		dollars: runDollars(records, run, pricing),
+	}));
+}
 
 /** What was spent today, by where it went. */
 export function spentToday(records: RecordsReader): Spent {
@@ -359,6 +380,8 @@ export function holdRunEstimate(records: Records, dollars: number): RunHold {
 
 /** What the runs under way still hold: each one's estimate less what its calls cost so far, until its cost is in. */
 function heldDollarsOf(records: Records, holds = heldRunsOf(records)): number {
+	if (!holds.size) return 0;
+	const pricing = runPricingOf(records);
 	let dollars = 0;
 	for (const held of holds) {
 		const run = held.run && records.runs.get(held.run);
@@ -366,7 +389,10 @@ function heldDollarsOf(records: Records, holds = heldRunsOf(records)): number {
 			holds.delete(held);
 			continue;
 		}
-		dollars += Math.max(0, held.dollars - (run ? runDollars(records, run) : 0));
+		dollars += Math.max(
+			0,
+			held.dollars - (run ? runDollars(records, run, pricing) : 0),
+		);
 	}
 	return dollars;
 }
@@ -506,8 +532,9 @@ export function runEstimateOf(
 			unpricedModels: [],
 			isFirst: true as const,
 		};
+	const pricing = runPricingOf(records);
 	const priced = recent
-		.map((run) => ({ run, dollars: runDollars(records, run) }))
+		.map((run) => ({ run, dollars: runDollars(records, run, pricing) }))
 		.find((each) => each.dollars > 0);
 	return {
 		dollars: priced?.dollars ?? 0,
