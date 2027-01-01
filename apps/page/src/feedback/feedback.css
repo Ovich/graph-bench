@@ -20,6 +20,9 @@
 	background: var(--bg);
 	font-size: var(--t2);
 }
+.fb-crumbs b {
+	white-space: nowrap;
+}
 .fb-crumbs .end {
 	margin-left: auto;
 	color: var(--faint);
