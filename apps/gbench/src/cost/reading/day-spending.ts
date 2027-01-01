@@ -6,6 +6,7 @@ import { EXIT } from "@graph-bench/contracts";
 import type { Usage } from "@graph-bench/langgraph";
 import { CallReading } from "../../calls/reading";
 import { moneyText } from "../../lib/money-text";
+import type { Pause } from "../../lib/work-slices";
 import {
 	type CallRecord,
 	memoryOf,
@@ -39,7 +40,7 @@ interface PricedDollars {
 	at?: string;
 	dollars: Map<string, number>;
 	/** A run's that may still change, with what its calls stood at: read again only once they move. */
-	unsettled: Map<string, { stamp: string; dollars: number }>;
+	unsettled: Map<string, { stamp: string; dollars: number; checkedAt: string }>;
 }
 
 /**
@@ -71,12 +72,19 @@ interface RunPricing {
 	prices: string;
 	/** The dollars of the runs known at these prices. */
 	known: PricedDollars;
+	/** What the records stood at: a run checked there is not looked at again until a write. */
+	writtenAt: string;
 }
 
 function runPricingOf(records: RecordsReader): RunPricing {
 	const table = priceTableOf(records.project.folder);
 	const prices = pricesMarkOf(table);
-	return { table, prices, known: endedRunDollarsOf(records, prices) };
+	return {
+		table,
+		prices,
+		known: endedRunDollarsOf(records, prices),
+		writtenAt: records.changeMark(),
+	};
 }
 
 /**
@@ -89,26 +97,43 @@ export const isSettled = (run: RunFacts): boolean =>
 	run.endedAt !== undefined &&
 	Date.now() - Date.parse(run.endedAt) > CAPTURES_SETTLED_MS;
 
+/** A run's dollars as last worked out; none once its calls moved since. */
+function knownDollars(
+	records: RecordsReader,
+	run: RunFacts,
+	{ known, writtenAt }: RunPricing,
+): number | undefined {
+	const settled = known.dollars.get(run.runId);
+	if (settled !== undefined) return settled;
+	const held = known.unsettled.get(run.runId);
+	if (!held || held.checkedAt === writtenAt) return held?.dollars;
+	if (held.stamp !== CallReading.stampOf(records, run)) return undefined;
+	held.checkedAt = writtenAt;
+	return held.dollars;
+}
+
 function runDollars(
 	records: RecordsReader,
 	run: RunFacts,
-	{ table, known }: RunPricing,
+	pricing: RunPricing,
 ): number {
-	const before = known.dollars.get(run.runId);
-	if (before !== undefined) return before;
+	const { table, known, writtenAt } = pricing;
+	const before = knownDollars(records, run, pricing);
+	const isKept = known.dollars.has(run.runId) || !isSettled(run);
+	if (before !== undefined && isKept) return before;
 	const stamp = CallReading.stampOf(records, run);
-	const held = known.unsettled.get(run.runId);
 	const dollars =
-		held?.stamp === stamp
-			? held.dollars
-			: (runCostOf(
-					table,
-					CallReading.read(records, run).map((read) => read.record),
-				).cost ?? 0);
+		before ??
+		runCostOf(
+			table,
+			CallReading.read(records, run).map((read) => read.record),
+		).cost ??
+		0;
 	if (isSettled(run)) {
 		known.dollars.set(run.runId, dollars);
 		known.unsettled.delete(run.runId);
-	} else known.unsettled.set(run.runId, { stamp, dollars });
+	} else
+		known.unsettled.set(run.runId, { stamp, dollars, checkedAt: writtenAt });
 	return dollars;
 }
 
@@ -179,17 +204,20 @@ export function runDollarsSince(records: RecordsReader, since: string) {
 	return runs.map((run) => ({ run, dollars: dollarsOf(run) }));
 }
 
-/** The dollars of the runs gbench started since then, worked out one at a time and kept; none with no budget to count them on. */
-export function runDollarPieces(
+/** The dollars of the runs gbench started since then worked out and kept, a slice at a time; none with no budget to count them on. */
+export async function readRunDollarsAhead(
 	records: RecordsReader,
 	since: string,
-): (() => void)[] {
-	if (!dayBudgetOf(records)) return [];
+	pause: Pause,
+): Promise<void> {
+	if (!dayBudgetOf(records)) return;
 	const pricing = runPricingOf(records);
-	return records.runs
-		.byBenchSince(since)
-		.filter((run) => !pricing.known.dollars.has(run.runId))
-		.map((run) => () => runDollars(records, run, pricing));
+	for (const run of records.runs.byBenchSince(since)) {
+		await pause();
+		if (knownDollars(records, run, pricing) !== undefined) continue;
+		await CallReading.readAhead(records, run, pause);
+		runDollars(records, run, pricing);
+	}
 }
 
 /** What was spent today, by where it went. */

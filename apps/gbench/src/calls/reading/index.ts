@@ -32,6 +32,7 @@ import {
 	apiErrorOf,
 	type CallsOf,
 	callsStampOf,
+	readCallsAhead,
 	readCallsOf,
 } from "./read-calls";
 import { type RunStats, runStatsOf } from "./run-stats";
@@ -101,6 +102,8 @@ const show = (
 export const CallReading = {
 	/** The run's records as every reader reads them: each model call overlaid by its capture, then the calls only the hook saw (capture-hook#D8). */
 	read: readCallsOf,
+	/** One ended run's, a call at a time, for the next `read` of it to be at once. */
+	readAhead: readCallsAhead,
 	/** Moves as a run's calls do: what was read of them stands until then. */
 	stampOf: callsStampOf,
 	rows,

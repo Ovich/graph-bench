@@ -130,6 +130,22 @@ export function callReadsOf(database: Database) {
 				)
 				.all(run.graphId, run.name)
 				.map((row) => recordOf(blocks, row)),
+		/** The `seq` of each of its calls, in run order, their bodies unread: for a reader that takes them one at a time. */
+		seqsOf: (run: RunRef): number[] =>
+			database
+				.query<{ seq: number }, [string, string]>(
+					"SELECT seq FROM calls WHERE graph_id = ? AND run_name = ? ORDER BY seq",
+				)
+				.all(run.graphId, run.name)
+				.map(({ seq }) => seq),
+		at: (run: RunRef, seq: number): CallRecord | undefined => {
+			const row = database
+				.query<Record<string, StoredValue>, [string, string, number]>(
+					"SELECT * FROM calls WHERE graph_id = ? AND run_name = ? AND seq = ?",
+				)
+				.get(run.graphId, run.name, seq);
+			return row ? recordOf(blocks, row) : undefined;
+		},
 		/** Model call `n`. */
 		get: (run: RunRef, n: number): CallRecord | undefined => {
 			const row = database

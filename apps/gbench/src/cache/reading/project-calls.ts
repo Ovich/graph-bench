@@ -221,6 +221,7 @@ export async function readAheadProjectCalls(
 		const kept = keptCallsOf(records).get(records.project.folder);
 		// the page read them all meanwhile: nothing left to read ahead
 		if (kept?.stamp && kept.usageOf === usageOf) return;
+		await CallReading.readAhead(records, run, pause);
 		readRunCalls(records, run, usageOf);
 	}
 }

@@ -3,8 +3,13 @@
 import type { ProjectSpending, SpendEntry } from "@graph-bench/contracts";
 import { localDayOf } from "../../lib/local-time";
 import { plural } from "../../lib/plural";
+import type { Pause } from "../../lib/work-slices";
 import type { RecordsReader } from "../../records/reader";
-import { runDollarPieces, runDollarsSince, spendKept } from "./day-spending";
+import {
+	readRunDollarsAhead,
+	runDollarsSince,
+	spendKept,
+} from "./day-spending";
 
 /** Spent so far apart, the same work is another line. */
 const APART_MS = 10 * 60_000;
@@ -143,9 +148,12 @@ export function daysBeforeSince(records: Pick<RecordsReader, "today">): string {
 	return back.toISOString();
 }
 
-/** What a first reading of the day's spend and the days' before it takes, in pieces (`aheadInSlices`). */
-export const spendPieces = (records: RecordsReader): (() => void)[] =>
-	runDollarPieces(records, daysBeforeSince(records));
+/** What the day's spend and the days' before it are read from, a slice at a time: `spendingOf` is at once after it. */
+export const readSpendAhead = (
+	records: RecordsReader,
+	pause: Pause,
+): Promise<void> =>
+	readRunDollarsAhead(records, daysBeforeSince(records), pause);
 
 /** What each of the last days cost, today aside: a day's count starts from nothing, its money stays told. */
 export function daysBeforeOf(

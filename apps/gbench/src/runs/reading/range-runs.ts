@@ -256,12 +256,17 @@ class RangeReading {
 		this.missGone(trees);
 		const inTree = new Set<string>();
 		for (const tree of trees) {
-			for (const run of [tree.outer, ...tree.nested]) inTree.add(run.runId);
+			for (const run of [tree.outer, ...tree.nested]) {
+				inTree.add(run.runId);
+				if (this.hasMoved(run))
+					await CallReading.readAhead(this.records, run, this.pause);
+			}
 			this.readRows(tree);
 			await this.pause();
 		}
 		for (const run of near) {
 			if (inTree.has(run.runId) || !this.hasMoved(run)) continue;
+			await CallReading.readAhead(this.records, run, this.pause);
 			CacheReading.readRun(this.records, run);
 			await this.pause();
 		}

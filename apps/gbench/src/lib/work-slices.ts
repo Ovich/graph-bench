@@ -19,17 +19,3 @@ export function workSlices(): Pause {
 		);
 	};
 }
-
-/**
- * What an answer is made from, filled into what is kept a piece at a time, the others let in between: the answer is then
- * built in one go from it, so that it is of one moment. A piece whose value is kept already does nothing.
- */
-export async function aheadInSlices(
-	pieces: Iterable<() => void>,
-): Promise<void> {
-	const pause = workSlices();
-	for (const piece of pieces) {
-		await pause();
-		piece();
-	}
-}

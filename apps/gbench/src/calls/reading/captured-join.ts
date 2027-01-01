@@ -57,18 +57,26 @@ function streamMessageIdOf(call: CallRecord): string | undefined {
 	return typeof id === "string" ? id : undefined;
 }
 
+const capturedOfRun = (
+	records: RecordsReader,
+	run: RunRef,
+): CapturedCallRecord[] => {
+	const held = records.runs.factsOf(run);
+	return held ? records.captured.ofRun(held.runId) : [];
+};
+
 /** The run's model calls, joined: the stream's in their order, each with its captured call when there is one, then the captured calls alone. */
 export function joinedCallsOf(
 	records: RecordsReader,
 	run: RunRef,
+	/** The run's rows, where its caller has read them. */
+	ofStream: readonly CallRecord[] = records.calls.of(run),
+	ofHook: CapturedCallRecord[] = capturedOfRun(records, run),
 ): JoinedCall[] {
-	const held = records.runs.factsOf(run);
-	const streamCalls = records.calls
-		.of(run)
-		.filter((call) => call.kind === "model" && call.n !== undefined);
-	const captured = held
-		? callsOfAttempts(records.captured.ofRun(held.runId))
-		: [];
+	const streamCalls = ofStream.filter(
+		(call) => call.kind === "model" && call.n !== undefined,
+	);
+	const captured = callsOfAttempts(ofHook);
 	const joinedTo = new Map<number, CapturedCall>();
 	const taken = new Set<CapturedCall>();
 	// the message id first: it says which call a captured one is, whatever else the node called around it

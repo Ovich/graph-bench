@@ -131,6 +131,11 @@ function callsOfWhere(of: PurgedCalls): [string, string[]] {
 	];
 }
 
+/** A run's calls: its LangGraph run id's, then its entry's and those below it (each its run id), in the order sent. */
+const OF_RUN = `WHERE rowid IN (SELECT rowid FROM captured_calls WHERE run_id = ? UNION SELECT rowid FROM captured_calls WHERE entry IN (WITH RECURSIVE below(entry) AS (
+					SELECT entry FROM entries WHERE entry = ? UNION SELECT e.entry FROM entries e JOIN below b ON e.parent_entry = b.entry
+				) SELECT entry FROM below)) ORDER BY started_at, id`;
+
 /** The calls started before a time (ISO, its one parameter) and of no run kept: neither theirs, nor one their entry's root
  * call holds, a graph with no name called inside it. */
 const OF_NO_RUN_BEFORE = `started_at < ? AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.run_id = captured_calls.run_id)
@@ -151,13 +156,15 @@ export function capturedCallReadsOf(database: Database) {
 		ofRun: (runId: string): CapturedCallRecord[] =>
 			// two indexed reads, not one OR that scans every call (T38: each run start priced the runs since the cap); joined
 			// by row, so no body is compared to drop the calls both find
-			rowsWhere(
-				`WHERE rowid IN (SELECT rowid FROM captured_calls WHERE run_id = ? UNION SELECT rowid FROM captured_calls WHERE entry IN (WITH RECURSIVE below(entry) AS (
-					SELECT entry FROM entries WHERE entry = ? UNION SELECT e.entry FROM entries e JOIN below b ON e.parent_entry = b.entry
-				) SELECT entry FROM below)) ORDER BY started_at, id`,
-				runId,
-				runId,
-			),
+			rowsWhere(OF_RUN, runId, runId),
+		/** The ids of the same, in the same order, their bodies unread: for a reader that takes them one at a time. */
+		idsOfRun: (runId: string): string[] =>
+			database
+				.query<{ id: string }, [string, string]>(
+					`SELECT id FROM captured_calls ${OF_RUN}`,
+				)
+				.all(runId, runId)
+				.map(({ id }) => id),
 		/** The ids and capture-file pids of the calls of these assistants or LangGraph runs (as `removeOf` takes), or of
 		 * every call, to find their lines in the raw files. */
 		identifiersOf: (of?: PurgedCalls): Array<{ id: string; pid: number }> => {

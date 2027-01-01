@@ -5,11 +5,13 @@
 import type { CallCapture } from "@graph-bench/contracts";
 import type { Part } from "@graph-bench/langgraph";
 import { type Fields, isFields, numberOf } from "../../lib/json-fields";
+import type { Pause } from "../../lib/work-slices";
 import type {
 	CallRecord,
 	CapturedCallRecord,
 	RecordsReader,
 	RunFacts,
+	RunRef,
 } from "../../records/reader";
 import { type CapturedCall, joinedCallsOf } from "./captured-join";
 import { capturedReplyOf } from "./captured-reply";
@@ -248,21 +250,63 @@ export function readCallsOf(
 	if (!held?.endedAt) return readCallsNow(records, run, held);
 	// G-2: an ended run's calls read once per change of them: its summary, cost, cache and calls each read them, and a
 	// recording moves only its own runs
-	const stamp = [
-		records.calls.changeStampOf(run),
-		held ? records.captured.changeStampOfRun(held.runId) : "",
-		held?.startedAt ?? "",
-		records.forgotten(),
-	].join("|");
-	const key = `${records.project.recordsFolder}\n${run.graphId}/${run.name}`;
+	const stamp = readStampOf(records, held);
+	const key = readKeyOf(records, run);
 	const kept = keptReads.get(key);
 	if (kept?.stamp === stamp) return kept.read;
 	const read = readCallsNow(records, run, held);
+	keepRead(key, stamp, read);
+	return read;
+}
+
+/**
+ * An ended run's calls read a call at a time, the others let in between, for the next `readCallsOf` to find; one that
+ * moved meanwhile is left to it.
+ */
+export async function readCallsAhead(
+	records: RecordsReader,
+	run: RunFacts,
+	pause: Pause,
+): Promise<void> {
+	if (!run.endedAt) return;
+	const stamp = readStampOf(records, run);
+	const key = readKeyOf(records, run);
+	if (keptReads.get(key)?.stamp === stamp) return;
+	const stream: CallRecord[] = [];
+	for (const seq of records.calls.seqsOf(run)) {
+		await pause();
+		const call = records.calls.at(run, seq);
+		if (call) stream.push(call);
+	}
+	const captured: CapturedCallRecord[] = [];
+	for (const id of records.captured.idsOfRun(run.runId)) {
+		await pause();
+		const call = records.captured.get(id);
+		if (!call) continue;
+		derivedOf(call);
+		captured.push(call);
+	}
+	await pause();
+	if (readStampOf(records, run) !== stamp) return;
+	keepRead(key, stamp, readCallsNow(records, run, run, { stream, captured }));
+}
+
+const readStampOf = (records: RecordsReader, run: RunFacts): string =>
+	[
+		records.calls.changeStampOf(run),
+		records.captured.changeStampOfRun(run.runId),
+		run.startedAt,
+		records.forgotten(),
+	].join("|");
+
+const readKeyOf = (records: RecordsReader, run: RunRef): string =>
+	`${records.project.recordsFolder}\n${run.graphId}/${run.name}`;
+
+function keepRead(key: string, stamp: string, read: ReadCall[]): void {
 	keptReads.delete(key);
 	keptReads.set(key, { stamp, read });
 	if (keptReads.size > READS_KEPT_MOST)
 		keptReads.delete(keptReads.keys().next().value as string);
-	return read;
 }
 
 /** The runs whose calls were read last, with what they stood at: more than a page shows at once (20 runs, one opened). */
@@ -273,9 +317,14 @@ function readCallsNow(
 	records: RecordsReader,
 	run: { graphId: string; name: string },
 	held: RunFacts | undefined,
+	/** Its rows, where they were read already. */
+	rows?: { stream: CallRecord[]; captured: CapturedCallRecord[] },
 ): ReadCall[] {
+	const streamCalls = rows?.stream ?? records.calls.of(run);
 	// capture off, the common case: no query for captured bodies, the stream's calls as they are
-	const joined = records.captured.isAny() ? joinedCallsOf(records, run) : [];
+	const joined = records.captured.isAny()
+		? joinedCallsOf(records, run, streamCalls, rows?.captured)
+		: [];
 	const capturedByN = new Map(
 		joined.flatMap((call) =>
 			call.streamN !== undefined && call.captured
@@ -283,7 +332,6 @@ function readCallsNow(
 				: [],
 		),
 	);
-	const streamCalls = records.calls.of(run);
 	const nestedRunField = nestedRunOfCall(records, held);
 	const read = streamCalls.map((record): ReadCall => {
 		if (record.kind !== "model") return { record };
