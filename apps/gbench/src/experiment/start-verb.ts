@@ -211,6 +211,11 @@ async function started(
 			...[
 				whoReadsWhat(questionsOf(plan.read), { common: plan.read.read }),
 			].flatMap((each) => (each ? [`  ${each}`] : [])),
+			...(questionsOf(plan.read).some(({ grader }) => grader !== "programmatic")
+				? [
+						"  judged by the judging panel alone, which gbench try starts by itself: launch no judge yourself",
+					]
+				: []),
 			...(long ? [`  ${long}`] : []),
 			...(hasRuns && !newest && !left ? [`  ${first.how}`] : []),
 		].join("\n"),

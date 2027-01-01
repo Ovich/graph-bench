@@ -53,6 +53,7 @@ const read = {`,
 		`const drawnFor = (a, b, pickOf) => {
 	const drawn = Compare.drawn({ records }, judgedOf(records, experiment), { a, b });
 	for (const { path, answers } of drawn.setup.files) {
+		handToPanel(path);
 		const text = readFileSync(path, "utf8");
 		const name = /^criterion: (\\w+)/m.exec(text)[1];
 		const pairs = [...new Set(text.match(/\\bp-[0-9a-f]{8}\\b/g))];

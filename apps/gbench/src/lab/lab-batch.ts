@@ -34,7 +34,8 @@ import {
 	TRIES_DEFAULT,
 	TRIES_MOST,
 } from "./reading/consts";
-import { readBody, readIndex } from "./reading/lab-folder";
+import { fileChangesOf, keptEndings } from "./reading/lab-files";
+import { readBody, readFiles, readIndex } from "./reading/lab-folder";
 import {
 	type PlannedVariant,
 	requiredMissingIn,
@@ -133,6 +134,25 @@ function storedPlanOf(context: LabContext, lab: LabRecord): Planned | string {
 	};
 	return { send, plan };
 }
+
+/** The labs whose files were edited since their current variant: a tag sends none of it. */
+const editedSince = (labs: readonly LabRecord[]): string[] =>
+	labs.filter(isEdited).map(({ name }) => name);
+function isEdited({ folder }: LabRecord): boolean {
+	try {
+		const index = readIndex(folder);
+		const held = readBody(folder, index.base);
+		if (!held) return false;
+		const files = keptEndings(held.files, readFiles(folder, index).files);
+		return fileChangesOf(held.files, files).length > 0;
+	} catch {
+		// a folder that can't be read says so on its own row
+		return false;
+	}
+}
+const NAMED_MOST = 5;
+const editedText = (edited: readonly string[], of: number): string =>
+	`${edited.length} of ${plural(of, "lab")} ${edited.length === 1 ? "has edited files" : "have edited files"} that --tag does not send: ${edited.slice(0, NAMED_MOST).join(", ")}${edited.length > NAMED_MOST ? ", …" : ""}`;
 
 interface Row {
 	lab: string;
@@ -661,6 +681,14 @@ export async function sentTagged(
 	const asked = askedOf(context, tag, options);
 	if ("exit" in asked) return asked;
 	const { n, of, labs } = asked;
+	const edited = editedSince(labs);
+	if (edited[0])
+		return refused(
+			context,
+			"resend",
+			`${editedText(edited, labs.length)}. Nothing was sent. Send each of them by its name, which sends its files as its next variant; from then on the tag repeats that one`,
+			[gbenchLine("resend", edited[0])],
+		);
 	const planned = labs.map((lab) => ({ lab, plan: plannedOf(context, lab) }));
 	const sends = planned.flatMap(({ lab, plan }): Priced[] =>
 		typeof plan === "string" ? [] : [{ ...plan, lab, tries: n }],
@@ -815,6 +843,7 @@ export async function finishedTagged(
 		Math.max(...answers.map((each) => each.newestMs ?? 0)),
 	);
 	const complete = labs.length - short.length;
+	const edited = editedSince(labs);
 	return tagAnswer(context, of, {
 		head: [
 			...(agreed
@@ -836,9 +865,12 @@ export async function finishedTagged(
 		of: variantsNow(),
 		rows,
 		...(stop ? { stop } : {}),
-		lines: left.some(({ batch }) => batch.heldBefore && !finishingTotal(batch))
-			? [NOT_FINISHED_SO]
-			: [],
+		lines: [
+			...(left.some(({ batch }) => batch.heldBefore && !finishingTotal(batch))
+				? [NOT_FINISHED_SO]
+				: []),
+			...(edited.length ? [editedText(edited, labs.length)] : []),
+		],
 		next: [isSending ? missingLine(of, n) : afterLine(of)],
 		exit: isSending
 			? EXIT.stillRunning

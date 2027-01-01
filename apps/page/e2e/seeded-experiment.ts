@@ -18,6 +18,8 @@ const { judgedOf } = await import(${JSON.stringify(`${experimentEntry}/reading/e
 const { offerLabels } = await import(${JSON.stringify(`${experimentEntry}/labels`)});
 const { Compare } = await import(${JSON.stringify(compareEntry)});
 const { readFileSync, writeFileSync } = await import("node:fs");
+const { Work } = await import(${JSON.stringify(`${experimentEntry}/work`)});
+const handToPanel = (path) => { Work.handed(records).set(path, { at: 0, times: 0 }); Work.keepHanded(records); };
 const { git: gitAnswer } = await import(${JSON.stringify(gitEntry)});
 const git = (...words) => gitAnswer(".", "-c", "user.email=e2e@localhost", "-c", "user.name=e2e", ...words).output.trim();
 const committed = (said) => {
@@ -46,6 +48,7 @@ for (const name of cases)
 const experiment = records.experiments.get(1);
 const drawn = Compare.drawn({ records }, judgedOf(records, experiment), { a: "original", b: "v1" });
 for (const { path, answers } of drawn.setup.files) {
+	handToPanel(path);
 	const pairs = [...new Set(readFileSync(path, "utf8").match(/\\bp-[0-9a-f]{8}\\b/g))];
 	writeFileSync(answers, pairs.map((pair, n) => JSON.stringify({ pair, read: "whole", why: "plainer", pick: n < 2 ? "A" : "B" })).join("\\n"));
 }

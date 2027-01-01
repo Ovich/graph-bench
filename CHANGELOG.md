@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.27 (2027-01-01)
+
+### What changes
+
+- **Only the judging panel judges.** Answers written beside a judge file the panel was never handed are not counted: they are put aside, under a name that says so, and the next command says it once, with how the panel is started. `gbench start` says that `gbench try` starts the panel by itself.
+- **`gbench resend --tag` refuses while a lab's files are edited**, before anything is sent or paid, and names the labs. It sends again what each lab sent last, never an edit, and did so without a word. An edited lab is sent by its name; from then on the tag repeats the edit.
+- **The offer to run a version on more cases is amber**: its result stands on some of the cases alone.
+
+### What is fixed
+
+- A version stopped early was listed under the number it has in the whole project, such as `v183`, above all the others: it has its experiment's own number, `v15`, and its place among them.
+
 ## 0.4.26 (2027-01-01)
 
 ### What changes

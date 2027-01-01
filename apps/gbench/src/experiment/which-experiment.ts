@@ -53,6 +53,11 @@ export async function inItsExperiment<C extends VerbContext<Records>>(
 ): Promise<VerbAnswer> {
 	// where an experiment stands is said from the answers there are: read in first, no read of it does
 	Compare.readAnswersIn(context.records);
+	// told to whoever experiments, never to the panel
+	if (request.verb !== "judge") {
+		const putAside = Compare.takePutAsideText(context.records);
+		if (putAside) context.notes?.push(putAside);
+	}
 	const meant = meantBy(context, request, command);
 	if (!meant) return act(context, request);
 	if ("asks" in meant) return meant.asks;

@@ -1,12 +1,14 @@
-/* MoreCases: dashed as what isn't there yet, its button the one thing to press */
+/* MoreCases: dashed as what isn't there yet, amber since the result stands on some of the cases alone; its button the one
+ * thing to press */
 .more-cases {
 	display: flex;
 	gap: 16px;
 	align-items: center;
 	margin: 8px 0;
 	padding: 10px 14px;
-	border: 1px dashed var(--acc);
+	border: 1px dashed var(--wait);
 	border-radius: var(--r);
+	background: var(--wait-bg);
 }
 .more-cases > div {
 	display: grid;

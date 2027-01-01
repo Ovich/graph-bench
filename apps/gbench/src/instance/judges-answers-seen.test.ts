@@ -3,7 +3,7 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import type { ComparisonDetail } from "@graph-bench/contracts";
 import { Compare } from "../compare";
-import { answerJudgeFile, shopWith } from "../experiment/shop.fixture";
+import { answerAsPanel, shopWith } from "../experiment/shop.fixture";
 import { Work } from "../experiment/work";
 import { freeLoopbackPort } from "../lib/free-port";
 import { JUDGE_WATCH_EVERY_MS, startJudgeWatch } from "./judge-watch";
@@ -53,7 +53,7 @@ test("a judge's answer is on the page within a tick with a page open and no agen
 			shop.records,
 			waiting[0] as (typeof waiting)[number],
 		))
-			answerJudgeFile(path);
+			answerAsPanel(shop.records, path);
 		// nobody looks: read, and read again past a tick, nothing is taken in
 		expect(await pairsRead()).toBe(0);
 		await Bun.sleep(JUDGE_WATCH_EVERY_MS + 200);

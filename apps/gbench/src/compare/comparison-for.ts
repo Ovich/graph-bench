@@ -29,7 +29,7 @@ import {
 	judgesFolderOf,
 	writeJudgeFile,
 } from "./judge-files";
-import { judgesRead } from "./judges-read";
+import { judgesRead, putAside } from "./judges-read";
 import { answeredBy, pairsText } from "./reading/comparison-state";
 import {
 	type AskedByWave,
@@ -159,8 +159,10 @@ function answeredHandOutsOf(
 	experiment: number,
 ): AnsweredHandOuts {
 	const answered = new Map<string, { value: number; why?: string }>();
-	for (const { n, setup } of records.comparisons.ofEver(experiment)) {
+	for (const comparison of records.comparisons.ofEver(experiment)) {
+		const { n, setup } = comparison;
 		if (setup.wholeReads !== true) continue;
+		putAside(records, comparison);
 		const said = new Map<string, JudgementRecord>();
 		for (const each of [
 			...records.comparisons.judgements(n),

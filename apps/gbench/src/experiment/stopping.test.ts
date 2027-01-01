@@ -176,6 +176,33 @@ test("stopped while its judges read, it goes, and tried again by its commit it h
 	expect(shop.sent).toHaveLength(sent);
 });
 
+test("where the project has tried others before, one stopped has the experiment's number on the page, as the next ones do", async () => {
+	const shop = shopWith();
+	await shop.start();
+	await shop.judged(typed(shop, "original", { cases: "6" }));
+	// seven tried in experiments before this one: its first is kept as the project's v8
+	const original = shop.records.versions.get("original");
+	shop.records.versions.put({
+		name: "v7",
+		ref: "before",
+		commit: "7".repeat(40),
+		worktree: original?.worktree ?? "",
+		why: "tried before",
+		original: false,
+	});
+	const running = typed(shop, shop.worktree("a", SOON), { cases: "6" });
+	const { data } = await judgeVerbOf({ answerMs: 3_000, startMs: 100 })(
+		shop.context,
+	);
+	expect((data as { files?: string[] }).files?.length).toBeGreaterThan(0);
+	await typed(shop, "v1", { stop: true });
+	await running;
+	expect(shop.records.experiments.get(1)?.setup.stopped).toHaveProperty("v8");
+	const each = Overview.shown(shop.records, 1);
+	expect(each?.stoppedEarly?.map(({ name }) => name)).toEqual(["v1"]);
+	expect(JSON.stringify(each?.comparisons)).not.toContain('"v8"');
+});
+
 test("one judged keeps its result; nothing at work is refused, and says so", async () => {
 	const shop = shopWith();
 	await shop.start();

@@ -57,6 +57,20 @@ const sampleOf = (
 	};
 };
 
+/** The judge files handed to the panel, as a line's are: an answer beside any other is not counted. */
+function handed(records: Records, { setup }: ComparisonRecord) {
+	const before = JSON.parse(records.meta.get(LINE_MARKS.handedOut) || "[]");
+	records.meta.set(
+		LINE_MARKS.handedOut,
+		JSON.stringify([
+			...new Map([
+				...before,
+				...setup.files.map(({ path }) => [path, { at: 0, times: 1 }]),
+			]),
+		]),
+	);
+}
+
 const CASES = ["c1", "c2", "c3", "c4", "c5", "c6"];
 
 function benchWith(criteria: RubricCriterion[], cases = CASES) {
@@ -82,8 +96,15 @@ function benchWith(criteria: RubricCriterion[], cases = CASES) {
 			records.samples.add(sample);
 		},
 		/** The comparison as the samples and the questions are now. */
-		draw: (a = "original", b = "v2", more: Partial<JudgedExperiment> = {}) =>
-			Compare.drawn({ records }, { ...experiment, ...more }, { a, b }),
+		draw: (a = "original", b = "v2", more: Partial<JudgedExperiment> = {}) => {
+			const drawn = Compare.drawn(
+				{ records },
+				{ ...experiment, ...more },
+				{ a, b },
+			);
+			handed(records, drawn);
+			return drawn;
+		},
 		/** Each question's verdict, the answers written since read in. */
 		verdicts: ({ n }: ComparisonRecord) => {
 			Compare.readJudgesNow(records);
@@ -891,6 +912,7 @@ test("T49: an answer read partly is not counted; its item is handed out again in
 	const text = readFileSync(moved.path, "utf8");
 	expect(text).toContain(moved.items[0]?.id ?? "?");
 	expect(text.match(/^p-[0-9a-f]{8}$/gm)).toHaveLength(1);
+	handed(bench.records, record as ComparisonRecord);
 	writeFileSync(
 		moved.answers,
 		JSON.stringify({
@@ -969,6 +991,7 @@ test("T49: an item still read partly after the last smaller hand-out is never co
 		const record = bench.records.comparisons.get(drawn.n);
 		const file = record?.setup.files.find((each) => each.path === path);
 		const [item] = file?.items ?? [];
+		handed(bench.records, record as ComparisonRecord);
 		writeFileSync(
 			file?.answers ?? "",
 			JSON.stringify({
