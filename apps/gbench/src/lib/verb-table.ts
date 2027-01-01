@@ -330,10 +330,11 @@ const verbTable: VerbEntry[] = [
 			"gbench budget <dollars> --ok '<their words>'   the project's daily budget, in the person's words, written in its gbench.json; 0 allowed; none yet: propose 15",
 			"gbench budget --extend <dollars> --ok '<their words>'   so much more today only, in place of any extension given before today; gone at midnight",
 			"gbench budget   what today's is, what is spent and left: experiments, labs, runs; the spend starts again at this machine's midnight, and what was left isn't carried over",
+			"gbench budget --month <yyyy-mm>   what each day of that month cost, and what it went on; --json has when each part was spent",
 			"  checked before every paid send: an experiment's replays, a lab's send, gbench run; none set, or an estimate over what is left: refused, nothing sent",
 			"  with none set, only these go: a lab's first 3 samples of its original context, and questions asked of a try (resend --ask). What is left pays for any experiment, with no new agreement",
 		].join("\n"),
-		flags: { ok: "text", extend: "text" },
+		flags: { ok: "text", extend: "text", month: "text" },
 		answeredBy: "budget",
 		withoutOk: ([typed], flags) => {
 			const { extend } = flags;

@@ -2,16 +2,19 @@
 // for good is written here, by the bench, as it starts, as the prices change and as runs settle.
 import { workSlices } from "../lib/work-slices";
 import type { Records } from "../records";
-import { daysBeforeSince, settledRunsUnkept, spendMarkOf } from "./reading";
+import { keptDollarsSince, settledRunsUnkept, spendMarkOf } from "./reading";
 import { repriceSamples } from "./spending-cap";
 
 const EVERY_MS = 2_000;
 
-/** The kept calls no price was known for, priced; the ended runs the day's spend and the days before it count, kept. */
+/** The kept calls no price was known for, priced; the ended runs the day's spend and the last days' count, kept. */
 async function keepDollars(records: Records): Promise<void> {
 	repriceSamples(records);
 	const pause = workSlices();
-	const { prices, runs } = settledRunsUnkept(records, daysBeforeSince(records));
+	const { prices, runs } = settledRunsUnkept(
+		records,
+		keptDollarsSince(records),
+	);
 	for (const { runId, dollars } of runs) {
 		await pause();
 		records.runDollars.keep(runId, dollars(), prices);
@@ -27,7 +30,7 @@ export function startKeepingDollars(
 	let isWorking = false;
 	const tick = async () => {
 		if (isWorking) return;
-		const mark = `${spendMarkOf(records, daysBeforeSince(records))}|${records.forgotten()}`;
+		const mark = `${spendMarkOf(records, keptDollarsSince(records))}|${records.forgotten()}`;
 		if (mark === seen) return;
 		isWorking = true;
 		try {

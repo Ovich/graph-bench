@@ -18,6 +18,11 @@ const WEEKDAY = new Intl.DateTimeFormat("en-GB", {
 	day: "numeric",
 	month: "long",
 });
+const SHORT_DAY = new Intl.DateTimeFormat("en-GB", {
+	weekday: "short",
+	day: "numeric",
+	month: "short",
+});
 const WHOLE = new Intl.DateTimeFormat([], {
 	dateStyle: "full",
 	timeStyle: "medium",
@@ -51,6 +56,14 @@ export function momentOf(
 export function momentWordsOf(iso: string): string {
 	const { day, time } = momentOf(iso);
 	return day ? `${day} ${time}` : time;
+}
+
+/** The same in a column: `Today`, `Yesterday`, `Tue 29 Dec`. */
+export function shortDayOf(iso: string, now = new Date()): string {
+	const day = dayOf(iso, now);
+	return day === "Today" || day === "Yesterday"
+		? day
+		: SHORT_DAY.format(new Date(iso)).replace(",", "");
 }
 
 /** The day of a moment, as the name of a list's group. */

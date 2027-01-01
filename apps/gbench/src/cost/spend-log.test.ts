@@ -1,19 +1,19 @@
-// What today's money went on, line by line: a stretch of the same work is one line, nothing at $0, and the lines come to
-// the day's spend whatever was deleted.
+// What each day's money went on, a month at a time: a work once a day, its stretches under it, nothing at $0, and today's
+// come to the day's spend whatever was deleted.
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Records } from "../records";
-import { countUnkept, daysBeforeOf, spendingOf, spendLogOf } from ".";
+import { countUnkept, spendingOf, spendMonthOf } from ".";
 import { budgetVerb } from "./budget-verb";
 import { setDailyBudget } from "./daily-budget";
 
 const at = (hour: number, minute: number, day = 30) =>
 	new Date(2026, 11, day, hour, minute);
 
-test("the newest first, ten minutes apart another line, a name as it is now, the rest said apart; $0 and yesterday are not there", async () => {
+test("a day's works, the dearest first, ten minutes apart another stretch, a name as it is now, the rest said apart; a month at a time", async () => {
 	const home = mkdtempSync(join(tmpdir(), "gbench-log-"));
 	const folder = join(home, "project");
 	mkdirSync(folder);
@@ -39,6 +39,7 @@ test("the newest first, ten minutes apart another line, a name as it is now, the
 			id,
 		]);
 	};
+	sample("november", "original", new Date(2026, 10, 30, 23, 59), 2);
 	sample("yesterday", "original", at(23, 50, 29), 9);
 	sample("a", "original", at(9, 0), 0.2);
 	sample("b", "original", at(9, 8), 0.3);
@@ -62,48 +63,137 @@ test("the newest first, ten minutes apart another line, a name as it is now, the
 
 	const spending = spendingOf(records);
 	if (!spending) throw new Error("no budget");
-	const log = spendLogOf(records, spending.spent);
-	expect(
-		log.map(({ at: when, name, what, dollars }) => [
-			when && new Date(when).toTimeString().slice(0, 5),
+	const spent = spendMonthOf(records);
+	expect(spent).toMatchObject({
+		month: "2026-12",
+		months: ["2026-11", "2026-12"],
+		dollars: expect.closeTo(10.39),
+	});
+	const shown = spent.days.map(({ day, dollars, works }) => ({
+		day,
+		dollars: Number(dollars.toFixed(2)),
+		works: works.map(({ kind, name, what, dollars, log }) => [
+			kind,
 			name,
 			what,
 			Number(dollars.toFixed(2)),
+			log.map((each) =>
+				[
+					new Date(each.at).toTimeString().slice(0, 5),
+					each.what,
+					each.dollars.toFixed(2),
+				].join(" "),
+			),
 		]),
-	).toEqual([
-		["17:00", "w", "lab:w · 1 send", 0.04],
-		["09:30", "Shorter answers", "exp:1 · original · 1 replay", 0.1],
-		["09:09", "Shorter answers", "exp:1 · v1 · 1 replay", 0.5],
-		["09:08", "Shorter answers", "exp:1 · original · 2 replays", 0.5],
-		[
-			undefined,
-			"No longer in the records",
-			"deleted since, or never answered",
-			0.25,
+	}));
+	const yesterday = {
+		day: at(0, 0, 29).toISOString(),
+		dollars: 9,
+		works: [
+			[
+				"experiment",
+				"Shorter answers",
+				"exp:1 · original · 1 replay",
+				9,
+				["23:50 original · 1 replay 9.00"],
+			],
 		],
+	};
+	expect(shown).toEqual([
+		{
+			day: at(0, 0).toISOString(),
+			dollars: 1.39,
+			works: [
+				[
+					"experiment",
+					"Shorter answers",
+					"exp:1 · original, v1 · 4 replays",
+					1.1,
+					[
+						"09:30 original · 1 replay 0.10",
+						"09:09 v1 · 1 replay 0.50",
+						"09:08 original · 2 replays 0.50",
+					],
+				],
+				[
+					"unkept",
+					"No longer in the records",
+					"deleted since, or never answered",
+					0.25,
+					[],
+				],
+				["lab", "w", "lab:w · 1 send", 0.04, ["17:00 1 send 0.04"]],
+			],
+		},
+		yesterday,
 	]);
-	expect(log.reduce((sum, { dollars }) => sum + dollars, 0)).toBeCloseTo(
-		spending.spent.total,
-	);
-	const { text } = await budgetVerb(
-		{ folder, clock, authHeader: undefined, records },
-		{ verb: "budget", args: [], flags: {}, folder },
+	expect(spent.days[0]?.dollars).toBeCloseTo(spending.spent.total);
+
+	const typed = async (flags: Record<string, string>, ...args: string[]) =>
+		budgetVerb(
+			{ folder, clock, authHeader: undefined, records },
+			{ verb: "budget", args, flags, folder },
+		);
+	const { text } = await typed({});
+	expect(text).toContain(
+		"what it went on, the dearest first:\n  $1.10  Shorter answers · exp:1 · original, v1 · 4 replays",
 	);
 	expect(text).toContain(
-		"what it went on, the newest first:\n  17:00  $0.040  w · lab:w · 1 send",
+		"this month $10.39, the days before: 2026-12-29 $9.00",
 	);
-	const nineDollars = { day: at(0, 0, 29).toISOString(), dollars: 9 };
-	expect(daysBeforeOf(records)).toEqual([nineDollars]);
-	expect(text).toContain("the days before: 2026-12-29 $9.00");
+	expect(text).toContain("gbench budget --month <yyyy-mm>, from 2026-11");
+	expect((await typed({ month: "2026-11" })).text).toContain(
+		"2026-11: $2.00, the newest day first\n  2026-11-30  $2.00\n    $2.00  Shorter answers · exp:1 · original · 1 replay",
+	);
+	expect((await typed({ month: "2026-10" })).text).toContain(
+		"2026-10: nothing spent",
+	);
+	expect((await typed({ month: "nov" })).exit).toBe(2);
+	expect((await typed({ month: "2026-11" }, "20")).exit).toBe(2);
 
-	// opened again three days on: nothing spent, no line, and what each day cost still told
+	// opened again three days on, in the next month: nothing spent in it, and the month before still told, without the rest
 	now = new Date(2027, 0, 2, 10, 0);
-	const later = spendingOf(records);
-	expect(later?.spent.total).toBe(0);
-	expect(later && spendLogOf(records, later.spent)).toEqual([]);
-	expect(daysBeforeOf(records)).toEqual([
-		{ day: at(0, 0).toISOString(), dollars: expect.closeTo(1.14) },
-		nineDollars,
-	]);
+	expect(spendMonthOf(records)).toEqual({
+		month: "2027-01",
+		months: ["2026-11", "2026-12", "2027-01"],
+		dollars: 0,
+		days: [],
+	});
+	expect(
+		spendMonthOf(records, "2026-12").days.map(({ dollars }) =>
+			Number(dollars.toFixed(2)),
+		),
+	).toEqual([1.14, 9]);
+	records.close();
+});
+
+test("more than three labs in a day are one work, each a line of it, the dearest first", () => {
+	const home = mkdtempSync(join(tmpdir(), "gbench-labs-"));
+	const folder = join(home, "project");
+	mkdirSync(folder);
+	const records = Records.open(folder, { home, clock: () => at(18, 0) });
+	for (const [nth, name] of ["a", "b", "c", "d"].entries()) {
+		records.labs.create({ name, source: { from: "new" }, folder });
+		records.variants.add({ name, lab: name, snapshot: "s", changes: [] });
+		records.tries.add({
+			variant: name,
+			round: 1,
+			n: 1,
+			kind: "try",
+			status: "answered",
+			cost: (nth + 1) / 100,
+			sentMs: at(17, nth).getTime(),
+		});
+		const works = spendMonthOf(records).days[0]?.works;
+		expect(works).toHaveLength(nth < 3 ? nth + 1 : 1);
+	}
+	expect(spendMonthOf(records).days[0]?.works[0]).toMatchObject({
+		kind: "lab",
+		name: "4 call labs",
+		dollars: expect.closeTo(0.1),
+		log: ["d", "c", "b", "a"].map((name) => ({
+			what: `lab:${name} · 1 send`,
+		})),
+	});
 	records.close();
 });

@@ -116,53 +116,139 @@
 .budget-detail .ends .ext {
 	color: var(--wait);
 }
-.budget-detail dl {
-	display: grid;
-	grid-template-columns: 1fr auto;
-	gap: 4px 12px;
-	margin: 0 0 12px;
-	padding: 12px 0;
+/* a month of days: each opens on what it went on, each of those on when */
+.spend-month {
+	margin: 0 -14px 10px;
 	border: solid var(--line);
 	border-width: 1px 0;
 }
-/* what it went on: the day's lines, their own scroll once they are many */
-.budget-detail .spend-log {
-	display: grid;
-	gap: 10px;
-	max-height: min(280px, 40vh);
-	margin: 0 -14px 12px 0;
-	padding: 0 14px 0 0;
+.spend-month header {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	padding: 6px 14px 2px 8px;
+	color: var(--ink);
+}
+.days .cost {
+	color: var(--ink);
+	text-align: right;
+}
+.spend-month header b {
+	min-width: 104px;
+	font-weight: 600;
+	text-align: center;
+}
+.spend-month header .cost {
+	margin-left: auto;
+	font-weight: 600;
+}
+.spend-month header button:disabled {
+	opacity: 0.35;
+	cursor: default;
+}
+.spend-month > p {
+	margin: 4px 14px 10px;
+}
+.spend-month .days {
+	max-height: min(400px, 52vh);
+	padding-bottom: 4px;
 	overflow-y: auto;
+}
+.day > summary {
+	grid-template-columns: 7px 74px minmax(0, 1fr) 54px;
+	color: var(--ink);
+}
+.days summary,
+.work.alone {
+	display: grid;
+	align-items: center;
+	column-gap: 10px;
+	padding: 5px 14px;
 	list-style: none;
 }
-.spend-log li {
-	display: grid;
-	grid-template-columns: 40px minmax(0, 1fr) auto;
-	column-gap: 8px;
+.days summary {
+	cursor: pointer;
 }
-.spend-log time,
-.spend-log .what {
-	color: var(--faint);
+.days summary::-webkit-details-marker {
+	display: none;
 }
-.spend-log .of {
+.days summary:hover {
+	background: var(--hov);
+}
+.days summary:focus-visible {
+	outline-offset: -2px;
+}
+.days .fold-sign {
+	width: 5px;
+	height: 5px;
+	margin-left: 1px;
+	border: solid var(--faint);
+	border-width: 0 1.5px 1.5px 0;
+	transform: rotate(-45deg);
+}
+.days details[open] > summary .fold-sign {
+	transform: rotate(45deg);
+}
+.day[open] {
+	padding-bottom: 6px;
+	background: var(--bg);
+}
+.day[open] > summary {
+	font-weight: 600;
+}
+.day-bar {
+	height: 6px;
+	border-radius: 3px;
+	background: var(--plain);
+}
+.day-bar b {
+	display: block;
+	min-width: 2px;
+	height: 100%;
+	border-radius: 3px;
+	background: var(--acc);
+}
+.day .sorts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 14px;
+	padding: 0 14px 4px 31px;
+}
+.day .sorts b {
+	color: var(--ink);
+	font-weight: 400;
+}
+.work > summary,
+.work.alone {
+	grid-template-columns: 7px minmax(0, 1fr) 54px;
+	padding-left: 31px;
+}
+.work .of {
 	overflow: hidden;
 	color: var(--ink);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-.spend-log .cost {
-	color: var(--ink);
+.work[open] .of {
+	white-space: normal;
 }
-/* a day before, whole */
-.spend-log .day {
-	grid-template-columns: 1fr auto;
+.work.alone .of {
+	grid-column: 2;
 }
-.spend-log .what {
+.work .what {
 	grid-column: 2 / -1;
+	color: var(--faint);
 	overflow-wrap: anywhere;
 }
-.budget-detail dd {
-	margin: 0;
-	color: var(--ink);
-	text-align: right;
+.work ol {
+	margin: 0 0 6px;
+	padding: 0 14px 0 48px;
+	color: var(--faint);
+	list-style: none;
+}
+.work li {
+	display: grid;
+	grid-template-columns: 38px minmax(0, 1fr) 54px;
+	column-gap: 8px;
+	padding: 1px 0;
 }

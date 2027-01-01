@@ -60,3 +60,7 @@ export function countOf(
 ): string {
 	return `${count.toLocaleString("en-US")} ${count === 1 ? singular : plural}`;
 }
+
+/** A sum spent, in cents; one under a cent is said so, never as none (F15). */
+export const spentWords = (dollars: number): string =>
+	dollars > 0 && dollars < 0.01 ? "< $0.01" : budgetOf(dollars);

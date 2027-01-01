@@ -23,6 +23,10 @@ export interface LocalDay {
 	endsAt: string;
 }
 
+/** `2026-12`, the month of a moment on this machine. */
+export const localMonthOf = (at: Date): string =>
+	localTimeText(at.toISOString()).slice(0, 7);
+
 export function localDayOf(now: Date): LocalDay {
 	const midnight = (days: number) =>
 		new Date(

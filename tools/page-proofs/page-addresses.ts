@@ -150,6 +150,11 @@ const ROUTES: Record<string, Addresses | { notAsked: string }> = {
 	"/api/feedback": {
 		notAsked: "the machine's own log, in no project's records",
 	},
+	"/api/spending": () => ["/api/spending"],
+	"/api/spending/:month": async (found) =>
+		((await found.read("/api/spending")) as { months: string[] }).months.map(
+			(month) => `/api/spending/${month}`,
+		),
 	"/api/runs": (found) => [
 		"/api/runs",
 		...new Set(

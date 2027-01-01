@@ -6,6 +6,7 @@
 
 - **`gbench feedback "<note>"`**: where `gbench` itself gets in an agent's way, the agent leaves a note. It stays on your computer and nothing is ever sent; paths, keys, addresses and your project's names are taken out before it is kept, and the answer says what was. A `hint:` reminds of it, once an hour at most: when an experiment ends, or when a command works after it failed twice.
 - **Agent feedback, last in the page's menu**: those notes by day, with how many are open. Its one button copies the line that has your agent prepare a note as a public issue, which you send or not.
+- **The daily budget's panel, day by day**: a line for each day of the month, its bar beside the dearest day's, and the months before by the arrows. A day opens on what experiments, labs and runs cost and what each was; one of those on when it was spent. `gbench budget --month 2026-12` says the same.
 
 ## 0.4.25 (2027-01-01)
 

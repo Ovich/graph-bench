@@ -1084,6 +1084,17 @@ export function readsOf(
 		},
 		/** The day the budget counts on, by this machine's midnight. */
 		today: () => localDayOf(clock()),
+		/** When the first thing that could cost was sent, epoch ms; nothing when none was. */
+		firstSpentMs: (): number | undefined => {
+			const firsts = database
+				.query<{ at: string | number | null }, []>(
+					`SELECT MIN(at) AS at FROM samples WHERE cost > 0 UNION ALL SELECT MIN(sent_ms) FROM tries WHERE cost > 0
+					 UNION ALL SELECT MIN(started_at) FROM runs WHERE by_bench = 1`,
+				)
+				.all()
+				.flatMap(({ at }) => (at === null ? [] : [new Date(at).getTime()]));
+			return firsts.length ? Math.min(...firsts) : undefined;
+		},
 		/** The newest Activity seq, 0 when none. */
 		seq: newestSeq,
 		/** What the agent typed and was answered, oldest first; `mark` moves with each one kept. */

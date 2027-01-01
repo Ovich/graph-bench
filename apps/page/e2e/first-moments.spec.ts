@@ -435,7 +435,7 @@ test("the screen left open since install becomes the first experiment's as it st
 	);
 });
 
-test("the daily budget: none given warns; a day's, its extension and all of it spent; its detail opens and closes by the keyboard, and has nothing to press", async ({
+test("the daily budget: none given warns; a day's, its extension and all of it spent; its detail opens and closes by the keyboard, a month of days, each opening on what it went on", async ({
 	page,
 }) => {
 	test.setTimeout(90_000);
@@ -445,37 +445,6 @@ test("the daily budget: none given warns; a day's, its extension and all of it s
 		extension,
 		spent: { total: spent, experiments: spent, labs: 0, recordings: 0 },
 		left: Math.max(0, aDay + extension - spent),
-		daysBefore: [1, 3].map((back) => ({
-			day: new Date(
-				new Date().setHours(0, 0, 0, 0) - back * 86_400_000,
-			).toISOString(),
-			dollars: 7 * back,
-		})),
-		// the newest first, the last with no record left
-		log: [
-			["Shorter answers", "exp:19 · v1 · 18 replays"],
-			["Shorter answers", "exp:19 · original · 24 replays"],
-			["support", "run r41"],
-			["late-order-tone", "lab:late-order-tone · 3 sends"],
-			[
-				"Replies say when orders arrive, and why they are late",
-				"exp:18 · v4 · 60 replays",
-			],
-			[
-				"Replies say when orders arrive, and why they are late",
-				"exp:18 · original · 48 replays",
-			],
-		]
-			.slice(0, spent > 10 ? 6 : 2)
-			.map(([name, what], nth, { length }) => ({
-				kind: "experiment",
-				name,
-				what,
-				dollars: spent / length,
-				...(nth === 5
-					? {}
-					: { at: new Date(Date.now() - nth * 1_500_000).toISOString() }),
-			})),
 	});
 	const days = [
 		{ name: "none", says: "No budget", tells: "Your agent proposes one." },
@@ -495,10 +464,41 @@ test("the daily budget: none given warns; a day's, its extension and all of it s
 			name: "out",
 			spending: dayOf(25, 15, 10),
 			says: "$25.00 of $25",
-			tells: "nothing left",
+			tells: "Nothing left today",
 		},
 	];
 	let day = days[0];
+	const midnight = (back: number) =>
+		new Date(new Date().setHours(0, 0, 0, 0) - back * 86_400_000).toISOString();
+	const work = (kind: string, name: string, what: string, dollars: number) => ({
+		kind,
+		name,
+		what,
+		dollars,
+		log: [1, 2].map((nth) => ({
+			at: new Date(Date.now() - nth * 1_500_000).toISOString(),
+			what: `v${nth} · 18 replays`,
+			dollars: dollars / 2,
+		})),
+	});
+	const monthOf = (month: string, spent: number, count: number) => ({
+		month,
+		months: ["2026-11", "2026-12"],
+		dollars: spent + 7 * (count - 1),
+		days: Array.from({ length: count }, (_, back) => ({
+			day: midnight(back),
+			dollars: back ? 7 : spent,
+			works: [
+				work(
+					"experiment",
+					"Replies say when orders arrive, and why they are late",
+					"exp:18 · original, v1, v2 · 108 replays",
+					(back ? 7 : spent) * 0.9,
+				),
+				work("lab", "late-order-tone", "lab:late-order-tone · 3 sends", 0.1),
+			],
+		})),
+	});
 	await openedOn(
 		page,
 		async (url) => {
@@ -524,6 +524,13 @@ test("the daily budget: none given warns; a day's, its extension and all of it s
 					},
 				});
 			});
+			await page.route("**/api/spending**", (route) =>
+				route.fulfill({
+					json: route.request().url().endsWith("2026-11")
+						? monthOf("2026-11", 3, 2)
+						: monthOf("2026-12", day?.spending?.spent.total ?? 0, 24),
+				}),
+			);
 			for (const colorScheme of ["light", "dark"] as const)
 				for (const width of [1440, 820, 390]) {
 					await page.emulateMedia({ colorScheme });
@@ -545,12 +552,21 @@ test("the daily budget: none given warns; a day's, its extension and all of it s
 							);
 							const bar = await button.locator(".daybar").boundingBox();
 							lengths.add(Math.round(bar?.width ?? 0));
-							await expect(detail.getByRole("listitem")).toHaveCount(
-								day.spending.log.length + 2,
+							const lines = detail.locator('[data-component="SpendDay"]');
+							await expect(lines).toHaveCount(24);
+							await lines.nth(1).locator("summary").first().click();
+							await lines.first().locator("summary").first().click();
+							// one day open at a time
+							await expect(detail.locator(".day[open]")).toHaveCount(1);
+							await expect(detail.locator(".day[open] .sorts")).toContainText(
+								"Labs $0.10",
 							);
-							await expect(detail).not.toContainText("$0.00");
+							await lines.first().locator(".work summary").first().click();
+							await expect(
+								lines.first().getByRole("listitem").first(),
+							).toBeVisible();
 						}
-						await expect(detail.locator("button, input, a")).toHaveCount(0);
+						await expect(detail.locator("input, a")).toHaveCount(0);
 						const box = await detail.boundingBox();
 						const main = await page.getByRole("main").boundingBox();
 						expect(box?.x).toBeGreaterThanOrEqual(main?.x ?? 0);
@@ -562,6 +578,16 @@ test("the daily budget: none given warns; a day's, its extension and all of it s
 							path: pictureOf(`budget-${day.name}-${width}-${colorScheme}`),
 							clip: { x: 0, y: 0, width, height: 620 },
 						});
+						if (day.spending) {
+							await detail.getByLabel("the month before").click();
+							await expect(detail).toContainText("November 2026");
+							await expect(
+								detail.locator('[data-component="SpendDay"]'),
+							).toHaveCount(2);
+							await expect(
+								detail.getByLabel("the month before"),
+							).toBeDisabled();
+						}
 						await page.keyboard.press("Escape");
 						await expect(detail).toHaveCount(0);
 					}

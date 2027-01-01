@@ -9,6 +9,7 @@ import { graphRoutes } from "./graph-routes";
 import { labRoutes } from "./lab-routes";
 import { liveRoutes } from "./live-routes";
 import { runRoutes } from "./run-routes";
+import { spendRoutes } from "./spend-routes";
 import { stateRoutes } from "./state-routes";
 import type { PageThreadStart } from "./thread-messages";
 
@@ -31,6 +32,7 @@ export const answeredHere = (answers: PageAnswers, asked: AskedOf) => ({
 	...experimentDetailRoutes(answers, asked),
 	...labRoutes(answers),
 	...runRoutes(answers),
+	...spendRoutes(answers),
 	...liveRoutes(answers, asked),
 	...stateRoutes(answers, asked),
 });
