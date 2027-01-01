@@ -12,8 +12,8 @@ import {
 	inputWindowsOf,
 } from "./copied-spans";
 import type { LabContext } from "./lab-context";
-import { readBody } from "./lab-folder";
 import { firstLineOf } from "./lab-sending";
+import { readBody } from "./reading/lab-folder";
 
 /** The variants made from this one, in any lab (`lab v:X --as Y` opens a child in a new lab). */
 export const childrenOf = (context: LabContext, name: string): string[] =>

@@ -9,16 +9,18 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-	recentSaidOnce,
+	dropPastFromBanner,
 	sayInActivity,
+	sayOnce,
 	takeSaidForActivity,
 } from "./said-once";
+import { recentSaidOnce } from "./said-once-banner";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const noticeLine = (at: number, text: string) =>
 	`${JSON.stringify({ at: new Date(at).toISOString(), text })}\n`;
 
-test("a line appended to the banner while a poll drops the older ones survives it", () => {
+test("a line appended to the banner while another drops the older ones survives it", () => {
 	const folder = mkdtempSync(join(tmpdir(), "said-once-"));
 	const banner = join(folder, "said-once-banner.txt");
 	writeFileSync(
@@ -26,10 +28,12 @@ test("a line appended to the banner while a poll drops the older ones survives i
 		noticeLine(Date.now() - 2 * DAY_MS, "old") +
 			noticeLine(Date.now(), "fresh"),
 	);
-	const recent = recentSaidOnce(folder, () =>
+	dropPastFromBanner(folder, () =>
 		appendFileSync(banner, noticeLine(Date.now(), "appended meanwhile")),
 	);
-	expect(recent.map((notice) => notice.text)).toContain("fresh");
+	expect(recentSaidOnce(folder).map((notice) => notice.text)).toContain(
+		"fresh",
+	);
 	const kept = readFileSync(banner, "utf8");
 	expect(kept).toContain("appended meanwhile");
 	expect(kept).toContain("fresh");
@@ -53,4 +57,17 @@ test("notices whose Activity rows fail to be written are left for the next take"
 		written.push(...notices.map((notice) => notice.text)),
 	);
 	expect(written).toEqual(["freed 1 KB"]);
+});
+
+test("a poll drops nothing of the banner; the next line said drops what is past its day", () => {
+	const folder = mkdtempSync(join(tmpdir(), "said-once-"));
+	const banner = join(folder, "said-once-banner.txt");
+	writeFileSync(banner, noticeLine(Date.now() - 2 * DAY_MS, "old"));
+	expect(recentSaidOnce(folder)).toEqual([]);
+	expect(readFileSync(banner, "utf8")).toContain('"old"');
+	sayOnce(folder, "freed 1 KB");
+	expect(recentSaidOnce(folder).map(({ text }) => text)).toEqual([
+		"freed 1 KB",
+	]);
+	expect(readFileSync(banner, "utf8")).not.toContain('"old"');
 });

@@ -9,7 +9,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { judgeVerbOf } from "../experiment/judge-verb";
 import { answerJudgeFile, FILE, shopWith } from "../experiment/shop.fixture";
-import { servePage } from "./page-server";
+import { serveBench } from "./served-bench.fixture";
 
 const [port, pace] = process.argv.slice(2, 4).map(Number) as [number, number];
 const flags = process.argv.slice(4);
@@ -121,9 +121,9 @@ function offerThirtyPairs() {
 	});
 }
 
-servePage({
+await serveBench({
 	folder: shop.folder,
-	port,
+	pagePort: port,
 	secret: "none",
 	verbContext: shop.context,
 	onStopAsked: () => process.exit(0),

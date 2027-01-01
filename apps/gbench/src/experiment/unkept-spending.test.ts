@@ -181,14 +181,14 @@ test("T48: a kept call answered with its counts but no cost is priced from the t
 	const repriced = spent() - before;
 	expect(repriced).toBeGreaterThan(0.5);
 	expect(spent() - before).toBeCloseTo(repriced);
-	expect(
-		shop.records.samples.get("exp:1/kept-unpriced/original/1")?.calls[0]?.cost,
-	).not.toBeNull();
 	const budget = await budgetVerb(shop.context, {
 		verb: "budget",
 		args: [],
 		flags: {},
 	} as never);
+	expect(
+		shop.records.samples.get("exp:1/kept-unpriced/original/1")?.calls[0]?.cost,
+	).not.toBeNull();
 	expect(budget.text).toContain(
 		"($0.50 estimated: calls answered without token counts)",
 	);

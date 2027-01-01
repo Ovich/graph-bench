@@ -1,0 +1,444 @@
+{
+	"opens": [
+		{
+			"sql": "PRAGMA busy_timeout = 2000"
+		},
+		{
+			"sql": "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+			"params": ["schema_version"]
+		},
+		{
+			"sql": "SELECT version FROM schema_version"
+		},
+		{
+			"sql": "PRAGMA busy_timeout = 2000"
+		},
+		{
+			"sql": "PRAGMA journal_mode = WAL"
+		},
+		{
+			"sql": "PRAGMA synchronous = NORMAL"
+		},
+		{
+			"sql": "CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)"
+		},
+		{
+			"sql": "SELECT version FROM schema_version"
+		},
+		{
+			"sql": "SELECT version FROM schema_version"
+		},
+		{
+			"sql": "\nCREATE TABLE IF NOT EXISTS servers (\n\turl TEXT PRIMARY KEY, language TEXT NOT NULL, state TEXT NOT NULL, since TEXT NOT NULL,\n\tattached_at TEXT, attached_by TEXT\n);\nCREATE TABLE IF NOT EXISTS graphs (\n\tgraph_id TEXT PRIMARY KEY, url TEXT NOT NULL, language TEXT NOT NULL, state TEXT NOT NULL, since TEXT NOT NULL\n);\nCREATE TABLE IF NOT EXISTS runs (\n\tgraph_id TEXT NOT NULL, name TEXT NOT NULL, thread_id TEXT NOT NULL, run_id TEXT NOT NULL,\n\tstarted_by TEXT NOT NULL, by_bench INTEGER NOT NULL, label TEXT, input TEXT,\n\tworktree TEXT NOT NULL, commit_sha TEXT NOT NULL, status TEXT NOT NULL, thread_status TEXT,\n\tstarted_at TEXT NOT NULL, ended_at TEXT, interrupt TEXT, error TEXT, run_values TEXT, last_event_id TEXT,\n\trecording INTEGER, started_at_node TEXT, case_name TEXT, config TEXT, branch TEXT,\n\tPRIMARY KEY (graph_id, name)\n);\nCREATE TABLE IF NOT EXISTS recordings (\n\tid INTEGER PRIMARY KEY AUTOINCREMENT, started_at TEXT NOT NULL, ended_at TEXT, before INTEGER NOT NULL DEFAULT 0, checkout TEXT\n);\nCREATE TABLE IF NOT EXISTS tasks (\n\tgraph_id TEXT NOT NULL, run_name TEXT NOT NULL, namespace TEXT NOT NULL, node TEXT NOT NULL,\n\ttask_id TEXT NOT NULL, step INTEGER NOT NULL, started_at TEXT NOT NULL, ended_at TEXT, error TEXT,\n\tPRIMARY KEY (graph_id, run_name, task_id)\n);\nCREATE TABLE IF NOT EXISTS checkpoints (\n\tgraph_id TEXT NOT NULL, run_name TEXT NOT NULL, namespace TEXT NOT NULL, checkpoint_id TEXT NOT NULL,\n\tparent_id TEXT, step INTEGER NOT NULL, created_at TEXT NOT NULL,\n\tPRIMARY KEY (graph_id, run_name, checkpoint_id)\n);\nCREATE TABLE IF NOT EXISTS activity (\n\tseq INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, kind TEXT NOT NULL, act INTEGER NOT NULL,\n\tgraph_id TEXT, run TEXT, lab TEXT, mark TEXT, command TEXT, text TEXT NOT NULL,\n\tsaid_by_verb INTEGER\n);\nCREATE TABLE IF NOT EXISTS calls (\n\tgraph_id TEXT NOT NULL, run_name TEXT NOT NULL, seq INTEGER NOT NULL, kind TEXT NOT NULL, n INTEGER,\n\tlc_run_id TEXT, node TEXT NOT NULL, path TEXT NOT NULL, step INTEGER NOT NULL, model TEXT, provider TEXT,\n\tparams TEXT, context TEXT, response TEXT, usage TEXT, response_usage TEXT,\n\tsent_ms INTEGER, first_content_ms INTEGER, first_thinking_ms INTEGER, first_text_ms INTEGER,\n\tlast_chunk_ms INTEGER, ended_ms INTEGER, state TEXT NOT NULL, error TEXT, source TEXT NOT NULL, raw_input TEXT,\n\tPRIMARY KEY (graph_id, run_name, seq), UNIQUE (graph_id, run_name, lc_run_id)\n);\nCREATE TABLE IF NOT EXISTS labs (\n\tname TEXT PRIMARY KEY, source TEXT NOT NULL, folder TEXT NOT NULL, created TEXT NOT NULL,\n\tbudget REAL, spent REAL NOT NULL DEFAULT 0, error TEXT, tags TEXT\n);\nCREATE TABLE IF NOT EXISTS variants (\n\tname TEXT PRIMARY KEY, lab TEXT NOT NULL, parent TEXT, snapshot TEXT NOT NULL, why TEXT,\n\tchanges TEXT NOT NULL, match TEXT, match_by TEXT, created TEXT NOT NULL, request TEXT\n);\nCREATE TABLE IF NOT EXISTS tries (\n\tvariant TEXT NOT NULL, round INTEGER NOT NULL, n INTEGER NOT NULL, kind TEXT NOT NULL, question TEXT,\n\tsent_ms INTEGER, first_content_ms INTEGER, ended_ms INTEGER, status TEXT NOT NULL,\n\tresponse TEXT, usage TEXT, cost REAL, error TEXT, body_hash TEXT, cost_estimated INTEGER,\n\tPRIMARY KEY (variant, round, n)\n);\nCREATE TABLE IF NOT EXISTS reads (\n\tseq INTEGER PRIMARY KEY AUTOINCREMENT, variant TEXT NOT NULL, paths TEXT NOT NULL, at TEXT NOT NULL\n);\nCREATE TABLE IF NOT EXISTS state_blobs (hash TEXT PRIMARY KEY, value TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS checkpoint_states (\n\tgraph_id TEXT NOT NULL, run_name TEXT NOT NULL, namespace TEXT NOT NULL, checkpoint_id TEXT NOT NULL,\n\tparent_id TEXT, step INTEGER NOT NULL, source TEXT, next TEXT NOT NULL, channels TEXT NOT NULL, created_at TEXT NOT NULL,\n\tPRIMARY KEY (graph_id, run_name, checkpoint_id)\n);\nCREATE TABLE IF NOT EXISTS task_io (\n\tgraph_id TEXT NOT NULL, run_name TEXT NOT NULL, task_id TEXT NOT NULL, namespace TEXT NOT NULL, node TEXT NOT NULL,\n\tstep INTEGER NOT NULL, input TEXT, result TEXT, error TEXT,\n\tPRIMARY KEY (graph_id, run_name, task_id)\n);\nCREATE TABLE IF NOT EXISTS custom_events (\n\tseq INTEGER PRIMARY KEY AUTOINCREMENT, graph_id TEXT NOT NULL, run_name TEXT NOT NULL, namespace TEXT NOT NULL,\n\tstep INTEGER NOT NULL, value TEXT NOT NULL\n);\nCREATE TABLE IF NOT EXISTS graph_schemas (\n\tgraph_id TEXT PRIMARY KEY, input_schema TEXT, output_schema TEXT, state_schema TEXT, config_schema TEXT,\n\tcontext_schema TEXT, read_at TEXT NOT NULL\n);\nCREATE TABLE IF NOT EXISTS captured_calls (\n\tid TEXT PRIMARY KEY, run_id TEXT, thread_id TEXT, assistant_id TEXT, node TEXT, checkpoint_ns TEXT, task_id TEXT, step INTEGER,\n\torder_in_node INTEGER NOT NULL, host TEXT NOT NULL, path TEXT NOT NULL, status INTEGER, request_headers_json TEXT NOT NULL,\n\trequest_body BLOB, response_headers_json TEXT, response_body BLOB, started_at TEXT NOT NULL, first_byte_at TEXT, done_at TEXT,\n\tretry INTEGER NOT NULL DEFAULT 0, error TEXT, pid INTEGER NOT NULL, labels_json TEXT\n);\nCREATE INDEX IF NOT EXISTS captured_calls_by_run ON captured_calls (run_id, started_at);\nCREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS blocks (id TEXT PRIMARY KEY, bytes TEXT NOT NULL) WITHOUT ROWID;\nCREATE TABLE IF NOT EXISTS versions (\n\tname TEXT PRIMARY KEY, ref TEXT NOT NULL, commit_sha TEXT NOT NULL, worktree TEXT NOT NULL, why TEXT,\n\toriginal INTEGER NOT NULL, port INTEGER, pid INTEGER, copied TEXT, log TEXT, added TEXT NOT NULL\n);\nCREATE TABLE IF NOT EXISTS cases (\n\tname TEXT NOT NULL, graph_id TEXT NOT NULL, node TEXT NOT NULL, namespace TEXT NOT NULL,\n\tsource_run TEXT NOT NULL, task_id TEXT NOT NULL, step INTEGER NOT NULL, input TEXT NOT NULL, as_node TEXT NOT NULL,\n\tparent TEXT, configurable TEXT NOT NULL, started_at TEXT NOT NULL, calls INTEGER NOT NULL,\n\tadded TEXT NOT NULL, thread_id TEXT, seed TEXT, group_tag TEXT, recursion_limit INTEGER, PRIMARY KEY (graph_id, node, name)\n);\nCREATE TABLE IF NOT EXISTS samples (\n\tid TEXT PRIMARY KEY, case_name TEXT NOT NULL, version TEXT NOT NULL, commit_sha TEXT NOT NULL, through TEXT,\n\tnodes TEXT NOT NULL, sources TEXT NOT NULL, cost REAL NOT NULL, cache_read INTEGER NOT NULL,\n\tcache_write INTEGER NOT NULL, ms INTEGER NOT NULL, at TEXT NOT NULL, failed TEXT, store TEXT\n);\nCREATE TABLE IF NOT EXISTS sample_calls (\n\tsample_id TEXT NOT NULL, n INTEGER NOT NULL, node TEXT NOT NULL, step TEXT NOT NULL, label TEXT, model TEXT, effort TEXT,\n\tusage TEXT NOT NULL, cost REAL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL, request TEXT,\n\tresponse TEXT, PRIMARY KEY (sample_id, n)\n) WITHOUT ROWID;\nCREATE TABLE IF NOT EXISTS experiments (\n\tn INTEGER PRIMARY KEY AUTOINCREMENT, question TEXT NOT NULL, state TEXT NOT NULL, setup TEXT NOT NULL,\n\topened TEXT NOT NULL, ended TEXT\n);\nCREATE TABLE IF NOT EXISTS experiment_samples (\n\texperiment INTEGER NOT NULL, case_name TEXT NOT NULL, version TEXT NOT NULL, k INTEGER NOT NULL,\n\tsample_id TEXT NOT NULL, PRIMARY KEY (experiment, case_name, version, k)\n) WITHOUT ROWID;\nCREATE TABLE IF NOT EXISTS comparisons (\n\tn INTEGER PRIMARY KEY AUTOINCREMENT, experiment INTEGER NOT NULL, setup TEXT NOT NULL, at TEXT NOT NULL\n);\nCREATE TABLE IF NOT EXISTS judgements (\n\tcomparison INTEGER NOT NULL, from_file TEXT NOT NULL, item TEXT NOT NULL, reading TEXT NOT NULL, value REAL NOT NULL,\n\twhy TEXT, PRIMARY KEY (comparison, from_file, item, reading)\n);\nCREATE TABLE IF NOT EXISTS calibration_draws (\n\tn INTEGER PRIMARY KEY AUTOINCREMENT, experiment INTEGER NOT NULL, body TEXT NOT NULL, at TEXT NOT NULL\n);\nCREATE TABLE IF NOT EXISTS decisions (\n\tn INTEGER PRIMARY KEY AUTOINCREMENT, experiment INTEGER NOT NULL, version TEXT NOT NULL, kind TEXT NOT NULL,\n\treason TEXT NOT NULL, comparison INTEGER, at TEXT NOT NULL\n);\n"
+		},
+		{
+			"sql": "PRAGMA table_info(cases)"
+		},
+		{
+			"sql": "\nCREATE TABLE IF NOT EXISTS entries (\n\tentry TEXT PRIMARY KEY, root TEXT NOT NULL, parent_entry TEXT, run_id TEXT NOT NULL, thread_id TEXT, graph_id TEXT NOT NULL,\n\torigin TEXT NOT NULL, input TEXT, configurable TEXT NOT NULL, dropped TEXT, replay TEXT,\n\tstarted_at TEXT NOT NULL, tags TEXT, tags_hash TEXT, not_hermetic TEXT, tags_program TEXT, tags_rule INTEGER, seed_resolved TEXT, root_seq INTEGER, secret_shaped TEXT, dropped_kinds TEXT, recursion_limit INTEGER\n);\nCREATE INDEX IF NOT EXISTS entries_by_run ON entries (run_id);\nCREATE INDEX IF NOT EXISTS entries_by_root ON entries (root);\nCREATE TABLE IF NOT EXISTS store_ops (\n\tentry TEXT NOT NULL, seq INTEGER NOT NULL, node TEXT NOT NULL, step INTEGER NOT NULL, op TEXT NOT NULL,\n\tnamespace TEXT NOT NULL, key TEXT, call TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (entry, seq)\n) WITHOUT ROWID;\nCREATE TABLE IF NOT EXISTS snapshots (\n\tentry TEXT NOT NULL, namespace TEXT NOT NULL, items TEXT NOT NULL, large INTEGER, subtree INTEGER, taken_at TEXT NOT NULL,\n\tPRIMARY KEY (entry, namespace)\n) WITHOUT ROWID;\nCREATE TABLE IF NOT EXISTS items (\n\thash TEXT PRIMARY KEY, namespace TEXT NOT NULL, key TEXT NOT NULL, value TEXT, created_at TEXT, updated_at TEXT\n) WITHOUT ROWID;\nCREATE TABLE IF NOT EXISTS outside_reads (\n\tentry TEXT NOT NULL, node TEXT NOT NULL DEFAULT '', step INTEGER, kind TEXT NOT NULL, host TEXT NOT NULL,\n\tpath TEXT NOT NULL DEFAULT '', at TEXT NOT NULL, PRIMARY KEY (entry, at, kind, host, path)\n) WITHOUT ROWID;\n"
+		},
+		{
+			"sql": "\nCREATE TABLE IF NOT EXISTS hook_statuses (\n\tpid INTEGER NOT NULL, at TEXT NOT NULL, phase TEXT NOT NULL, text TEXT NOT NULL, PRIMARY KEY (pid, at, phase, text)\n) WITHOUT ROWID;\n"
+		},
+		{
+			"sql": "\nCREATE TABLE IF NOT EXISTS graph_structures (\n\tgraph_id TEXT NOT NULL, hash TEXT NOT NULL, xray TEXT NOT NULL, flat TEXT NOT NULL, first_seen TEXT NOT NULL, last_seen TEXT NOT NULL,\n\tPRIMARY KEY (graph_id, first_seen)\n);\n"
+		},
+		{
+			"sql": "\nCREATE TABLE IF NOT EXISTS experiment_setups (path TEXT PRIMARY KEY, setup TEXT NOT NULL) WITHOUT ROWID;\n"
+		},
+		{
+			"sql": "\nCREATE TABLE IF NOT EXISTS run_dollars (\n\trun_id TEXT PRIMARY KEY, dollars REAL NOT NULL, prices TEXT NOT NULL\n) WITHOUT ROWID;\n"
+		},
+		{
+			"sql": "\nCREATE TABLE IF NOT EXISTS table_marks (name TEXT PRIMARY KEY, n INTEGER NOT NULL) WITHOUT ROWID;\nCREATE TRIGGER IF NOT EXISTS experiments_marked_on_insert AFTER INSERT ON experiments\nBEGIN INSERT INTO table_marks (name, n) VALUES ('experiments', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS experiments_marked_on_update AFTER UPDATE ON experiments\nBEGIN INSERT INTO table_marks (name, n) VALUES ('experiments', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS experiments_marked_on_delete AFTER DELETE ON experiments\nBEGIN INSERT INTO table_marks (name, n) VALUES ('experiments', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS experiment_samples_marked_on_insert AFTER INSERT ON experiment_samples\nBEGIN INSERT INTO table_marks (name, n) VALUES ('experiment_samples', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS experiment_samples_marked_on_update AFTER UPDATE ON experiment_samples\nBEGIN INSERT INTO table_marks (name, n) VALUES ('experiment_samples', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS experiment_samples_marked_on_delete AFTER DELETE ON experiment_samples\nBEGIN INSERT INTO table_marks (name, n) VALUES ('experiment_samples', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS experiment_setups_marked_on_insert AFTER INSERT ON experiment_setups\nBEGIN INSERT INTO table_marks (name, n) VALUES ('experiment_setups', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS experiment_setups_marked_on_update AFTER UPDATE ON experiment_setups\nBEGIN INSERT INTO table_marks (name, n) VALUES ('experiment_setups', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS experiment_setups_marked_on_delete AFTER DELETE ON experiment_setups\nBEGIN INSERT INTO table_marks (name, n) VALUES ('experiment_setups', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS samples_marked_on_insert AFTER INSERT ON samples\nBEGIN INSERT INTO table_marks (name, n) VALUES ('samples', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS samples_marked_on_update AFTER UPDATE ON samples\nBEGIN INSERT INTO table_marks (name, n) VALUES ('samples', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS samples_marked_on_delete AFTER DELETE ON samples\nBEGIN INSERT INTO table_marks (name, n) VALUES ('samples', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS sample_calls_marked_on_insert AFTER INSERT ON sample_calls\nBEGIN INSERT INTO table_marks (name, n) VALUES ('sample_calls', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS sample_calls_marked_on_update AFTER UPDATE ON sample_calls\nBEGIN INSERT INTO table_marks (name, n) VALUES ('sample_calls', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS sample_calls_marked_on_delete AFTER DELETE ON sample_calls\nBEGIN INSERT INTO table_marks (name, n) VALUES ('sample_calls', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS comparisons_marked_on_insert AFTER INSERT ON comparisons\nBEGIN INSERT INTO table_marks (name, n) VALUES ('comparisons', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS comparisons_marked_on_update AFTER UPDATE ON comparisons\nBEGIN INSERT INTO table_marks (name, n) VALUES ('comparisons', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS comparisons_marked_on_delete AFTER DELETE ON comparisons\nBEGIN INSERT INTO table_marks (name, n) VALUES ('comparisons', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS judgements_marked_on_insert AFTER INSERT ON judgements\nBEGIN INSERT INTO table_marks (name, n) VALUES ('judgements', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS judgements_marked_on_update AFTER UPDATE ON judgements\nBEGIN INSERT INTO table_marks (name, n) VALUES ('judgements', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS judgements_marked_on_delete AFTER DELETE ON judgements\nBEGIN INSERT INTO table_marks (name, n) VALUES ('judgements', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS calibration_draws_marked_on_insert AFTER INSERT ON calibration_draws\nBEGIN INSERT INTO table_marks (name, n) VALUES ('calibration_draws', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS calibration_draws_marked_on_update AFTER UPDATE ON calibration_draws\nBEGIN INSERT INTO table_marks (name, n) VALUES ('calibration_draws', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS calibration_draws_marked_on_delete AFTER DELETE ON calibration_draws\nBEGIN INSERT INTO table_marks (name, n) VALUES ('calibration_draws', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS decisions_marked_on_insert AFTER INSERT ON decisions\nBEGIN INSERT INTO table_marks (name, n) VALUES ('decisions', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS decisions_marked_on_update AFTER UPDATE ON decisions\nBEGIN INSERT INTO table_marks (name, n) VALUES ('decisions', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS decisions_marked_on_delete AFTER DELETE ON decisions\nBEGIN INSERT INTO table_marks (name, n) VALUES ('decisions', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS versions_marked_on_insert AFTER INSERT ON versions\nBEGIN INSERT INTO table_marks (name, n) VALUES ('versions', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS versions_marked_on_update AFTER UPDATE ON versions\nBEGIN INSERT INTO table_marks (name, n) VALUES ('versions', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS versions_marked_on_delete AFTER DELETE ON versions\nBEGIN INSERT INTO table_marks (name, n) VALUES ('versions', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS cases_marked_on_insert AFTER INSERT ON cases\nBEGIN INSERT INTO table_marks (name, n) VALUES ('cases', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS cases_marked_on_update AFTER UPDATE ON cases\nBEGIN INSERT INTO table_marks (name, n) VALUES ('cases', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS cases_marked_on_delete AFTER DELETE ON cases\nBEGIN INSERT INTO table_marks (name, n) VALUES ('cases', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS meta_marked_on_insert AFTER INSERT ON meta WHEN NEW.key NOT LIKE 'capture\\_%' ESCAPE '\\'\nBEGIN INSERT INTO table_marks (name, n) VALUES ('meta', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS meta_marked_on_update AFTER UPDATE ON meta WHEN NEW.key NOT LIKE 'capture\\_%' ESCAPE '\\'\nBEGIN INSERT INTO table_marks (name, n) VALUES ('meta', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS meta_marked_on_delete AFTER DELETE ON meta WHEN OLD.key NOT LIKE 'capture\\_%' ESCAPE '\\'\nBEGIN INSERT INTO table_marks (name, n) VALUES ('meta', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS tries_marked_on_insert AFTER INSERT ON tries\nBEGIN INSERT INTO table_marks (name, n) VALUES ('tries', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS tries_marked_on_update AFTER UPDATE ON tries\nBEGIN INSERT INTO table_marks (name, n) VALUES ('tries', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS tries_marked_on_delete AFTER DELETE ON tries\nBEGIN INSERT INTO table_marks (name, n) VALUES ('tries', 1) ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS experiments_marked_its_experiment_on_insert AFTER INSERT ON experiments\nBEGIN INSERT INTO table_marks (name, n) SELECT 'exp:' || its.n, 1 FROM (SELECT NEW.n AS n) its WHERE true ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS experiments_marked_its_experiment_on_update AFTER UPDATE ON experiments\nBEGIN INSERT INTO table_marks (name, n) SELECT 'exp:' || its.n, 1 FROM (SELECT NEW.n AS n) its WHERE true ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS experiments_marked_its_experiment_on_delete AFTER DELETE ON experiments\nBEGIN INSERT INTO table_marks (name, n) SELECT 'exp:' || its.n, 1 FROM (SELECT OLD.n AS n) its WHERE true ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS experiment_samples_marked_its_experiment_on_insert AFTER INSERT ON experiment_samples\nBEGIN INSERT INTO table_marks (name, n) SELECT 'exp:' || its.n, 1 FROM (SELECT NEW.experiment AS n) its WHERE true ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS experiment_samples_marked_its_experiment_on_update AFTER UPDATE ON experiment_samples\nBEGIN INSERT INTO table_marks (name, n) SELECT 'exp:' || its.n, 1 FROM (SELECT NEW.experiment AS n) its WHERE true ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS experiment_samples_marked_its_experiment_on_delete AFTER DELETE ON experiment_samples\nBEGIN INSERT INTO table_marks (name, n) SELECT 'exp:' || its.n, 1 FROM (SELECT OLD.experiment AS n) its WHERE true ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS comparisons_marked_its_experiment_on_insert AFTER INSERT ON comparisons\nBEGIN INSERT INTO table_marks (name, n) SELECT 'exp:' || its.n, 1 FROM (SELECT NEW.experiment AS n) its WHERE true ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS comparisons_marked_its_experiment_on_update AFTER UPDATE ON comparisons\nBEGIN INSERT INTO table_marks (name, n) SELECT 'exp:' || its.n, 1 FROM (SELECT NEW.experiment AS n) its WHERE true ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS comparisons_marked_its_experiment_on_delete AFTER DELETE ON comparisons\nBEGIN INSERT INTO table_marks (name, n) SELECT 'exp:' || its.n, 1 FROM (SELECT OLD.experiment AS n) its WHERE true ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS calibration_draws_marked_its_experiment_on_insert AFTER INSERT ON calibration_draws\nBEGIN INSERT INTO table_marks (name, n) SELECT 'exp:' || its.n, 1 FROM (SELECT NEW.experiment AS n) its WHERE true ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS calibration_draws_marked_its_experiment_on_update AFTER UPDATE ON calibration_draws\nBEGIN INSERT INTO table_marks (name, n) SELECT 'exp:' || its.n, 1 FROM (SELECT NEW.experiment AS n) its WHERE true ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS calibration_draws_marked_its_experiment_on_delete AFTER DELETE ON calibration_draws\nBEGIN INSERT INTO table_marks (name, n) SELECT 'exp:' || its.n, 1 FROM (SELECT OLD.experiment AS n) its WHERE true ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS decisions_marked_its_experiment_on_insert AFTER INSERT ON decisions\nBEGIN INSERT INTO table_marks (name, n) SELECT 'exp:' || its.n, 1 FROM (SELECT NEW.experiment AS n) its WHERE true ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS decisions_marked_its_experiment_on_update AFTER UPDATE ON decisions\nBEGIN INSERT INTO table_marks (name, n) SELECT 'exp:' || its.n, 1 FROM (SELECT NEW.experiment AS n) its WHERE true ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS decisions_marked_its_experiment_on_delete AFTER DELETE ON decisions\nBEGIN INSERT INTO table_marks (name, n) SELECT 'exp:' || its.n, 1 FROM (SELECT OLD.experiment AS n) its WHERE true ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS judgements_marked_its_experiment_on_insert AFTER INSERT ON judgements\nBEGIN INSERT INTO table_marks (name, n) SELECT 'exp:' || its.n, 1 FROM (SELECT experiment AS n FROM comparisons WHERE n = NEW.comparison) its WHERE true ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS judgements_marked_its_experiment_on_update AFTER UPDATE ON judgements\nBEGIN INSERT INTO table_marks (name, n) SELECT 'exp:' || its.n, 1 FROM (SELECT experiment AS n FROM comparisons WHERE n = NEW.comparison) its WHERE true ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS judgements_marked_its_experiment_on_delete AFTER DELETE ON judgements\nBEGIN INSERT INTO table_marks (name, n) SELECT 'exp:' || its.n, 1 FROM (SELECT experiment AS n FROM comparisons WHERE n = OLD.comparison) its WHERE true ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS samples_marked_its_experiment_on_update AFTER UPDATE ON samples\nBEGIN INSERT INTO table_marks (name, n) SELECT 'exp:' || its.n, 1 FROM (SELECT DISTINCT experiment AS n FROM experiment_samples WHERE sample_id = NEW.id) its WHERE true ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS samples_marked_its_experiment_on_delete AFTER DELETE ON samples\nBEGIN INSERT INTO table_marks (name, n) SELECT 'exp:' || its.n, 1 FROM (SELECT DISTINCT experiment AS n FROM experiment_samples WHERE sample_id = OLD.id) its WHERE true ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS sample_calls_marked_its_experiment_on_update AFTER UPDATE ON sample_calls\nBEGIN INSERT INTO table_marks (name, n) SELECT 'exp:' || its.n, 1 FROM (SELECT DISTINCT experiment AS n FROM experiment_samples WHERE sample_id = NEW.sample_id) its WHERE true ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS sample_calls_marked_its_experiment_on_delete AFTER DELETE ON sample_calls\nBEGIN INSERT INTO table_marks (name, n) SELECT 'exp:' || its.n, 1 FROM (SELECT DISTINCT experiment AS n FROM experiment_samples WHERE sample_id = OLD.sample_id) its WHERE true ON CONFLICT (name) DO UPDATE SET n = n + 1; END;\nINSERT OR IGNORE INTO table_marks (name, n) SELECT 'exp:' || n, 0 FROM experiments;\n"
+		},
+		{
+			"sql": "PRAGMA table_info(cases)"
+		},
+		{
+			"sql": "PRAGMA table_info(cases)"
+		},
+		{
+			"sql": "PRAGMA table_info(cases)"
+		},
+		{
+			"sql": "PRAGMA table_info(cases)"
+		},
+		{
+			"sql": "PRAGMA table_info(activity)"
+		},
+		{
+			"sql": "PRAGMA table_info(activity)"
+		},
+		{
+			"sql": "PRAGMA table_info(activity)"
+		},
+		{
+			"sql": "PRAGMA table_info(activity)"
+		},
+		{
+			"sql": "PRAGMA table_info(calls)"
+		},
+		{
+			"sql": "PRAGMA table_info(servers)"
+		},
+		{
+			"sql": "PRAGMA table_info(servers)"
+		},
+		{
+			"sql": "PRAGMA table_info(captured_calls)"
+		},
+		{
+			"sql": "PRAGMA table_info(captured_calls)"
+		},
+		{
+			"sql": "PRAGMA table_info(tries)"
+		},
+		{
+			"sql": "PRAGMA table_info(entries)"
+		},
+		{
+			"sql": "PRAGMA table_info(entries)"
+		},
+		{
+			"sql": "PRAGMA table_info(entries)"
+		},
+		{
+			"sql": "PRAGMA table_info(entries)"
+		},
+		{
+			"sql": "PRAGMA table_info(entries)"
+		},
+		{
+			"sql": "PRAGMA table_info(entries)"
+		},
+		{
+			"sql": "PRAGMA table_info(entries)"
+		},
+		{
+			"sql": "PRAGMA table_info(snapshots)"
+		},
+		{
+			"sql": "PRAGMA table_info(entries)"
+		},
+		{
+			"sql": "PRAGMA table_info(entries)"
+		},
+		{
+			"sql": "PRAGMA table_info(samples)"
+		},
+		{
+			"sql": "PRAGMA table_info(runs)"
+		},
+		{
+			"sql": "PRAGMA table_info(runs)"
+		},
+		{
+			"sql": "PRAGMA table_info(runs)"
+		},
+		{
+			"sql": "PRAGMA table_info(runs)"
+		},
+		{
+			"sql": "PRAGMA table_info(runs)"
+		},
+		{
+			"sql": "PRAGMA table_info(recordings)"
+		},
+		{
+			"sql": "PRAGMA table_info(variants)"
+		},
+		{
+			"sql": "PRAGMA table_info(labs)"
+		},
+		{
+			"sql": "PRAGMA table_info(labs)"
+		},
+		{
+			"sql": "PRAGMA table_info(tries)"
+		},
+		{
+			"sql": "PRAGMA table_info(judgements)"
+		},
+		{
+			"sql": "SELECT 1 FROM sqlite_master WHERE name = 'checkout_graphs'"
+		},
+		{
+			"sql": "\nCREATE INDEX IF NOT EXISTS runs_by_recording ON runs (recording, started_at);\nCREATE INDEX IF NOT EXISTS captured_calls_by_entry ON captured_calls (entry);\nCREATE INDEX IF NOT EXISTS variants_by_lab ON variants (lab);\nCREATE INDEX IF NOT EXISTS variants_by_parent ON variants (parent);\nCREATE INDEX IF NOT EXISTS tries_unpriced ON tries (variant) WHERE status = 'answered' AND cost IS NULL;\nCREATE INDEX IF NOT EXISTS entries_untagged ON entries (started_at) WHERE replay IS NULL AND tags_hash IS NULL;\nCREATE INDEX IF NOT EXISTS sample_calls_by_sample ON sample_calls (sample_id);\nCREATE INDEX IF NOT EXISTS runs_by_run_id ON runs (run_id);\nCREATE INDEX IF NOT EXISTS entries_by_parent ON entries (parent_entry);\nCREATE INDEX IF NOT EXISTS samples_spent ON samples (at, cost);\nCREATE INDEX IF NOT EXISTS runs_by_start ON runs (started_at);\nCREATE INDEX IF NOT EXISTS runs_by_graph_start ON runs (graph_id, started_at);\nCREATE INDEX IF NOT EXISTS runs_finished ON runs (graph_id, ended_at) WHERE status IN ('success', 'error', 'timeout');\nCREATE INDEX IF NOT EXISTS runs_by_thread ON runs (thread_id, graph_id, started_at);\nCREATE INDEX IF NOT EXISTS runs_counted ON runs (graph_id, started_by, started_at, run_id);\nCREATE INDEX IF NOT EXISTS entries_nested ON entries (entry, parent_entry, graph_id);\n"
+		},
+		{
+			"sql": "\nCREATE TABLE IF NOT EXISTS root_marks (root TEXT PRIMARY KEY, n INTEGER NOT NULL) WITHOUT ROWID;\nCREATE TRIGGER IF NOT EXISTS root_marked_on_entry_insert AFTER INSERT ON entries BEGIN INSERT INTO root_marks (root, n) VALUES (NEW.root, 1) ON CONFLICT (root) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS root_marked_on_entry_update AFTER UPDATE OF input, root, root_seq, thread_id, run_id ON entries BEGIN INSERT INTO root_marks (root, n) VALUES (NEW.root, 1) ON CONFLICT (root) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS root_marked_on_entry_delete AFTER DELETE ON entries BEGIN INSERT INTO root_marks (root, n) VALUES (OLD.root, 1) ON CONFLICT (root) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS root_marked_on_snapshot_insert AFTER INSERT ON snapshots BEGIN INSERT INTO root_marks (root, n) SELECT root, 1 FROM entries WHERE entry = NEW.entry ON CONFLICT (root) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS root_marked_on_snapshot_update AFTER UPDATE ON snapshots BEGIN INSERT INTO root_marks (root, n) SELECT root, 1 FROM entries WHERE entry = NEW.entry ON CONFLICT (root) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS root_marked_on_snapshot_delete AFTER DELETE ON snapshots BEGIN INSERT INTO root_marks (root, n) SELECT root, 1 FROM entries WHERE entry = OLD.entry ON CONFLICT (root) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS root_marked_on_write_insert AFTER INSERT ON store_ops WHEN NEW.op IN ('put', 'delete') BEGIN INSERT INTO root_marks (root, n) SELECT root, 1 FROM entries WHERE entry = NEW.entry ON CONFLICT (root) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS root_marked_on_write_delete AFTER DELETE ON store_ops WHEN OLD.op IN ('put', 'delete') BEGIN INSERT INTO root_marks (root, n) SELECT root, 1 FROM entries WHERE entry = OLD.entry ON CONFLICT (root) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS root_marked_on_item_delete AFTER DELETE ON items BEGIN INSERT INTO root_marks (root, n) VALUES ('', 1) ON CONFLICT (root) DO UPDATE SET n = n + 1; END;\n"
+		},
+		{
+			"sql": "\nCREATE TABLE IF NOT EXISTS comparison_marks (comparison INTEGER PRIMARY KEY, n INTEGER NOT NULL);\nCREATE TRIGGER IF NOT EXISTS comparison_marked_on_insert AFTER INSERT ON judgements BEGIN\n\tINSERT INTO comparison_marks (comparison, n) VALUES (NEW.comparison, 1) ON CONFLICT (comparison) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS comparison_marked_on_update AFTER UPDATE ON judgements BEGIN\n\tINSERT INTO comparison_marks (comparison, n) VALUES (NEW.comparison, 1) ON CONFLICT (comparison) DO UPDATE SET n = n + 1; END;\nCREATE TRIGGER IF NOT EXISTS comparison_marked_on_delete AFTER DELETE ON judgements BEGIN\n\tINSERT INTO comparison_marks (comparison, n) VALUES (OLD.comparison, 1) ON CONFLICT (comparison) DO UPDATE SET n = n + 1; END;\n"
+		},
+		{
+			"sql": "SELECT n, setup FROM experiments WHERE json_type(setup, '$.file.read.cases.from') IN ('text', 'array')"
+		}
+	],
+	"writes": [
+		{
+			"sql": "INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)",
+			"params": ["a setting", "kept"]
+		},
+		{
+			"sql": "INSERT INTO activity (at, kind, act, graph_id, run, lab, mark, command, text, said_by_verb) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+			"params": [
+				"2026-12-19T10:03:49.000Z",
+				"event",
+				0,
+				null,
+				null,
+				null,
+				null,
+				null,
+				"a row",
+				null
+			]
+		},
+		{
+			"sql": "INSERT INTO versions (name, ref, commit_sha, worktree, why, original, added)\n\t\t\t\t\t VALUES (?, ?, ?, ?, ?, ?, ?)\n\t\t\t\t\t ON CONFLICT (name) DO UPDATE SET ref = excluded.ref, commit_sha = excluded.commit_sha,\n\t\t\t\t\t worktree = excluded.worktree, why = excluded.why, original = excluded.original",
+			"params": [
+				"v1",
+				"sooner",
+				"03b2c5c99188cdd15bfc89bf69813a7d049a3017",
+				"/work\\sooner",
+				"it says: Monday it comes, thank you",
+				0,
+				"2026-12-19T10:00:32.000Z"
+			]
+		},
+		{
+			"sql": "DELETE FROM experiment_setups WHERE path = ?",
+			"params": ["/work\\shop\\experiment.yaml"]
+		},
+		{
+			"sql": "DELETE FROM cases WHERE graph_id = ? AND name = ? AND source_run <> ?",
+			"params": ["shop", "r10", "r10"]
+		},
+		{
+			"sql": "INSERT OR REPLACE INTO cases (name, graph_id, node, namespace, source_run, task_id, step, input, as_node, parent,\n\t\t\t\t\t configurable, started_at, calls, added, thread_id, seed, group_tag, recursion_limit, thread_before) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+			"params": [
+				"r10",
+				"shop",
+				"write",
+				"",
+				"r10",
+				"r10-write",
+				2,
+				"{\"topic\":\"question of r10\"}",
+				"plan",
+				null,
+				"{\"shop\":\"The shop\"}",
+				"2026-12-19T10:00:25.000Z",
+				1,
+				"2026-12-19T10:00:31.000Z",
+				"thread-10",
+				null,
+				null,
+				null,
+				null
+			]
+		},
+		{
+			"sql": "INSERT INTO experiments (question, state, setup, opened) VALUES (?, 'running', ?, ?)",
+			"params": [
+				"Customers learn when their order arrives",
+				"{}",
+				"2026-12-19T10:00:22.000Z"
+			]
+		},
+		{
+			"sql": "UPDATE recordings SET ended_at = ? WHERE ended_at IS NULL AND before = 0",
+			"params": ["2026-12-19T10:00:23.000Z"]
+		},
+		{
+			"sql": "UPDATE recordings SET ended_at = COALESCE((SELECT MAX(COALESCE(ended_at, started_at)) FROM runs WHERE recording = recordings.id), started_at)\n\t\t\t\t\t\tWHERE ended_at IS NULL AND before = 0"
+		},
+		{
+			"sql": "INSERT INTO recordings (started_at, checkout) VALUES (?, ?)",
+			"params": ["2026-12-19T10:00:24.000Z", "/work\\shop"]
+		},
+		{
+			"sql": "INSERT INTO runs (graph_id, name, thread_id, run_id, started_by, by_bench, label, input,\n\t\t\t\t\t\t\tworktree, commit_sha, status, thread_status, started_at, ended_at, interrupt, error, run_values, last_event_id, recording, started_at_node, case_name, config, branch)\n\t\t\t\t\t\tVALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+			"params": [
+				"shop",
+				"r9",
+				"thread-9",
+				"run-r9",
+				"graph-bench",
+				1,
+				null,
+				"{\"topic\":\"question of r9\"}",
+				"",
+				"",
+				"pending",
+				null,
+				"2026-12-19T10:00:26.000Z",
+				null,
+				null,
+				null,
+				null,
+				null,
+				2,
+				null,
+				null,
+				"{\"shop\":\"The shop\"}",
+				null
+			]
+		},
+		{
+			"sql": "UPDATE runs SET status = ? WHERE graph_id = ? AND name = ?",
+			"params": ["success", "shop", "r9"]
+		},
+		{
+			"sql": "INSERT OR IGNORE INTO checkpoint_states (graph_id, run_name, namespace, checkpoint_id, parent_id, step, source, next, channels, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+			"params": [
+				"shop",
+				"r9",
+				"",
+				"c2",
+				null,
+				2,
+				null,
+				"[\"send\"]",
+				"{\"topic\":\"d3e6b04ce09de411defbc6b81da6f78b5b6de3cea73274ddad8d1bb4a08bc181\",\"reply\":\"ba2df4903a2c14e86dc3bcca58911b44ac1d2514b7227bf6eb08cfb978f55a1b\"}",
+				"2026-12-19T10:00:00Z"
+			]
+		},
+		{
+			"sql": "INSERT OR IGNORE INTO task_io (graph_id, run_name, task_id, namespace, node, step, input) VALUES (?, ?, ?, ?, ?, ?, ?)",
+			"params": [
+				"shop",
+				"r9",
+				"r9-send",
+				"",
+				"send",
+				3,
+				"{\"topic\":\"d3e6b04ce09de411defbc6b81da6f78b5b6de3cea73274ddad8d1bb4a08bc181\",\"reply\":\"ba2df4903a2c14e86dc3bcca58911b44ac1d2514b7227bf6eb08cfb978f55a1b\"}"
+			]
+		},
+		{
+			"sql": "INSERT INTO task_io (graph_id, run_name, task_id, namespace, node, step, result, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?)\n\t\t\t\tON CONFLICT (graph_id, run_name, task_id) DO UPDATE SET result = COALESCE(task_io.result, excluded.result), error = COALESCE(task_io.error, excluded.error)",
+			"params": [
+				"shop",
+				"r9",
+				"r9-send",
+				"",
+				"send",
+				3,
+				"{\"sent\":\"dbe9774d2238470cf82b66ad02cbeafb8608538f68d7d97eb3aef6f02b434f80\"}",
+				null
+			]
+		},
+		{
+			"sql": "INSERT INTO state_blobs (hash, value) VALUES (?, ?)",
+			"params": [
+				"d3e6b04ce09de411defbc6b81da6f78b5b6de3cea73274ddad8d1bb4a08bc181",
+				"\"question of r9\""
+			]
+		},
+		{
+			"sql": "INSERT INTO calls (graph_id, run_name, seq, kind, n, node, path, step, model, usage, context, state, source)\n\t\t\t\tVALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+			"params": [
+				"shop",
+				"r9",
+				1,
+				"model",
+				1,
+				"write",
+				"[\"write\"]",
+				2,
+				"claude-haiku-5-5",
+				"{\"input_tokens\":1000,\"output_tokens\":1800,\"total_tokens\":2800}",
+				"[]",
+				"ended",
+				"live"
+			]
+		},
+		{
+			"sql": "UPDATE experiments SET setup = ? WHERE n = ?",
+			"params": ["{}", 1]
+		},
+		{
+			"sql": "UPDATE experiments SET question = ? WHERE n = ?",
+			"params": ["Customers learn when their order arrives", 1]
+		},
+		{
+			"sql": "INSERT INTO samples (id, case_name, version, commit_sha, through, nodes, sources, cost, cache_read, cache_write, ms, failed, store, at)\n\t\t\t\t\t\t VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+			"params": [
+				"exp:1/r6/v1/3",
+				"r6",
+				"v1",
+				"03b2c5c99188cdd15bfc89bf69813a7d049a3017",
+				"send",
+				"[{\"node\":\"write\",\"output\":\"Monday it comes, thank you (3)\"},{\"node\":\"send\",\"output\":\"Monday it comes, thank you (3), the shop\",\"isUsing\":true}]",
+				"{\"topic\":\"question of r6\"}",
+				0.01,
+				0,
+				0,
+				1,
+				null,
+				null,
+				"2026-12-19T10:01:12.000Z"
+			]
+		},
+		{
+			"sql": "INSERT INTO sample_calls (sample_id, n, node, step, label, model, effort, usage, cost, cache_read, cache_write, request, response)\n\t\t\t\t\t\t\t VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+			"params": [
+				"exp:1/r6/v1/3",
+				1,
+				"write",
+				"write",
+				null,
+				"claude-haiku-5-5",
+				null,
+				"{}",
+				0.01,
+				0,
+				0,
+				null,
+				"{\"content\":\"Monday it comes, thank you (3)\"}"
+			]
+		},
+		{
+			"sql": "INSERT INTO experiment_samples (experiment, case_name, version, k, sample_id) VALUES (?, ?, ?, ?, ?)",
+			"params": [1, "r6", "v1", 3, "exp:1/r6/v1/3"]
+		},
+		{
+			"sql": "INSERT INTO comparisons (experiment, setup, at) VALUES (?, '{}', ?)",
+			"params": [1, "2026-12-19T10:01:32.000Z"]
+		},
+		{
+			"sql": "UPDATE comparisons SET setup = ? WHERE n = ?",
+			"params": ["{}", 2]
+		},
+		{
+			"sql": "INSERT OR IGNORE INTO judgements (comparison, from_file, item, reading, value, why, at)\n\t\t\t\t\t\t\t VALUES (?, ?, ?, ?, ?, ?, ?)",
+			"params": [
+				2,
+				"pairwise-kind-1-2.jsonl",
+				"p-f93b7041",
+				"kind",
+				0.5,
+				"by rule",
+				"2026-12-19T10:03:45.000Z"
+			]
+		},
+		{
+			"sql": "INSERT OR REPLACE INTO graph_structures (graph_id, hash, xray, flat, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?)",
+			"params": [
+				"shop",
+				"337yreq3cpofh",
+				"{\"nodes\":[],\"edges\":[]}",
+				"{\"nodes\":[],\"edges\":[]}",
+				"2027-01-01T03:43:20.969Z",
+				"2027-01-01T03:43:20.969Z"
+			]
+		},
+		{
+			"sql": "UPDATE experiments SET state = ?, ended = ? WHERE n = ?",
+			"params": ["ended", "2026-12-19T10:03:48.000Z", 1]
+		}
+	]
+}

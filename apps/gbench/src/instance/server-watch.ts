@@ -6,7 +6,7 @@ import {
 } from "../discovery";
 import type { VerbContext } from "../lib/verb-handler";
 import type { Records } from "../records";
-import { START_ATTACH_BOUND_MS } from "./consts";
+import { START_ATTACH_BOUND_MS } from "./reading/consts";
 
 type InstanceContext = VerbContext<Records>;
 

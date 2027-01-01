@@ -3,9 +3,9 @@
 import type { RubricCriterion } from "@graph-bench/contracts";
 import type { SampleRecord } from "../records";
 import { marksOf } from "./checks";
-import type { Scripts } from "./comparison-draw";
 import { JUDGE_FILE_MOST_BYTES, shownBytesOf } from "./judge-files";
-import { isEmptyText, samplesRead } from "./sample-reading";
+import type { Scripts } from "./reading/experiment-scripts";
+import { isEmptyText, samplesRead } from "./reading/sample-reading";
 
 /** An output a question can do nothing with: its case, and why. */
 export interface GivesNothing {

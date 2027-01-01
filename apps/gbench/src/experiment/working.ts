@@ -13,10 +13,13 @@ import {
 	VersionServerEnded,
 	Versions,
 } from "../versions";
-import { finalStepOf } from "./final-step";
-import { noteStep } from "./now-doing";
-import { Overview } from "./overview";
+import { noteStep } from "./note-step";
 import type { RateLimitWaits } from "./rate-limit-room";
+import { finalStepOf } from "./reading/final-step";
+import { Overview } from "./reading/overview";
+import { lackingOn } from "./reading/replays-missing";
+import { Stopped } from "./reading/stopped";
+import { wantedOf } from "./reading/waves";
 import {
 	atOnceOf,
 	type ReplayReach,
@@ -24,12 +27,9 @@ import {
 	type ReplaysAsked,
 	replayed,
 	replaySender,
-	replaysMissing,
 } from "./replays";
 import type { ReplaysDone } from "./replays-text";
 import type { JudgesWait } from "./scored";
-import { Stopped } from "./stopped";
-import { wantedOf } from "./waves";
 import { LineLeft, Work } from "./work";
 import { lostStepLine } from "./work-folder";
 
@@ -195,24 +195,20 @@ const done = (
 /** How many replays these versions lack of those asked, each on the cases it was asked to run on. */
 export const lackingOf = (
 	records: Records,
-	{ n, setup }: ExperimentRecord,
+	experiment: ExperimentRecord,
 	versions: readonly string[],
-): number => {
-	const through = finalStepOf(setup.file.read);
-	return versions.reduce((sum, version) => {
-		const wanted = wantedOf(setup, version);
-		return (
+): number =>
+	versions.reduce(
+		(sum, version) =>
 			sum +
-			replaysMissing(records, {
-				n,
-				cases: Cases.named(records, n, [...wanted.keys()]),
-				versions: [version],
-				replaysOf: (_, name) => wanted.get(name) ?? 0,
-				...(through ? { through } : {}),
-			}).length
-		);
-	}, 0);
-};
+			lackingOn(
+				records,
+				experiment,
+				version,
+				wantedOf(experiment.setup, version),
+			).length,
+		0,
+	);
 
 /** V8-8: when the line at work began, by the records' clock, kept once for the stages it replays. */
 function keepLineBegan(records: Records, n: number): void {

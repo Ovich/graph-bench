@@ -231,6 +231,7 @@ test("while more of the original's cases are judged, --no names what is judged, 
 	const handed = Work.handed(shop.records);
 	for (const { path } of asked?.setup.files ?? [])
 		handed.set(path, { at: 0, times: 3 });
+	Work.keepHanded(shop.records);
 	expect(show(shop, `original/${last}`, { no: true }).text).toBe(
 		`original/${last} is not answered`,
 	);
@@ -264,6 +265,7 @@ test("a judging cut short is not judged yet, its next the line that goes on; not
 	const handed = Work.handed(shop.records);
 	for (const { path } of comparison?.setup.files ?? [])
 		handed.set(path, { at: 0, times: 3 });
+	Work.keepHanded(shop.records);
 	const givenUp = show(shop, "v1", { no: true });
 	expect(givenUp.text).toContain("  v1/r1/1 not answered  |  original/r1/1 no");
 	expect(givenUp.next).toEqual(["gbench show v1"]);

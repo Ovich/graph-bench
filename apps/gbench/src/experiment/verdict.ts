@@ -13,6 +13,7 @@ import {
 	judgeText,
 	missingText,
 	NOT_JUDGED,
+	pairWentOf,
 	partlyReadTexts,
 	type QuestionWord,
 	questionWordOf,
@@ -32,6 +33,7 @@ import {
 	judgesOf,
 	pairRowsOf,
 	shareOf,
+	summedOn,
 } from "../compare";
 import { spendingOf } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
@@ -39,19 +41,20 @@ import { moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
-import { referenceOf } from "./experiment-state";
+import { Halts } from "./halts";
+import { referenceOf } from "./reading/experiment-state";
 import {
 	type FinalUse,
 	finalStepOf,
 	finalUseLine,
 	finalUseOf,
-} from "./final-step";
-import { isFirstAsked } from "./first-asked";
-import { Halts, stopTextOf } from "./halts";
-import { rubricsOf } from "./rubric-history";
-import { shortList } from "./short-list";
-import { comparisonOf } from "./standing-comparison";
-import { casesAskedOf, pickedOf, wantedOf } from "./waves";
+} from "./reading/final-step";
+import { isFirstAsked } from "./reading/first-asked";
+import { stopTextOf } from "./reading/halts";
+import { rubricsOf } from "./reading/rubric-history";
+import { shortList } from "./reading/short-list";
+import { comparisonOf } from "./reading/standing-comparison";
+import { casesAskedOf, pickedOf, wantedOf } from "./reading/waves";
 import { hasNo, yesAnswersOf, yesWordsOf } from "./yes-answers";
 
 /** Who answers a question: a judge that reads the outputs, or a check, a script. */
@@ -297,19 +300,7 @@ function casesLost(records: Records, comparison: ComparisonRecord): CaseLost[] {
 					answers,
 					(each) => each.reading,
 				)) {
-					const sideOf = (side: "a" | "b") =>
-						its.find((each) => each.side === side || each.side === "both")
-							?.value;
-					const picks = its.filter((each) => each.side === "pair");
-					const share = picks.length
-						? picks.reduce((sum, each) => sum + each.value, 0) / picks.length
-						: undefined;
-					const [before, now] = [sideOf("a"), sideOf("b")];
-					const isLost =
-						share === undefined
-							? before !== undefined && now !== undefined && now < before
-							: share > 0.5;
-					if (!isLost) continue;
+					if (pairWentOf(summedOn(its)) !== "worse") continue;
 					const told = its.findLast(
 						(each) =>
 							each.why &&

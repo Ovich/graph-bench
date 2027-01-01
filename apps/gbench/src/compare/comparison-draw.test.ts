@@ -1,5 +1,6 @@
 // What a judge could lean on is left to chance: the side each version is shown on, pair by pair and reversed in the second
 // file, the order a single grader reads outputs in; and few of them a file.
+
 import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -12,11 +13,11 @@ import {
 import { selfCommand } from "../lib/self-command";
 import type { JudgeFileRecord, SampleRecord } from "../records";
 import { drawComparison } from "./comparison-draw";
-import { comparisonState } from "./comparison-state";
 import { handedOutAsOf } from "./hand-outs";
-import { answersNameOf } from "./judge-files";
-import { storeViewOf } from "./store-view";
-import { verdictsOf } from "./verdicts";
+import { comparisonState } from "./reading/comparison-state";
+import { answersNameOf } from "./reading/judges-answers";
+import { storeViewOf } from "./reading/store-view";
+import { verdictsOf } from "./reading/verdicts";
 
 /** 12 cases, 3 samples each. */
 const samplesOf = (version: string): SampleRecord[] =>

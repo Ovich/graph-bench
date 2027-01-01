@@ -1,6 +1,7 @@
 // An ended run's dollars, kept once its captured calls are in (P-2): a start reads them back instead of pricing every run
 // the cap counts again from its calls. Each is kept with the prices it was worked out at; another price table reads none.
 import type { Database } from "bun:sqlite";
+import { forgetting } from "./forgotten";
 
 export const RUN_DOLLARS_TABLE = `
 CREATE TABLE IF NOT EXISTS run_dollars (
@@ -37,7 +38,10 @@ export function runDollarsWritesOf(database: Database) {
 			},
 			/** A purge deleted captured calls or runs: every run is priced again from what is left (T93). */
 			forget: () => {
-				database.run("DELETE FROM run_dollars");
+				forgetting(
+					database,
+					() => database.run("DELETE FROM run_dollars").changes,
+				);
 			},
 		},
 	};

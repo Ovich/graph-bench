@@ -6,6 +6,7 @@
 // deletes here (§5.2).
 import type { Database } from "bun:sqlite";
 import type { Blocks } from "./blocks";
+import { countForgotten } from "./forgotten";
 import { OUTERMOST_RUN } from "./runs-kept-for-cases";
 
 /** A run the purge removes: its records key and the server's run id, the key `Calls.captured.purgeOfRuns` takes. */
@@ -31,7 +32,7 @@ export interface DeletedRuns {
 const runKey = (graphId: string, name: string) => `${graphId}\u0000${name}`;
 
 /**
- * The run a lab's `call` source names. The parse is `callAddressOf`'s (`lab/lab-addresses.ts`), inlined so records
+ * The run a lab's `call` source names. The parse is `callAddressOf`'s (`lab/reading/lab-addresses.ts`), inlined so records
  * does not depend on the lab module; the graph is the source's own, the run the address's middle segment, after the
  * `gbench://<project>/` prefix `labLinkedBy` strips.
  */
@@ -198,6 +199,7 @@ export function deleteRuns(
 		sweepStateBlobs(database);
 		// the blocks sweep reads `state_blobs`, so it runs after their sweep
 		blocks.sweep();
+		if (runsDeleted) countForgotten(database);
 		return {
 			runs: runsDeleted,
 			labs: labsDeleted,

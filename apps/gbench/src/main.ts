@@ -635,7 +635,7 @@ forgetOuterNpxCall();
 const typed = process.argv.slice(2);
 if (typed[0] === SERVE_VERB) {
 	const project = resolve(typed[1] ?? process.cwd());
-	serveInstance(project, typed[2] ?? project);
+	await serveInstance(project, typed[2] ?? project);
 } else if (typed[0] === HUB_SERVE_VERB) {
 	serveHub(Number(typed[1]));
 } else if (typed[0] === LOGGED_VERB) {

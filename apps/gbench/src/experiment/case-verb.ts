@@ -16,28 +16,31 @@ import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { CaseRecord, ExperimentRecord, Records } from "../records";
+import { beforeFirstVersion } from "./before-first-version";
 import {
 	type CaseToFill,
 	caseLine,
 	casesKept,
 	filledBeforeLines,
 	type RunNamed,
-	runAddressOf,
 	runInFile,
 	runsNamed,
 	runsOfList,
 } from "./case-naming";
-import { casesThere, LIST_LINE, listText } from "./cases-listed";
 import { readExperimentFile } from "./experiment-file";
-import { experimentAddress, stepText } from "./experiment-state";
 import { isSameExperiment } from "./file-taken";
+import { casesThere, LIST_LINE, listText } from "./reading/cases-listed";
+import {
+	experimentAddress,
+	runAddressOf,
+	stepText,
+} from "./reading/experiment-state";
 import {
 	saidTo,
 	type ThreadThere,
 	threadsFree,
 	threadsOfGraph,
-} from "./threads-free";
-import { beforeFirstVersion } from "./your-turn";
+} from "./reading/threads-free";
 
 /** Threads told in the answer, and in `--json`. */
 const THREADS_SAID = 20;
@@ -67,7 +70,7 @@ export async function caseVerb(
 			["gbench case"],
 		);
 	// a run that has just ended is read from the hook's files before it is looked for
-	Calls.captured.readNow(records, { folder: records.project.captureFolder });
+	Calls.captured.takeIn(records);
 	const listed = listTaken(context, held);
 	if ("refused" in listed)
 		return named.length

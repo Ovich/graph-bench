@@ -6,9 +6,9 @@ import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { ExperimentRecord, ExperimentSetup, Records } from "../records";
-import { originalIn } from "./experiment-state";
 import { Halts } from "./halts";
-import { wantedOf } from "./waves";
+import { originalIn } from "./reading/experiment-state";
+import { wantedOf } from "./reading/waves";
 import { Work } from "./work";
 
 const STANDS = "gbench show";

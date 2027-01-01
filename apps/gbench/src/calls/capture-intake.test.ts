@@ -13,6 +13,7 @@ import {
 	SSE,
 	tagsOf,
 } from "./capture-fixture-files";
+import { CallReading } from "./reading";
 
 test("a file's complete call is kept with its bytes, tags and timing; the file read again adds nothing", () => {
 	const { records, intake, file } = folderWith();
@@ -139,7 +140,7 @@ test("the join pairs by node and order, a retry joins its call, a captured call 
 		].join("\n")}\n`,
 	);
 	Calls.captured.readNow(records, intake);
-	const joined = Calls.captured.of(records, run);
+	const joined = CallReading.captured.of(records, run);
 	expect(
 		joined.map((call) => [
 			call.streamN,
@@ -157,7 +158,7 @@ test("the join pairs by node and order, a retry joins its call, a captured call 
 test("a stream call with no captured call is listed without one", () => {
 	const { records } = folderWith();
 	const run = runWithModelCalls(records, ["think"]);
-	expect(Calls.captured.of(records, run)).toEqual([
+	expect(CallReading.captured.of(records, run)).toEqual([
 		{ streamN: 1, captured: undefined },
 	]);
 });
@@ -171,7 +172,7 @@ test("a captured response is read as its message, plain, streamed or gzipped", a
 	Calls.captured.readNow(records, intake);
 	const [call] = records.captured.ofRun("lg-run-1");
 	if (!call) throw new Error("no call kept");
-	const reply = await Calls.captured.replyOf(call);
+	const reply = await CallReading.captured.replyOf(call);
 	expect(reply.error).toBeUndefined();
 	expect(reply.message).toMatchObject({
 		content: [{ type: "text", text: "four" }],
@@ -184,7 +185,7 @@ test("a captured response is read as its message, plain, streamed or gzipped", a
 		content: [{ type: "text", text: "hi" }],
 		usage: { input_tokens: 1 },
 	});
-	const gzipped = await Calls.captured.replyOf({
+	const gzipped = await CallReading.captured.replyOf({
 		...call,
 		responseBody: gzipSync(json),
 		responseHeaders: {
@@ -193,7 +194,7 @@ test("a captured response is read as its message, plain, streamed or gzipped", a
 		},
 	});
 	expect(gzipped.message).toMatchObject({ id: "m2" });
-	const refused = await Calls.captured.replyOf({
+	const refused = await CallReading.captured.replyOf({
 		...call,
 		responseBody: Buffer.from(
 			'{"type":"error","error":{"type":"overloaded_error","message":"busy"}}',
@@ -224,12 +225,12 @@ test("a captured JSON body, no stream, is read as the same message and shown not
 		].join("\n")}\n`,
 	);
 	Calls.captured.readNow(records, intake);
-	const [plain, streamed] = Calls.rows({ records }, run);
+	const [plain, streamed] = CallReading.rows({ records }, run);
 	expect(plain).toMatchObject({ capture: "exact", streamed: false });
 	expect(plain?.firstTokenMs).toBeUndefined();
 	expect(streamed).toMatchObject({ capture: "exact", streamed: true });
 	expect(streamed?.firstTokenMs).toBe(5);
-	const detail = Calls.detail({ records }, run, 1);
+	const detail = CallReading.detail({ records }, run, 1);
 	expect(detail?.response.map((block) => block.text)).toEqual(["whole"]);
 	expect(detail?.stopReason).toBe("end_turn");
 });
@@ -277,7 +278,7 @@ test("the join pairs by message id first: a node's extra captured call before it
 	);
 	Calls.captured.readNow(records, intake);
 	expect(
-		Calls.captured
+		CallReading.captured
 			.of(records, run)
 			.map((call) => [call.streamN, call.captured?.last.id.split("@")[0]]),
 	).toEqual([

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { setDailyBudget } from "../cost/daily-budget";
 import { parseCommand, verbHelpText } from "../lib/verb-table";
 import type { Finished } from "./finished";
-import { Overview } from "./overview";
+import { Overview } from "./reading/overview";
 import { FILE, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 

@@ -3,9 +3,16 @@
 import {
 	disagreedWordsOf,
 	type PairJudgement,
+	pairWentOf,
 	reasonWithLetters,
 } from "@graph-bench/contracts";
-import { answersByPair, Compare, ordersOf, readTextsOf } from "../compare";
+import {
+	answersByPair,
+	Compare,
+	ordersOf,
+	readTextsOf,
+	summedOn,
+} from "../compare";
 import { gbenchLine } from "../lib/command-lines";
 import { localTimeText } from "../lib/local-time";
 import { moneyText } from "../lib/money-text";
@@ -23,11 +30,11 @@ import {
 	ownPrefix,
 	referenceOf,
 	samplesOf,
-} from "./experiment-state";
-import { finalStepOf } from "./final-step";
+} from "./reading/experiment-state";
+import { finalStepOf } from "./reading/final-step";
+import { comparisonOf, stillToJudge } from "./reading/standing-comparison";
+import { confirmingOn, wantedOf } from "./reading/waves";
 import { sentCallLines, sentData, sentHead } from "./sent-changes";
-import { comparisonOf, stillToJudge } from "./standing-comparison";
-import { confirmingOn, wantedOf } from "./waves";
 
 /** A model call's raw answer printed up to here among a case's lines; the call alone shows it whole. */
 const SHOWN_MOST = 4_000;
@@ -52,20 +59,10 @@ const besideOf = (its: readonly SampleRecord[], index: number) =>
 	its[index] ?? its[0];
 
 /** On how many questions the second version lost this pair. */
-export function lossesOf(answers: readonly PairJudgement[]): number {
-	let lost = 0;
-	for (const its of Map.groupBy(answers, (each) => each.reading).values()) {
-		const picks = its.filter((each) => each.side === "pair");
-		const mean =
-			picks.reduce((sum, each) => sum + each.value, 0) / (picks.length || 1);
-		const [a, b] = (["a", "b"] as const).map(
-			(side) => its.find((each) => each.side === side)?.value,
-		);
-		if (picks.length ? mean > 0.5 : a !== undefined && b !== undefined && b < a)
-			lost++;
-	}
-	return lost;
-}
+export const lossesOf = (answers: readonly PairJudgement[]): number =>
+	[...Map.groupBy(answers, (each) => each.reading).values()].filter(
+		(its) => pairWentOf(summedOn(its)) === "worse",
+	).length;
 
 export interface CaseShown {
 	version: string;
@@ -83,7 +80,7 @@ export interface CaseShown {
 	againstReplay?: number;
 	/** Set beside a version named with --against, not the one it is judged against now. */
 	isAgainstAsked?: true;
-	answers: PairJudgement[];
+	answers: readonly PairJudgement[];
 	comparison?: ComparisonRecord;
 	pair?: DrawnPair;
 	/** Of the original, judged against itself: the two replays its answers are of, by their numbers; one it left alone; and

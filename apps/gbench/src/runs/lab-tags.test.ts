@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { labVerb, resendVerb } from "../lab";
-import { readBody, readIndex } from "../lab/lab-folder";
+import { readBody, readIndex } from "../lab/reading/lab-folder";
 import { Records } from "../records";
 
 function bench() {

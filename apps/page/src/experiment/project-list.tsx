@@ -3,9 +3,9 @@
 // is are on its own page, which its line opens; a draft has no page, its line says it all (runs-cases-waves#D24).
 import {
 	decisionWords,
+	type ExperimentListed,
 	type ExperimentSetup,
 	noneWordsOf,
-	type OverviewExperiment,
 } from "@graph-bench/contracts";
 import type { ReactNode } from "react";
 import { countOf } from "../lib/amount-words";
@@ -19,7 +19,7 @@ import "./project-list.css";
 type StateWord = "draft" | "running" | "idle" | "finished";
 
 type Line =
-	| { kind: "experiment"; experiment: OverviewExperiment }
+	| { kind: "experiment"; experiment: ExperimentListed }
 	| { kind: "draft"; setup: ExperimentSetup };
 
 /** What a draft waits for; ready, that word alone (T123 V2-21: results, not sentences). */
@@ -38,7 +38,7 @@ const DraftGoal = ({ goal, file }: ExperimentSetup) =>
 	);
 
 /** Finished, or whether something is under way on it: one another experiment took the place of is idle. */
-const stateOf = (experiment: OverviewExperiment): StateWord =>
+const stateOf = (experiment: ExperimentListed): StateWord =>
 	experiment.ended === "finished"
 		? experiment.ended
 		: workIn(experiment)
@@ -53,7 +53,7 @@ const StateMark = ({ word }: { word: StateWord }) => (
 );
 
 /** On how many of its questions its best version is better, or that it is confirmed; and on how many it is worse. */
-function Outcome({ experiment }: { experiment: OverviewExperiment }) {
+function Outcome({ experiment }: { experiment: ExperimentListed }) {
 	const { best, phase, questions } = experiment;
 	if (!best)
 		return (
@@ -99,7 +99,7 @@ function Outcome({ experiment }: { experiment: OverviewExperiment }) {
 
 /** `12 cases · 4 criteria`: its cases as its head counts them, its criteria once it has some: that it has none is its
  * outcome. */
-const sizeWords = (experiment: OverviewExperiment) => {
+const sizeWords = (experiment: ExperimentListed) => {
 	const { length } = experiment.questions;
 	const cases = casesWordsOf(experiment);
 	return length
@@ -109,7 +109,7 @@ const sizeWords = (experiment: OverviewExperiment) => {
 
 /** A column, with what it shows of an experiment and of a draft. */
 type ListColumn = Omit<GridColumn<Line>, "cell"> & {
-	cell: (experiment: OverviewExperiment) => ReactNode;
+	cell: (experiment: ExperimentListed) => ReactNode;
 	draftCell?: (setup: ExperimentSetup) => ReactNode;
 };
 
@@ -186,10 +186,10 @@ const keyOf = (line: Line) =>
 		: experimentAddressOf({ experiment: line.experiment.n });
 
 export function ProjectList(props: {
-	experiments: readonly OverviewExperiment[];
+	experiments: readonly ExperimentListed[];
 	/** Drafted, not started. */
 	setups?: readonly ExperimentSetup[];
-	onExperiment: (experiment: OverviewExperiment) => void;
+	onExperiment: (experiment: ExperimentListed) => void;
 	now?: number;
 }) {
 	const { experiments, setups = [], now = Date.now() } = props;

@@ -1,7 +1,7 @@
 // `next:` lines of the runs feature (D15, fixes#D7, D10): built from the graph's state; runnable lines by lib/command-lines.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Cache } from "../cache";
+import { CacheReading } from "../cache/reading";
 import { Discovery, inputSkeletonOf } from "../discovery";
 import { gbenchLine } from "../lib/command-lines";
 import type { VerbContext } from "../lib/verb-handler";
@@ -93,7 +93,7 @@ export function cacheEndOf(
 	context: VerbContext<Records>,
 	row: RunRow,
 ): CacheEnd {
-	const cache = Cache.ofRun(context, row);
+	const cache = CacheReading.ofRun(context, row);
 	const marked = cache.calls.some((call) => call.markers.length > 0);
 	const touched = cache.read > 0 || cache.written > 0;
 	return {

@@ -6,7 +6,6 @@ import type {
 	CaseSummary,
 	ComparisonDetail,
 	CriterionVerdict,
-	ExperimentsOverview,
 	NowDoing,
 	OverviewExperiment,
 	OverviewVersion,
@@ -20,6 +19,7 @@ import type {
 } from "@graph-bench/contracts";
 import {
 	detail,
+	type ExperimentsWhole,
 	experiment,
 	versionNamed,
 } from "../src/experiment/experiment.fixture";
@@ -831,7 +831,7 @@ const experimentOf = (key: string, moment: Moment): OverviewExperiment => {
 	};
 };
 
-const overview: ExperimentsOverview = {
+const overview: ExperimentsWhole = {
 	experiments: Object.entries(MOMENTS).map(([key, moment]) =>
 		inItsNames(experimentOf(key, moment), moment),
 	),
@@ -840,7 +840,7 @@ const overview: ExperimentsOverview = {
 
 /** What an experiments path answers; none for any other. */
 export function partAnswerOf(path: string): unknown {
-	if (path === "/api/experiments") return overview;
+	if (path === "/api/experiments-listed") return overview;
 	for (const [key, moment] of Object.entries(MOMENTS)) {
 		const n = numberOf(key);
 		for (const name of ["v1", "v2", "v3"] as const) {

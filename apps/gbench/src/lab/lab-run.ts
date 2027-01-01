@@ -2,39 +2,16 @@
 // refusals of the budget and the same sends as a resend, answered once they are under way.
 
 import type { LabRunAnswer, LabRunAsk } from "@graph-bench/contracts";
-import { budgetWords, Cost, spendingOf } from "../cost";
-import { moneyText } from "../lib/money-text";
-import { plural } from "../lib/plural";
-import { appKeyOf, noKeyText } from "./app-key";
-import { type Column, columnOf } from "./lab-columns";
+import { appKeyOf } from "./app-key";
+import { askedNow } from "./free-sends";
 import type { LabContext } from "./lab-context";
-import { launchedPlan, modelOf, planRefusal } from "./lab-sending";
+import { launchedPlan } from "./lab-sending";
+import { columnOf } from "./reading/lab-columns";
+import { noKeyText } from "./reading/run-key";
+import { stopOf } from "./reading/run-stop";
 import { roomOf } from "./send-room";
 
 const STILL_SENDING = "Samples are still under way.";
-
-/** Why `n` samples of the column cannot go now, in the page's words; undefined when they may. */
-export function stopOf(
-	context: LabContext,
-	column: Column,
-	n: number,
-	hasKey: boolean,
-): string | undefined {
-	if (column.cannot || !column.plan) return column.cannot;
-	if (!hasKey) return noKeyText(context.folder);
-	if (!planRefusal(context, column.plan, n)) return undefined;
-	const model = modelOf(column.plan.written);
-	const price = Cost.mostOfSend(
-		context,
-		model,
-		column.plan.written.body.toString("utf8"),
-	);
-	if (price === null)
-		return `No price is known for ${model}. Tell your agent to run it.`;
-	const spending = spendingOf(context.records);
-	if (!spending) return "No daily budget yet. Tell your agent one to run more.";
-	return `${plural(n, "run")} could pass today's budget: ${moneyText(spending.left)} left of ${budgetWords(spending)}. Tell your agent how much more it may spend today.`;
-}
 
 /** `POST /api/labs/:name/run`; null for no such lab. */
 export function ranFromPage(
@@ -48,9 +25,9 @@ export function ranFromPage(
 	if (roomOf(context.records).inFlight(column.name) > 0)
 		return { stop: STILL_SENDING };
 	const key = appKeyOf(context.folder);
-	const stop = stopOf(context, column, n, !!key);
+	const stop = stopOf(askedNow(context), column, n, !!key);
 	if (stop !== undefined || !column.plan)
-		return { stop: stop ?? noKeyText(context.folder) };
+		return { stop: stop ?? noKeyText(context.records.project.folder) };
 	// the recorded call moves nothing: not the files, not the base a resend compares them with
 	const { done } = launchedPlan(
 		{ ...context, send: key },

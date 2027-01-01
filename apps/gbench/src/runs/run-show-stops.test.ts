@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Calls } from "../calls";
+import { CallReading } from "../calls/reading";
 import { Records } from "../records";
 import { showVerb } from "./index";
 
@@ -78,8 +78,8 @@ test("`capture on` is offered only when the server's capture is off now", () => 
 	const { records, run } = runWith({});
 	const held = records.runs.get(run);
 	if (!held) throw new Error("no run");
-	const off = Calls.runPart({ records }, held, undefined, true);
-	const active = Calls.runPart({ records }, held, undefined, false);
+	const off = CallReading.runPart({ records }, held, undefined, true);
+	const active = CallReading.runPart({ records }, held, undefined, false);
 	expect(off.next).toContain("gbench capture on");
 	expect(active.next).not.toContain("gbench capture on");
 });

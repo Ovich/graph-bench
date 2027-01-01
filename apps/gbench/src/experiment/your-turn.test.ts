@@ -3,10 +3,10 @@
 import { Database } from "bun:sqlite";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { setDailyBudget } from "../cost/daily-budget";
+import { beforeFirstVersion } from "./before-first-version";
 import { Halts } from "./halts";
-import { Overview } from "./overview";
+import { Overview } from "./reading/overview";
 import { type Shop, type ShopMade, shopWith } from "./shop.fixture";
-import { beforeFirstVersion } from "./your-turn";
 
 // git runs several times a version
 setDefaultTimeout(60_000);

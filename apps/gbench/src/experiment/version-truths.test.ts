@@ -8,16 +8,16 @@ import {
 	EXIT,
 	type VerbRequest,
 } from "@graph-bench/contracts";
+import { git } from "../lib/git-fixture";
 import {
 	comparisonDetailResponse,
 	versionReplaysResponse,
-} from "../instance/comparison-route";
-import { git } from "../lib/git-fixture";
+} from "../page/experiment-detail";
 import { ReplayEnded } from "../replay";
 import { VersionNotReady, VersionServerEnded } from "../versions";
 import { finishVerbOf } from "./finish-verb";
 import { Halts } from "./halts";
-import { Overview } from "./overview";
+import { Overview } from "./reading/overview";
 import { type Shop, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 import { tryVerbOf } from "./try-verb";

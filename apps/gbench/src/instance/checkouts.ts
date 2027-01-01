@@ -45,6 +45,7 @@ const RUNS_LOOKED_AT = 50;
 
 export class Checkouts {
 	private readonly known = new Map<string, KnownCheckout>();
+	private haveAllLeft = false;
 
 	constructor(
 		/** The page's context: the project's records, its folder the checkout used last. */
@@ -226,7 +227,13 @@ export class Checkouts {
 
 	/** Every use ended: the bench stops because it was asked to, or because nothing used it. */
 	leaveAll(): void {
+		this.haveAllLeft = true;
 		for (const [, checkout] of this.inUse()) this.release(checkout);
+	}
+
+	/** Whether every use was ended for the bench to stop: what there is to say of its servers was said before. */
+	isBenchStopping(): boolean {
+		return this.haveAllLeft;
 	}
 }
 

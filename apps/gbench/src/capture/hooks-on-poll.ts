@@ -4,6 +4,7 @@
 // reading and reads again in the background, without blocking, as the poll's CLI status reuses its own (cli-status.ts).
 import { listenersSoon, processTableSoon } from "../lib/process-table";
 import {
+	livePidsIn,
 	localListenersOf,
 	type ProcessProbe,
 	pidInTreeOf,
@@ -49,17 +50,36 @@ export function hooksOfLoads(
 	);
 }
 
+/**
+ * What the first reading of a bench asks the system, read without holding the loop: its processes, the slower of the two,
+ * only where one alive loaded a hook or writes one of these capture folders, as nothing is asked of them otherwise.
+ */
+export const firstProbeSoon = (
+	captureFolders: string[],
+): Promise<ProcessProbe> =>
+	systemProbeSoon(
+		hookLoadsOf().size > 0 ||
+			captureFolders.some((folder) => livePidsIn(folder).length > 0)
+			? processTableSoon
+			: async () => [],
+	);
+
 /** The system's process table and listeners, read without holding the loop, as a probe answering from that reading. */
-async function systemProbeSoon(): Promise<ProcessProbe> {
-	const [listeners, table] = await Promise.all([
-		listenersSoon(),
-		processTableSoon(),
-	]);
+async function systemProbeSoon(
+	processes = processTableSoon,
+): Promise<ProcessProbe> {
+	const [listeners, table] = await Promise.all([listenersSoon(), processes()]);
 	const parents = new Map(table.map(({ pid, ppid }) => [pid, ppid]));
 	return {
 		listeningPid: (port) =>
 			listeners.find((listener) => listener.port === port)?.pid ?? null,
 		parents: () => parents,
+		startedAt: (pids) =>
+			new Map(
+				table
+					.filter(({ pid }) => pids.includes(pid))
+					.map(({ pid, startedMs }) => [pid, startedMs]),
+			),
 		commandLines: (pids) =>
 			new Map(
 				table
@@ -82,7 +102,7 @@ export function hooksOfServersOnPoll(
 	serverUrls: string[],
 	{
 		probe = systemProbe,
-		probeSoon = systemProbeSoon,
+		probeSoon = () => systemProbeSoon(),
 		clock = Date.now,
 	}: PollProbes = {},
 ): ServerHooks {

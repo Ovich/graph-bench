@@ -1,5 +1,5 @@
 // A run's state reaches the records from its stream and its thread's history (graph-bench-state#D1, #D2, #D3),
-// on the parts a served nested_py run sent (state/fixtures, D26).
+// on the parts a served nested_py run sent (state/reading/fixtures, D26).
 import { Database } from "bun:sqlite";
 import { afterAll, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync } from "node:fs";
@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { folderHash } from "../lib/folder-hash";
 import { Records } from "../records";
-import nestedRun from "../state/fixtures/nested_py.run.json";
+import nestedRun from "../state/reading/fixtures/nested_py.run.json";
 import { captureThreadHistory, StreamedState } from "./state-capture";
 
 type Part = { event: string; data: Record<string, unknown> };

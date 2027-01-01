@@ -9,7 +9,8 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { ServerRefused } from "@graph-bench/langgraph";
-import { Calls, countsLine } from "../calls";
+import { Calls } from "../calls";
+import { CallReading, countsLine } from "../calls/reading";
 import {
 	CAP_LINE,
 	Cost,
@@ -300,6 +301,8 @@ function waitAnswer(
 	run: { graphId: string; name: string },
 	outcome: WaitOutcome,
 ): VerbAnswer {
+	// its last call may still be in the hook's file alone
+	Calls.captured.takeIn(runs.records);
 	const address = `${run.graphId}/${run.name}`;
 	const row = runs.records.runs.get(run);
 	const rootTasks = runs.records.tasks
@@ -323,7 +326,7 @@ function waitAnswer(
 	const cache = ended && row ? cacheEndOf(context, row) : NO_CACHE_END;
 	const ran = `${nodes.length ? `\n  steps: ${nodesText(nodes)}` : ""}${
 		ended && row
-			? `\n  ${countsLine(Calls.summary(context, run))} · cost ${costText(Cost.ofRun(context, row).cost)}${cache.words}`
+			? `\n  ${countsLine(CallReading.summary(context, run))} · cost ${costText(Cost.ofRun(context, row).cost)}${cache.words}`
 			: ""
 	}`;
 	const threadRef = `${run.graphId}/thread:${row?.threadId ?? ""}`;
@@ -337,7 +340,7 @@ function waitAnswer(
 					},
 		error: () => {
 			const why =
-				Calls.apiError(context.records, run) ?? row?.error ?? "failed";
+				CallReading.apiError(context.records, run) ?? row?.error ?? "failed";
 			return {
 				text: `${address}  error: ${why}${ran}`,
 				next: [
@@ -457,7 +460,7 @@ function nodeRunEnd(
 					.join(" · ")}`,
 		)
 		.join("");
-	const called = Calls.summary(context, row).calls > 0;
+	const called = CallReading.summary(context, row).calls > 0;
 	return {
 		text: `${address}  stopped after ${node}${wrote}${ran}`,
 		next: [

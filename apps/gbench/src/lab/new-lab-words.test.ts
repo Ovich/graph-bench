@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Records } from "../records";
 import { labVerb } from ".";
-import { NEW_LAB_USER_FILE } from "./consts";
 import { labShownFor } from "./lab-show";
+import { NEW_LAB_USER_FILE } from "./reading/consts";
 
 async function handLab() {
 	const home = mkdtempSync(join(tmpdir(), "gbench-new-lab-"));

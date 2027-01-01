@@ -12,11 +12,12 @@ import {
 	type VerbAnswer,
 } from "@graph-bench/contracts";
 import { type GraphDrawing, Threads } from "@graph-bench/langgraph";
-import { Cache } from "../cache";
+import { CacheReading } from "../cache/reading";
 import { Calls } from "../calls";
+import { CallReading } from "../calls/reading";
 import { Capture } from "../capture";
 import { secretShapedLine } from "../cases";
-import { Client } from "../client";
+import { Client } from "../client/reading";
 import { storeViewLines } from "../compare";
 import { Cost } from "../cost";
 import { Discovery } from "../discovery";
@@ -28,7 +29,7 @@ import type {
 } from "../lib/verb-handler";
 import { Project } from "../project";
 import type { Records } from "../records";
-import { State, VALUE_CHARS } from "../state";
+import { State, VALUE_CHARS } from "../state/reading";
 
 type InstanceContext = VerbContext<Records>;
 type VerbHandler = VerbHandlerOf<Records>;
@@ -48,10 +49,10 @@ import {
 import { type FolderRuns, folderRunsOf } from "./folder-runs";
 import { firstRunLineOf, skeletonFileOf } from "./next-lines";
 import { showRange } from "./range-show";
+import { outerRunOf, parentCallOf, runParentOf } from "./reading/run-nesting";
+import { runStoreOf } from "./reading/run-store";
 import { configHashOf } from "./run-labels";
 import { BLANK_THREAD_WHY, isBlankThread, runAddressOf } from "./run-names";
-import { outerRunOf, parentCallOf, runParentOf } from "./run-nesting";
-import { runStoreOf } from "./run-store";
 import { inputExampleOf, knownGraph, runOfAddress } from "./run-verbs";
 import {
 	interruptWords,
@@ -488,7 +489,7 @@ function runErrorOf(
 	row: RunRow,
 ): string | undefined {
 	if (row.status !== "error" && !row.error) return undefined;
-	return Calls.apiError(records, run) ?? row.error;
+	return CallReading.apiError(records, run) ?? row.error;
 }
 
 function runAnswer(
@@ -582,10 +583,10 @@ function runAnswer(
 		}
 	}
 	// calls#D19: the run's calls after sprint 2's lines, their `next:` after its wait or resume
-	const calls = Calls.runPart(
+	const calls = CallReading.runPart(
 		context,
 		row,
-		Cache.facts(context, row),
+		CacheReading.facts(context, row),
 		Capture.isOffFor(context.records, row.graphId),
 	);
 	lines.push(...calls.lines);
@@ -652,7 +653,7 @@ function lensAnswer(
 	if (flags.store) return storeLensAnswer(context, row);
 	if (!flags.cache) return undefined;
 	const node = typeof flags.node === "string" ? flags.node : undefined;
-	return Cache.show(context, row, node ? { node } : {});
+	return CacheReading.show(context, row, node ? { node } : {});
 }
 
 /** T134: an app run whose output the hook did not keep, past its cap: its size said. */
@@ -1063,7 +1064,7 @@ const showAnswer: VerbHandler = async (context, request) => {
 				["gbench show '@interrupted'"],
 				EXIT.refused,
 			);
-		return Calls.show(
+		return CallReading.show(
 			context,
 			row,
 			address.part,
@@ -1084,7 +1085,7 @@ const showAnswer: VerbHandler = async (context, request) => {
 						}
 					: {}),
 			},
-			Cache.facts(context, row),
+			CacheReading.facts(context, row),
 		);
 	}
 	if (address.kind === "graph") {
@@ -1249,6 +1250,8 @@ const cappedShow: VerbHandler = async (context, request) => {
 				EXIT.refused,
 			);
 	}
+	// a run that has just ended is shown with its last call, which the hook's file alone may hold yet
+	Calls.captured.takeIn(context.records);
 	// graph-bench-state#D20: a state answer is bounded by state/ itself, at its own default
 	const typed = request.args[0];
 	const { out } = request.flags;

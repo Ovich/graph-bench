@@ -85,6 +85,13 @@
         "typescript": "^7.0.2",
       },
     },
+    "tools/page-proofs": {
+      "name": "@graph-bench/page-proofs",
+      "devDependencies": {
+        "@types/bun": "^1.4.5",
+        "typescript": "^7.0.2",
+      },
+    },
     "verifier": {
       "name": "@graph-bench/verifier",
       "devDependencies": {
@@ -127,6 +134,8 @@
     "@graph-bench/langgraph": ["@graph-bench/langgraph@workspace:packages/langgraph"],
 
     "@graph-bench/page": ["@graph-bench/page@workspace:apps/page"],
+
+    "@graph-bench/page-proofs": ["@graph-bench/page-proofs@workspace:tools/page-proofs"],
 
     "@graph-bench/release-npm": ["@graph-bench/release-npm@workspace:release/npm"],
 

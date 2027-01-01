@@ -1298,10 +1298,11 @@ test("at a phone's width an experiment opened by its address: what each version 
 	await page.setViewportSize({ width: 390, height: 844 });
 	const shop = await shopServed(false, { pace: UNWATCHED_MS });
 	try {
-		await page.goto(`${shop.address}#exp:1`);
 		shop.go();
 		shop.go();
 		await shop.isDone();
+		// come to once v1 is there: open before, the page goes to it by itself (runs-cases-waves#D40)
+		await page.goto(`${shop.address}#exp:1`);
 		const list = page.locator('[data-component="VersionList"]');
 		const what = page.getByTestId("version-v1").locator(".xp-what");
 		await expect(what).toBeVisible();

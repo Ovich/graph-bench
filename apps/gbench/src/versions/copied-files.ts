@@ -1,6 +1,7 @@
 // The files git does not hold that a version is served with (gbench.json's `versions.copy`): all from the caller's
 // checkout, never another's, and followed by content, so a version shared by every checkout never keeps one's files
 // under another's replay. Compared by hash, named in what is said, never shown.
+
 import { createHash } from "node:crypto";
 import {
 	cpSync,
@@ -12,9 +13,10 @@ import {
 	rmSync,
 } from "node:fs";
 import { isAbsolute, join, posix, relative } from "node:path";
-import { copyPathsOf, type GbenchJson } from "./project-config";
-import { isHeldByGit, unlinkLinksIn } from "./version-git";
-import { VersionRefused } from "./version-refused";
+import { unlinkLinksIn } from "./bench-worktrees";
+import { copyPathsOf, type GbenchJson } from "./reading/project-config";
+import { isHeldByGit } from "./reading/version-git";
+import { VersionRefused } from "./reading/version-refused";
 
 /** Where a version's files come from: `from` holds every one of `paths`. */
 export interface CopySource {

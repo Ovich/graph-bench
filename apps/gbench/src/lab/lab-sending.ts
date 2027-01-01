@@ -5,7 +5,6 @@ import { askedBody } from "@graph-bench/anthropic";
 import {
 	EXIT,
 	type ExitCode,
-	type LabFileChange,
 	type MatchVerdict,
 	matchWordsOf,
 	tryCostWordsOf,
@@ -19,56 +18,56 @@ import { answerText } from "../lib/reply-paths";
 import { BENCH_KEY_VARIABLE, benchKeyMissing, KEY_HINT } from "../lib/send-key";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { LabRecord } from "../records";
+import { editedFiles } from "./file-edits";
+import { paidSendRefusal, planRefusal } from "./free-sends";
+import type { LabContext } from "./lab-context";
+import { storeVariant, writeFiles, writeIndex } from "./lab-folder";
+import { type RoundOutcome, sentRound } from "./lab-tries";
+import { misnamedLines } from "./misnamed-labs";
 import {
 	ANTHROPIC_VERSION_OF,
 	FIRST_LINE_CHARS,
-	FREE_TRIES,
-	NEW_LAB_SYSTEM_FILE,
 	NEW_LAB_USER_FILE,
 	REQUIRED_FILLS,
-	REQUIRED_KEYS,
 	RESEND_BOUND_MS,
 	TRIES_DEFAULT,
 	TRIES_MOST,
-} from "./consts";
-import { editedFiles } from "./file-edits";
-import { paidSendRefusal, type SendKind, type SendRefusal } from "./free-sends";
-import { JsonBytes } from "./json-bytes";
+} from "./reading/consts";
+import { foundCall } from "./reading/found-call";
+import type { SendRefusal } from "./reading/free-sends";
+import { JsonBytes } from "./reading/json-bytes";
 import {
 	callAddressOf,
 	labAddressOf,
 	nextVariantName,
 	tryAddress,
-} from "./lab-addresses";
-import type { LabContext } from "./lab-context";
+} from "./reading/lab-addresses";
 import {
 	betasOf,
-	bodyChangesOf,
 	fileChangesOf,
 	fileOfSpan,
 	keptEndings,
 	type LabFiles,
 	missingFiles,
-	missingParams,
-	onlyFills,
 	snapshotOf,
 	UnreadableLabFile,
 	type WrittenBody,
-} from "./lab-files";
+} from "./reading/lab-files";
 import {
 	type LabIndex,
 	readBody,
 	readFiles,
 	readIndex,
-	storeVariant,
-	writeFiles,
-	writeIndex,
-} from "./lab-folder";
-import { foundCall } from "./lab-opening";
-import { type RoundOutcome, sentRound } from "./lab-tries";
-import { misnamedLines } from "./misnamed-labs";
-import { type BodyChange, splicedBody, topLevelValues } from "./request-body";
-import { roomOf } from "./send-room";
+} from "./reading/lab-folder";
+import {
+	newVariant,
+	nothingToCompare,
+	type PlannedVariant,
+	requiredMissingIn,
+	sendable,
+} from "./reading/planned-variant";
+import { type BodyChange, topLevelValues } from "./reading/request-body";
+import { modelOf } from "./reading/sent-model";
 
 export interface SendOptions {
 	n?: number;
@@ -79,21 +78,6 @@ export interface SendOptions {
 	dropThinking?: boolean;
 	/** Blocks left out of the sent body, the lab's files untouched (exp-reading#1249). */
 	without?: string[];
-}
-
-/** One variant a resend sends: the baseline, more tries of one, or a new one. */
-export interface PlannedVariant {
-	name: string;
-	isNew: boolean;
-	parent?: string;
-	written: WrittenBody;
-	changes: LabFileChange[];
-	/** The match check runs on its try 1 (call-labs#D16). */
-	checks: boolean;
-	/** The baseline unchanged within its free tries (call-labs#D19). */
-	free: boolean;
-	/** The why of the version it carries to a lab it was never sent on (lab/version-carried.ts); its send records it. */
-	why?: string;
 }
 
 /** A reply's first line, for a try's row. */
@@ -143,50 +127,6 @@ function triesOfVariant(context: LabContext, variant: string): number {
 		.filter((each) => each.kind === "try").length;
 }
 
-/** Whether a send is free (experiments#D12): the unchanged baseline within its free tries, the planned --n included. */
-export function isFreeSend(
-	plan: Pick<PlannedVariant, "free">,
-	n: number,
-	triesSoFar: number,
-): boolean {
-	return plan.free && triesSoFar + n <= FREE_TRIES;
-}
-
-/** What a planned send is: free within the original context's free samples, else counted. */
-export function sendKindOf(
-	context: LabContext,
-	plan: PlannedVariant,
-	n: number,
-): SendKind {
-	// a failed try gave no answer: it uses up no free one; one in flight does, sent yet or not
-	const held =
-		context.records.tries.answeredOf(plan.name).count +
-		roomOf(context.records).inFlight(plan.name);
-	return isFreeSend(plan, n, held) ? "free" : "counted";
-}
-
-/** Whether this plan's `n` samples may go: free ones always, a changed send within the project's cap (node-replay#D17). */
-export function planRefusal(
-	context: LabContext,
-	plan: PlannedVariant,
-	n: number,
-): SendRefusal | undefined {
-	const kind = sendKindOf(context, plan, n);
-	const model = modelOf(plan.written);
-	const price = Cost.mostOfSend(
-		context,
-		model,
-		plan.written.body.toString("utf8"),
-	);
-	return paidSendRefusal(
-		context,
-		kind,
-		price === null ? null : price * n,
-		`a ${kind === "counted" ? "changed " : ""}send of v:${plan.name} (${plural(n, "sample")}, priced at their max_tokens)`,
-		price === null && model ? [model] : [],
-	);
-}
-
 /** The answers of a variant, or of one round of it, that no price covered. */
 export const unknownCosts = (
 	context: LabContext,
@@ -208,110 +148,6 @@ export const spentText = (dollars: number, unknown: number): string =>
 	unknown === 0
 		? moneyText(dollars)
 		: `${dollars ? `${moneyText(dollars)} and ` : ""}an unknown sum (${plural(unknown, "sample")} of a model without a price)`;
-
-/** The changes a send makes to its parent's body; the thinking rule applied (call-labs#D3, PD64). */
-function bodyChanges(
-	parent: WrittenBody,
-	files: LabFiles,
-	dropThinking: boolean,
-): BodyChange[] | "thinking" {
-	const changes = bodyChangesOf(parent, files);
-	const firstEdit = Math.min(
-		...changes.flatMap((change) => {
-			if (change.kind !== "block") return [];
-			const span = parent.spans.find((each) => each.address === change.address);
-			return span ? [span.start] : [];
-		}),
-	);
-	const thinkingAfter = parent.spans.filter(
-		(span) =>
-			(span.type === "thinking" || span.type === "redacted_thinking") &&
-			span.start > firstEdit,
-	);
-	if (thinkingAfter.length === 0) return changes;
-	if (!dropThinking) return "thinking";
-	return [
-		...changes,
-		...thinkingAfter.map(
-			(span): BodyChange => ({ kind: "drop-block", address: span.address }),
-		),
-	];
-}
-
-export function newVariant(
-	lab: LabRecord,
-	parentName: string | undefined,
-	parent: WrittenBody,
-	labFiles: LabFiles,
-	dropThinking: boolean,
-	name: string,
-	drops: BodyChange[],
-): PlannedVariant | "thinking" {
-	const edits = bodyChanges(parent, labFiles, dropThinking);
-	if (edits === "thinking") return "thinking";
-	// D38: a lab written new sends no empty system, and stores what it sends (D32)
-	const emptyNew =
-		lab.source.from === "new" && !labFiles[NEW_LAB_SYSTEM_FILE]?.trim();
-	// exp-reading#1249: a --without block once, even when the thinking rule or D38 drops it too
-	const dropped = new Set(
-		edits.flatMap((each) => (each.kind === "drop-block" ? [each.address] : [])),
-	);
-	const keyDropped = (key: string) =>
-		(key === "system" && emptyNew) ||
-		edits.some((each) => each.kind === "drop-key" && each.key === key);
-	const extra = drops.filter((each) =>
-		each.kind === "drop-block"
-			? !dropped.has(each.address)
-			: each.kind !== "drop-key" || !keyDropped(each.key),
-	);
-	// a whole turn dropped takes its blocks' own drops (the thinking rule's) with it
-	const turns = extra.flatMap((each) =>
-		each.kind === "drop-block" && !each.address.includes(".")
-			? [each.address]
-			: [],
-	);
-	const changes: BodyChange[] = [
-		...edits.filter(
-			(each) =>
-				each.kind !== "drop-block" ||
-				!turns.some((turn) => each.address.startsWith(`${turn}.`)),
-		),
-		...extra,
-		...(emptyNew ? [{ kind: "drop-key", key: "system" } as const] : []),
-	];
-	const spliced = splicedBody(parent, changes);
-	// the variant's files are what it sent: the dropped blocks' files left out, the lab's own untouched
-	const gone = new Set(
-		parent.spans
-			.filter((span) =>
-				drops.some(
-					(each) =>
-						(each.kind === "drop-block" &&
-							(each.address === span.address ||
-								span.address.startsWith(`${each.address}.`))) ||
-						(each.kind === "drop-key" &&
-							span.address.startsWith(`${each.key}[`)),
-				),
-			)
-			.map(fileOfSpan),
-	);
-	const files = Object.fromEntries(
-		Object.entries(labFiles).filter(([file]) => !gone.has(file)),
-	);
-	const fileChanges = fileChangesOf(parent.files, files);
-	return {
-		name,
-		isNew: true,
-		...(parentName ? { parent: parentName } : {}),
-		written: { ...spliced, files },
-		changes: fileChanges,
-		checks:
-			lab.source.from === "call" &&
-			!lab.error &&
-			onlyFills(parent.files, files, fileChanges),
-		free: false,
-	};
-}
 
 /** The body changes `--without` makes, or why it is refused (exp-reading#1249). */
 export function dropsOf(
@@ -469,11 +305,6 @@ export function plannedVariants(
 	return base === null ? [baseline, next] : [next];
 }
 
-/** The first key the API requires that the files still hold as missing (call-labs#D18, D38). */
-export function requiredMissingIn(files: LabFiles): string | undefined {
-	return missingParams(files).find((key) => REQUIRED_KEYS.includes(key));
-}
-
 /** The plans that may leave; when the baseline may not, the first that does says the lab's match (call-labs#D16). */
 function sendablePlans(
 	lab: LabRecord,
@@ -486,10 +317,6 @@ function sendablePlans(
 	return [{ ...first, checks: true }, ...kept.slice(1)];
 }
 
-export const sendable = (lab: LabRecord, files: LabFiles): boolean =>
-	!requiredMissingIn(files) &&
-	(lab.source.from !== "new" || !!files[NEW_LAB_USER_FILE]?.trim());
-
 /** A lab written new is refused while its user message is empty (D38); a call's lab sends as recorded (D3). */
 function emptyUserRefusal(
 	context: LabContext,
@@ -500,27 +327,6 @@ function emptyUserRefusal(
 	return refused(context, "resend", `write ${NEW_LAB_USER_FILE} first`, [
 		gbenchLine("show", `lab:${lab.name}`),
 	]);
-}
-
-/** Why a lab's sends are compared with nothing, whatever they answer (call-labs#D14, #D16); undefined for a call's lab. */
-export function nothingToCompare(lab: LabRecord): MatchVerdict | undefined {
-	// call-labs#D14: a failed call's lab compares with nothing, whatever its first send answered
-	if (lab.error)
-		return { verdict: "nothing to compare", why: "the call failed" };
-	// call-labs#D16: a lab with no call to compare says so at its first send, whatever it answered
-	if (lab.source.from !== "call")
-		return {
-			verdict: "nothing to compare",
-			why:
-				lab.source.from === "variant"
-					? `opened from v:${lab.source.variant}`
-					: lab.source.from === "request"
-						? "an imported request"
-						: lab.source.from === "replay"
-							? "a replay's call"
-							: "a lab written by hand",
-		};
-	return undefined;
 }
 
 /** The variant's match verdict from its try 1 (call-labs#D16). */
@@ -1032,9 +838,6 @@ export function boundOf(context: LabContext): Promise<"bound"> {
 		timer.unref?.();
 	});
 }
-
-export const modelOf = (written: WrittenBody): string | null =>
-	Cost.modelOf(JSON.parse(written.body.toString("utf8")));
 
 /** `gbench resend v:<variant>/t:<n> --ask '<question>'` (call-labs#D21). */
 export async function askedTry(

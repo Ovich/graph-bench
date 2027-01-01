@@ -6,9 +6,10 @@ import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { LabContext } from "./lab-context";
-import { readFiles, readIndex, writeFiles, writeIndex } from "./lab-folder";
+import { writeFiles, writeIndex } from "./lab-folder";
 import { nameRefusal, openedLab } from "./lab-opening";
 import { requestBodyOf } from "./lab-reimport";
+import { readFiles, readIndex } from "./reading/lab-folder";
 
 /** What a lab held before: its index, which says what it sends, and its files. */
 interface Held {

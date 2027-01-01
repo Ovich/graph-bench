@@ -35,22 +35,22 @@ import { callCostText, costText, countUnkept } from "../cost";
 import { setDailyBudget } from "../cost/daily-budget";
 import { Discovery, notAgentServerNext } from "../discovery";
 import { doctor, doctorText } from "../doctor";
-import { Recording } from "../recording";
-import { Records } from "../records";
-import { Runs } from "../runs";
-import { nestedProject } from "../runs/nested-run.fixture";
-import { runStoreOf } from "../runs/run-store";
-import { Checkouts } from "./checkouts";
-import { cliStatusOf, pageCliStatusOf } from "./cli-status";
-import { serveAgent } from "./fixtures/agent-server";
-import { purgeVerb } from "./purge-verb";
 import {
 	callsResponse,
 	runDetailResponse,
 	runsResponse,
-	stateOf,
 	storeResponse,
-} from "./read-api";
+} from "../page/run-answers";
+import { Recording } from "../recording";
+import { Records } from "../records";
+import { Runs } from "../runs";
+import { nestedProject } from "../runs/nested-run.fixture";
+import { runStoreOf } from "../runs/reading/run-store";
+import { Checkouts } from "./checkouts";
+import { cliStatusOf, pageCliStatusOf } from "./cli-status";
+import { serveAgent } from "./fixtures/agent-server";
+import { stateOf } from "./polled-state.fixture";
+import { purgeVerb } from "./purge-verb";
 import { startServerWatch } from "./server-watch";
 import { type InstanceContext, verbRoutes } from "./verb-routes";
 
@@ -610,7 +610,7 @@ test("V2-3 parity: the page's status, read as /api/state reads it through the ch
 }, 60_000);
 test("round 2 parity: the stage's words and judge files waiting as the brief says them (V2-28, V2-29); can't tell in the CLI's word (V2-30)", async () => {
 	const { shopWith } = await import("../experiment/shop.fixture");
-	const { Overview } = await import("../experiment/overview");
+	const { Overview } = await import("../experiment/reading/overview");
 	const { Compare } = await import("../compare");
 	const shop = shopWith({ conversations: 24 });
 	await shop.start();
@@ -672,11 +672,13 @@ test("SH3-3 parity: the stage the page reads is the brief's, in the experiment's
 	const { shopWith, FILE, answerJudgeFile } = await import(
 		"../experiment/shop.fixture"
 	);
-	const { Overview } = await import("../experiment/overview");
+	const { Overview } = await import("../experiment/reading/overview");
 	const { Halts } = await import("../experiment/halts");
 	const { judgeVerbOf } = await import("../experiment/judge-verb");
 	const { Compare } = await import("../compare");
-	const { experimentsOverviewResponse } = await import("./experiments-route");
+	const { experimentsWholeResponse } = await import(
+		"../experiment/experiments-whole.fixture"
+	);
 	const shop = shopWith({ conversations: 24 });
 	await shop.start();
 	await shop.judged(
@@ -693,7 +695,7 @@ test("SH3-3 parity: the stage the page reads is the brief's, in the experiment's
 	for (const file of (handed.data as { files?: string[] }).files ?? [])
 		answerJudgeFile(file);
 	Compare.readJudgesNow(shop.records);
-	const page = (await experimentsOverviewResponse(shop.records).json()) as {
+	const page = (await experimentsWholeResponse(shop.records).json()) as {
 		experiments: { n: number; stage: { words: string; halt?: unknown } }[];
 	};
 	const shown = page.experiments.find((each) => each.n === 2);
@@ -940,7 +942,7 @@ test("V3-1 parity: a graph up whose last run failed, its mark said 'last run fai
 test("D1-2 parity: a try stopped on judge files no agent took stands on the version it tried, never the original; show's state word is the page's, stopped", async () => {
 	const { shopWith } = await import("../experiment/shop.fixture");
 	const { showExperiment } = await import("../experiment/show-verb");
-	const { Overview } = await import("../experiment/overview");
+	const { Overview } = await import("../experiment/reading/overview");
 	const { Halts } = await import("../experiment/halts");
 	const shop = shopWith({ conversations: 24 });
 	await shop.start();
@@ -975,7 +977,9 @@ test("D1-2 parity: a try stopped on judge files no agent took stands on the vers
 test("V5-2 parity: a version address its experiment doesn't hold, said alike by show and the page's version place (/api/experiments)", async () => {
 	const { shopWith, FILE } = await import("../experiment/shop.fixture");
 	const { showAnyVerb } = await import("./verb-forms");
-	const { experimentsOverviewResponse } = await import("./experiments-route");
+	const { experimentsWholeResponse } = await import(
+		"../experiment/experiments-whole.fixture"
+	);
 	const { versionMissOf } = await import("@graph-bench/contracts");
 	const shop = shopWith({ conversations: 24 });
 	await shop.start();
@@ -985,7 +989,7 @@ test("V5-2 parity: a version address its experiment doesn't hold, said alike by 
 	const other = join(shop.folder, "other.yaml");
 	shop.write(FILE, other);
 	await shop.start({}, other);
-	const page = (await experimentsOverviewResponse(shop.records).json()) as {
+	const page = (await experimentsWholeResponse(shop.records).json()) as {
 		experiments: Parameters<typeof versionMissOf>[0][];
 	};
 	for (const [n, typed] of [
@@ -1373,7 +1377,9 @@ test("parity: what is left of the day's budget, said alike by bare gbench and th
 test("V5-4 parity: a result on five cases, said by show and on the page (/api/experiments) from the same numbers: how its replays went, its score and interval", async () => {
 	const { shopWith } = await import("../experiment/shop.fixture");
 	const { showExperiment } = await import("../experiment/show-verb");
-	const { experimentsOverviewResponse } = await import("./experiments-route");
+	const { experimentsWholeResponse } = await import(
+		"../experiment/experiments-whole.fixture"
+	);
 	const shop = shopWith({ conversations: 5 });
 	await shop.start();
 	await shop.judged(
@@ -1385,7 +1391,7 @@ test("V5-4 parity: a result on five cases, said by show and on the page (/api/ex
 		flags: {},
 		folder: shop.folder,
 	}).text.split("\n");
-	const page = (await experimentsOverviewResponse(shop.records).json()) as {
+	const page = (await experimentsWholeResponse(shop.records).json()) as {
 		experiments: {
 			comparisons: { b: string; set?: string; verdicts: OverviewVerdict[] }[];
 		}[];
@@ -1413,7 +1419,9 @@ test("V5-4 parity: a result on five cases, said by show and on the page (/api/ex
 test("C3-2-13 parity: a version that gave the original's outputs: show and the page's verdict (/api/experiments) carry the same count, said in the one sentence", async () => {
 	const { shopWith, MODEL } = await import("../experiment/shop.fixture");
 	const { showExperiment } = await import("../experiment/show-verb");
-	const { experimentsOverviewResponse } = await import("./experiments-route");
+	const { experimentsWholeResponse } = await import(
+		"../experiment/experiments-whole.fixture"
+	);
 	const shop = shopWith();
 	await shop.start();
 	// reply.txt changed, the words said not: the version's outputs are the original's
@@ -1426,7 +1434,7 @@ test("C3-2-13 parity: a version that gave the original's outputs: show and the p
 		flags: {},
 		folder: shop.folder,
 	}).text;
-	const page = (await experimentsOverviewResponse(shop.records).json()) as {
+	const page = (await experimentsWholeResponse(shop.records).json()) as {
 		experiments: {
 			comparisons: { b: string; set?: string; verdicts: OverviewVerdict[] }[];
 		}[];
@@ -1446,13 +1454,15 @@ test("C3-2-13 parity: a version that gave the original's outputs: show and the p
 
 test("V5-9 parity: a try that gave up on its judge files, no judging panel: the experiment page says them waiting as bare gbench does", async () => {
 	const { shopWith } = await import("../experiment/shop.fixture");
-	const { Overview } = await import("../experiment/overview");
-	const { experimentsOverviewResponse } = await import("./experiments-route");
+	const { Overview } = await import("../experiment/reading/overview");
+	const { experimentsWholeResponse } = await import(
+		"../experiment/experiments-whole.fixture"
+	);
 	const shop = shopWith({ conversations: 24 });
 	await shop.start();
 	// no judging panel: the try stops after the shop's wait, its files left to judge
 	await shop.tryIt(shop.worktree("a", "Monday it comes, thank you"));
-	const page = (await experimentsOverviewResponse(shop.records).json()) as {
+	const page = (await experimentsWholeResponse(shop.records).json()) as {
 		experiments: (ExperimentLine & { versions: unknown[] })[];
 	};
 	const [line] = page.experiments;
@@ -1512,10 +1522,12 @@ test("T144, V5-m6, T150 parity: judging's count, rate and time left, from the re
 	const { shopWith, answerJudgeFile } = await import(
 		"../experiment/shop.fixture"
 	);
-	const { Overview } = await import("../experiment/overview");
+	const { Overview } = await import("../experiment/reading/overview");
 	const { judgeVerbOf } = await import("../experiment/judge-verb");
 	const { Compare } = await import("../compare");
-	const { experimentsOverviewResponse } = await import("./experiments-route");
+	const { experimentsWholeResponse } = await import(
+		"../experiment/experiments-whole.fixture"
+	);
 	const shop = shopWith({ conversations: 24 });
 	await shop.start();
 	const line = shop.tryIt(shop.worktree("a", "Monday it comes, thank you"));
@@ -1539,7 +1551,7 @@ test("T144, V5-m6, T150 parity: judging's count, rate and time left, from the re
 			Compare.readJudgesNow(shop.records);
 			said.push(Overview.stageNow(shop.records)?.words ?? "");
 		}
-		const page = (await experimentsOverviewResponse(shop.records).json()) as {
+		const page = (await experimentsWholeResponse(shop.records).json()) as {
 			experiments: {
 				stage: {
 					words: string;
@@ -1666,8 +1678,10 @@ test("F-status: bare gbench exits 5 while an attached server can't be reached, a
 
 test("CL-1 parity: a version mid-replay is named one way, the experiment's own: bare gbench, the page's experiment and its version's stage track, show exp:N, a held line's said words, the version's show", async () => {
 	const { shopWith, FILE } = await import("../experiment/shop.fixture");
-	const { Overview } = await import("../experiment/overview");
-	const { experimentsOverviewResponse } = await import("./experiments-route");
+	const { Overview } = await import("../experiment/reading/overview");
+	const { experimentsWholeResponse } = await import(
+		"../experiment/experiments-whole.fixture"
+	);
 	const { inOwnNumbers } = await import("../experiment");
 	const shop = shopWith({ conversations: 6 });
 	await shop.start();
@@ -1705,7 +1719,7 @@ test("CL-1 parity: a version mid-replay is named one way, the experiment's own: 
 		)
 			return;
 		brief = Overview.briefLines(shop.records);
-		page = experimentsOverviewResponse(shop.records);
+		page = experimentsWholeResponse(shop.records);
 		experimentShow = showOf(["exp:2"]);
 		void heldLine(
 			{ ...shop.context, say: (line: string) => heldSaid.push(line) },
@@ -1750,8 +1764,10 @@ test("CL-1 parity: a version mid-replay is named one way, the experiment's own: 
 test("W-3b parity: a stage of replays counts those in, never those in flight; once it has not moved for a minute, those in flight beside it, alike in bare gbench and the page", async () => {
 	const { setSystemTime } = await import("bun:test");
 	const { shopWith } = await import("../experiment/shop.fixture");
-	const { Overview } = await import("../experiment/overview");
-	const { experimentsOverviewResponse } = await import("./experiments-route");
+	const { Overview } = await import("../experiment/reading/overview");
+	const { experimentsWholeResponse } = await import(
+		"../experiment/experiments-whole.fixture"
+	);
 	const shop = shopWith({ conversations: 6 });
 	await shop.start();
 	// the original's replays are in with a first version's
@@ -1797,7 +1813,7 @@ test("W-3b parity: a stage of replays counts those in, never those in flight; on
 		setSystemTime(new Date(Date.now() + 2 * 60_000));
 		// D4-2: none in for 2 min, its time left is stale and goes; those in flight for as long (no progress only at 3)
 		const words = `${counted.replace(/, (about \d+ min|under a minute) left$/, "")} · 4 in flight for 2 min`;
-		const page = (await experimentsOverviewResponse(shop.records).json()) as {
+		const page = (await experimentsWholeResponse(shop.records).json()) as {
 			experiments: { stage: { words: string } }[];
 		};
 		expect(page.experiments[0]?.stage.words.startsWith(words)).toBe(true);
@@ -1829,7 +1845,9 @@ test("W-3b parity: a stage of replays counts those in, never those in flight; on
 test("T146 parity: where a pair's two judgments disagreed, show v1 counts it per question as the page's pairs (/api/comparisons) do, and show <case> names the two picks as the page's split cell does", async () => {
 	const { shopWith } = await import("../experiment/shop.fixture");
 	const { showExperiment } = await import("../experiment/show-verb");
-	const { comparisonDetailResponse } = await import("./comparison-route");
+	const { comparisonDetailResponse } = await import(
+		"../page/experiment-detail"
+	);
 	// judges that pick the output shown first where they see nothing between the two: `kind` ties, so its two judgments disagree
 	const shop = shopWith({ conversations: 12, firstOnTie: true });
 	await shop.start();

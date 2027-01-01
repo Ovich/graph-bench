@@ -66,7 +66,7 @@ const stateAt = (
 
 /** What an experiments path answers at the moment it is asked. */
 const answerAt = (momentNow: () => FirstMoment) => (path: string) =>
-	path === "/api/experiments"
+	path === "/api/experiments-listed"
 		? momentNow().overview
 		: path === "/api/experiments/1/versions/original"
 			? momentNow().detail
@@ -343,7 +343,7 @@ test("left open on an experiment that ends with nothing tried as the next opens,
 		},
 		undefined,
 		(path) =>
-			path === "/api/experiments"
+			path === "/api/experiments-listed"
 				? {
 						experiments: hasNext
 							? [second, { ...first, phase: "ended", ended: "stopped" }]

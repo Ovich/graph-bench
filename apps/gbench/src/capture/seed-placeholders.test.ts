@@ -11,7 +11,7 @@ import { caseStoreView, storeViewLines, storeViewOf } from "../compare";
 import { recordVerb } from "../recording";
 import { type CaseRecord, seedTemplated } from "../records";
 import { Runs } from "../runs";
-import { seedNamespaceOf, seedResolved } from "./seed-placeholders";
+import { seedNamespaceOf, seedResolved } from "./reading/seed-placeholders";
 
 const invocation = {
 	input: { userId: "u1", owner: { person: "p7" }, items: [{ id: 42 }] },

@@ -5,21 +5,21 @@ import type {
 	ExperimentSetup,
 	ExperimentsOverview,
 } from "@graph-bench/contracts";
-import { useEffect, useRef } from "react";
+import { type RefObject, useEffect, useRef } from "react";
 import { ReadProblem } from "../lib/read-problem";
 import { useRetriedRead } from "../lib/use-read-json";
 import { calibrationAddressOf } from "./calibration-address";
 import { CalibrationScreen } from "./calibration-screen";
-import { ExperimentPage } from "./experiment-page";
 import {
 	type ExperimentPlace,
 	experimentAddressOf,
 	experimentsPlaceOf,
-	OVERVIEW_PATH,
+	LISTED_PATH,
 } from "./experiment-places";
 import { GoneNotice, goneWhyOf } from "./gone-notice";
 import { useExperimentsInstance } from "./instance-context";
 import { NoExperimentPage } from "./no-experiment-page";
+import { type ExperimentsRead, OpenedExperiment } from "./opened-experiment";
 import { ProjectList } from "./project-list";
 import { openingPlaceOf } from "./version-list";
 import "./experiment-page.css";
@@ -56,30 +56,8 @@ export function ExperimentsScreen(props: ScreenProps) {
 	);
 }
 
-/** The overview's answers counted: one more at each that says another thing; none at a live seq alone, which any command
- * of the agent moves, a `show` too: what is read by this count is a comparison, slow while the bench works (F40). */
-interface OverviewAnswer<Overview> {
-	overview: Overview;
-	at: number;
-}
-
-export const overviewAnswerOf = <Overview,>(
-	counted: OverviewAnswer<Overview> | undefined,
-	overview: Overview,
-): OverviewAnswer<Overview> =>
-	counted?.overview === overview
-		? counted
-		: {
-				overview,
-				at:
-					counted &&
-					JSON.stringify(counted.overview) === JSON.stringify(overview)
-						? counted.at
-						: (counted?.at ?? 0) + 1,
-			};
-
 /**
- * The overview, read at each live seq, one read at a time, and as something opens. What was read before stands meanwhile;
+ * The list, read at each live seq, one read at a time, and as something opens. What was read before stands meanwhile;
  * `isFresh` once an answer came since `open` last changed, so what is missing from it is truly gone.
  */
 function useOverview(open: string | undefined, liveSeq: number) {
@@ -92,7 +70,7 @@ function useOverview(open: string | undefined, liveSeq: number) {
 	if (turn.current.open !== open)
 		turn.current = { open, nth: turn.current.nth + 1, before: held.current };
 	const { reading, retry } = useRetriedRead<ExperimentsOverview>(
-		OVERVIEW_PATH,
+		LISTED_PATH,
 		`${turn.current.nth}:${liveSeq}`,
 	);
 	if (reading && "value" in reading) held.current = reading.value;
@@ -100,61 +78,72 @@ function useOverview(open: string | undefined, liveSeq: number) {
 		reading !== undefined &&
 		"value" in reading &&
 		(reading.failed !== undefined || reading.value !== turn.current.before);
-	return { reading, retry, isFresh };
+	/** How many answers came, whatever each said. */
+	const answers = useRef<{ last: typeof reading; count: number }>({
+		last: undefined,
+		count: 0,
+	});
+	if (reading !== answers.current.last)
+		answers.current = { last: reading, count: answers.current.count + 1 };
+	return { reading, retry, isFresh, answers: answers.current.count };
 }
 
-/** Every experiment, or the one opened: all read from the one overview, so one opens at once. */
+/** Every experiment, or the one opened: its head there at once from the list, or, the list not in yet, as soon as its own
+ * answer is. */
 function OverviewScreen(props: ScreenProps & { place?: ExperimentPlace }) {
 	const { onLab } = props;
 	const instance = useExperimentsInstance();
 	const open =
 		props.place && experimentAddressOf({ experiment: props.place.experiment });
-	useKeyboardFollowsOpening(open);
-	const { reading, retry, isFresh } = useOverview(open, props.liveSeq);
+	const isKeyboardDue = useKeyboardFollowsOpening(open);
+	const { reading, retry, isFresh, answers } = useOverview(open, props.liveSeq);
 	const first = useFirstOpened(
 		open,
 		reading && "value" in reading ? reading.value.experiments : undefined,
 		onLab,
 	);
 	const place = props.place ?? first;
-	/** The open experiment reads at the overview's answers, never beside them: after a purge the answer closes it
-	 * before it asks for a comparison the purge removed (a 404 in the console, sv1 #39138). */
-	const answered = useRef<OverviewAnswer<ExperimentsOverview>>(undefined);
-	if (reading && "value" in reading)
-		answered.current = overviewAnswerOf(answered.current, reading.value);
+	const read = useRef<ExperimentsRead>(new Map());
 	const loading = (
 		<Loading testId="overview-loading" what="reading the experiments…" />
 	);
-	if (!reading) return loading;
-	if ("problem" in reading)
-		return (
+	const unlisted =
+		reading && "problem" in reading ? (
 			<ReadProblem
 				testId="overview-problem"
 				what="The experiments"
 				problem={reading.problem}
 				onRetry={retry}
 			/>
+		) : (
+			loading
 		);
-	const { experiments } = reading.value;
-	if (!place) return <Experiments overview={reading.value} onLab={onLab} />;
+	const overview = reading && "value" in reading ? reading.value : undefined;
+	if (!place)
+		return overview ? (
+			<Experiments overview={overview} onLab={onLab} />
+		) : (
+			unlisted
+		);
+	const experiments = overview?.experiments ?? [];
 	// a comparison says whose it is, whatever experiment its address names
 	const experiment =
 		experiments.find(({ comparisons }) =>
 			comparisons.some(({ n }) => n === place.comparison),
 		) ?? experiments.find(({ n }) => n === place.experiment);
-	if (!experiment && !isFresh) return loading;
 	const [newest] = experiments;
-	return experiment ? (
-		<ExperimentPage
-			key={experiment.n}
-			experiment={experiment}
+	const n = experiment?.n ?? place.experiment;
+	return experiment || !isFresh ? (
+		<OpenedExperiment
+			key={n}
+			n={n}
+			listed={experiment}
+			unlisted={unlisted}
 			place={place}
-			liveSeq={answered.current?.at ?? 0}
-			next={
-				newest && experiment.phase !== "running" && newest.n > experiment.n
-					? newest
-					: undefined
-			}
+			listAnswers={answers}
+			read={read.current}
+			newest={newest}
+			isKeyboardDue={isKeyboardDue}
 			onAddress={onLab}
 		/>
 	) : (
@@ -190,13 +179,17 @@ function useFirstOpened(
 /** The keyboard follows what opens: an experiment opened from its row by the keyboard has it on where one is, its
  * crumb; opened by its address, nothing takes it, no ring drawn unasked (D1-12); back on the list (Esc, the crumbs), it is
  * on that experiment's row again (V2-7, D1-4). */
-function useKeyboardFollowsOpening(open: string | undefined) {
+function useKeyboardFollowsOpening(
+	open: string | undefined,
+): RefObject<boolean> {
 	/** What was open at the last render; `null` before the first. */
 	const was = useRef<string | undefined | null>(null);
-	/** Read as the next place renders, while the list it leaves still stands: whether a row of it had the keys. */
-	const isFromRow = useRef(false);
+	/** What opened is to have it once it is read: a row of the list had it, seen as the next place renders, while the list
+	 * it leaves still stands. */
+	const isDue = useRef(false);
 	if (open !== was.current)
-		isFromRow.current = !!document.activeElement?.closest(LINE);
+		isDue.current =
+			was.current === undefined && !!document.activeElement?.closest(LINE);
 	useEffect(() => {
 		const before = was.current;
 		was.current = open;
@@ -207,13 +200,8 @@ function useKeyboardFollowsOpening(open: string | undefined) {
 					`${LINE}[data-line="${CSS.escape(before ?? "")}"]`,
 				)
 				?.focus();
-		else if (before === undefined && isFromRow.current)
-			document
-				.querySelector<HTMLElement>(
-					'[data-component="Crumbs"] [aria-current="page"]',
-				)
-				?.focus();
 	});
+	return isDue;
 }
 
 /** A line of the list, its `data-line` the address of what it opens. */

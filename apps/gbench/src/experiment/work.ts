@@ -8,10 +8,13 @@ import type { HandedOut } from "../compare";
 import type { VerbContext } from "../lib/verb-handler";
 import {
 	LINE_MARKS,
+	type LineStep,
 	type Records,
 	Records as RecordsOf,
 	type RecordsReader,
+	type UnderwayNow,
 } from "../records";
+import { WorkNow } from "./reading/work-now";
 
 /** A replay sent and not back yet. */
 interface ReplayOut {
@@ -24,12 +27,6 @@ interface ReplayOut {
 	at: number;
 	/** Once it came back and what came of it is kept. */
 	back: Promise<void>;
-}
-
-/** What a line does now; since when, epoch ms. */
-export interface LineStep {
-	what: "getting ready" | "replaying" | "waiting on the rate limit" | "judging";
-	since: number;
 }
 
 /** A line at work, until it ends or another is typed. */
@@ -110,36 +107,64 @@ interface Underway {
 const underwayKey = ({ project }: Pick<RecordsReader, "project">): string =>
 	`experiment work ${project.place}`;
 
-const nothingUnderway = (
-	records: Pick<RecordsReader, "meta">,
-): Omit<Underway, "records"> => ({
-	doing: "",
-	out: new Map(),
-	sent: 0,
-	hearing: new Set(),
-	serving: new Set(),
-	noted: new Set(),
-	before: 0,
-	handed: new Map(JSON.parse(records.meta.get(LINE_MARKS.handedOut) ?? "[]")),
-	heldSince: Date.now(),
-});
-
 function underwayIn(records: Records): Underway {
 	const underway = RecordsOf.memoryOf<Underway>(
 		records,
 		underwayKey(records),
 		() => ({
-			...nothingUnderway(records),
 			records,
+			doing: "",
+			out: new Map(),
+			sent: 0,
+			hearing: new Set(),
+			serving: new Set(),
+			noted: new Set(),
+			before: 0,
+			handed: new Map(
+				JSON.parse(records.meta.get(LINE_MARKS.handedOut) ?? "[]"),
+			),
+			heldSince: Date.now(),
 		}),
 	);
 	underway.records = records;
 	return underway;
 }
 
-/** What a view shows of it: for a mere reader nothing is under way, and nothing is remembered of its records (F8). */
-const underwaySeen = (records: RecordsReader): Omit<Underway, "records"> =>
-	RecordsOf.canWrite(records) ? underwayIn(records) : nothingUnderway(records);
+/** What runs in the place, as every view is answered of it. */
+const underwayNow = ({
+	line,
+	doing,
+	step,
+	nextTry,
+	out,
+	next,
+	before,
+	began,
+}: Underway): UnderwayNow => ({
+	...(line && began
+		? {
+				line: {
+					typed: began.line,
+					...(line.version ? { version: line.version } : {}),
+				},
+			}
+		: {}),
+	doing,
+	...(step ? { step } : {}),
+	...(nextTry === undefined ? {} : { nextTry }),
+	out: [...out].map(([id, { at }]) => ({ id, at })),
+	...(next ? { next } : {}),
+	before,
+	...(began ? { began } : {}),
+});
+
+/** Kept in the records for the page's thread (page-apart#D4): called once what changed is, after the record it speaks of. */
+const keepNow = (now: Underway): void =>
+	now.records.now.keepLine(now.records.project.place, underwayNow(now));
+
+const stepTo = (now: Underway, what: LineStep["what"]): void => {
+	if (now.step?.what !== what) now.step = { what, since: Date.now() };
+};
 
 /** How long after a bench starts a line it finds cut off is waited for: the line typed again rejoins it (J-1). */
 const CUT_OFF_WAIT_MS = 10 * 60_000;
@@ -149,9 +174,7 @@ export const Work = {
 	judgeAsked(records: Records): void {
 		records.meta.set(LINE_MARKS.judgeAsked, String(Date.now()));
 	},
-	/** When a judging panel last asked, epoch ms; 0 when none ever did. */
-	judgeAskedAt: (records: Records): number =>
-		Number(records.meta.get(LINE_MARKS.judgeAsked) ?? 0),
+	judgeAskedAt: WorkNow.judgeAskedAt,
 	/** Why the panel stopped judging for the line at work, or that its judges are there again. */
 	panelStopped(records: Records, why: string | undefined): void {
 		records.meta.set(
@@ -170,15 +193,7 @@ export const Work = {
 	judgeToldToEnd(records: Records): void {
 		records.meta.set(LINE_MARKS.judgeEnded, String(Date.now()));
 	},
-	/**
-	 * J-1: a judging panel still in its loop: it asked within `withinMs` and was not told to stop since, though busy with
-	 * its judges of the last wave.
-	 */
-	isJudgeInLoop: (records: Records, withinMs: number): boolean => {
-		const askedAt = Number(records.meta.get(LINE_MARKS.judgeAsked) ?? 0);
-		const toldAt = Number(records.meta.get(LINE_MARKS.judgeEnded) ?? 0);
-		return askedAt > toldAt && Date.now() - askedAt < withinMs;
-	},
+	isJudgeInLoop: WorkNow.isJudgeInLoop,
 	/**
 	 * J-1: the line that was under way when the bench ended, as typed, while none runs and this bench started not long
 	 * ago: typed again it goes on and hands out more judge files; undefined otherwise.
@@ -240,6 +255,7 @@ export const Work = {
 		records.meta.set(LINE_MARKS.underWay, typed);
 		records.meta.set(LINE_MARKS.judgedFor, "[]");
 		now.before = records.comparisons.newest(1)[0]?.n ?? 0;
+		keepNow(now);
 		const worked = lineOf.run(own, async () => {
 			await Promise.resolve();
 			Work.goesOn();
@@ -268,6 +284,7 @@ export const Work = {
 				now.step = undefined;
 				now.next = undefined;
 				now.doing = "";
+				keepNow(now);
 			});
 		// a stop waits for the replays it has out alone, never for its judges
 		holdFor?.(ended, false);
@@ -303,29 +320,33 @@ export const Work = {
 		now.doing = "";
 		records.meta.set(LINE_MARKS.underWay, "");
 		records.meta.set(LINE_MARKS.judgedFor, "[]");
+		keepNow(now);
 	},
 	/** Inside a line's work: throws once another line was typed, so that one left does nothing more. */
 	goesOn: (): void => {
 		if (isLeft()) throw new LineLeft();
 	},
 	/** The version this line works on, and the line that picks it up by that name. */
-	worksOn: (version: string, again: string): void => {
+	worksOn: (records: Records, version: string, again: string): void => {
 		const line = lineOf.getStore();
-		if (line) Object.assign(line, { version, again });
+		if (!line) return;
+		Object.assign(line, { version, again });
+		keepNow(underwayIn(records));
 	},
 	/** That line, or as it was typed while its version has no name; none outside a line. */
 	pickUpLine: (): string | undefined => lineOf.getStore()?.again,
 	/** Resolved when the line whose work this is is left; never outside a line. */
 	whenLeft: (): Promise<void> =>
 		lineOf.getStore()?.left ?? new Promise(() => {}),
-	isUnderway: (records: RecordsReader): boolean =>
-		underwaySeen(records).line !== undefined,
+	isUnderway: (records: Records): boolean =>
+		underwayIn(records).line !== undefined,
 	/** Says what is being done now; read by the judging panel while it waits. */
 	says: (records: Records, doing: string, nextTry?: number) => {
 		if (isLeft()) return;
 		const now = underwayIn(records);
 		now.doing = doing;
 		now.nextTry = nextTry;
+		keepNow(now);
 	},
 	/** Told at once to whoever holds a line; with no one there, kept for the next line's answer. */
 	tells: (records: Records, text: string): void => {
@@ -352,7 +373,8 @@ export const Work = {
 	steps: (records: Records, what: LineStep["what"]): void => {
 		if (isLeft()) return;
 		const now = underwayIn(records);
-		if (now.step?.what !== what) now.step = { what, since: Date.now() };
+		stepTo(now, what);
+		keepNow(now);
 	},
 	/** Whether a line works and these words of its steps are its first: the Activity says each once a line. */
 	isFirstNote: (records: Records, words: string): boolean => {
@@ -361,17 +383,18 @@ export const Work = {
 		noted.add(words);
 		return true;
 	},
-	step: (records: RecordsReader): LineStep | undefined =>
-		underwaySeen(records).step,
+	step: (records: Records): LineStep | undefined => underwayIn(records).step,
 	/** Which replay goes once one of those out is back; none, all are sent. */
 	goesNext: (records: Records, next: Underway["next"]): void => {
-		if (!isLeft()) underwayIn(records).next = next;
+		if (isLeft()) return;
+		const now = underwayIn(records);
+		now.next = next;
+		keepNow(now);
 	},
-	next: (records: RecordsReader): Underway["next"] =>
-		underwaySeen(records).next,
+	next: (records: Records): Underway["next"] => underwayIn(records).next,
 	/** The replays sent and not back yet. */
-	outNow: (records: RecordsReader): ReplayOut[] => [
-		...underwaySeen(records).out.values(),
+	outNow: (records: Records): ReplayOut[] => [
+		...underwayIn(records).out.values(),
 	],
 	/** A replay sent: out until the function given back is called, once what came of it is kept. */
 	sent: (
@@ -382,12 +405,15 @@ export const Work = {
 		const now = underwayIn(records);
 		const { out, began } = now;
 		now.sent++;
-		Work.steps(records, "replaying");
+		if (!isLeft()) stepTo(now, "replaying");
 		if (began) began.sentAt ??= began.recordedAt + Date.now() - began.at;
 		const { promise, resolve } = Promise.withResolvers<void>();
 		out.set(id, { ...each, at: Date.now(), back: promise });
+		keepNow(now);
 		return () => {
 			out.delete(id);
+			// through the records what came of it was just kept in
+			keepNow(underwayIn(records));
 			resolve();
 		};
 	},
@@ -405,12 +431,7 @@ export const Work = {
 	/** How many were ever sent: more after a line than before it, that line sent some. */
 	sentCount: (records: Records): number => underwayIn(records).sent,
 	/** How many replays are in flight now. */
-	inFlight: (records: RecordsReader): number => underwaySeen(records).out.size,
-	/** When the oldest of them was sent, epoch ms; undefined with none out. */
-	inFlightSince: (records: RecordsReader): number | undefined => {
-		const sentAt = [...underwaySeen(records).out.values()].map(({ at }) => at);
-		return sentAt.length ? Math.min(...sentAt) : undefined;
-	},
+	inFlight: (records: Records): number => underwayIn(records).out.size,
 	/** These versions' servers in use, until the function given back is called: it says which no other line uses. */
 	serves: (records: Records, versions: readonly string[]) => {
 		const { serving } = underwayIn(records);
@@ -432,50 +453,30 @@ export const Work = {
 		records.meta.set(LINE_MARKS.judgedFor, JSON.stringify(comparisons));
 		Work.steps(records, "judging");
 	},
-	/** The comparisons the last line asked the judges of: what is left of others waits for its line; undefined, never kept. */
-	judgedFor: (records: RecordsReader): number[] | undefined =>
-		JSON.parse(records.meta.get(LINE_MARKS.judgedFor) || "null") ?? undefined,
-	nextTry: (records: RecordsReader): number | undefined =>
-		underwaySeen(records).nextTry,
-	before: (records: RecordsReader): number => underwaySeen(records).before,
-	/** Changes with what is at work, its step, and which replays are out. */
-	markOf: (records: RecordsReader): string => {
-		const { line, step, next, out } = underwaySeen(records);
-		return [
-			line !== undefined,
-			step?.what,
-			step?.since,
-			...out.keys(),
-			next && [next.version, next.caseName, next.k],
-		].join(" ");
-	},
-	doing: (records: RecordsReader): string => underwaySeen(records).doing,
+	judgedFor: WorkNow.judgedFor,
+	nextTry: (records: Records): number | undefined =>
+		underwayIn(records).nextTry,
+	before: (records: Records): number => underwayIn(records).before,
+	doing: (records: Records): string => underwayIn(records).doing,
 	/** The versions the line at work names now, `v2, original: 3 of 18 …`, and the one it works on; none while it knows none. */
-	namedNow: (records: RecordsReader): string[] => {
-		const { line, doing } = underwaySeen(records);
+	namedNow: (records: Records): string[] => {
+		const { line, doing } = underwayIn(records);
 		if (!line) return [];
 		const named = (doing.split(": ")[0] ?? "").split(", ");
 		return [...new Set([...named, line.version ?? ""])].filter(Boolean);
 	},
-	isOn: (records: RecordsReader, version: string): boolean =>
+	isOn: (records: Records, version: string): boolean =>
 		Work.namedNow(records).includes(version),
-	/** Its versions' servers are starting: no replay is sent yet. */
-	isBeforeReplays: (records: RecordsReader): boolean => {
-		const { doing, out } = underwaySeen(records);
-		return !out.size && /: starting its server/.test(doing);
-	},
-	/** The line at work is the one that confirms a version. */
-	isConfirming: (records: RecordsReader): boolean =>
-		/ finish .*--confirm/.test(underwaySeen(records).began?.line ?? ""),
 	/** The line under way and when it began; undefined while none runs. */
-	began: (records: RecordsReader): Underway["began"] =>
-		underwaySeen(records).began,
+	began: (records: Records): Underway["began"] => underwayIn(records).began,
 	ended: (records: Records): Underway["ended"] => underwayIn(records).ended,
 	/** As a bench started anew finds the project: nothing under way, no line ended. */
-	forget: (records: Records): void =>
-		RecordsOf.forgetMemory(records, underwayKey(records)),
+	forget: (records: Records): void => {
+		RecordsOf.forgetMemory(records, underwayKey(records));
+		records.now.keepLine(records.project.place, undefined);
+	},
 	/** When each judge file was handed out; changed, it is kept with `keepHanded`. */
-	handed: (records: RecordsReader) => underwaySeen(records).handed,
+	handed: (records: Records) => underwayIn(records).handed,
 	/** The hand-outs written to the records open now: a bench started again never hands one out again before its judge had its time. */
 	keepHanded: (records: Records): void => {
 		const { handed, records: openNow } = underwayIn(records);

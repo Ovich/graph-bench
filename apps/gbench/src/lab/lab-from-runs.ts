@@ -3,13 +3,18 @@
 // it: run again, nothing is opened twice, only tagged.
 
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
-import { Calls, callMatches, LABELS_HINT, labelsOfCall } from "../calls";
+import {
+	CallReading,
+	callMatches,
+	LABELS_HINT,
+	labelsOfCall,
+} from "../calls/reading";
 import { gbenchLine } from "../lib/command-lines";
 import { isWithin, localRangeOf } from "../lib/local-range";
 import { answerOf, refused } from "../lib/verb-answers";
-import { callNumber } from "./lab-addresses";
 import type { LabContext } from "./lab-context";
 import { openedLab } from "./lab-opening";
+import { callNumber } from "./reading/lab-addresses";
 
 const RUNS_READ = 500;
 
@@ -73,7 +78,7 @@ export function labsFromRuns(
 	let unlabelled = 0;
 	const failed: string[] = [];
 	for (const run of [...runs].reverse()) {
-		const models = Calls.read(context.records, run)
+		const models = CallReading.read(context.records, run)
 			.map((each) => each.record)
 			.filter((record) => record.kind === "model" && record.n !== undefined);
 		unlabelled += models.filter(

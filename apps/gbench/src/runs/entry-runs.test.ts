@@ -21,7 +21,7 @@ import { hookErrorsText, Records, runOriginOf } from "../records";
 import { storeOfRecords } from "../replay/replay-once";
 import { Versions } from "../versions";
 import { Runs, resumeVerb, runVerb, showVerb } from ".";
-import { runStoreOf } from "./run-store";
+import { runStoreOf } from "./reading/run-store";
 
 const line = (fields: object) =>
 	JSON.stringify({ t: NOW - 1000, pid: 5, ...fields });

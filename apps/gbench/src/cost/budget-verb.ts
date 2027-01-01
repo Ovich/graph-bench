@@ -15,15 +15,11 @@ import type { VerbContext } from "../lib/verb-handler";
 import { okRefusalOf } from "../lib/verb-table";
 import type { Records } from "../records";
 import { Versions } from "../versions";
-import {
-	CAP_LINE,
-	dayBudgetOf,
-	oldBudgetWords,
-	setDailyBudget,
-	setExtension,
-} from "./daily-budget";
-import { daysBeforeOf, spendLogOf } from "./spend-log";
-import { budgetWords, spendingOf } from "./spending-cap";
+import { setDailyBudget, setExtension } from "./daily-budget";
+import { CAP_LINE, dayBudgetOf, oldBudgetWords } from "./reading/daily-budget";
+import { budgetWords, spendingOf } from "./reading/day-spending";
+import { daysBeforeOf, spendLogOf } from "./reading/spend-log";
+import { repriceSamples } from "./spending-cap";
 
 /** Lines of the day's log an answer holds. */
 const LOG_LINES = 12;
@@ -37,6 +33,7 @@ export function budgetBriefLine(records: Records): string {
 }
 
 function shownAnswer(context: VerbContext<Records>): VerbAnswer {
+	repriceSamples(context.records);
 	const spending = spendingOf(context.records);
 	if (!spending)
 		return answerOf(

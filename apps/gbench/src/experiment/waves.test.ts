@@ -3,11 +3,11 @@
 import { afterEach, expect, test } from "bun:test";
 import { Compare } from "../compare";
 import type { Records } from "../records";
-import { casesThere, casesTyped } from "./cases-listed";
-import { Overview } from "./overview";
+import { casesThere, casesTyped } from "./reading/cases-listed";
+import { Overview } from "./reading/overview";
+import { addedByWave, casesAskedOf, pickedOf } from "./reading/waves";
 import { type Shop, shopWith } from "./shop.fixture";
 import { verdictOf } from "./verdict";
-import { addedByWave, casesAskedOf, pickedOf } from "./waves";
 
 const open: Shop[] = [];
 const shopOf = (made?: Parameters<typeof shopWith>[0]) => {

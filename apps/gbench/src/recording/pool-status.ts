@@ -4,7 +4,6 @@ import { type PoolGraph, unkeptWordsOf } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import {
 	Capture,
-	isAnotherBuildsHook,
 	seedDeclaredIn,
 	seedMissLines,
 	thisBuildsHook,
@@ -19,6 +18,7 @@ import {
 	type Records,
 } from "../records";
 import { Versions } from "../versions";
+import { hookErrorsOf } from "./reading/recording-switch";
 
 type Pooled = ReturnType<Records["poolOf"]>[number];
 
@@ -116,18 +116,6 @@ function codesOf(pool: readonly Pooled[]): string {
 		? `at ${known.map(([code, count]) => `${code} ${count}`).join(", ")}`
 		: "";
 }
-
-/** A hook build is the one loaded now: this bench's, or the repository's source; one naming none is older. */
-const isLoadedNow = (hook: string | null): boolean =>
-	hook !== null && !isAnotherBuildsHook(hook);
-
-/** The capture hooks' errors since the bench before this one stopped (T101): never only in a capture file; those of the
- * hook loaded now apart from an older hook's (an error from before an upgrade never counts as now's). */
-export const hookErrorsOf = (records: {
-	hookStatuses: Records["hookStatuses"];
-	recordings: Pick<Records["recordings"], "keptSince">;
-}): HookErrorsSplit =>
-	records.hookStatuses.errorsSince(records.recordings.keptSince(), isLoadedNow);
 
 /** The lines the hooks' errors are said in, for `record` (the advice for doctor): now's, then an older hook's folded. */
 function hookErrorLines(

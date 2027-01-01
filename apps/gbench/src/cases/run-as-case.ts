@@ -2,7 +2,7 @@
 // called a model there; of a whole graph, what the graph was given, with its store as it stood. A run that can't be replayed
 // says why.
 import { redactedIn, type WorkOn } from "@graph-bench/contracts";
-import { Calls } from "../calls";
+import { CallReading } from "../calls/reading";
 import {
 	type CaseSeed,
 	type EntryRecord,
@@ -13,7 +13,7 @@ import {
 	seedTemplated,
 } from "../records";
 import { Versions } from "../versions";
-import { type CaseDraft, casesOfRun } from "./case-extraction";
+import { type CaseDraft, casesOfRun } from "./reading/case-extraction";
 
 export type RunAsCase =
 	/** `times`: how many times the step called a model in the run, where that is more than once. */
@@ -56,7 +56,7 @@ function stepOfRun(
 	step: string,
 	run: RunRow,
 ): RunAsCase {
-	const calls = Calls.read(records, run).map(({ record }) => record);
+	const calls = CallReading.read(records, run).map(({ record }) => record);
 	const entry = records.entries.ofRun(run.runId);
 	const { cases, refused } = casesOfRun(
 		{
@@ -113,7 +113,7 @@ function graphOfRun(records: Records, graph: string, run: RunRow): RunAsCase {
 			asNode: "__start__",
 			configurable: entry.configurable,
 			startedAt: entry.startedAt,
-			calls: Calls.read(records, run).filter(
+			calls: CallReading.read(records, run).filter(
 				({ record }) => record.kind === "model",
 			).length,
 			seed: seedOf(records, entry),

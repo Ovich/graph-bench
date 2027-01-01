@@ -2,6 +2,7 @@
 // side by lot; single graders once, twice in a self-check, in an order by lot), the programmatic checks run, two equal
 // outputs settled as a tie. Writes nothing:
 // the caller records the setup and writes the files.
+
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import type { ReadText, RubricCriterion } from "@graph-bench/contracts";
@@ -12,19 +13,11 @@ import type {
 	JudgeFileRecord,
 	JudgementRecord,
 	SampleRecord,
-	ScriptPlaces,
 } from "../records";
 import { shuffled, sideByLot } from "./by-lot";
 import { type CheckMark, isBuiltIn, marksOf } from "./checks";
-import {
-	type AskedByWave,
-	drawnPairs,
-	leftAloneOf,
-	withItself,
-} from "./drawn-pairs";
 import { handedOutAsOf, replyIdOf, shownLinesOf } from "./hand-outs";
 import {
-	answersNameOf,
 	answersPathOf,
 	type CaseShown,
 	JUDGE_FILE_MOST_BYTES,
@@ -34,20 +27,25 @@ import {
 	slugOf,
 } from "./judge-files";
 import {
+	type AskedByWave,
+	drawnPairs,
+	leftAloneOf,
+	withItself,
+} from "./reading/drawn-pairs";
+import type { Scripts } from "./reading/experiment-scripts";
+import { answersNameOf } from "./reading/judges-answers";
+import {
 	EMPTY_SHOWN,
 	heldIn,
 	isEmptyText,
 	samplesReadInForm,
-} from "./sample-reading";
-import { storeReadText } from "./store-view";
-import type { verdictBarOf } from "./verdict-bar";
+} from "./reading/sample-reading";
+import { storeReadText } from "./reading/store-view";
+import type { verdictBarOf } from "./reading/verdict-bar";
 
 /** Pairs a pairwise file holds at most, outputs a single grader's: with the sides by lot, smaller files gain 1 to 2 points. */
 const PAIRS_PER_FILE = 20;
 const OUTPUTS_PER_FILE = 30;
-
-/** Where an experiment's readers and checks are, and what runs them. */
-export type Scripts = ScriptPlaces & { self: readonly string[] };
 
 /**
  * T143: what the experiment's judges already answered, by hand-out: a pairwise pick as the share of the output shown first

@@ -6,6 +6,3 @@ export type LabContext = VerbContext<Records> & {
 	/** `resend --ok '<their words>'`: this send's calls of a model with no price go as $0 (FIX4). */
 	unpricedOk?: string;
 };
-
-/** What a read of the labs needs: the records alone (the read API's routes). */
-export type LabReadContext = Pick<LabContext, "records" | "notes">;

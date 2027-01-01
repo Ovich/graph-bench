@@ -3,6 +3,7 @@
 // holds. A root a kept case or an experiment's sample needs stays, said with who needs it. Records knows nothing of the
 // capture files: `calls/capture-purge.ts` takes the entries and items gone and drops their lines.
 import type { Database } from "bun:sqlite";
+import { countForgotten } from "./forgotten";
 import { ROOTS_FILLING_CASES } from "./runs-kept-for-cases";
 
 /** Which roots a purge takes: some runs', a graph's own (its `runIds` then unread), every one, an experiment's own replays, or retention's. */
@@ -168,6 +169,7 @@ export function purgeStore(
 			"DELETE FROM items WHERE hash = ?",
 		);
 		for (const hash of items) drop.run(hash);
+		if (entries.length || items.length) countForgotten(database);
 		return {
 			entries,
 			items,

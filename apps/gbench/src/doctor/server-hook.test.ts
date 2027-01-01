@@ -5,7 +5,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Capture, thisBuildsHook } from "../capture";
-import { hookLoadedIn } from "../capture/capture-state";
+import { hookLoadedIn } from "../capture/reading/capture-state";
 import { doctorText } from ".";
 
 const report = {

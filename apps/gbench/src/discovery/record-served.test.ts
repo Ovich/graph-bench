@@ -38,11 +38,12 @@ test("a process list that fails leaves the record's own server known; with none 
 		`1 ${Date.now()} ${Records.captureFolder(recorded)}`,
 	);
 	const late = () => Promise.reject(new Error("no answer in time"));
-	expect(await withRecordServed(late, recorded)).toMatchObject([
-		{
+	// its own server among them: other test files' servers may still listen in this process, and carry the mark too
+	expect(await withRecordServed(late, recorded)).toContainEqual(
+		expect.objectContaining({
 			urls: [`http://localhost:${stub.port}`, stub.url.origin],
 			folder: recorded,
-		},
-	]);
+		}),
+	);
 	await expect(withRecordServed(late, other)).rejects.toThrow("in time");
 }, 30_000);

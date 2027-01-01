@@ -14,17 +14,17 @@ import type {
 	SampleRecord,
 	ScriptPlaces,
 } from "../records";
-import { ranElsewhereText } from "./cases-listed";
 import { Faults, faultyFile } from "./file-faults";
 import { linesOf } from "./file-lines";
-import { questionsOf } from "./final-step";
 import { referencesNow } from "./plan";
 import { scriptPlacesOf } from "./question-programs";
+import { ranElsewhereText } from "./reading/cases-listed";
+import { questionsOf } from "./reading/final-step";
+import { shortList } from "./reading/short-list";
+import { Stopped } from "./reading/stopped";
+import { casesDrawn } from "./reading/waves";
 import { recordedSamples, stepsBetween } from "./recorded-steps";
-import { shortList } from "./short-list";
-import { Stopped } from "./stopped";
 import { emptyStoreRefusal } from "./store-plan";
-import { casesDrawn } from "./waves";
 
 /** The cases a line asks for, refused where a replay of them would do what nobody agreed to. */
 export function casesChecked(

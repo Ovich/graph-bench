@@ -25,7 +25,7 @@ import {
 	type VersionsAt,
 } from ".";
 import { STAND_IN_HOOK } from "./fixtures/stand-in-hook";
-import { projectPlaceOf } from "./project-config";
+import { projectPlaceOf } from "./reading/project-config";
 
 const root = mkdtempSync(join(tmpdir(), "gbench-versions-"));
 const fixtures = join(import.meta.dir, "fixtures").replaceAll("\\", "/");

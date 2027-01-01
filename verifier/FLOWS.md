@@ -47,7 +47,7 @@ A full walk splits the groups among two or three verifiers, each walking CLI and
   2. In `fresh.project`, run `fresh.install`, then each command the skill gives, in its order, as printed: serve the graph, bare `gbench`, `doctor`, record, a first run on the stand-in.
   3. Open the page address bare `gbench` printed. Follow its first `next:` lines until a run shows with its calls.
 - **Judge:** the newcomer reaches a recorded run with no step outside the skill and the outputs. Every `next:` runs as printed. Nothing is written into the project but what the skill says (`git status` before and after). The skill's npx lines run the candidate (the env rewrote them in the plugin's copy: `fresh.skillOnCandidate`); every line the bench prints back runs the candidate too, never `graph-bench@<version>` from the registry. Init is the product here, so the verifier runs it: the one exception to "never set up". Before the release, the bench's own `next:` lines name `npx -y graph-bench@<candidate version>`, which is not on npm yet: expected, not a finding.
-- **Surfaces:** `apps/gbench/src/main.ts`, `apps/gbench/src/capture/**`, `apps/gbench/src/project/**`, `apps/gbench/src/discovery/**`, `apps/gbench/src/doctor/**`, `apps/gbench/src/instance/cli-status.ts`, `apps/gbench/src/lib/bench-home.ts`, `apps/gbench/capture/**`, `release/npm/**`, `apps/page/src/shell/no-graph-yet.tsx`, `verifier/env/fresh.ts`
+- **Surfaces:** `apps/gbench/src/main.ts`, `apps/gbench/src/capture/**`, `apps/gbench/src/project/**`, `apps/gbench/src/discovery/**`, `apps/gbench/src/doctor/**`, `apps/gbench/src/instance/cli-status.ts`, `apps/gbench/src/lib/bench-home.ts`, `apps/gbench/capture/**`, `release/npm/**`, `verifier/env/fresh.ts`
 - **Scripted:** none.
 
 ## F-upgrade: a home made by the previous release
@@ -59,7 +59,7 @@ A full walk splits the groups among two or three verifiers, each walking CLI and
   2. The candidate's bare `gbench`, then `doctor`, then the page.
   3. The counts again with the candidate; restart the old app as its line says.
 - **Judge:** the records are upgraded and nothing is lost (the counts before and after are equal). The restart line after an upgrade is in the product's words (T103). The old build's hooked app is named with its restart line in bare `gbench`, `doctor` and the page (T132). The gather runs once, never again on the next verb.
-- **Surfaces:** `apps/gbench/src/records/records-schema.ts`, `apps/gbench/src/records/copy-before-upgrade.ts`, `apps/gbench/src/records/gather-checkouts.ts`, `apps/gbench/src/capture/version-hook.ts`, `apps/gbench/src/capture/pinned-hook.ts`, `apps/gbench/src/capture/restart-lines.ts`, `apps/gbench/src/instance/instance-version.ts`, `apps/gbench/src/doctor/newer-version.ts`, `apps/gbench/src/versions/data-version.ts`, `apps/page/src/shell/gathered-banner.tsx`, `apps/page/src/shell/activity-panel.tsx`, `apps/page/src/lib/line-with-links.tsx`
+- **Surfaces:** `apps/gbench/src/records/records-schema.ts`, `apps/gbench/src/records/copy-before-upgrade.ts`, `apps/gbench/src/records/gather-checkouts.ts`, `apps/gbench/src/capture/version-hook.ts`, `apps/gbench/src/capture/pinned-hook.ts`, `apps/gbench/src/capture/restart-lines.ts`, `apps/gbench/src/instance/instance-version.ts`, `apps/gbench/src/doctor/newer-version.ts`, `apps/page/src/shell/gathered-banner.tsx`, `apps/page/src/shell/activity-panel.tsx`, `apps/page/src/lib/line-with-links.tsx`
 - **Scripted:** none.
 
 ## F-status: bare gbench and doctor
@@ -71,7 +71,7 @@ A full walk splits the groups among two or three verifiers, each walking CLI and
   2. `gbench doctor`; `gbench doctor --url <the py port>`. Ask the setup seat to stop a server; both again.
   3. On the page: the server rows, their tooltips and the record banner beside the CLI's lines.
 - **Judge:** C1 1: both a record-served JS server and a `--config` Python server are found. The capture line is the same in bare `gbench`, `doctor`, the record banner and the page, for an app under `record` and for a hooked server (T132). A server row and its tooltip say the same thing (V2-3). A server that is only down is said down, not failed (V2-17). A graph up whose last run failed reads `last run failed` on its rail row, the graphs tooltip and the switcher, never a bare `down` beside the CLI's `up`; `not served now` while no server serves it (V3-1). A graph whose down mark its server's silence set (a restart, a server that stopped answering) reads `its server did not answer` there, never `last run failed`, its runs whatever they were, even while the page's last state read still says up (V3-13). With judge files waiting, the next line is `gbench judge` (m8). Exit 0 when all are up, 5 when any is not.
-- **Surfaces:** `apps/gbench/src/instance/cli-status.ts`, `apps/gbench/src/doctor/**`, `apps/gbench/src/discovery/**`, `apps/gbench/src/recording/**`, `apps/gbench/src/capture/capture-text.ts`, `apps/gbench/src/capture/capture-state.ts`, `apps/gbench/src/instance/server-watch.ts`, `apps/page/src/shell/server-*.ts`, `apps/page/src/shell/serving-state-words.tsx`, `apps/page/src/shell/rail.tsx`, `apps/page/src/shell/graph-mark-words.ts`, `apps/page/src/recording/**`
+- **Surfaces:** `apps/gbench/src/instance/cli-status.ts`, `apps/gbench/src/doctor/**`, `apps/gbench/src/discovery/**`, `apps/gbench/src/recording/**`, `apps/gbench/src/capture/capture-text.ts`, `apps/gbench/src/capture/reading/capture-state.ts`, `apps/gbench/src/instance/server-watch.ts`, `apps/page/src/shell/server-*.ts`, `apps/page/src/shell/serving-state-words.tsx`, `apps/page/src/shell/rail.tsx`, `apps/page/src/shell/graph-mark-words.ts`, `apps/page/src/recording/**`
 - **Scripted:** none.
 
 ## F-run-tools: a run's six tools
@@ -84,7 +84,7 @@ A full walk splits the groups among two or three verifiers, each walking CLI and
   3. On the page, open each run and go through its tools (`1`–`6`). Compare each figure with the CLI's.
   4. `nested`: the nested output and node paths (T134). `wide`: zoom and minimap. `refusal`: the stop mark. `capture-off`: capture `exact 0/1`. `fail`: the failed banner.
 - **Judge:** the page's figures equal `gbench show`'s (C1 15, `docs/parity.md`). The header names the run that is open, never another run's (V2-26). A run with one call never says "0 of 1 step ran". `examples/COVERAGE.md` names what each fixture must show. Prototype: `2026-12-03-graph-bench-views.prototype.html`, the frame and tools as redrawn in `2026-12-13-graph-bench-redesign.frozen\2026-12-13-graph-bench-redesign.prototype.html`.
-- **Surfaces:** `apps/gbench/src/runs/**`, `apps/gbench/src/calls/**`, `apps/gbench/src/cost/**`, `apps/gbench/src/cache/**`, `apps/gbench/src/state/**`, `apps/gbench/src/client/**`, `apps/gbench/src/records/calls-records.ts`, `apps/gbench/src/records/state-records.ts`, `packages/langgraph/**`, `apps/page/src/calls/**`, `apps/page/src/cost/**`, `apps/page/src/cache/**`, `apps/page/src/state/**`, `apps/page/src/client/**`, `apps/page/src/graph/**`, `apps/page/src/runs/**`, `apps/page/src/shell/run-header.tsx`
+- **Surfaces:** `apps/gbench/src/runs/**`, `apps/gbench/src/calls/**`, `apps/gbench/src/cost/**`, `apps/gbench/src/cache/**`, `apps/gbench/src/state/**`, `apps/gbench/src/client/**`, `apps/gbench/src/records/calls-records.ts`, `apps/gbench/src/records/state-records.ts`, `packages/langgraph/**`, `apps/page/src/calls/**`, `apps/page/src/cost/**`, `apps/page/src/cache/**`, `apps/page/src/state/**`, `apps/page/src/client/**`, `apps/page/src/graph/**`, `apps/page/src/runs/**`
 - **Scripted:** none.
 
 ## F-live-banners: restart, disconnect, a run followed live
@@ -133,7 +133,7 @@ A full walk splits the groups among two or three verifiers, each walking CLI and
   3. `--thread not-a-uuid`.
   4. Each of these seeds in a seed file: a dotted label, `["langgraph","x"]`, `["","x"]`, a null value.
 - **Judge:** C1 3: a seeded run with `--thread <uuid>` runs; a non-UUID thread is refused before anything is sent; a seeded run that fails is failed at every level and never kept. The did-you-mean keeps every flag of the line and changes only the seed (c1v1-1). Each bad seed is refused with its right form, null as the store accepts it (m5).
-- **Surfaces:** `apps/gbench/src/runs/seeded-run.ts`, `apps/gbench/src/runs/node-seed.ts`, `apps/gbench/src/runs/run-verbs.ts`, `apps/gbench/src/runs/next-lines.ts`, `apps/gbench/src/records/seed*.ts`, `apps/gbench/src/records/hermetic-from-seeds.ts`, `apps/gbench/src/capture/seed-placeholders.ts`, `packages/contracts/store.ts`
+- **Surfaces:** `apps/gbench/src/runs/seeded-run.ts`, `apps/gbench/src/runs/node-seed.ts`, `apps/gbench/src/runs/run-verbs.ts`, `apps/gbench/src/runs/next-lines.ts`, `apps/gbench/src/records/seed*.ts`, `apps/gbench/src/records/hermetic-from-seeds.ts`, `apps/gbench/src/capture/reading/seed-placeholders.ts`, `packages/contracts/store.ts`
 - **Scripted:** none.
 
 ## F-store-view: the store of a run
@@ -145,7 +145,7 @@ A full walk splits the groups among two or three verifiers, each walking CLI and
   2. On the page, the same run's Store tool: numbering, changes, the delete, the pills.
   3. Open several runs one after another in the Store tool.
 - **Judge:** C1 3, 16: the seed, the calls, the changes and the misses are listed. "Searched outside the seed" is apart from the misses (its own pill, never a miss), in both views, and never said for a declared prefix that held items (m4). The configurable keys left out are named. The page numbers the calls and shows the delete as the CLI does (V2-8). "Resolved to nothing in N runs" counts only runs that read nothing under the prefix (m1). While runs load the tool says so, never "No run … yet" (V2-27). Each count of the pair says what it counts. Prototype: `2026-12-21-store-view.prototype.html`.
-- **Surfaces:** `apps/gbench/src/compare/store-view.ts`, `apps/gbench/src/runs/run-store.ts`, `apps/gbench/src/records/seeds-from-reads.ts`, `apps/gbench/src/records/store-purge.ts`, `apps/gbench/capture/**`, `apps/gbench/src/calls/capture-*.ts`, `packages/contracts/store.ts`, `apps/page/src/store/**`
+- **Surfaces:** `apps/gbench/src/compare/reading/store-view.ts`, `apps/gbench/src/runs/reading/run-store.ts`, `apps/gbench/src/records/seeds-from-reads.ts`, `apps/gbench/src/records/store-purge.ts`, `apps/gbench/capture/**`, `apps/gbench/src/calls/capture-*.ts`, `packages/contracts/store.ts`, `apps/page/src/store/**`
 - **Scripted:** none.
 
 ## F-experiment-whole: a whole-graph experiment
@@ -159,7 +159,7 @@ A full walk splits the groups among two or three verifiers, each walking CLI and
   4. `finish` with no version on `exp-finished`; then `start` on it again.
   5. T141: in a scratch copy of its project, a commit on HEAD, then `start <its file>`.
 - **Judge:** C1 4, 14, 15: each line prints the judging-agent line once; `judge` waits and never ends early, and once every file is answered says `nothing left to judge`, exit 0, even after a line stopped on its judge files (V5-1); a line stopped on its judge files reads `exp:<n> stopped: …` in show's head and `experiment exp:<n> stopped: …` in bare `gbench`, never `running`, its halt on the version it tried (D1-2); the count of cases run on, of those recorded, is one number in one unit in every verb and on the page (m2, m11). The page's stage, words and figures are the CLI's: the original's replays as the CLI counts them (V2-28), the waiting judge files and their `gbench judge` line during finish (V2-29), "can't tell" (V2-30), and a finished stage shown done (V2-20). `try --wait 2` prints a progress line each minute, then exits 3 with its follow line when the wait runs out (T116b). Once finish ended it, its pin goes with it (T141): `start` on its file opens a new experiment, `exp:<n> opened · measured from <sha>, today's commit`. `finish` with no version says what was learnt (m6). At 1920 the results and the first cases are in view. Prototype: `2026-12-19-experiment-results.prototype.html`; design: `2026-12-19-evaluations.brainstorm.md`.
-- **Surfaces:** `apps/gbench/src/experiment/**`, `apps/gbench/src/compare/**`, `apps/gbench/src/replay/**`, `apps/gbench/src/versions/**`, `apps/gbench/src/cases/**`, `apps/gbench/src/records/experiments-records.ts`, `apps/gbench/src/records/comparisons-records.ts`, `apps/gbench/src/instance/experiments-route.ts`, `apps/gbench/src/instance/comparison-route.ts`, `apps/gbench/src/instance/judge-watch.ts`, `packages/contracts/experiment*.ts`, `packages/contracts/comparison*.ts`, `apps/page/src/experiment/**`
+- **Surfaces:** `apps/gbench/src/experiment/**`, `apps/gbench/src/compare/**`, `apps/gbench/src/replay/**`, `apps/gbench/src/versions/**`, `apps/gbench/src/cases/**`, `apps/gbench/src/records/experiments-records.ts`, `apps/gbench/src/records/comparisons-records.ts`, `apps/gbench/src/page/experiments-routes.ts`, `apps/gbench/src/page/experiment-detail-routes.ts`, `apps/gbench/src/page/experiment-detail.ts`, `apps/gbench/src/instance/judge-watch.ts`, `packages/contracts/experiment*.ts`, `packages/contracts/comparison*.ts`, `apps/page/src/experiment/**`
 - **Scripted:** none.
 
 ## F-experiment-app: an experiment on recorded runs of an app
@@ -172,7 +172,7 @@ A full walk splits the groups among two or three verifiers, each walking CLI and
   3. `finish <version> --confirm --cases <n>`, then `finish`, as the lines print them.
   4. `show <a root run of app-conversations> --store`; the same on the page.
 - **Judge:** the cases are counted right, and a count takes one case of each thread, those drawn before first. A changed tags script re-tags and says "re-tagged N". The reader is checked on the recorded nested output (T134). "Wrote only what its seed already held" and "checked on replays only" appear where they apply. A root's store view shows its nested writes (T130). Try and finish end with a verdict as F-experiment-whole judges it.
-- **Surfaces:** `apps/gbench/src/experiment/**`, `apps/gbench/src/cases/**`, `apps/gbench/src/recording/pool-tags.ts`, `apps/gbench/src/runs/app-runs.ts`, `apps/gbench/src/runs/run-nesting.ts`, `apps/gbench/src/compare/store-view.ts`, `examples/js-graph/scripts/intake-app.ts`, `examples/js-graph/src/intake/**`
+- **Surfaces:** `apps/gbench/src/experiment/**`, `apps/gbench/src/cases/**`, `apps/gbench/src/recording/pool-tags.ts`, `apps/gbench/src/runs/app-runs.ts`, `apps/gbench/src/runs/reading/run-nesting.ts`, `apps/gbench/src/compare/reading/store-view.ts`, `examples/js-graph/scripts/intake-app.ts`, `examples/js-graph/src/intake/**`
 - **Scripted:** none.
 
 ## F-experiment-call: a call experiment
@@ -195,7 +195,7 @@ A full walk splits the groups among two or three verifiers, each walking CLI and
   2. Change one reader of the experiment's file as the agent would; `gbench start <file>`, then the line it prints.
   3. Count the requests again.
 - **Judge:** C1 4: a reader change re-asks with 0 replays, so the stand-in gets 0 new requests. The re-ask is one count in every line (m2).
-- **Surfaces:** `apps/gbench/src/experiment/question-programs.ts`, `apps/gbench/src/experiment/replay-pairs.ts`, `apps/gbench/src/experiment/held-replays.ts`, `apps/gbench/src/compare/**`, `apps/gbench/src/replay/**`
+- **Surfaces:** `apps/gbench/src/experiment/question-programs.ts`, `apps/gbench/src/experiment/reading/replay-pairs.ts`, `apps/gbench/src/experiment/reading/held-replays.ts`, `apps/gbench/src/compare/**`, `apps/gbench/src/replay/**`
 - **Scripted:** none.
 
 ## F-labs: call labs
@@ -220,7 +220,7 @@ A full walk splits the groups among two or three verifiers, each walking CLI and
   2. The `next: gbench budget …` line as printed, then the refused line again.
   3. The page's budget line beside the CLI's.
 - **Judge:** over the cap: exit 2, nothing sent (the stand-in's requests counted), the budget line as `next:`. After it, the same line goes on. The page's figure is the CLI's.
-- **Surfaces:** `apps/gbench/src/cost/**`, `apps/gbench/src/lab/send-room.ts`, `apps/gbench/src/lab/free-sends.ts`, `apps/gbench/src/experiment/rate-limit-room.ts`, `apps/page/src/cost/spending-cap-line.tsx`
+- **Surfaces:** `apps/gbench/src/cost/**`, `apps/gbench/src/lab/send-room.ts`, `apps/gbench/src/lab/free-sends.ts`, `apps/gbench/src/experiment/rate-limit-room.ts`
 - **Scripted:** none.
 
 ## F-429: rate limits
@@ -276,7 +276,7 @@ A full walk splits the groups among two or three verifiers, each walking CLI and
   1. `curl -X POST -H 'content-type: text/plain'` to the instance's API, then to `/`; a method a GET route does not take.
   2. The same on the own-home hub.
 - **Judge:** C1 9: 415 on the API and 405 on `/`, recording unchanged; the hub answers 415.
-- **Surfaces:** `apps/gbench/src/lib/json-post-only.ts`, `apps/gbench/src/lib/allowed-methods.ts`, `apps/gbench/src/instance/page-server.ts`, `apps/gbench/src/instance/control-api.ts`, `apps/gbench/src/instance/verb-routes.ts`, `apps/gbench/src/hub/hub-server.ts`
+- **Surfaces:** `apps/gbench/src/lib/json-post-only.ts`, `apps/gbench/src/lib/allowed-methods.ts`, `apps/gbench/src/instance/machinery-server.ts`, `apps/gbench/src/page/page-thread.ts`, `apps/gbench/src/page/hand-on.ts`, `apps/gbench/src/instance/control-api.ts`, `apps/gbench/src/instance/verb-routes.ts`, `apps/gbench/src/hub/hub-server.ts`
 - **Scripted:** `tests/regression-flow/r09-posts-refused.test.ts`
 
 ## F-no-key: no key in any home

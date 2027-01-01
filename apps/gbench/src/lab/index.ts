@@ -4,38 +4,32 @@
 // send order and the anthropic-version per language. Imports neither runs/, discovery/ nor instance/.
 
 import { EXIT, type VerbAnswer } from "@graph-bench/contracts";
+import { Calls } from "../calls";
 import { gbenchLine } from "../lib/command-lines";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { VerbHandler } from "../lib/verb-handler";
 import type { Records } from "../records";
-import { WHY_MOST } from "./consts";
-import {
-	contextCopyOf,
-	copiedUpTo,
-	copyOutLine,
-	foundWords,
-} from "./context-copy";
+import { copiedUpTo, copyOutLine, foundWords } from "./context-copy";
 import {
 	finishedTagged,
 	forgetGone,
 	sendWaitLines,
 	sentTagged,
 } from "./lab-batch";
-import type { LabContext, LabReadContext } from "./lab-context";
-import { labsFolderOf } from "./lab-folder";
+import type { LabContext } from "./lab-context";
 import { labsFromRuns } from "./lab-from-runs";
 import { importedFiles } from "./lab-import";
 import { resendNextLines } from "./lab-next-lines";
 import { openedLab } from "./lab-opening";
-import { columnCopy, labList, labPage } from "./lab-page";
-import { labsOfCall } from "./lab-reads";
 import { ranFromPage } from "./lab-run";
 import { askedTry, type SendOptions, sentLab } from "./lab-sending";
 import { type LabShowOptions, labShownFor } from "./lab-show";
+import { WHY_MOST } from "./reading/consts";
+import { labsFolderOf } from "./reading/lab-folder";
 import { tagShown } from "./tag-show";
 
-export { labLinkedBy } from "./lab-addresses";
-export type { LabContext, LabReadContext } from "./lab-context";
+export type { LabContext } from "./lab-context";
+export type { LabReadContext } from "./reading/lab-context";
 
 const text = (value: string | boolean | undefined): string | undefined =>
 	typeof value === "string" ? value : undefined;
@@ -164,6 +158,8 @@ const openVerb: VerbHandler<Records> = whyMeasured(async (context, request) => {
 		return refused(context, "lab", `${wrong}; nothing was written`, [
 			"gbench lab --help",
 		]);
+	// a run that has just ended is opened with its last call, which the hook's file alone may hold yet
+	Calls.captured.takeIn(context.records);
 	const fromRuns = request.flags["from-runs"];
 	if (fromRuns !== undefined)
 		return labsFromRuns(
@@ -317,13 +313,7 @@ export const Lab = {
 	copyOutLine,
 	/** `show '<call>[:<block>]' --find 'words'`. */
 	find: foundWords,
-	/** The read API (call-labs#D25). */
-	list: (context: LabReadContext) => labList(context),
-	page: labPage,
-	columnCopy,
 	run: ranFromPage,
-	copy: contextCopyOf,
-	ofCall: labsOfCall,
 	/** `rates --tag` (lab-tags#1256). */
 	showTag: tagShown,
 	/** The lines that wait for what is being sent or queued; none when nothing is. */

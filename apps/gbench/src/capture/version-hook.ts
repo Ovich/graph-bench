@@ -4,10 +4,10 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { VersionHook } from "../versions";
-import { NODE_OPTIONS_KEY, variableValue } from "./env-file";
 import { fileUrlOf } from "./hook-location";
-import { composedNodeOptions, importFlagFor } from "./node-options";
 import { writePinnedHook } from "./pinned-hook";
+import { NODE_OPTIONS_KEY, variableValue } from "./reading/env-file";
+import { composedNodeOptions, importFlagFor } from "./reading/node-options";
 import { storeCaptureLine } from "./store-capture-state";
 
 export function versionHook(): VersionHook {

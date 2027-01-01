@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { EXIT } from "@graph-bench/contracts";
 import { ReplayEnded } from "../replay";
 import { casesChecked } from "./cases-checked";
-import { Overview } from "./overview";
+import { Overview } from "./reading/overview";
 import { type Shop, shopWith } from "./shop.fixture";
 import { Work } from "./work";
 import { withReplays } from "./working";

@@ -1,8 +1,8 @@
 // recorded-cases: `lab --from-runs` opens a lab of each matching recorded call, once each.
 import { expect, test } from "bun:test";
 import { ChatEvents } from "@graph-bench/langgraph";
-import { callMatches, LABELS_HINT } from "../calls";
 import { folderWith } from "../calls/capture-fixture-files";
+import { callMatches, LABELS_HINT } from "../calls/reading";
 import { localTimeText } from "../lib/local-time";
 import type { Records } from "../records";
 import { labsFromRuns } from "./lab-from-runs";

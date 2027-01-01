@@ -20,12 +20,16 @@ import {
 	partsWithin,
 	widerLine,
 } from "./answer-parts";
-import { originalIn, referenceOf } from "./experiment-state";
-import { shortList } from "./short-list";
+import { originalIn, referenceOf } from "./reading/experiment-state";
+import { shortList } from "./reading/short-list";
+import {
+	comparisonOf,
+	filesLeftOf,
+	stillToJudge,
+} from "./reading/standing-comparison";
+import { wantedOf } from "./reading/waves";
+import { WorkNow } from "./reading/work-now";
 import { replaysOn } from "./show-case";
-import { comparisonOf, filesLeftOf, stillToJudge } from "./standing-comparison";
-import { wantedOf } from "./waves";
-import { Work } from "./work";
 
 const SIDES = ["a", "b"] as const;
 type Side = (typeof SIDES)[number];
@@ -163,7 +167,7 @@ const goesOnLine = (
 	records: Records,
 	{ n, setup }: ComparisonRecord,
 ): string =>
-	(Work.judgedFor(records)?.includes(n) ?? true)
+	(WorkNow.judgedFor(records)?.includes(n) ?? true)
 		? "gbench judge --panel"
 		: gbenchLine("try", setup.b);
 

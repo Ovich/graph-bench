@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { freeLoopbackPort } from "../lib/free-port";
 import { Records } from "../records";
 import { pageUrlOf } from ".";
-import { servePage } from "./page-server";
+import { serveBench } from "./served-bench.fixture";
 
 const scratchHome = mkdtempSync(join(tmpdir(), "gbench-plain-"));
 // a port the system gives: two suites at once never share one
@@ -17,9 +17,9 @@ const records = Records.open(import.meta.dir, {
 	home: scratchHome,
 	clock: () => new Date(),
 });
-const server = servePage({
+const server = await serveBench({
 	folder: import.meta.dir,
-	port,
+	pagePort: port,
 	secret: "test-secret",
 	verbContext: {
 		folder: import.meta.dir,
@@ -29,7 +29,7 @@ const server = servePage({
 	},
 	onStopAsked: () => {},
 });
-afterAll(() => server.stop(true));
+afterAll(() => server.stop());
 
 test("the page's address is a plain localhost URL on the bench's port", () => {
 	expect(pageUrlOf({ port })).toBe(`${origin}/`);

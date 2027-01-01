@@ -5,9 +5,13 @@
 import { envFileOf } from "../lib/langgraph-configs";
 import { type LangGraphJson, Project } from "../project";
 import type { PlanSources } from "./capture-plan";
-import { CAPTURE_DIR_KEY, NODE_OPTIONS_KEY, variableValue } from "./env-file";
 import { fileUrlOf } from "./hook-location";
-import { composedNodeOptions, importFlagFor } from "./node-options";
+import {
+	CAPTURE_DIR_KEY,
+	NODE_OPTIONS_KEY,
+	variableValue,
+} from "./reading/env-file";
+import { composedNodeOptions, importFlagFor } from "./reading/node-options";
 
 const powershellQuoted = (value: string) => `'${value.replaceAll("'", "''")}'`;
 const bashQuoted = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;

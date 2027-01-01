@@ -4,8 +4,12 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import type { ProjectLanguage } from "../lib/langgraph-dev-command";
-import { type GbenchJson, NO_INSTALL, servedFolderOf } from "./project-config";
-import { filesInCommit, textInCommit } from "./version-git";
+import {
+	type GbenchJson,
+	NO_INSTALL,
+	servedFolderOf,
+} from "./reading/project-config";
+import { filesInCommit, textInCommit } from "./reading/version-git";
 
 /** The files of one version, each path from its root with `/`. */
 interface VersionFiles {

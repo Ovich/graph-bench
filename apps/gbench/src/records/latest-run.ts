@@ -1,5 +1,5 @@
 // `@last` (D14): the newest run of the caller's checkout, which is what its session means by it.
-import type { Records, RunRow } from ".";
+import type { RecordsReader, RunRow } from "./reader";
 
 const SCAN_MOST = 1_000;
 
@@ -8,7 +8,7 @@ const SCAN_MOST = 1_000;
  * answer (`notes`): another session's run is never taken for one's own.
  */
 export function latestRunOf(
-	context: { records: Records; notes?: string[] },
+	context: { records: RecordsReader; notes?: string[] },
 	graphId: string,
 	fits?: (run: RunRow) => boolean,
 ): RunRow | undefined {

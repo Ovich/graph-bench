@@ -2,7 +2,7 @@
 // guessed; joined to the stream's calls by node and order. A nested case keeps its own node's output.
 import { expect, test } from "bun:test";
 import type { StreamPart } from "@graph-bench/langgraph";
-import { sentOfBody } from "../calls";
+import { sentOfBody } from "../calls/reading";
 import type { CapturedCallRecord, SampleCallRecord } from "../records";
 import { SampleFold } from "./sample-fold";
 import { withSent } from "./sample-sent";

@@ -14,7 +14,7 @@ const gitEntry = join(root, "apps/gbench/src/lib/git");
  * read the records alone.
  */
 export const seededExperiment = `const at = new Date().toISOString();
-const { judgedOf } = await import(${JSON.stringify(`${experimentEntry}/experiment-state`)});
+const { judgedOf } = await import(${JSON.stringify(`${experimentEntry}/reading/experiment-state`)});
 const { offerLabels } = await import(${JSON.stringify(`${experimentEntry}/labels`)});
 const { Compare } = await import(${JSON.stringify(compareEntry)});
 const { readFileSync, writeFileSync } = await import("node:fs");

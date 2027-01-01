@@ -9,6 +9,7 @@ import { devServer } from "./instance/fixtures/dev-server-process";
 import { scratchRepository } from "./lib/git-fixture";
 import { NO_ENV_FILE } from "./lib/self-command";
 import { Records } from "./records";
+import { keptCommands } from "./records/commands-kept";
 
 const ONE_SERVER = join(
 	import.meta.dir,
@@ -223,7 +224,7 @@ test("what a command printed is kept as the agent saw it, a help text and a mist
 	const refused = typed("judge");
 	by = "its place";
 	typed("show", "--help");
-	const [first, second, third, fourth] = Records.keptCommands(recordsFolder);
+	const [first, second, third, fourth] = keptCommands(recordsFolder);
 	// who ran it: the judging panel's are told from the agent's, who is handed no file to judge
 	expect(refused.exitCode).toBe(2);
 	expect(third?.output).toContain("only the judging panel is handed files");

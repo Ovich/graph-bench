@@ -1,30 +1,18 @@
-// The dev viewer (dev tooling, never shipped): the bench's read API over a scratch snapshot of one records folder, and the
+// The dev viewer (dev tooling, never shipped): the page's own routes over a scratch snapshot of one records folder, and the
 // page with hot reload, on 127.0.0.1 with no token. Read-only by construction: the source folder is touched only by
 // source.ts (a read-only connection or plain file reads); no verb, no resend, no run, no attach, no probe of any
 // Agent Server (port 2024 included) exists in this server, and it never imports the instance's own server.
 // Run by dev.ts: `bun tools/dev-field/viewer.ts <records folder> <port> <scratch folder>`.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import {
-	activityResponse,
-	cacheResponse,
-	callDetailResponse,
-	callsResponse,
-	channelLogResponse,
-	clientResponse,
-	copyResponse,
-	costResponse,
-	labCopyResponse,
-	labResponse,
-	labsResponse,
-	liveResponse,
-	runDetailResponse,
-	runsResponse,
-	stateOf,
-	stateSnapshotResponse,
-	stateViewResponse,
-} from "../../apps/gbench/src/instance/read-api";
+import { benchFieldsOf } from "../../apps/gbench/src/instance/bench-fields";
 import { GBENCH_VERSION } from "../../apps/gbench/src/lib/version";
+import { answersFrom } from "../../apps/gbench/src/page/answers";
+import { benchRoutes } from "../../apps/gbench/src/page/bench-routes";
+import { labRoutes } from "../../apps/gbench/src/page/lab-routes";
+import { liveRoutes } from "../../apps/gbench/src/page/live-routes";
+import { recordedStateOf } from "../../apps/gbench/src/page/recorded-state";
+import { runRoutes } from "../../apps/gbench/src/page/run-routes";
 import { FOLLOW_INTERVAL_MS, follow } from "./follower";
 import pageHtml from "./page/index.html";
 
@@ -46,15 +34,8 @@ setInterval(() => {
 }, FOLLOW_INTERVAL_MS);
 
 const startedAt = new Date().toISOString();
-const clock = () => new Date();
-// What the readers are given: our snapshot's records, and no key (nothing is sent from here).
-const context = { folder: sourceFolder, clock, authHeader: undefined, records };
-// No Host check (rule 0d: a local tool).
-const get =
-	<R extends Request>(answer: (request: R) => Response | Promise<Response>) =>
-	(request: R) =>
-		answer(request);
-type Req = Bun.BunRequest<string>;
+// What the page's own routes answer from: our snapshot's records. Nothing is sent from here.
+const answers = answersFrom(records);
 
 const server = Bun.serve({
 	hostname: "127.0.0.1",
@@ -63,68 +44,26 @@ const server = Bun.serve({
 	development: { hmr: true, console: false },
 	routes: {
 		"/": pageHtml,
-		"/__dev-field.json": get(() =>
+		"/__dev-field.json": () =>
 			Response.json({ mode: "viewer", folder: sourceFolder }),
-		),
-		"/api/state": get(() =>
-			Response.json(
-				stateOf({
+		"/api/state": answers.forPage(() =>
+			Response.json({
+				...benchFieldsOf({
 					records,
-					instance: { port, startedAt, version: GBENCH_VERSION },
 					// No discovery: nothing is attached, probed or reached from the viewer.
 					discovery: { assistantOf: () => undefined },
 				}),
-			),
+				instance: { port, startedAt, version: GBENCH_VERSION },
+				...recordedStateOf(records),
+			}),
 		),
-		"/api/runs": get((request) => runsResponse(records, new URL(request.url))),
-		"/api/runs/:graphId/:run": get((r: Req) =>
-			runDetailResponse(records, r.params.graphId ?? "", r.params.run ?? ""),
-		),
-		"/api/runs/:graphId/:run/calls": get((r: Req) =>
-			callsResponse(records, r.params),
-		),
-		"/api/runs/:graphId/:run/client": get((r: Req) =>
-			clientResponse(records, r.params),
-		),
-		"/api/runs/:graphId/:run/cost": get((r: Req) =>
-			costResponse(records, r.params),
-		),
-		"/api/state/:graphId/:run": get((r: Req) =>
-			stateViewResponse(records, r.params),
-		),
-		"/api/state/:graphId/:run/snapshot": get((r: Req) =>
-			stateSnapshotResponse(records, r.params, new URL(r.url)),
-		),
-		"/api/state/:graphId/:run/channel/:channel": get((r: Req) =>
-			channelLogResponse(records, r.params),
-		),
-		"/api/runs/:graphId/:run/cache": get((r: Req) =>
-			cacheResponse(records, r.params, new URL(r.url)),
-		),
-		"/api/runs/:graphId/:run/calls/:call": get((r: Req) =>
-			callDetailResponse(records, r.params),
-		),
-		"/api/runs/:graphId/:run/calls/:call/copy": get((r: Req) =>
-			copyResponse(records, r.params, new URL(r.url)),
-		),
-		"/api/labs": get(() => labsResponse(records)),
-		"/api/labs/:name": get((r: Req) =>
-			labResponse(records, r.params.name ?? ""),
-		),
-		"/api/labs/:name/copy": get((r: Req) =>
-			labCopyResponse(records, r.params.name ?? "", new URL(r.url)),
-		),
+		...benchRoutes(answers),
+		...labRoutes(answers),
+		...liveRoutes(answers, { onPagesOpen: () => {} }),
+		...runRoutes(answers),
 		// A graph's drawing comes live from its Agent Server: the viewer reaches none.
-		"/api/graphs/:graphId/structure": get(
-			() => new Response("the dev viewer reaches no server", { status: 502 }),
-		),
-		"/api/activity": get((request) =>
-			activityResponse(context, new URL(request.url)),
-		),
-		"/api/live": (request, srv) => {
-			srv.timeout(request, 0);
-			return get((live: Request) => liveResponse(records, live))(request);
-		},
+		"/api/graphs/:graphId/structure": () =>
+			new Response("the dev viewer reaches no server", { status: 502 }),
 	},
 	fetch: () => new Response("not found", { status: 404 }),
 });

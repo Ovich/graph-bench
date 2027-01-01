@@ -8,7 +8,7 @@ import { dirname, join, resolve } from "node:path";
 import { git } from "../lib/git-fixture";
 import type { VerbContext } from "../lib/verb-handler";
 import type { Records } from "../records";
-import { Overview } from "./overview";
+import { Overview } from "./reading/overview";
 import { FILE, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 import { startVerb } from "./start-verb";

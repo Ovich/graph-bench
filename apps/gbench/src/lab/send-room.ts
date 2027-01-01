@@ -7,6 +7,7 @@ import { type Records, Records as RecordsOf } from "../records";
 const ROOM = 18;
 
 interface Round {
+	lab: string;
 	/** The variant whose tries these are; an ask's are none's. */
 	variant?: string;
 	/** Its first try's number, and how many. */
@@ -41,6 +42,14 @@ function roomMade() {
 			next.enter();
 		}
 	};
+	/** In the records, for the page's thread (page-apart#D4): the lab's sends, by variant. */
+	const keepNow = ({ now }: Pick<Records, "now">, lab: string) => {
+		const inFlight: Record<string, number> = {};
+		for (const each of rounds)
+			if (each.lab === lab && each.variant !== undefined)
+				inFlight[each.variant] = (inFlight[each.variant] ?? 0) + each.open;
+		now.keepLab(lab, Object.keys(inFlight).length ? { inFlight } : undefined);
+	};
 	const openOf = (held: (round: Round) => boolean) => [...rounds].filter(held);
 	return {
 		/** A lab's turn, first come first served; what it gives back its place with, once its round has started or not. */
@@ -57,7 +66,11 @@ function roomMade() {
 				letIn();
 			}),
 		/** A round's tries, from now until each has ended. */
-		started: (round: Omit<Round, "open" | "from">, after: number) => {
+		started: (
+			records: Pick<Records, "now">,
+			round: Omit<Round, "open" | "from">,
+			after: number,
+		) => {
 			const held: Round = {
 				...round,
 				from:
@@ -71,9 +84,11 @@ function roomMade() {
 				open: round.tries,
 			};
 			rounds.add(held);
+			keepNow(records, held.lab);
 			const ended = (tries: number) => {
 				held.open -= tries;
 				if (held.open <= 0) rounds.delete(held);
+				keepNow(records, held.lab);
 				letIn();
 			};
 			return {

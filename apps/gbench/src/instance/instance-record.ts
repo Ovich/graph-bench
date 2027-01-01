@@ -25,7 +25,11 @@ export interface InstanceRecord {
 	repository?: string;
 	/** The checkout's folder the instance was started from. */
 	checkout?: string;
+	/** The page's address: held as long as the bench is there, so whether it is, is read from it. */
 	port: number;
+	/** Where a command is answered, the machinery's own port; absent (a bench of a build before it, or one that starts),
+	 * a command goes by `port`. */
+	commandsPort?: number;
 	/** The secret the CLI shows its instance to post a verb or stop it (functional, not a page's guard: rule 0d). */
 	secret: string;
 	/** Null once stopped: the port stays recorded, so it is the same at the next start. */
@@ -168,6 +172,14 @@ export function startFaultOf(canonical: string, pid: number): Error {
 	} catch {
 		return new Error(ended);
 	}
+}
+
+/** The record of an instance that has stopped: its page's port kept for the next start, its own gone with it. */
+export function stoppedRecordOf({
+	commandsPort: _,
+	...record
+}: InstanceRecord): InstanceRecord {
+	return { ...record, pid: null, startedAt: null };
 }
 
 export function writeInstanceRecord(record: InstanceRecord): void {

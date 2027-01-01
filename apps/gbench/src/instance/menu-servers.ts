@@ -7,20 +7,40 @@ import {
 	type GraphState,
 	isAppServer,
 } from "@graph-bench/contracts";
-import { Capture, captureFieldsOf } from "../capture";
-import type { AttachedGraphs } from "../discovery";
+import { Capture, captureFieldsOf, type ServerHooks } from "../capture";
+import { type AttachedGraphs, Discovery, startPort } from "../discovery";
 import { checkoutNameOf, isSameFolder, mainFolderOf } from "../lib/repository";
 import type { Records, RunCountOfGraph } from "../records";
 import { isServedByApp } from "../runs";
+import type { Checkouts } from "./checkouts";
 
 /** What the menu's servers are read from: the records and attached servers, per checkout where several are served. */
-interface MenuServersOptions {
+export interface MenuServersOptions {
 	records: Records;
 	discovery?: Pick<AttachedGraphs, "assistantOf">;
 	attached?: {
 		records: Records;
 		discovery: Pick<AttachedGraphs, "assistantOf">;
 	}[];
+	/** Each server's hook, the poll's reading when not given. */
+	hooksOf?: (serverUrls: string[]) => ServerHooks;
+}
+
+/** The checkouts' attached servers, as the menu reads them. */
+export const attachedOf = (checkouts: Checkouts) =>
+	checkouts.contexts().map((each) => ({
+		records: each.records,
+		discovery: Discovery.open(each.records, each),
+	}));
+
+/** The port the start command names, while nothing is attached. */
+export async function startPortField(
+	checkouts: Checkouts,
+): Promise<{ startPort?: number }> {
+	const { servers } = checkouts.page.records;
+	return servers.list().length === 0
+		? { startPort: await startPort(servers) }
+		: {};
 }
 
 /** The hook's state in one server, as `doctor` reads it (capture-hook#D29): off when the folder has no langgraph.json. */
@@ -43,6 +63,7 @@ function captureFieldsOfServer(
 function serversOf(
 	records: Records,
 	discovery: Pick<AttachedGraphs, "assistantOf">,
+	hooksOf: (serverUrls: string[]) => ServerHooks,
 ): AgentServerState[] {
 	const graphs = records.graphs.list();
 	const counts = new Map(
@@ -91,7 +112,7 @@ function serversOf(
 	}
 	// SH3-13: the hook's load mark, as bare gbench and doctor read it: hooked with no capture file yet is on, not off;
 	// P-1: read as a poll reads it, the process probe not on every request
-	const hooked = Capture.hooksOfServersOnPoll(
+	const hooked = hooksOf(
 		[...servers.values()].filter(({ up }) => up).map(({ url }) => url),
 	);
 	// T51: as doctor, a capture state only for a server that answers: a stopped one's hook says nothing now
@@ -110,7 +131,12 @@ function serversOf(
 
 /** Every checkout's servers, each said whose it is when there are several. */
 export function serversOfAll(options: MenuServersOptions): AgentServerState[] {
-	const { records, discovery, attached } = options;
+	const {
+		records,
+		discovery,
+		attached,
+		hooksOf = Capture.hooksOfServersOnPoll,
+	} = options;
 	const of = attached ?? (discovery ? [{ records, discovery }] : []);
 	const { captureFolder, folder: project } = records.project;
 	const running = Capture.hookedAppFolders(
@@ -124,8 +150,9 @@ export function serversOfAll(options: MenuServersOptions): AgentServerState[] {
 				of.length === 1
 					? running.length > 0
 					: running.some((other) => isSameFolder(other, folder));
-			const servers = serversOf(each.records, each.discovery).map((server) =>
-				isAppServer(server) ? { ...server, isAppRunning } : server,
+			const servers = serversOf(each.records, each.discovery, hooksOf).map(
+				(server) =>
+					isAppServer(server) ? { ...server, isAppRunning } : server,
 			);
 			// one that has made no run has no graph to give it its entry; beside a server that answers, the process is its own
 			if (

@@ -80,6 +80,8 @@ function compileTargetPackage(target: Target): string {
 			`process.env.NODE_ENV="production"`,
 			`--target=${target.bun}`,
 			"apps/gbench/src/main.ts",
+			// the page's thread, a file of its own in the binary (apps/gbench/src/page/index.ts)
+			"apps/gbench/src/page/page-thread.ts",
 			"--outfile",
 			join(folder, "bin", target.bin),
 		],

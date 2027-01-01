@@ -2,13 +2,8 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-	commandsMark,
-	dropOldCommands,
-	forgetCommands,
-	keepCommand,
-	keptCommands,
-} from "./commands-kept";
+import { commandsMark, keptCommands } from "./commands-kept";
+import { dropOldCommands, forgetCommands, keepCommand } from "./keep-command";
 
 const folderMade = () => mkdtempSync(join(tmpdir(), "gbench-commands-"));
 const typed = (command: string, output = "done") => ({

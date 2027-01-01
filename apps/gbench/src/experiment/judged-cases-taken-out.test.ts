@@ -3,7 +3,7 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { Compare } from "../compare";
-import { Overview } from "./overview";
+import { Overview } from "./reading/overview";
 import { listOf, type Shop, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 

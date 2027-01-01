@@ -1,6 +1,5 @@
-// What last stopped an experiment's line (T50): a refusal, a stop or an error `start`, `try` or `finish` answered, kept in
-// the records until one of them answers again, so the page and `show` say it with its cause after the line is gone and
-// after the bench started again.
+// What a line's answer leaves behind it, written: what stopped an experiment, and each of its versions, until one goes on.
+// It is read by `reading/halts.ts`.
 import {
 	EXIT,
 	type VerbAnswer,
@@ -8,40 +7,18 @@ import {
 	type VerbRequest,
 	type VersionStop,
 } from "@graph-bench/contracts";
-import { dayBudgetOf } from "../cost";
-import { gbenchLine, lineKindOf } from "../lib/command-lines";
-import { LINE_MARKS, type Records, type RecordsReader } from "../records";
+import { lineKindOf } from "../lib/command-lines";
+import { LINE_MARKS, type Records } from "../records";
+import { type Halt, HaltsReading, stopKeyOf, stopsIn } from "./reading/halts";
 import { Work } from "./work";
 
 const LINE_VERBS: readonly VerbName[] = ["start", "try", "finish"];
 
-/** What stopped it, in the project's kept names: the answer's first line, its next line. */
-interface Halt {
-	verb: VerbName;
-	cause: string;
-	next?: string;
-	who: "agent" | "person";
-	at: string;
-}
-
-/** By `exp:<n>/<version>`, in the project's kept names. */
-type VersionStops = Record<string, VersionStop>;
-
-const stopsIn = (records: Pick<RecordsReader, "meta">): VersionStops =>
-	JSON.parse(records.meta.get(LINE_MARKS.versionStops) || "{}");
-
-const stopKeyOf = (n: number, version: string) => `exp:${n}/${version}`;
-
 const goesOn = (exit: VerbAnswer["exit"]) =>
 	exit === EXIT.done || exit === EXIT.stillRunning;
 
-/** `stopped · over the project's budget, a day's of $17.20 in all takes it to its end`: what stopped a version, and what the day needs. */
-export const stopTextOf = ({ words, needs }: VersionStop): string =>
-	needs === undefined
-		? words
-		: `${words}, a day's of $${needs.toFixed(2)} in all takes it to its end`;
-
 export const Halts = {
+	...HaltsReading,
 	/**
 	 * Each answer of a line's verb: kept when it stopped there, cleared when one went on. V9-1: an `--only` look is no line
 	 * of the experiment's: its failure is the look's (`show <commit>` reads it), the experiment's state its own. The answer
@@ -66,22 +43,9 @@ export const Halts = {
 						: "agent",
 					at: new Date().toISOString(),
 				};
-		if (halt || Halts.last(records))
+		if (halt || HaltsReading.last(records))
 			records.meta.set(LINE_MARKS.halt, halt ? JSON.stringify(halt) : "");
 	},
-	last(records: Pick<RecordsReader, "meta">): Halt | undefined {
-		const kept = records.meta.get(LINE_MARKS.halt);
-		return kept ? (JSON.parse(kept) as Halt) : undefined;
-	},
-	/** The budget refused it. */
-	isBudgets: ({ next }: Pick<Halt, "next">): boolean =>
-		next?.startsWith(gbenchLine("budget")) === true,
-	/** The budget refused it, and since then none was given and no new day began. */
-	waitsForBudget: (
-		records: Pick<RecordsReader, "meta" | "project" | "today">,
-		halt: Pick<Halt, "next" | "at">,
-	): boolean =>
-		Halts.isBudgets(halt) && halt.at >= (dayBudgetOf(records)?.at ?? ""),
 	/** A version's replays stopped its line. */
 	versionStopped(
 		records: Records,
@@ -124,13 +88,4 @@ export const Halts = {
 		for (const key of gone) delete stops[key];
 		records.meta.set(LINE_MARKS.versionStops, JSON.stringify(stops));
 	},
-	/** What stopped a version's last line; none while a line is at work on it. */
-	stopOf: (
-		records: RecordsReader,
-		n: number,
-		version: string,
-	): VersionStop | undefined =>
-		Work.isOn(records, version)
-			? undefined
-			: stopsIn(records)[stopKeyOf(n, version)],
 };

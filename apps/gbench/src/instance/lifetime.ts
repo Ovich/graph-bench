@@ -50,8 +50,9 @@ export const areServersUnused = (
 ): boolean => use.serversKept && nowMs - use.lastKeptUseMs >= nothingAttachedMs;
 
 export interface InstanceLifetime {
-	pageOpened(): void;
-	pageClosed(): void;
+	/** How many pages are open now. */
+	pagesOpen(count: number): void;
+	openPages(): number;
 	verbStarted(): void;
 	verbEnded(): void;
 	/** Work that goes on past its verb's answer (a batch's queue, its sends) counts as a verb in progress until it ends. */
@@ -64,6 +65,7 @@ function start(
 	context: InstanceContext,
 	on: {
 		onIdle(): void;
+		pageOpened?(): void;
 		/** Whether any checkout has a server attached; the context's own when not given. */
 		serversAttached?(): boolean;
 		/** The versions' servers kept up between two lines (runs-cases-waves S20.2). */
@@ -118,14 +120,13 @@ function start(
 		used();
 	};
 	return {
-		pageOpened: () => {
-			use.openPages++;
+		pagesOpen: (count) => {
+			const isOneMore = count > use.openPages;
+			use.openPages = count;
+			if (isOneMore) on.pageOpened?.();
 			used();
 		},
-		pageClosed: () => {
-			use.openPages = Math.max(0, use.openPages - 1);
-			used();
-		},
+		openPages: () => use.openPages,
 		verbStarted,
 		verbEnded,
 		holdFor: (work) => {

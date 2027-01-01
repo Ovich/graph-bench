@@ -51,34 +51,8 @@ function unlessNoTable<T>(read: () => T, none: T): T {
 	}
 }
 
-export function hookStatusesOf(database: Database) {
+export function hookStatusReadsOf(database: Database) {
 	return {
-		/** A status line read from a capture file; kept when its phase is one said (above), once however often read. */
-		add: (
-			line: { pid?: unknown; t?: unknown; phase?: unknown } & Record<
-				string,
-				unknown
-			>,
-		) => {
-			if (typeof line.t !== "number") return;
-			const pid = Number(line.pid) || 0;
-			const at = new Date(line.t).toISOString();
-			// the hook build a process runs, from its load line, or a hook error that says it (older hooks said neither)
-			if (
-				typeof line.hook === "string" &&
-				(line.phase === LOAD_PHASE || line.phase === "hook_error")
-			)
-				database.run(
-					"INSERT OR IGNORE INTO hook_statuses (pid, at, phase, text) VALUES (?, ?, ?, ?)",
-					[pid, at, LOAD_PHASE, line.hook],
-				);
-			const field = KEPT_PHASES[String(line.phase)];
-			if (!field) return;
-			database.run(
-				"INSERT OR IGNORE INTO hook_statuses (pid, at, phase, text) VALUES (?, ?, ?, ?)",
-				[pid, at, String(line.phase), statusTextOf(line, field)],
-			);
-		},
 		/**
 		 * The hook errors written since `since` (ISO; all when none), split by the hook build that wrote each: the one
 		 * `isLoadedNow` says is loaded now, or an older one (one that named no build included); empty when none.
@@ -131,6 +105,38 @@ export function hookStatusesOf(database: Database) {
 						.map(({ text }) => text),
 				[],
 			),
+	};
+}
+
+export function hookStatusWritesOf(database: Database) {
+	return {
+		...hookStatusReadsOf(database),
+		/** A status line read from a capture file; kept when its phase is one said (above), once however often read. */
+		add: (
+			line: { pid?: unknown; t?: unknown; phase?: unknown } & Record<
+				string,
+				unknown
+			>,
+		) => {
+			if (typeof line.t !== "number") return;
+			const pid = Number(line.pid) || 0;
+			const at = new Date(line.t).toISOString();
+			// the hook build a process runs, from its load line, or a hook error that says it (older hooks said neither)
+			if (
+				typeof line.hook === "string" &&
+				(line.phase === LOAD_PHASE || line.phase === "hook_error")
+			)
+				database.run(
+					"INSERT OR IGNORE INTO hook_statuses (pid, at, phase, text) VALUES (?, ?, ?, ?)",
+					[pid, at, LOAD_PHASE, line.hook],
+				);
+			const field = KEPT_PHASES[String(line.phase)];
+			if (!field) return;
+			database.run(
+				"INSERT OR IGNORE INTO hook_statuses (pid, at, phase, text) VALUES (?, ?, ?, ?)",
+				[pid, at, String(line.phase), statusTextOf(line, field)],
+			);
+		},
 	};
 }
 

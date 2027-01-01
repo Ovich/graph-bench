@@ -2,9 +2,9 @@
 // writes an app's whether the bench runs or not, read in at its next start. No setting turns either on or off.
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { EXIT, type RecordingSwitch } from "@graph-bench/contracts";
+import { EXIT } from "@graph-bench/contracts";
 import { Calls } from "../calls";
-import { Capture, thisBuildsHook } from "../capture";
+import { Capture } from "../capture";
 import { CAPTURE_ON_LINE, gbenchLine } from "../lib/command-lines";
 import { localTimeText } from "../lib/local-time";
 import { plural } from "../lib/plural";
@@ -15,7 +15,6 @@ import { Versions } from "../versions";
 import {
 	declaredWalkWords,
 	hookErrorsLines,
-	hookErrorsOf,
 	poolBriefLines,
 	poolGraphsOf,
 	poolLines,
@@ -27,28 +26,10 @@ import {
 	tagsFaultOf,
 	takeRetaggedUnsaid,
 } from "./pool-tags";
+import { hookErrorsOf, switchOf } from "./reading/recording-switch";
 
 /** What a hook of a build before this one looks for before it keeps a call: always there, so it goes on recording. */
 const OLDER_HOOKS_FLAG_FILE = "recording";
-
-function switchOf(records: Records): RecordingSwitch {
-	const open = records.recordings.current();
-	const { now, earlier } = hookErrorsOf(records);
-	return {
-		on: true,
-		...(open ? { id: open.id, since: open.startedAt } : {}),
-		...(now ? { hookErrors: now } : {}),
-		// an older hook's errors, folded: never red, never counted as now's
-		...(earlier
-			? {
-					hookErrorsEarlier: {
-						...earlier,
-						before: thisBuildsHook(),
-					},
-				}
-			: {}),
-	};
-}
 
 /** What the project's hooks read, kept as the checkouts' files say now: why they cannot keep the store, when they cannot. */
 function keepHookSettings(records: Records): string | undefined {
@@ -136,7 +117,7 @@ export const recordVerb: VerbHandler<Records> = async (context, request) => {
 			[gbenchLine("record")],
 		);
 	// what the hook wrote since the last tick is read first, so the counts agree with a `show` right after
-	Calls.captured.readNow(records, { folder: records.project.captureFolder });
+	Calls.captured.takeIn(records);
 	const storeIdle = keepHookSettings(records);
 	const ofSteps = stepRunsByGraph(records);
 	const newest = records.range.newestStart({ graphs: [] });

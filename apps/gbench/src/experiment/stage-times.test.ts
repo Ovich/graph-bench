@@ -4,20 +4,20 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 import type { OverviewExperiment, StageTimes } from "@graph-bench/contracts";
-import { experimentsOverviewResponse } from "../instance/experiments-route";
 import { localTimeText } from "../lib/local-time";
 import { type ExperimentRecord, Records } from "../records";
-import { heldReplays } from "./held-replays";
-import { Overview } from "./overview";
-import { type Shop, shopWith } from "./shop.fixture";
-import { showExperiment } from "./show-verb";
+import { experimentsWholeResponse } from "./experiments-whole.fixture";
+import { heldReplays } from "./reading/held-replays";
+import { Overview } from "./reading/overview";
 import {
 	durationWords,
 	replaysTimedOf,
 	stageTimeLine,
 	stageTimesOf,
 	startTimesOf,
-} from "./stage-times";
+} from "./reading/stage-times";
+import { type Shop, shopWith } from "./shop.fixture";
+import { showExperiment } from "./show-verb";
 import { Work } from "./work";
 
 const SOONER = "Monday it comes, thank you";
@@ -77,7 +77,7 @@ test("T149: each stage done carries its start and how long it took, in show and 
 			?.times,
 	);
 	// the page's API carries them alike
-	const api = (await experimentsOverviewResponse(shop.records).json()) as {
+	const api = (await experimentsWholeResponse(shop.records).json()) as {
 		experiments: OverviewExperiment[];
 	};
 	expect(api.experiments[0]?.stage?.times).toEqual(

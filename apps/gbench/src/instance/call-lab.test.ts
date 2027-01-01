@@ -16,11 +16,12 @@ import { Calls } from "../calls";
 import { callLines, tagsOf } from "../calls/capture-fixture-files";
 import { setDailyBudget } from "../cost/daily-budget";
 import { labVerb } from "../lab";
-import { appKeyOf, noKeyText } from "../lab/app-key";
+import { appKeyOf } from "../lab/app-key";
+import { noKeyText } from "../lab/reading/run-key";
 import { freeLoopbackPort } from "../lib/free-port";
 import { Records } from "../records";
 import { setupOf } from "../records/recorded-fixture";
-import { servePage } from "./page-server";
+import { serveBench } from "./served-bench.fixture";
 
 const KEY = "sk-fake-app-key-0123456789";
 
@@ -78,15 +79,15 @@ const clock = () => new Date();
 const records = Records.open(folder, { home, clock });
 const context = { folder, clock, authHeader: undefined, records };
 const port = freeLoopbackPort();
-const server = servePage({
+const server = await serveBench({
 	folder,
-	port,
+	pagePort: port,
 	secret: "s",
 	verbContext: context,
 	onStopAsked: () => {},
 });
-afterAll(() => {
-	server.stop(true);
+afterAll(async () => {
+	await server.stop();
 	api.stop(true);
 	records.close();
 });

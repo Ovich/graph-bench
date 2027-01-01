@@ -2,9 +2,12 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { ExperimentsOverview } from "@graph-bench/contracts";
 import { expect, test } from "@playwright/test";
-import { experiment, setupAt } from "../src/experiment/experiment.fixture";
+import {
+	type ExperimentsWhole,
+	experiment,
+	setupAt,
+} from "../src/experiment/experiment.fixture";
 
 // The experiments' list with an experiment `start --dry-run` checked, at the two sizes that decide, in both themes: nothing
 // goes sideways; a draft beside others has its line and no page (runs-cases-waves#D24), its old address lands on the list; the list is read as it opens and at each return, never live. The instance runs under a scratch HOME; its experiments answer is stood in for.
@@ -13,7 +16,7 @@ const entry = resolve(import.meta.dirname, "../../gbench/src/main.ts");
 // scrollbars drawn, as a person sees them: Chromium headless hides them, and the room they take
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 
-const overview: ExperimentsOverview = {
+const overview: ExperimentsWhole = {
 	experiments: [experiment],
 	setups: [setupAt(2)],
 };
@@ -53,7 +56,7 @@ test("an experiment's draft beside others, at 1920 and 1536, light and dark", as
 		await page.route("**/api/activity*", (route) =>
 			route.fulfill({ json: [] }),
 		);
-		await page.route("**/api/experiments", (route) =>
+		await page.route("**/api/experiments-listed", (route) =>
 			route.fulfill({ json: shown }),
 		);
 		await page.goto(opened.data.url);
@@ -137,13 +140,16 @@ test("SH-12: the list left open follows what goes on, one read at a time; an exp
 		// slower than the stream: a read asked while one is under way waits for it
 		let [reads, atOnce, mostAtOnce] = [0, 0, 0];
 		let shown = experiment;
-		await page.route("**/api/experiments", async (route) => {
+		await page.route("**/api/experiments-listed", async (route) => {
 			reads++;
 			mostAtOnce = Math.max(mostAtOnce, ++atOnce);
 			await new Promise((next) => setTimeout(next, 700));
 			atOnce--;
 			await route.fulfill({ json: { ...overview, experiments: [shown] } });
 		});
+		await page.route("**/api/experiments/1", (route) =>
+			route.fulfill({ json: shown }),
+		);
 		await page.goto(`${opened.data.url}#experiments`);
 		const line = page.getByTestId("experiment-line-1");
 		await expect(line).not.toContainText("changed meanwhile");

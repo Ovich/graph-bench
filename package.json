@@ -1,6 +1,6 @@
 {
 	"name": "graph-bench",
-	"version": "0.4.24",
+	"version": "0.4.25",
 	"type": "module",
 	"private": true,
 	"workspaces": [
@@ -11,11 +11,14 @@
 		"verifier"
 	],
 	"scripts": {
-		"build": "bun run --filter '@graph-bench/page' build && bun build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig --minify --define process.env.NODE_ENV='\"production\"' apps/gbench/src/main.ts --outfile dist/gbench",
+		"build": "bun run --filter '@graph-bench/page' build && bun build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig --minify --define process.env.NODE_ENV='\"production\"' apps/gbench/src/main.ts apps/gbench/src/page/page-thread.ts --outfile dist/gbench",
 		"test": "bun test",
 		"typecheck": "bun run --sequential --filter '*' typecheck",
 		"dev:field": "bun tools/dev-field/dev.ts",
 		"dev:loop": "bun tools/dev-loop/dev-loop.ts",
+		"page:answers": "bun tools/page-proofs/page-answers.ts",
+		"page:wait": "bun tools/page-proofs/page-wait.ts",
+		"verbs:answers": "bun tools/page-proofs/verb-answers.ts",
 		"lint": "biome check .",
 		"pack:npm": "bun release/npm/pack.ts",
 		"prove:npm": "bun release/npm/prove.ts"

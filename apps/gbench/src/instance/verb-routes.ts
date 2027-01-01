@@ -2,6 +2,7 @@
 // A seat that builds a verb's handler adds its line here, and nothing else.
 import type { VerbAnswer, VerbName } from "@graph-bench/contracts";
 import { type CaptureState, capturesTheStore } from "../capture";
+import { Compare } from "../compare";
 import { budgetBriefLine, budgetVerb } from "../cost";
 import { attachVerb, briefVerb, detachVerb } from "../discovery";
 import {
@@ -58,6 +59,7 @@ function runsKeptLines({ meta, project }: Records): string[] {
 /** The brief, its first line graph-bench's version and whether the store capture works here (CLI decision 13). */
 const briefWithVersion: VerbHandler = async (context, request) => {
 	const answer = await briefVerb(context, request);
+	Compare.readAnswersIn(context.records);
 	// T56, T59a: what a start did that no reader has said yet is this brief's, whichever command started the bench
 	const saidOnce = Records.takeSaidOnce(context.records.project.recordsFolder);
 	// m8: judge files waiting, the judging panel's line comes first; D5-2: after a no-progress stop, the line that goes on

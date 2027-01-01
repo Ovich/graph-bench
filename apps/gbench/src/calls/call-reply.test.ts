@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { TOOLS_FROM_TOOL_USE } from "@graph-bench/contracts";
 import { Records } from "../records";
 import { Calls } from ".";
+import { CallReading } from "./reading";
 
 const clock = () => new Date("2026-12-06T10:00:00Z");
 
@@ -81,7 +82,7 @@ test("a stream of text deltas and input_json deltas, no thinking, is one text bl
 		}),
 		at + 4,
 	);
-	const detail = Calls.detail(context, run, 1);
+	const detail = CallReading.detail(context, run, 1);
 	expect(detail?.response.map((block) => [block.address, block.type])).toEqual([
 		["response.content[0]", "text"],
 		["response.content[1]", "tool_use"],
@@ -116,12 +117,12 @@ test("a reply stored before D5, one part per delta, is re-assembled when read", 
 		state: "ended",
 		source: "live",
 	});
-	const detail = Calls.detail(context, run, 1);
+	const detail = CallReading.detail(context, run, 1);
 	expect(detail?.response.map((block) => block.text)).toEqual([
 		"Requirements read.",
 		'save {"a":1}',
 	]);
-	expect(Calls.summary(context, run)).toEqual({ calls: 1, tools: 1 });
+	expect(CallReading.summary(context, run)).toEqual({ calls: 1, tools: 1 });
 });
 
 test("consecutive custom text events of one node are one row, their text joined (D6)", () => {
@@ -137,7 +138,7 @@ test("consecutive custom text events of one node are one row, their text joined 
 		clock().getTime(),
 	);
 	expect(
-		Calls.rows(context, run).map((row) => [row.customKind, row.preview]),
+		CallReading.rows(context, run).map((row) => [row.customKind, row.preview]),
 	).toEqual([
 		["text", "Hello"],
 		["progress", '{"kind":"progress"}'],
@@ -165,7 +166,7 @@ test("without markers the cached prefix's end is inferred from the token counts,
 		state: "ended",
 		source: "live",
 	});
-	const detail = Calls.detail(context, run, 1);
+	const detail = CallReading.detail(context, run, 1);
 	expect(detail?.cachedPrefixEnd).toEqual({
 		address: "messages[0].content[0]",
 		inferred: true,
@@ -196,7 +197,7 @@ test("a call with an end and no chunks is taken whole and is not streamed; one w
 		}),
 		at + 100,
 	);
-	const detail = Calls.detail(context, run, 1);
+	const detail = CallReading.detail(context, run, 1);
 	expect(detail?.response.map((block) => block.text)).toEqual([
 		"invoked whole",
 	]);
@@ -231,14 +232,14 @@ test("a call's --read response.text reads as a try's: the text blocks joined, a 
 	);
 	const row = context.records.runs.get(run);
 	if (!row) throw new Error("no run");
-	const answer = Calls.show(context as never, row, "0001", {
+	const answer = CallReading.show(context as never, row, "0001", {
 		read: "response.text",
 	});
 	expect(answer.text).toContain('"target": "headline"');
 	expect((answer.data as { read: unknown }).read).toEqual({
 		"response.text": { jobs: [{ target: "headline" }] },
 	});
-	const miss = Calls.show(context as never, row, "0001", {
+	const miss = CallReading.show(context as never, row, "0001", {
 		read: "response.content[5].text",
 	});
 	expect(miss.text).toContain("no content[5]; text is at content[1]");

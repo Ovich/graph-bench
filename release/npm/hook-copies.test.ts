@@ -22,13 +22,13 @@ test("each hook is copied into the package byte for byte", () => {
 	}
 });
 
-test("T102b: the package copies every hook the binary embeds and writes (hook-files.ts), none missed, none extra", () => {
+test("T102b: the package copies every hook the binary embeds and writes (reading/hook-build.ts), none missed, none extra", () => {
 	const embedder = readFileSync(
-		join(HOOK_SOURCE_FOLDER, "src/capture/hook-files.ts"),
+		join(HOOK_SOURCE_FOLDER, "src/capture/reading/hook-build.ts"),
 		"utf8",
 	);
 	const embedded = [
-		...embedder.matchAll(/from "\.\.\/\.\.\/(capture\/[^"]+)" with \{/g),
+		...embedder.matchAll(/from "\.\.\/\.\.\/\.\.\/(capture\/[^"]+)" with \{/g),
 	].map(([, path]) => String(path));
 	expect(embedded.length).toBeGreaterThan(0);
 	expect([...HOOK_SOURCES].sort() as string[]).toEqual(embedded.sort());

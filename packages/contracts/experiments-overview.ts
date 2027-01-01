@@ -404,6 +404,36 @@ export interface OverviewExperiment extends ExperimentLine {
 	toLabel?: number;
 }
 
+/**
+ * What is said of an experiment not opened (page-apart#D5): the fields its list, the menu and the screen's own search read,
+ * each the experiment's own.
+ */
+export type ExperimentListed = Pick<
+	OverviewExperiment,
+	| keyof ExperimentLine
+	| "questions"
+	| "recorded"
+	| "everyCase"
+	| "unnamed"
+	| "now"
+> & {
+	/** Whose a comparison is, when an address names one alone; and the version it is read on. */
+	comparisons: Pick<OverviewComparison, "n" | "b">[];
+	/** Where it opens: what tells the place of its newest version there is something to read of. `confirming` is empty: that
+	 * its final check is replayed, not on which cases. */
+	versions: Pick<
+		OverviewVersion,
+		| "name"
+		| "original"
+		| "judgedAnew"
+		| "confirmation"
+		| "confirming"
+		| "result"
+		| "unjudged"
+		| "progress"
+	>[];
+};
+
 /** A served graph's runs that can fill a case (store-capture §3a). */
 export interface PoolGraph {
 	graph: string;
@@ -462,9 +492,10 @@ export interface ExperimentSetup {
 	questions: { written: number; of: number };
 }
 
-/** `GET /api/experiments`: newest first. */
+/** `GET /api/experiments-listed`: newest first, each as its list draws it; one whole is `GET /api/experiments/:n`, an
+ * `OverviewExperiment`, 404 when it is gone. */
 export interface ExperimentsOverview {
-	experiments: OverviewExperiment[];
+	experiments: ExperimentListed[];
 	/** Experiments drafted, not started; newest first. */
 	setups?: ExperimentSetup[];
 }

@@ -7,7 +7,7 @@ import { checkoutOf } from "../lib/repository";
 import type { VerbContext } from "../lib/verb-handler";
 import type { Records } from "../records";
 import { Versions } from "../versions";
-import { originalIn } from "./experiment-state";
+import { originalIn } from "./reading/experiment-state";
 
 export interface NextVersion {
 	/** What to run next: make the folder, take it back to the version built on, or try what it has committed. */

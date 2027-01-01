@@ -4,7 +4,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import type { VerbRequest } from "@graph-bench/contracts";
 import type { VersionRecord } from "../records";
 import { Halts } from "./halts";
-import { Overview } from "./overview";
+import { Overview } from "./reading/overview";
 import { type Shop, shopWith } from "./shop.fixture";
 import { isExperimentAddress, showExperiment } from "./show-verb";
 
@@ -72,7 +72,7 @@ test("the goal, each version with one word a question, what was sent and what is
 });
 
 test("V8-9, D5-1: a line ended short of its stage, nothing at work: show heads stopped as the page's stage says it, never running, and purge --versions goes; while a line works, running, and it is refused", async () => {
-	const { Overview } = await import("./overview");
+	const { Overview } = await import("./reading/overview");
 	const { Work } = await import("./work");
 	const { purgeVerb } = await import("../instance/purge-verb");
 	const shop = shopWith();

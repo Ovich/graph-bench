@@ -10,15 +10,18 @@ import {
 	type VerbAnswer,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import { experimentsOverviewResponse } from "../instance/experiments-route";
 import { showAnyVerb } from "../instance/verb-forms";
 import { git } from "../lib/git-fixture";
+import {
+	experimentsWhole,
+	experimentsWholeResponse,
+} from "./experiments-whole.fixture";
 import { judgeVerbOf } from "./judge-verb";
-import { Overview } from "./overview";
+import { Overview } from "./reading/overview";
+import { casesDrawn } from "./reading/waves";
 import { FILE, shopWith } from "./shop.fixture";
 import { tryVerbOf } from "./try-verb";
 import { inOwnNumbers, thrownInOwnNumbers } from "./version-numbers";
-import { casesDrawn } from "./waves";
 
 setDefaultTimeout(240_000);
 
@@ -297,9 +300,7 @@ test("V1-1: a version that stops a line is named the same by try, show, the page
 		folder: shop.folder,
 	});
 	expect(shown.text).toContain(`stopped: ${cause}`);
-	const page = (await experimentsOverviewResponse(
-		shop.records,
-	).json()) as ExperimentsOverview;
+	const page = experimentsWhole(shop.records);
 	const [experiment] = page.experiments;
 	expect(experiment?.stage?.halt?.cause).toBe(cause);
 	expect(experiment?.stage?.halt?.next).toBe(failed.next[0]);
@@ -356,7 +357,7 @@ test("V1-1: questions changed, and an error no verb expects, name a later experi
 		next: ["gbench try v2"],
 		data: { failed: "v2's worktree is gone" },
 	});
-	const page = (await experimentsOverviewResponse(
+	const page = (await experimentsWholeResponse(
 		shop.records,
 	).json()) as ExperimentsOverview;
 	expect(page.experiments[0]?.stage?.halt).toMatchObject({

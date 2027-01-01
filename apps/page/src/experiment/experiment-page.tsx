@@ -2,6 +2,7 @@
 // says how many stand side by side. Read-only (node-replay#D14).
 import {
 	type ComparisonDetail,
+	type ExperimentListed,
 	type OverviewExperiment,
 	type OverviewVersion,
 	type PairDetail,
@@ -326,7 +327,7 @@ export function ExperimentPage(props: {
 	place: ExperimentPlace;
 	liveSeq: number;
 	/** The newest experiment, where it opened after this one ended. */
-	next?: OverviewExperiment | undefined;
+	next?: ExperimentListed | undefined;
 	onAddress: (address: string) => void;
 }) {
 	const { experiment, next, onAddress } = props;

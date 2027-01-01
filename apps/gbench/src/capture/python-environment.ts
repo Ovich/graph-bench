@@ -1,17 +1,11 @@
 // The Python environment the project's server runs in, found for capture-hook#D31: `uv run python` in the project
 // folder, then a `.venv` or `venv` beside `langgraph.json`, then `VIRTUAL_ENV`. A system Python is never one.
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-
-export interface PythonEnvironment {
-	/** The folder a `.pth` file goes into. */
-	sitePackages: string;
-	/** The interpreter that runs there. */
-	python: string;
-	/** Which of the three ways found it, said in the y/n text. */
-	foundBy: string;
-}
+import {
+	environmentInFolder,
+	type PythonEnvironment,
+} from "./reading/named-hook";
 
 /** How long `uv run` may take to answer; it can be syncing an environment. */
 const UV_ANSWER_TIMEOUT_MS = 60_000;
@@ -42,30 +36,6 @@ export function environmentFromUv(
 	const sitePackages = folders.find((folder) => /site-packages$/.test(folder));
 	return kind === "venv" && python && sitePackages
 		? { sitePackages, python, foundBy: "uv run python" }
-		: undefined;
-}
-
-/** A virtual environment's own folder read as an environment: its interpreter and its `site-packages`. */
-export function environmentInFolder(
-	venvFolder: string,
-	foundBy: string,
-): PythonEnvironment | undefined {
-	if (!existsSync(join(venvFolder, "pyvenv.cfg"))) return undefined;
-	const windows = existsSync(join(venvFolder, "Scripts"));
-	const python = windows
-		? join(venvFolder, "Scripts", "python.exe")
-		: join(venvFolder, "bin", "python");
-	const libFolder = join(venvFolder, windows ? "Lib" : "lib");
-	const sitePackages = windows
-		? join(libFolder, "site-packages")
-		: readdirSync(libFolder, { withFileTypes: true })
-				.filter(
-					(entry) => entry.isDirectory() && entry.name.startsWith("python"),
-				)
-				.map((entry) => join(libFolder, entry.name, "site-packages"))
-				.find((candidate) => existsSync(candidate));
-	return sitePackages && existsSync(sitePackages)
-		? { sitePackages, python, foundBy }
 		: undefined;
 }
 

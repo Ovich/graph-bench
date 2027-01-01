@@ -14,10 +14,10 @@ import { type CaseRecord, Records, type SampleRecord } from "../records";
 import { ReplayEnded } from "../replay";
 import { finishVerbOf } from "./finish-verb";
 import { judgeVerbOf } from "./judge-verb";
+import { casesDrawn } from "./reading/waves";
 import type { ReplaySender } from "./replays";
 import { startVerb } from "./start-verb";
 import { tryVerbOf } from "./try-verb";
-import { casesDrawn } from "./waves";
 import type { Ways } from "./working";
 
 export const MODEL = "claude-haiku-5-5";

@@ -5,13 +5,15 @@ import {
 	type PairJudgement,
 	type PairReadingSummary,
 	type PairRow,
+	pairWentOf,
+	questionsInBands,
 	reasonWithLetters,
 } from "@graph-bench/contracts";
 import { answersByPair, Compare, pairRowsOf } from "../compare";
 import { gbenchLine } from "../lib/command-lines";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
-import { finalStepOf } from "./final-step";
-import { asListed } from "./waves";
+import { finalStepOf } from "./reading/final-step";
+import { asListed } from "./reading/waves";
 
 const WHY_LOST_MOST = 8;
 /** Of them, the main criterion's own, however many others were lost. */
@@ -43,11 +45,8 @@ function signOf({ grader, a, b, ...on }: PairReadingSummary): string {
 	return before === now ? `${now}` : `${before}→${now}`;
 }
 
-const isLost = ({ pending, bShare, a, b }: PairReadingSummary): boolean =>
-	!pending &&
-	(bShare === undefined
-		? a !== undefined && b !== undefined && b < a
-		: bShare < 0.5);
+const isLost = (on: PairReadingSummary): boolean =>
+	!on.pending && pairWentOf(on) === "worse";
 
 interface CaseRow {
 	name: string;
@@ -74,29 +73,12 @@ const lostOn = ({ replays }: CaseRow, { name }: Column): number =>
 		row.readings.some((each) => each.reading === name && isLost(each)),
 	).length;
 
-/**
- * In the order the page numbers them (its questions.ts, `groupsOf`): what is to improve, the graded after it, what must not
- * get worse last; graded, the one that decides has its group first. "Criterion 3" is the same one for the person and the agent.
- */
-export function asNumbered(
+/** In the order the page numbers them: "criterion 3" is the same one for the person and the agent. */
+export const asNumbered = (
 	verdicts: readonly CriterionVerdict[],
 	final: string | undefined,
-): CriterionVerdict[] {
-	const isSeen = ({ nodes }: CriterionVerdict) =>
-		final !== undefined && nodes.includes(final);
-	const seen = verdicts.filter(isSeen).length;
-	const isAtTwo = seen > 0 && seen < verdicts.length;
-	const isGradedFirst =
-		!isAtTwo &&
-		verdicts.find(({ guardrail }) => !guardrail)?.grader === "single";
-	const placeOf = (each: CriterionVerdict) => {
-		const isGraded = each.grader === "single";
-		if (each.guardrail) return isGraded ? 5 : 4;
-		if (isGraded) return isGradedFirst ? 0 : 3;
-		return isAtTwo && isSeen(each) ? 1 : 2;
-	};
-	return verdicts.toSorted((one, other) => placeOf(one) - placeOf(other));
-}
+): CriterionVerdict[] =>
+	questionsInBands(verdicts, final).flatMap(({ questions }) => questions);
 
 export function casesTableOf(
 	records: Records,

@@ -1982,6 +1982,7 @@ export * from "./experiment-file";
 export * from "./experiments-overview";
 export * from "./id-said";
 export * from "./path-changes";
+export * from "./question-order";
 export * from "./range";
 export * from "./range-nothing";
 export * from "./replay-run";

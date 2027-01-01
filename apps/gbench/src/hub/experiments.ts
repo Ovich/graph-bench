@@ -4,8 +4,8 @@
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { ProjectsExperiments } from "@graph-bench/contracts";
-import { Cost, spendingOf } from "../cost";
-import { Overview } from "../experiment";
+import { CostReading, spendingOf } from "../cost/reading";
+import { ExperimentReading } from "../experiment/reading";
 import { Records, type RecordsReader } from "../records";
 import { projectKeys, projectsFolder, readListedRecord } from "./projects";
 
@@ -27,7 +27,7 @@ function shownOf(records: RecordsReader): Shown {
 	};
 	const spending = readApart("budget", () => spendingOf(records));
 	const experiments = readApart("experiments", () =>
-		Overview.experimentsOf(records).map(Overview.lineOf),
+		ExperimentReading.lines(records),
 	);
 	return {
 		experiments: experiments ?? [],
@@ -77,7 +77,7 @@ function experimentsAt(homeDir: string, folder: string): Shown | undefined {
 		return unopened("an earlier gbench's, or damaged: only its bench opens it");
 	try {
 		// the settings file and the day too: the budget is read from both
-		const mark = `${filesMarkOf(homeDir)}|${Cost.pricesStamp(folder)}|${records.today().startedAt}`;
+		const mark = `${filesMarkOf(homeDir)}|${CostReading.pricesStamp(folder)}|${records.today().startedAt}`;
 		const before = kept.get(homeDir);
 		if (before?.mark === mark) return before.shown;
 		const shown = shownOf(records);

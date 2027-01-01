@@ -11,35 +11,35 @@ import { isRateLimited } from "../lib/rate-limit";
 import { benchKeyMissing } from "../lib/send-key";
 import { refused } from "../lib/verb-answers";
 import { type LabRecord, type Records, Records as RecordsOf } from "../records";
-import {
-	IN_FLIGHT_LOOK_MS,
-	NEW_LAB_USER_FILE,
-	TRIES_DEFAULT,
-	TRIES_MOST,
-} from "./consts";
-import { paidSendRefusal } from "./free-sends";
+import { paidSendRefusal, plannedKindOf, planRefusal } from "./free-sends";
 import type { LabContext } from "./lab-context";
-import { readBody, readIndex } from "./lab-folder";
 import {
 	boundOf,
 	keyRefusal,
 	labAnswer,
 	launchedPlan,
-	modelOf,
 	nRefusal,
-	type PlannedVariant,
 	type PreparedSend,
-	planRefusal,
 	prepared,
-	requiredMissingIn,
 	type SendOptions,
-	sendKindOf,
 	sendRefusal,
 	sentAnswer,
 	spentText,
 	unknownCosts,
 } from "./lab-sending";
 import type { RoundOutcome } from "./lab-tries";
+import {
+	IN_FLIGHT_LOOK_MS,
+	NEW_LAB_USER_FILE,
+	TRIES_DEFAULT,
+	TRIES_MOST,
+} from "./reading/consts";
+import { readBody, readIndex } from "./reading/lab-folder";
+import {
+	type PlannedVariant,
+	requiredMissingIn,
+} from "./reading/planned-variant";
+import { modelOf } from "./reading/sent-model";
 import { roomOf } from "./send-room";
 
 /** A lab's current variant: its index's base, else its recorded baseline (named as the lab, never sent). */
@@ -473,7 +473,7 @@ function agreedOrRefused(
 	const counted = labs.filter(
 		(each) =>
 			dayBudgetOf(context.records) !== undefined ||
-			sendKindOf(context, each.plan, each.tries) === "counted",
+			plannedKindOf(context, each.plan, each.tries) === "counted",
 	);
 	if (counted.length) {
 		const most = estimateOfAll(context, counted);

@@ -11,7 +11,8 @@ import { plural } from "../lib/plural";
 import { answerOf } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { Records } from "../records";
-import { givenUpText, isJudgesStop, judgesUnheardWhy } from "./scored";
+import { isJudgesStop } from "./reading/halts";
+import { givenUpText, judgesUnheardWhy } from "./scored";
 import { Work } from "./work";
 
 const JUDGE_LINE = "gbench judge";

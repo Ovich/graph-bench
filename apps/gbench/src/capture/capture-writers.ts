@@ -13,14 +13,14 @@ import {
 	processTable,
 } from "../lib/process-table";
 import { isSameFolder, mainFolderOf, sameFolderIn } from "../lib/repository";
-import type { HookLoaded } from "./capture-state";
-import { firstLineAtOf, hookLoadedIn, lastLoadAtOf } from "./capture-state";
+import { hookLoadsOf, recordOfHookLoad } from "./hook-files";
+import type { HookLoaded } from "./reading/capture-state";
 import {
-	hookLoadsOf,
-	isAnotherBuildsHook,
-	recordOfHookLoad,
-	thisBuildsHook,
-} from "./hook-files";
+	firstLineAtOf,
+	hookLoadedIn,
+	lastLoadAtOf,
+} from "./reading/capture-state";
+import { isAnotherBuildsHook, thisBuildsHook } from "./reading/hook-build";
 
 /** A live capture writer and the attached server it belongs to, or null when it is none of them. */
 export interface CaptureWriter {

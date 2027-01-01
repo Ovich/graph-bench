@@ -1,9 +1,6 @@
-import type {
-	ActivityRow,
-	ComparisonDetail,
-	ExperimentsOverview,
-} from "@graph-bench/contracts";
+import type { ActivityRow, ComparisonDetail } from "@graph-bench/contracts";
 import { expect, type Page, test } from "@playwright/test";
+import type { ExperimentsWhole } from "../src/experiment/experiment.fixture";
 import { momentAnswerOf } from "./experiment-moments";
 import {
 	drawnWide,
@@ -891,10 +888,10 @@ test("F40: another comparison takes the place of the one read, its first read fa
 					body: `retry: 50\ndata: {"seq":${reads}}\n\n`,
 				});
 			});
-			await page.route("**/api/experiments", (route) => {
+			await page.route(/\/api\/experiments(-listed|\/1)$/, (route) => {
 				const overview = structuredClone(
-					momentAnswerOf("/api/experiments"),
-				) as ExperimentsOverview;
+					momentAnswerOf("/api/experiments-listed"),
+				) as ExperimentsWhole;
 				const experiment = overview.experiments.find(({ n }) => n === 1);
 				const judged = experiment?.comparisons.find(({ n }) => n === BEFORE);
 				if (isReplaced && experiment && judged) {
@@ -912,7 +909,9 @@ test("F40: another comparison takes the place of the one read, its first read fa
 					for (const version of experiment.versions)
 						if (version.result === BEFORE) version.result = AFTER;
 				}
-				return route.fulfill({ json: overview });
+				return route.fulfill({
+					json: route.request().url().endsWith("/1") ? experiment : overview,
+				});
 			});
 			let answersAfter = 0;
 			await page.route(/\/api\/comparisons\/(11|90)$/, async (route) => {
@@ -963,7 +962,7 @@ test("D40: left open on a version, the page opens the next as it starts, Back re
 	test.setTimeout(90_000);
 	let hasStarted = false;
 	const beforeV4 = (answer: string) => {
-		const read = JSON.parse(answer) as Partial<ExperimentsOverview>;
+		const read = JSON.parse(answer) as Partial<ExperimentsWhole>;
 		if (hasStarted || !read.experiments) return answer;
 		return JSON.stringify({
 			...read,

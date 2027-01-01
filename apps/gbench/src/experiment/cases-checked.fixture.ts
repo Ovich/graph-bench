@@ -2,7 +2,7 @@
 import type { VerbContext } from "../lib/verb-handler";
 import type { ExperimentRecord, Records } from "../records";
 import { casesChecked } from "./cases-checked";
-import { casesThere } from "./cases-listed";
+import { casesThere } from "./reading/cases-listed";
 
 /** Every case there is of the running experiment, checked: the lines said, or the refusal thrown. */
 export function everyCaseChecked(context: VerbContext<Records>): string[] {

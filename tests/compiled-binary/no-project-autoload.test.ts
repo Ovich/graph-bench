@@ -3,46 +3,16 @@
 // `compile` job: `GBENCH_BIN=./gbench bun test tests/compiled-binary`); skipped, saying so, when it is unset.
 // No key: the `.env` holds placeholders, and its base URL is a local sink that must stay silent.
 import { expect, test } from "bun:test";
-import {
-	existsSync,
-	mkdirSync,
-	mkdtempSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { existsSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { isBuilt, scratchProject, TEST_LIMIT_MS } from "./built-binary";
 
-const binary = process.env.GBENCH_BIN
-	? resolve(process.env.GBENCH_BIN)
-	: undefined;
-const VERB_LIMIT_MS = 60_000;
-const TEST_LIMIT_MS = 180_000;
 const PRELOAD_MARKER = "PLANTED PRELOAD RAN";
 
-/** The environment the binary runs with: its own home, no bench variable but what the folder plants. */
-function cleanEnv(home: string): Record<string, string> {
-	const env: Record<string, string> = {};
-	for (const [key, value] of Object.entries(process.env))
-		if (value !== undefined && !/^(GBENCH_|ANTHROPIC_)/.test(key))
-			env[key] = value;
-	return {
-		...env,
-		HOME: home,
-		USERPROFILE: home,
-		NO_COLOR: "1",
-		GBENCH_NO_HUB: "1",
-	};
-}
-
-test.skipIf(binary === undefined)(
+test.skipIf(!isBuilt)(
 	"the built binary takes no planted bunfig.toml or .env from the project's folder (runs with GBENCH_BIN)",
 	async () => {
-		const scratch = mkdtempSync(join(tmpdir(), "gb-autoload-"));
-		const home = join(scratch, "home");
-		const folder = join(scratch, "project");
-		mkdirSync(home, { recursive: true });
-		mkdirSync(folder, { recursive: true });
+		const { folder, gbench, remove } = scratchProject("gb-autoload-");
 		// the sink the planted base URL and the planted attach header point at: it must see neither
 		const seen: Array<{
 			path: string;
@@ -77,23 +47,6 @@ test.skipIf(binary === undefined)(
 				"",
 			].join("\n"),
 		);
-		const env = cleanEnv(home);
-		const gbench = async (...args: string[]) => {
-			const verb = Bun.spawn([binary as string, ...args], {
-				cwd: folder,
-				env,
-				windowsHide: true,
-				timeout: VERB_LIMIT_MS,
-				stdout: "pipe",
-				stderr: "pipe",
-			});
-			const [out, err, code] = await Promise.all([
-				new Response(verb.stdout).text(),
-				new Response(verb.stderr).text(),
-				verb.exited,
-			]);
-			return { code, out: `${out}${err}` };
-		};
 		let started = false;
 		try {
 			// the CLI: doctor reads the sink as a server, with the attach header if one were set
@@ -119,11 +72,7 @@ test.skipIf(binary === undefined)(
 		} finally {
 			if (started) await gbench("--stop");
 			sink.stop(true);
-			try {
-				rmSync(scratch, { recursive: true, force: true });
-			} catch {
-				// a file the stopped instance still held: the scratch folder is the OS temp's to clear
-			}
+			remove();
 		}
 	},
 	TEST_LIMIT_MS,

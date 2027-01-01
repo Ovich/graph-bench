@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.25 (2027-01-01)
+
+### What changes
+
+- **The page no longer waits while your agent works.** With a run, replays or judging under way, it answered in a second or more, sometimes several; it is now served apart from what runs them, and answers in hundredths of a second: the list of experiments alone takes longer, a second or more on large records, the first time after the bench starts, the rest of the page free meanwhile.
+- **The page comes back by itself** when what serves it ends: runs, replays and commands go on meanwhile.
+- **Going back is possible**: 0.4.24 still opens the records this version has written, and a `gbench` of 0.4.24 in another shell is told of the newer bench as before. A page left open over the upgrade keeps what it shows and says it is the old one: reload it.
+- **The day's budget holds across a project's checkouts**: a run under way in one counts, at what it may cost, before another sends anything. Two checkouts at once could pass the budget together.
+
+### What is fixed
+
+- Two checkouts stopped one right after the other: the open page said `capture off` of a server whose capture was on, until the bench was back. It keeps what it last knew.
+- An experiment stopped partway through the original's replays on more cases: the page said the original was done and `v1` next. It now says how many of those replays are in, and that nothing runs.
+
 ## 0.4.24 (2026-12-31)
 
 ### What changes

@@ -37,21 +37,31 @@ import {
 	type VersionRecord,
 } from "../records";
 import { FIX_AT_LOAD, Versions } from "../versions";
-import {
-	casesCountedText,
-	casesShown,
-	casesThere,
-	LIST_LINE,
-	noRunText,
-} from "./cases-listed";
+import { beforeFirstVersion } from "./before-first-version";
 import {
 	type CasesTable,
 	casesTableLines,
 	casesTableOf,
 	whyLostLines,
 } from "./cases-table";
-import { nextOfPartial, partialMarkOf, partialText } from "./cases-tried";
 import { mostKeptGraphOf } from "./draft";
+import { type Finished, finishedOf } from "./finished";
+import { Halts } from "./halts";
+import {
+	firstReadLine,
+	originalLines,
+	stoppedLines,
+	unjudgedLines,
+} from "./original-lines";
+import { nextOfPartial, partialText } from "./partial-text";
+import {
+	casesCountedText,
+	casesShown,
+	casesThere,
+	LIST_LINE,
+	noRunText,
+} from "./reading/cases-listed";
+import { partialMarkOf } from "./reading/cases-tried";
 import {
 	experimentOfVersion,
 	originalIn,
@@ -59,24 +69,24 @@ import {
 	referenceOf,
 	samplesOf,
 	stateOf,
-} from "./experiment-state";
-import { confirmingOf, type Finished, finishedOf } from "./finished";
-import { Halts } from "./halts";
-import { nowWords } from "./now-doing";
+} from "./reading/experiment-state";
+import { nowWords } from "./reading/now-doing";
+import { itselfOf } from "./reading/original-alone";
+import { Overview } from "./reading/overview";
+import { replaysOf } from "./reading/replay-pairs";
+import { rubricLines, rubricsOf } from "./reading/rubric-history";
+import { shortList } from "./reading/short-list";
+import { stageTimeLine } from "./reading/stage-times";
 import {
-	firstReadLine,
-	itselfOf,
-	originalLines,
-	stoppedLines,
-	unjudgedLines,
-} from "./original-alone";
-import { Overview } from "./overview";
-import { replaysOf } from "./replay-pairs";
+	comparisonOf,
+	confirmingOf,
+	newestComparisonOf,
+} from "./reading/standing-comparison";
+import { confirmingOn, wantedOf } from "./reading/waves";
+import { WorkNow } from "./reading/work-now";
 import { heldLines, outcomeLines } from "./report";
-import { rubricLines, rubricsOf } from "./rubric-history";
 import { goneText, sentAnswer } from "./sent-by-version";
 import { sentData, sentLines } from "./sent-changes";
-import { shortList } from "./short-list";
 import { callsAnswer } from "./show-calls";
 import {
 	type CaseShown,
@@ -87,8 +97,6 @@ import {
 	shownLines,
 } from "./show-case";
 import { diffAnswer } from "./show-diff";
-import { stageTimeLine } from "./stage-times";
-import { comparisonOf, newestComparisonOf } from "./standing-comparison";
 import {
 	askedText,
 	caseOfOriginalPageOf,
@@ -104,12 +112,9 @@ import {
 	versionLine,
 } from "./verdict";
 import { experimentOfWords } from "./version-numbers";
-import { confirmingOn, wantedOf } from "./waves";
 import { whoReadsWhat } from "./who-reads-what";
-import { Work } from "./work";
 import { nextVersionOn } from "./work-folder";
 import { noAnswer } from "./yes-answers";
-import { beforeFirstVersion } from "./your-turn";
 
 const EXPERIMENT = /^exp:(\d+)$/;
 /** SH3-1: `exp:<n>/<version>[/…]`, a version read in that experiment, whichever one a bare name would find. */
@@ -720,7 +725,7 @@ function versionAnswer(
 	);
 	const isWaiting =
 		newest !== undefined &&
-		(Work.judgedFor(records)?.includes(newest.n) ?? true) &&
+		(WorkNow.judgedFor(records)?.includes(newest.n) ?? true) &&
 		Compare.waitingFiles(records, newest).length > 0;
 	const judging = judgingSum(records, newest ?? record);
 	const isEarlier =
@@ -852,7 +857,7 @@ function nowLines(
 		now?.what === "judging" ||
 		now?.what === "waiting on the rate limit";
 	if (now && !isTimed) return [`  now: ${nowWords(now)}`];
-	if (stage && Work.isUnderway(records)) return [`  now: ${stage.words}`];
+	if (stage && WorkNow.isUnderway(records)) return [`  now: ${stage.words}`];
 	return stage && !stage.halt ? ["  now: nothing under way"] : [];
 }
 

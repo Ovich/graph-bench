@@ -3,11 +3,11 @@
 // the command's words and the environment's files, no program asked.
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { PTH_FILE_NAME } from "./capture-plan";
 import {
 	environmentInFolder,
+	PTH_FILE_NAME,
 	type PythonEnvironment,
-} from "./python-environment";
+} from "./reading/named-hook";
 
 export interface PythonStart {
 	/** The environment it runs in loads the hook that `gbench capture on` wrote. */

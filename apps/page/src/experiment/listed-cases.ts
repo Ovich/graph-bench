@@ -32,7 +32,9 @@ export const shownByCase = ({ shows, opens }: ListedCase) =>
 	shows ?? (opens && `“${opens}”`);
 
 /** `12 cases`; `5 cases, 2 more with no run yet`; `3 cases, no run yet`; `5 of 7 cases, 3 threads not named yet`. */
-export function listedWordsOf(experiment: OverviewExperiment): string {
+export function listedWordsOf(
+	experiment: Listed & Unnamed & Pick<OverviewExperiment, "recorded">,
+): string {
 	const { recorded } = experiment;
 	const open = casesWithNoRun(experiment).length;
 	if (!open) return countOf(recorded, "case");

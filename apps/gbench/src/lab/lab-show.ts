@@ -14,22 +14,12 @@ import { plural } from "../lib/plural";
 import { replyMissNote, replyValueAt } from "../lib/reply-paths";
 import { answerOf, refused } from "../lib/verb-answers";
 import type { LabRecord, TryRecord, VariantRecord } from "../records";
-import { NEW_LAB_NO_FREE_TRIES } from "./consts";
 import { unifiedDiff } from "./file-diff";
-import {
-	type LabAddress,
-	labAddressOf,
-	tryAddress,
-	variantAddress,
-} from "./lab-addresses";
 import { answersOf } from "./lab-answers";
 import type { LabContext } from "./lab-context";
-import { fileChangesOf, type WrittenBody } from "./lab-files";
-import { readBody, readFiles, readIndex } from "./lab-folder";
 import { askedLines, childLines, childrenOf } from "./lab-navigation";
 import { resendNextLines } from "./lab-next-lines";
 import { filesLines, fillHint } from "./lab-opening";
-import { latestMatchOf } from "./lab-reads";
 import {
 	answerText,
 	firstLineOf,
@@ -37,6 +27,16 @@ import {
 	unknownCosts,
 } from "./lab-sending";
 import { misnamedLines } from "./misnamed-labs";
+import { NEW_LAB_NO_FREE_TRIES } from "./reading/consts";
+import {
+	type LabAddress,
+	labAddressOf,
+	tryAddress,
+	variantAddress,
+} from "./reading/lab-addresses";
+import { fileChangesOf, type WrittenBody } from "./reading/lab-files";
+import { readBody, readFiles, readIndex } from "./reading/lab-folder";
+import { latestMatchOf } from "./reading/lab-reads";
 
 export interface LabShowOptions {
 	diff?: boolean;

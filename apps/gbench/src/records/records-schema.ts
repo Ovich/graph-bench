@@ -202,7 +202,7 @@ export const FINISHED_RUN = "status IN ('success', 'error', 'timeout')";
  * P-2: a sample's calls are counted on `sample_calls_by_sample`, never by walking their requests' rows; a run found by its
  * id (a nested run's outer one, per listed run) on `runs_by_run_id`, never by reading every run; an entry's nested
  * entries (a run's captured calls) on `entries_by_parent`; what samples cost since on `samples_spent`, never by
- * reading their nodes; G-2: the newest runs, of the project or one graph, on `runs_by_start` and `runs_by_graph_start`,
+ * reading their nodes, and a case's on a version on `samples_by_case`; G-2: the newest runs, of the project or one graph, on `runs_by_start` and `runs_by_graph_start`,
  * never by sorting every run; F17: a graph's last finished run on `runs_finished`.
  */
 export const RECORDS_INDEXES = `
@@ -215,6 +215,7 @@ CREATE INDEX IF NOT EXISTS entries_untagged ON entries (started_at) WHERE replay
 CREATE INDEX IF NOT EXISTS sample_calls_by_sample ON sample_calls (sample_id);
 CREATE INDEX IF NOT EXISTS runs_by_run_id ON runs (run_id);
 CREATE INDEX IF NOT EXISTS entries_by_parent ON entries (parent_entry);
+CREATE INDEX IF NOT EXISTS samples_by_case ON samples (case_name, version);
 CREATE INDEX IF NOT EXISTS samples_spent ON samples (at, cost);
 CREATE INDEX IF NOT EXISTS runs_by_start ON runs (started_at);
 CREATE INDEX IF NOT EXISTS runs_by_graph_start ON runs (graph_id, started_at);

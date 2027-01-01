@@ -1,7 +1,7 @@
 // Said once an experiment, when its second version is judged: the questions, written before any answer was, are checked.
 import { gbenchLine } from "../lib/command-lines";
 import type { ExperimentRecord, Records } from "../records";
-import { judgedOnOf, originalIn } from "./experiment-state";
+import { judgedOnOf, originalIn } from "./reading/experiment-state";
 import type { VersionVerdict } from "./verdict";
 
 export function stepBackText(

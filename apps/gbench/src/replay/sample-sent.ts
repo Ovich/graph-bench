@@ -1,6 +1,6 @@
 // What each sample call was actually sent (node-replay T6): the stream carries no effort, so it is read from the capture
 // hook's record of the version server's request, joined by the run's id, the call's node and its order in that node.
-import { sentBodyOfCaptured, sentOfCaptured } from "../calls";
+import { sentBodyOfCaptured, sentOfCaptured } from "../calls/reading";
 import type { CapturedCallRecord, SampleCallRecord } from "../records";
 
 /**

@@ -2,7 +2,8 @@
 // other, in the list's order; a name is its graph's.
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { caseVerb } from "./case-verb";
-import { Overview } from "./overview";
+import { Overview } from "./reading/overview";
+import { casesAskedOf } from "./reading/waves";
 import {
 	FILE,
 	listOf,
@@ -12,7 +13,6 @@ import {
 	shopWith,
 } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
-import { casesAskedOf } from "./waves";
 
 // git runs several times a version
 setDefaultTimeout(60_000);

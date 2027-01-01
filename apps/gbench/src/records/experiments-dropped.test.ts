@@ -5,7 +5,7 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { stateOf } from "../instance/read-api";
+import { stateOf } from "../instance/polled-state.fixture";
 import { Records } from ".";
 
 test("a drop of older experiments is kept with its copy, and the page's state carries it", () => {

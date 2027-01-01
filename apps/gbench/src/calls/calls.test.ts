@@ -7,6 +7,7 @@ import { join } from "node:path";
 import type { ServerConnection } from "@graph-bench/langgraph";
 import { Records } from "../records";
 import { Calls } from ".";
+import { CallReading } from "./reading";
 
 const clock = () => new Date("2026-12-04T10:00:00Z");
 
@@ -51,7 +52,7 @@ function folded(language: "js" | "py", graph: "agent" | "research") {
 		.filter((part) => part.run === graphId);
 	for (const part of parts) fold.part(part, clock().getTime() + part.t);
 	fold.end({ status: "success" });
-	return { rows: Calls.rows(context, run), context, run, records };
+	return { rows: CallReading.rows(context, run), context, run, records };
 }
 
 for (const language of ["js", "py"] as const) {
@@ -65,7 +66,7 @@ for (const language of ["js", "py"] as const) {
 		expect(rows[0]?.tags).toEqual(["tool_use word_count"]);
 		expect(rows[1]?.name).toBe("word_count");
 		expect(rows[0]?.inputTokens).toBeGreaterThan(0);
-		expect(Calls.summary(context, run)).toEqual({ calls: 2, tools: 1 });
+		expect(CallReading.summary(context, run)).toEqual({ calls: 2, tools: 1 });
 	});
 
 	test(`${language}: the research capture places four calls, two under research › think, and its two custom events at research, folded when consecutive (large-state#D6)`, () => {
@@ -87,16 +88,18 @@ test("the second call's tool result is its block messages[2].content[0], merged 
 	const { context, run, records } = folded("js", "agent");
 	const held = records.runs.get(run);
 	if (!held) throw new Error("no run");
-	const detail = Calls.detail(context, run, 2);
+	const detail = CallReading.detail(context, run, 2);
 	const block = detail?.context.find(
 		(each) => each.address === "messages[2].content[0]",
 	);
 	expect(block?.type).toBe("tool_result");
 	expect(block?.role).toBe("user");
-	const answer = Calls.show(context, held, "0002:messages[2].content[0]");
+	const answer = CallReading.show(context, held, "0002:messages[2].content[0]");
 	expect(answer.exit).toBe(0);
-	expect(Calls.show(context, held, "0002:messages[9].content[0]").exit).toBe(2);
-	expect(Calls.show(context, held, "0009").exit).toBe(2);
+	expect(
+		CallReading.show(context, held, "0002:messages[9].content[0]").exit,
+	).toBe(2);
+	expect(CallReading.show(context, held, "0009").exit).toBe(2);
 });
 
 test("a call still answering when its run fails takes the run's error (D17)", () => {
@@ -167,7 +170,7 @@ test("an outside run's calls come from the AI messages first present in its own 
 		globalThis.fetch = realFetch;
 	}
 	expect(records.calls.of(run)).toHaveLength(1);
-	expect(Calls.rows(context, run)[0]).toMatchObject({
+	expect(CallReading.rows(context, run)[0]).toMatchObject({
 		n: 1,
 		node: "call_model",
 		model: "claude-haiku-5-5",
@@ -195,7 +198,7 @@ test("parts replayed after a rejoin set no time: a live start keeps its sent, it
 	parts.forEach((part, at) => {
 		fold.part(part, at < firstEnd ? clock().getTime() + part.t : null);
 	});
-	const [first, , second] = Calls.rows(context, run);
+	const [first, , second] = CallReading.rows(context, run);
 	expect(first?.sentAt).toBeDefined();
 	expect(first?.state).toBe("ended");
 	expect(first?.tookMs).toBeUndefined();
@@ -205,7 +208,7 @@ test("parts replayed after a rejoin set no time: a live start keeps its sent, it
 	// c1-F12: a replayed end is not a call read from state
 	const held = records.runs.get(run);
 	if (!held) throw new Error("no run");
-	expect(Calls.runPart(context, held).lines.join(" ")).not.toContain(
+	expect(CallReading.runPart(context, held).lines.join(" ")).not.toContain(
 		"read from its state",
 	);
 });
@@ -279,7 +282,9 @@ test("a bench run closed while the bench was down: its streamed call completed f
 	} finally {
 		globalThis.fetch = realFetch;
 	}
-	const rows = Calls.rows(context, run).filter((row) => row.kind === "model");
+	const rows = CallReading.rows(context, run).filter(
+		(row) => row.kind === "model",
+	);
 	expect(rows.map((row) => [row.number, row.source, row.state])).toEqual([
 		["0001", "live", "ended"],
 		["0002", "state", "ended"],
@@ -291,10 +296,10 @@ test("a bench run closed while the bench was down: its streamed call completed f
 	expect(rows[0]?.outputTokens).toBe(6);
 	const held = records.runs.get(run);
 	if (!held) throw new Error("no run");
-	expect(Calls.runPart(context, held).lines).toContain(
+	expect(CallReading.runPart(context, held).lines).toContain(
 		"calls read from its state: the bench was down while it ran",
 	);
-	expect(Calls.readFromState(context, held)).toEqual({ after: null });
+	expect(CallReading.readFromState(context, held)).toEqual({ after: null });
 });
 
 test("a Python call is matched to its state message by the id chat-events gives at its start (D35, c1-F13)", () => {
@@ -308,8 +313,8 @@ test("a Python call is matched to its state message by the id chat-events gives 
 
 test("an outside run still running reads its calls as pending, read when it ends (D18, V4-21)", () => {
 	const running = { byBench: false, status: "running" };
-	expect(Calls.from(running)).toBe("pending");
-	expect(Calls.from({ ...running, status: "success" })).toBe("state");
+	expect(CallReading.from(running)).toBe("pending");
+	expect(CallReading.from({ ...running, status: "success" })).toBe("state");
 });
 
 for (const language of ["js", "py"] as const) {
@@ -320,10 +325,10 @@ for (const language of ["js", "py"] as const) {
 		expect(models.length).toBeGreaterThan(0);
 		if (!held) throw new Error("no run");
 		for (const row of models) {
-			const detail = Calls.detail(context, run, Number(row.number));
+			const detail = CallReading.detail(context, run, Number(row.number));
 			expect(detail?.row.taskId).toMatch(/^[0-9a-f-]{8,}$/);
 			// `show` says it too, once
-			const text = Calls.show(context, held, String(row.number)).text;
+			const text = CallReading.show(context, held, String(row.number)).text;
 			expect(text.match(/task [0-9a-f-]{8,}/g)).toHaveLength(1);
 		}
 	});

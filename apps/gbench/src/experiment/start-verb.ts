@@ -21,25 +21,30 @@ import type { VerbContext } from "../lib/verb-handler";
 import type { ExperimentRecord, Records } from "../records";
 import { Runs } from "../runs";
 import { Versions } from "../versions";
+import { beforeFirstVersion } from "./before-first-version";
 import { casesKept, filledBeforeLines } from "./case-naming";
-import { casesThere, LIST_LINE, listText, noRunText } from "./cases-listed";
 import { drafted, mostKeptGraphOf } from "./draft";
 import { readExperimentFile } from "./experiment-file";
-import { experimentAddress, samplesOf } from "./experiment-state";
 import {
 	isSameExperiment,
 	measuredFrom,
 	rubricOfFile,
 	takenAgain,
 } from "./file-taken";
-import { questionsOf } from "./final-step";
 import { permissionsMissing } from "./permissions";
 import { askedLines, noGradeLines, type Plan, planOf } from "./plan";
-import { setupNoted } from "./setups";
+import {
+	casesThere,
+	LIST_LINE,
+	listText,
+	noRunText,
+} from "./reading/cases-listed";
+import { experimentAddress, samplesOf } from "./reading/experiment-state";
+import { questionsOf } from "./reading/final-step";
+import { setupNoted } from "./setup-noted";
 import { whoReadsWhat } from "./who-reads-what";
 import { keepProposedFolder, workFolderOf } from "./work-folder";
 import { working } from "./working";
-import { beforeFirstVersion } from "./your-turn";
 
 export async function startVerb(
 	context: VerbContext<Records>,

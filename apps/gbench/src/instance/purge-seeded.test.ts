@@ -5,7 +5,6 @@ import { expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Calls } from "../calls";
-import { runCallsPart } from "../calls/call-show";
 import {
 	callLines,
 	clock,
@@ -14,6 +13,8 @@ import {
 	runWithModelCalls,
 	tagsOf,
 } from "../calls/capture-fixture-files";
+import { CallReading } from "../calls/reading";
+import { runCallsPart } from "../calls/reading/call-show";
 import { Runs } from "../runs";
 import { Versions } from "../versions";
 import { purgeVerb } from "./purge-verb";
@@ -95,7 +96,7 @@ function seededProject() {
 		return run;
 	};
 	const callsOf = (entry: string) =>
-		Calls.read(records, runOf(entry)).filter(
+		CallReading.read(records, runOf(entry)).filter(
 			(read) => read.record.kind === "model",
 		).length;
 	const reread = () => Calls.captured.readNow(records, intake);

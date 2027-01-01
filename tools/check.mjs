@@ -227,7 +227,7 @@ const UNIT_FOLDERS = [
 	"./tools",
 	"./verifier",
 ];
-const slowTest = (name) => `apps/gbench/src/instance/${name}.slow.test.ts`;
+const slowTest = (name) => `apps/gbench/src/${name}.slow.test.ts`;
 const servedTests = readdirSync(join(root, "tests"))
 	.filter((folder) => folder.endsWith("-flow"))
 	.flatMap((folder) =>
@@ -318,7 +318,7 @@ const served = (names) =>
 const timed = () =>
 	whole("timed", async () => {
 		const slow = { GBENCH_SLOW: "1" };
-		await part("busy", "bun", ["test", slowTest("busy-instance")], {
+		await part("busy", "bun", ["test", slowTest("instance/busy-instance")], {
 			...homeOf(),
 			...slow,
 		});
@@ -329,8 +329,8 @@ const timed = () =>
 				"test",
 				"--timeout",
 				"30000",
-				slowTest("read-api-live"),
-				slowTest("read-api"),
+				slowTest("page/answer-times-live"),
+				slowTest("page/answer-times"),
 			],
 			{ ...homeOf(), ...slow },
 		);

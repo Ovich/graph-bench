@@ -1,0 +1,4 @@
+// What the page is told of the bench itself (page-apart#D1): its Activity, what the agent typed, read from the records.
+export { activitySince, activityTail, addressedPlace } from "./activity";
+export { commandOutput, commandsListed } from "./commands";
+export { START_ATTACH_BOUND_MS } from "./consts";

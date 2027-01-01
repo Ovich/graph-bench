@@ -8,7 +8,7 @@ import { Discovery } from "../discovery";
 import { invokedText } from "../lib/invoked-text";
 import { GBENCH_VERSION } from "../lib/version";
 import { Records } from "../records";
-import { stateOf } from "./read-api";
+import { stateOf } from "./polled-state.fixture";
 import { verbRoutes } from "./verb-routes";
 
 test("V3-18: the page's start command is the brief's serve line in the invoked form", async () => {

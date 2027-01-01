@@ -1,6 +1,6 @@
 // A double write is told of two calls, never of one: a nested run's call is held by the run that called it too.
 import { expect, test } from "bun:test";
-import { Cache } from "../cache";
+import { CacheReading } from "../cache/reading";
 import { NOW } from "../calls/capture-fixture-files";
 import type { Records } from "../records";
 import { nestedProject } from "./nested-run.fixture";
@@ -25,7 +25,7 @@ const cachesOf = (records: Records) =>
 	["intake", "profile_reading"].map((graphId) => {
 		const [run] = records.runs.list({ graphId, limit: 1 });
 		if (!run) throw new Error(`no run of ${graphId}`);
-		return Cache.ofRun({ records }, run);
+		return CacheReading.ofRun({ records }, run);
 	});
 
 test("a call held by the run that made it and by the one that called that run is one write, never two in parallel", () => {

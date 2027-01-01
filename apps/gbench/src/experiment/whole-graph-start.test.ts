@@ -25,7 +25,7 @@ import { Runs } from "../runs";
 import { Versions } from "../versions";
 import { everyCaseChecked } from "./cases-checked.fixture";
 import { mostKeptGraphOf } from "./draft";
-import { Overview } from "./overview";
+import { Overview } from "./reading/overview";
 import { listOf } from "./shop.fixture";
 import { startVerb } from "./start-verb";
 import { experimentToTry } from "./trying";

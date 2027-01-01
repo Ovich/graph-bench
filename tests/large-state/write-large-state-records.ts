@@ -4,7 +4,7 @@
 // bun tests/large-state/write-large-state-records.ts --folder <project folder> --home <scratch home> [--server <url, default http://127.0.0.1:4499>]
 import { parseArgs } from "node:util";
 import { Records } from "../../apps/gbench/src/records";
-import { largeStateRuns } from "../../apps/gbench/src/state/state-fixtures.test-support";
+import { largeStateRuns } from "../../apps/gbench/src/state/reading/state-fixtures.test-support";
 
 const { values } = parseArgs({
 	options: {

@@ -1,8 +1,11 @@
 // What `try` and `finish` both do to a version: the running experiment as its file says it, the version its folder's
 // commit or its name stands for, its replays and those of the original, and its judges.
 import { existsSync, readFileSync } from "node:fs";
-import type { ExperimentFile, VerbAnswer } from "@graph-bench/contracts";
-import { REPLAYS } from "@graph-bench/contracts";
+import {
+	type ExperimentFile,
+	REPLAYS,
+	type VerbAnswer,
+} from "@graph-bench/contracts";
 import { gbenchLine, pathFromCaller } from "../lib/command-lines";
 import { plural } from "../lib/plural";
 import type { VerbContext } from "../lib/verb-handler";
@@ -22,6 +25,17 @@ import {
 	Versions,
 } from "../versions";
 import { casesChecked } from "./cases-checked";
+import { readExperimentFile } from "./experiment-file";
+import {
+	fileTaken,
+	isSameExperiment,
+	reopened,
+	selfCheckIn,
+} from "./file-taken";
+import { Halts } from "./halts";
+import { offerLabels } from "./labels";
+import { planOf, referencesNow } from "./plan";
+import { scriptPlacesOf, withPrograms } from "./question-programs";
 import {
 	type CasesTyped,
 	casesPicked,
@@ -29,8 +43,7 @@ import {
 	LIST_LINE,
 	listText,
 	noRunText,
-} from "./cases-listed";
-import { readExperimentFile } from "./experiment-file";
+} from "./reading/cases-listed";
 import {
 	experimentAddress,
 	judgedOf,
@@ -38,24 +51,14 @@ import {
 	originalIn,
 	referenceOf,
 	samplesOf,
-} from "./experiment-state";
-import {
-	fileTaken,
-	isSameExperiment,
-	reopened,
-	selfCheckIn,
-} from "./file-taken";
-import { finalStepOf, finalUseLine, finalUseOf } from "./final-step";
-import { Halts } from "./halts";
-import { offerLabels } from "./labels";
-import { planOf, referencesNow } from "./plan";
-import { scriptPlacesOf, withPrograms } from "./question-programs";
+} from "./reading/experiment-state";
+import { finalStepOf, finalUseLine, finalUseOf } from "./reading/final-step";
+import { OverCap, Stopped, VersionStopped } from "./reading/stopped";
+import { casesDrawn, wantedIn, wavesOf } from "./reading/waves";
 import type { ReplaysDone } from "./replays-text";
 import { scored } from "./scored";
-import { OverCap, Stopped, VersionStopped } from "./stopped";
 import { storeLines } from "./store-plan";
 import { line } from "./verdict";
-import { casesDrawn, wantedIn, wavesOf } from "./waves";
 import { LineLeft } from "./work";
 import { keepWorkFolder } from "./work-folder";
 import { type Ways, withReplays } from "./working";

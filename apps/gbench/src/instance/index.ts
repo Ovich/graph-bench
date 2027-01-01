@@ -3,7 +3,7 @@
 
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
-import { dirname, parse } from "node:path";
+import { dirname, join, parse } from "node:path";
 import {
 	EXIT,
 	type InstancePing,
@@ -16,7 +16,6 @@ import {
 	type VerbName,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import { Cache } from "../cache";
 import {
 	Calls,
 	type RootClosing,
@@ -24,20 +23,31 @@ import {
 	type SeededRoot,
 } from "../calls";
 import { Capture } from "../capture";
-import { Cost, carrySpend, recountSeededRuns } from "../cost";
+import {
+	Cost,
+	carrySpend,
+	recountSeededRuns,
+	startKeepingDollars,
+} from "../cost";
 import { AUTH_ENV, Discovery } from "../discovery";
 import { Experiment } from "../experiment";
 import { waitUntil } from "../lib/bounded-wait";
 import { homeHubUrlOf } from "../lib/home-hub";
+import { logToInstance } from "../lib/instance-log";
 import { repairUnreadableFolder } from "../lib/owner-only-access";
 import { processIsAlive } from "../lib/process-alive";
-import { keepProcessAlive } from "../lib/process-fault";
+import {
+	keepFault,
+	keepProcessAlive,
+	type ProcessFault,
+} from "../lib/process-fault";
 import { processTable } from "../lib/process-table";
 import { commandLineOf, endProcessTree } from "../lib/process-tree";
 import { checkoutOf, mainFolderOf } from "../lib/repository";
 import { isCompiled, selfCommand } from "../lib/self-command";
 import { goesOn } from "../lib/verb-table";
 import { GBENCH_VERSION } from "../lib/version";
+import { PageThread } from "../page";
 import { Project } from "../project";
 import { Recording } from "../recording";
 import {
@@ -68,6 +78,7 @@ import {
 	INSTANCE_UPGRADE_WAIT_MS,
 	INSTANCE_WAITS_LIMIT_MS,
 	KEEP_HOOK_SETTINGS_EVERY_MS,
+	OWN_PID_RECORDED_WITHIN_MS,
 	START_LOCK_STALE_MS,
 	VERB_BOUND_DEFAULT_S,
 	VERB_BOUND_MAX_S,
@@ -87,6 +98,7 @@ import {
 	readInstanceRecord,
 	releaseStartLock,
 	startFaultOf,
+	stoppedRecordOf,
 	takeStartLock,
 	type UpgradeAtWork,
 	upgradeAtWork,
@@ -97,7 +109,12 @@ import {
 import { compareVersions, InstanceTooNew, sameBuild } from "./instance-version";
 import { startJudgeWatch } from "./judge-watch";
 import { type InstanceLifetime, Lifetime } from "./lifetime";
-import { type StopAnswer, type StopAsked, servePage } from "./page-server";
+import {
+	type StopAnswer,
+	type StopAsked,
+	serveMachinery,
+} from "./machinery-server";
+import { startNowWatch } from "./now-watch";
 import { moveLabsAside } from "./recorded-files";
 import { startServerWatch } from "./server-watch";
 import { dropUnusedOnDisk } from "./unused-on-disk";
@@ -119,7 +136,7 @@ export async function pingOf(
 ): Promise<InstancePing | null> {
 	try {
 		const response = await fetch(
-			`http://127.0.0.1:${record.port}/_instance/ping`,
+			`${commandsAddressOf(record)}/_instance/ping`,
 			{
 				headers: { authorization: `Bearer ${record.secret}` },
 				signal: AbortSignal.timeout(timeoutMs),
@@ -135,6 +152,10 @@ export async function pingOf(
 		return null;
 	}
 }
+
+/** Where a command is answered: the machinery's own port, never behind a reading of the page's (page-apart#D11). */
+const commandsAddressOf = ({ port, commandsPort }: InstanceRecord): string =>
+	`http://127.0.0.1:${commandsPort ?? port}`;
 
 /** The bench's page: a plain, stable address, the same on every start unless its port was held (index#1242 A). */
 export function pageUrlOf(record: Pick<InstanceRecord, "port">): string {
@@ -203,8 +224,6 @@ interface RunningInstance {
 
 /** How often a command looks again while another replaces the instance. */
 const REPLACING_RETRY_MS = 250;
-/** P-2: how long after a start the project's calls are read ahead: its own intake and the first brief go first. */
-const READ_AHEAD_AFTER_START_MS = 3_000;
 
 /** Before 0.1.1 the ping carried no version: such an instance is older than any CLI that reads it. */
 const VERSION_BEFORE_PING_CARRIED_IT = "0.1.0";
@@ -495,15 +514,20 @@ async function startHoldingLock(
 				? Math.max(UPGRADE_SAID_WITHIN_MS, upgradeWaitLeft(waitsEndAt))
 				: INSTANCE_START_LIMIT_MS,
 			`the instance on port ${port}`,
+			STARTED_ASKED_EVERY_MS,
 		),
 	);
 	return {
-		record,
+		// it has said since where commands go
+		record: readInstanceRecord(canonical) ?? record,
 		started: true,
 		...(gathered ? { gathered } : {}),
 		takenPort: port === preferredPort ? undefined : preferredPort,
 	};
 }
+
+/** A start takes about 300 ms, waited for by a command: asked often, none of it is spent after it answers. */
+const STARTED_ASKED_EVERY_MS = 20;
 
 /** By when an instance started on older records says it upgrades them. */
 const UPGRADE_SAID_WITHIN_MS = 5_000;
@@ -654,7 +678,7 @@ async function asked(
 	request: VerbRequest,
 ): Promise<VerbAnswer> {
 	const response = await fetch(
-		`http://127.0.0.1:${record.port}/_instance/verb/${verb}`,
+		`${commandsAddressOf(record)}/_instance/verb/${verb}`,
 		{
 			method: "POST",
 			headers: {
@@ -729,7 +753,7 @@ async function endedWhenAsked(
 	const deadline = performance.now() + INSTANCE_STOP_LIMIT_MS;
 	let answer: StopAnswer | undefined;
 	do {
-		answer = await fetch(`http://127.0.0.1:${record.port}/_instance/stop`, {
+		answer = await fetch(`${commandsAddressOf(record)}/_instance/stop`, {
 			method: "POST",
 			headers: {
 				authorization: `Bearer ${record.secret}`,
@@ -821,7 +845,7 @@ async function stopRecorded(
 				pid: record.pid,
 				reason: `it still runs ${INSTANCE_STOP_LIMIT_MS / 1000} s after being asked to stop`,
 			};
-		writeInstanceRecord({ ...record, pid: null, startedAt: null });
+		writeInstanceRecord(stoppedRecordOf(record));
 		return { kind: "stopped" };
 	}
 	// Alive on its port but silent (a busy instance, field-019#D18): the bench ends its own recorded process.
@@ -830,7 +854,7 @@ async function stopRecorded(
 		const pid = openingPidOf(record);
 		if (pid !== null)
 			return { kind: "opening", pid, upgrade: upgradeAtWork(canonical) };
-		writeInstanceRecord({ ...record, pid: null, startedAt: null });
+		writeInstanceRecord(stoppedRecordOf(record));
 		return { kind: "none" };
 	}
 	return endedByForce(record, livePid, canonical);
@@ -846,8 +870,7 @@ async function endedByForce(
 		commandLineOf,
 		endProcessTree,
 	});
-	if (outcome.kind === "ended")
-		writeInstanceRecord({ ...record, pid: null, startedAt: null });
+	if (outcome.kind === "ended") writeInstanceRecord(stoppedRecordOf(record));
 	return outcome;
 }
 
@@ -948,7 +971,10 @@ export { goesAt } from "./unused-on-disk";
 export { verbFailureAnswer } from "./verb-failure-answer";
 
 /** The detached child's body: serve the project's page on its recorded port until stopped, for the checkout that starts it first. */
-export function serveInstance(canonical: string, startedFrom: string): void {
+export async function serveInstance(
+	canonical: string,
+	startedFrom: string,
+): Promise<void> {
 	const record = readInstanceRecord(canonical);
 	if (!record) throw new Error(`no instance record for ${canonical}`);
 	keepProcessAlive();
@@ -963,10 +989,11 @@ export function serveInstance(canonical: string, startedFrom: string): void {
 	try {
 		// said by whoever starts it: a copy that cannot be made refuses the start, nothing changed
 		const upgradeCopy = Records.copyBeforeUpgrade(canonical);
-		serveStarted(canonical, startedFrom, record);
+		const listening = serveStarted(canonical, startedFrom, record);
 		if (upgrade && upgradeCopy)
 			for (const line of upgradeLines(upgradeCopy, upgrade))
 				Records.sayOnce(dirname(upgradeCopy.path), line, "any answer");
+		await listening;
 		writeBusyWith(canonical, null);
 	} catch (error) {
 		// a start it could not make is said to whoever waits on it (V2-15)
@@ -975,12 +1002,14 @@ export function serveInstance(canonical: string, startedFrom: string): void {
 	}
 }
 
-/** The instance's start past its busy line: its records opened, its watches and its page served. */
+/** The instance's start past its busy line: its records opened, its watches and its page served; settled once its
+ * address answers, nothing asked there answered before all this is done. */
 function serveStarted(
 	canonical: string,
 	startedFrom: string,
 	record: InstanceRecord,
-): void {
+): Promise<void> {
+	PageThread.loadAhead();
 	Capture.installHook();
 	const clock = () => new Date();
 	const verbContext: InstanceContext = {
@@ -991,6 +1020,8 @@ function serveStarted(
 		records: Records.open(canonical, { clock }),
 		holdFor: (work) => lifetime.holdFor(work),
 	};
+	// what a killed bench left as under way is not
+	verbContext.records.now.clear();
 	// the blocks upgrade cleared the rows (recording-storage#1241), kept in its copy: their lab folders are kept beside it
 	if (verbContext.records.clearedBeforeBlocks)
 		moveLabsAside(verbContext.records);
@@ -1005,6 +1036,8 @@ function serveStarted(
 		stopping = true;
 		lifetime.stop();
 		judges.stop();
+		nowWatch.stop();
+		dollarsKept.stop();
 		intake.stop();
 		verbContext.records.recordings.stop();
 		// GUI-3: the version servers it started end with it, never left serving; IS-1: their trees first, none started
@@ -1014,7 +1047,9 @@ function serveStarted(
 			tidy: async () => {
 				for (const records of Records.inEveryPlace(verbContext.records))
 					await Versions.stop({ records, folder: canonical }, "all");
-				server.stop(true);
+				machinery.stop(true);
+				// the page's thread only reads: it holds the address until the process ends, which ends it at once, where
+				// ending it alone takes a second and a half
 			},
 			exit: () => process.exit(0),
 		});
@@ -1035,46 +1070,83 @@ function serveStarted(
 				Versions.isRunOnServers(verbContext.records),
 			stop: () => void Versions.stopServersUnused(verbContext.records),
 		},
-		onIdle: () => {
-			checkouts.leaveAll();
-			const current = readInstanceRecord(canonical);
-			if (current?.secret === record.secret)
-				writeInstanceRecord({
-					...current,
-					pid: null,
-					startedAt: null,
-					stoppedIdle: true,
-				});
-			void stopServing();
-		},
+		pageOpened: () => nowWatch.pageOpened(),
+		onIdle: () => endItself({ stoppedIdle: true }),
 	});
+	/** Its own end, nobody having asked for it: its record says it has stopped, as `gbench --stop` leaves it. */
+	const endItself = (why: Pick<InstanceRecord, "stoppedIdle">) => {
+		checkouts.leaveAll();
+		const current = readInstanceRecord(canonical);
+		if (current?.secret === record.secret)
+			writeInstanceRecord({ ...stoppedRecordOf(current), ...why });
+		void stopServing();
+	};
 	const checkouts = new Checkouts(verbContext, (context, isFirst) =>
 		startCheckoutWatch(context, isFirst, lifetime),
 	);
-	const judges = startJudgeWatch(verbContext);
-	const server = servePage({
+	const judges = startJudgeWatch(verbContext, lifetime.openPages);
+	const startedAt = clock().toISOString();
+	const machinery = serveMachinery({
 		lifetime,
 		folder: canonical,
-		port: record.port,
 		secret: record.secret,
 		verbContext,
 		checkouts,
 		onStopAsked: stopServing,
 	});
+	const { project } = verbContext.records;
+	const said = (where: string, what: string) =>
+		logToInstance(project.recordsFolder, clock(), where, what);
+	const commandsPort = machinery.port as number;
+	const pageStarting = PageThread.start({
+		port: record.port,
+		recordsPath: join(project.recordsFolder, "records.sqlite"),
+		folder: canonical,
+		machinery: `http://127.0.0.1:${commandsPort}`,
+		startedAt,
+		onPages: (open) => lifetime.pagesOpen(open),
+		onFault: (fault: ProcessFault) => {
+			keepFault(fault);
+			said(fault.where, fault.what);
+		},
+		onGaveUp: (why) => {
+			said("the bench ends", why);
+			endItself({});
+		},
+	});
 	// a folder's instance starts only once the one before has ended: nothing it was sending can still be answered
 	verbContext.records.tries.cutSending();
 	checkouts.resume(startedFrom);
+	const dollarsKept = startKeepingDollars(verbContext.records);
+	const nowWatch = startNowWatch(checkouts, lifetime.openPages);
 	// what a server wrote while no bench ran is read at once, whichever checkout starts this one
 	const intake = startProjectIntake({ ...verbContext, folder: startedFrom });
-	// P-2: the first run the page opens finds the project's calls read; a slice at a time, after the start's own reads
-	// (a read ahead cut by the instance's end, its records closed, reads nothing more: the next view reads them)
-	setTimeout(
-		() => void Cache.readAhead(verbContext).catch(() => undefined),
-		READ_AHEAD_AFTER_START_MS,
-	).unref();
 	// T81: stopped by a signal, it ends its version servers as `--stop` does; each leads a process group of its own
 	for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"] as const)
 		process.once(signal, () => void stopServing());
+	return pageStarting.then(() => {
+		void sayCommandsPort(canonical, commandsPort);
+	});
+}
+
+/** Where commands go, said in the instance's record once whoever started it has written its last there, the pid; not
+ * written by then, commands go by the page's address. */
+async function sayCommandsPort(
+	canonical: string,
+	commandsPort: number,
+): Promise<void> {
+	const own = () => {
+		const current = readInstanceRecord(canonical);
+		return current?.pid === process.pid ? current : undefined;
+	};
+	await waitUntil(
+		async () => own() !== undefined,
+		OWN_PID_RECORDED_WITHIN_MS,
+		"the pid in the instance's record",
+		20,
+	).catch(() => undefined);
+	const current = own();
+	if (current) writeInstanceRecord({ ...current, commandsPort });
 }
 
 /**

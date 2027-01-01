@@ -4,6 +4,7 @@
 // stands there alone, what comes next over it once it is known (runs-cases-waves#D18).
 import {
 	decisionWords,
+	type ExperimentListed,
 	type ExperimentStage,
 	judgedTakenOutWords,
 	noneWordsOf,
@@ -58,7 +59,10 @@ export function DecidedTag({ decided }: { decided?: Decided }) {
 /** Where a version opens: on the new rubric while it is judged on it, else on its final check, whatever that came to, else on its result, which stays while a new wave is at work; on its replays
  * while nothing of it is judged and no judge is at work on it (D4-5); nowhere with none of them. */
 export function placeOf(
-	{ n: experiment, comparisons }: OverviewExperiment,
+	{
+		n: experiment,
+		comparisons,
+	}: Pick<OverviewExperiment, "n"> & Pick<ExperimentListed, "comparisons">,
 	{
 		name,
 		original,
@@ -69,7 +73,8 @@ export function placeOf(
 		unjudged,
 		isStoppedEarly,
 		progress,
-	}: OverviewVersion,
+	}: Omit<ExperimentListed["versions"][number], "confirming"> &
+		Pick<OverviewVersion, "confirming" | "isStoppedEarly">,
 ): ExperimentPlace | undefined {
 	// the original is read by itself, on its own replays (runs-cases-waves#D8)
 	if (original || (unjudged && progress?.doing !== "judging"))
@@ -87,7 +92,7 @@ export function placeOf(
 
 /** Where an experiment opens from the list: at its newest version there is something to read of, the original before any. */
 export const openingPlaceOf = (
-	experiment: OverviewExperiment,
+	experiment: Pick<ExperimentListed, "n" | "comparisons" | "versions">,
 ): ExperimentPlace =>
 	experiment.versions
 		.map((version) => placeOf(experiment, version))
@@ -518,7 +523,12 @@ export function VersionList(props: {
 
 /** `12 cases`: those with a run, and how many wait for one; `no case yet` before any is listed. On how many each version ran its own row says. At its
  * head and in the list of experiments. */
-export const casesWordsOf = (experiment: OverviewExperiment): string =>
+export const casesWordsOf = (
+	experiment: Pick<
+		OverviewExperiment,
+		"recorded" | "everyCase" | "unnamed" | "phase"
+	>,
+): string =>
 	experiment.recorded || experiment.everyCase.length
 		? listedWordsOf(experiment)
 		: noneWordsOf("case", experiment.phase);

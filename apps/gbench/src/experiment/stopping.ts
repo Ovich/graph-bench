@@ -15,10 +15,10 @@ import {
 	type VersionRecord,
 } from "../records";
 import { VersionRefused, Versions } from "../versions";
-import { originalIn } from "./experiment-state";
 import { Halts } from "./halts";
+import { originalIn } from "./reading/experiment-state";
+import { wantedOf } from "./reading/waves";
 import { headOf, type VersionAsked } from "./trying";
-import { wantedOf } from "./waves";
 import { Work } from "./work";
 
 const STANDS = "gbench show";

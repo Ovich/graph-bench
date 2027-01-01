@@ -3,7 +3,7 @@
 // half an app's, each nested in another run), 4k stream calls, 7k captured calls (an 11 kB request each), 1.3k entries,
 // 5k Activity rows, 23 recordings, a spending cap; 4 experiments holding 800 samples (5k sample calls), 27 comparisons
 // (31 MB of setups, the largest 3.4 MB), 7.7k judgements and 3 calibration draws of 4 MB. Built in a temp folder through
-// the records' own writer. Never shipped: the slow read-api test reads it.
+// the records' own writer. Never shipped: the slow answer-times test reads it.
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -381,7 +381,7 @@ function addExperiment(records: Records, at: number) {
 	records.experiments.state(n, "ended");
 }
 
-/** Run as a script it prints `{ home, folder, opened }` of the store it built, for a caller that reads it (the slow read-api test). */
+/** Run as a script it prints `{ home, folder, opened }` of the store it built, for a caller that reads it (the slow answer-times test). */
 if (import.meta.main) {
 	const { home, folder, records, opened } = buildClientSizedStore();
 	records.close();

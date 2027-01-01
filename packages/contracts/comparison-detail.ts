@@ -33,6 +33,18 @@ export interface PairReadingSummary {
 	pending?: true;
 }
 
+/** Which way the second version went on a pair, by its answers summed; none before both sides have one. */
+export function pairWentOf({
+	bShare,
+	a,
+	b,
+}: Pick<PairReadingSummary, "a" | "b" | "bShare">): Way | undefined {
+	if (bShare === undefined && (a === undefined || b === undefined))
+		return undefined;
+	const ahead = bShare === undefined ? Number(b) - Number(a) : bShare - 0.5;
+	return ahead > 0 ? "better" : ahead < 0 ? "worse" : "same";
+}
+
 /** A judge's answer by its share of the picks: the second version better, the first, or the two the same. */
 const pickedOf = (bShare: number, a: string, b: string) =>
 	bShare > 0.5 ? `${b} better` : bShare < 0.5 ? `${a} better` : "same";

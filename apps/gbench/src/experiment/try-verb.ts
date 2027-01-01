@@ -18,28 +18,24 @@ import type {
 } from "../records";
 import { VersionServerEnded } from "../versions";
 import { casesChecked } from "./cases-checked";
+import { casesOnLineText } from "./cases-on-line";
+import { firstReadLine, originalLines, unjudgedLines } from "./original-lines";
+import { nextOfPartial, partialText } from "./partial-text";
 import {
 	CASES_FORM,
 	casesPicked,
 	casesThere,
 	casesTyped,
-} from "./cases-listed";
-import { casesOnLineText } from "./cases-on-line";
-import { nextOfPartial, partialText } from "./cases-tried";
-import { originalIn, referenceOf } from "./experiment-state";
-import {
-	firstReadLine,
-	isForJudges,
-	itselfOf,
-	originalLines,
-	unjudgedLines,
-} from "./original-alone";
+} from "./reading/cases-listed";
+import { originalIn, referenceOf } from "./reading/experiment-state";
+import { isForJudges, itselfOf } from "./reading/original-alone";
+import { Stopped } from "./reading/stopped";
+import { casesAskedOf, pickedOf, wantedOf } from "./reading/waves";
 import { crashedText, replaysText } from "./replays-text";
 import { originalReset } from "./resetting";
 import { judgesLines, judgingAgentBeside, unreadTexts } from "./scored";
 import { caseData, caseOf, shownLines } from "./show-case";
 import { stepBackText } from "./step-back";
-import { Stopped } from "./stopped";
 import { leftBehind, versionStopped } from "./stopping";
 import {
 	besideIt,
@@ -63,7 +59,6 @@ import {
 	verdictLines,
 	verdictOf,
 } from "./verdict";
-import { casesAskedOf, pickedOf, wantedOf } from "./waves";
 import { Work } from "./work";
 import { type Ways, working } from "./working";
 import { reasonsAddressOf } from "./yes-answers";
@@ -169,7 +164,7 @@ async function tried(
 				),
 	);
 	const { name } = version;
-	Work.worksOn(name, asked.lineOf(name));
+	Work.worksOn(records, name, asked.lineOf(name));
 	const only = asked.only
 		? casesPicked(casesThere(records, running), [asked.only])[0]
 		: undefined;
