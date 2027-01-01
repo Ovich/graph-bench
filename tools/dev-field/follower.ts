@@ -64,6 +64,9 @@ export function follow(options: {
 			if (key === "project") return { ...held.project, name: options.name };
 			return Reflect.get(held, key);
 		},
+		// taken whole by what reads an experiment's own place (`records/experiment-place.ts`)
+		ownKeys: () => Reflect.ownKeys((current as { records: Records }).records),
+		getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }),
 	});
 	return {
 		records,
