@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.29 (2027-01-01)
 
 ### What changes
 
