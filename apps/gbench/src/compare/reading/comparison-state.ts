@@ -28,6 +28,7 @@ import {
 } from "../../records/reader";
 import { filesToCome } from "./judge-turns";
 import { answersNameOf } from "./judges-answers";
+import { oncePerAnswers } from "./once-per-answers";
 import { judgedTakenOut, pairAnswersOf } from "./pair-answers";
 import { byChanceOf } from "./verdict-bar";
 import { besideSpread, pairsACase, verdictsOf } from "./verdicts";
@@ -239,28 +240,28 @@ const placeIn = (
 ): number => verdicts.findIndex((each) => each.reading === reading);
 
 /** Its judge files and how many of each one's items are answered. */
-export function judgeFilesOf(
-	records: Pick<RecordsReader, "comparisons">,
-	{ n, setup }: ComparisonRecord,
-): ComparisonState["files"] {
-	const answered = new Set(
-		records.comparisons
-			.judgements(n)
-			.map((each) => `${each.from}\n${each.item}`),
-	);
-	// T143: the items answered by identical hand-outs at the draw are no judge's work: never counted as files to judge
-	return setup.files
-		.filter((file) => !file.reused)
-		.map((file) => ({
-			path: file.path,
-			answers: file.answers,
-			reading: file.reading,
-			items: file.items.length,
-			answered: file.items.filter((item) =>
-				answered.has(`${answersNameOf(file)}\n${item.id}`),
-			).length,
-		}));
-}
+export const judgeFilesOf = oncePerAnswers(
+	(setup, answers): ComparisonState["files"] => {
+		const answered = new Set(
+			answers.map((each) => `${each.from}\n${each.item}`),
+		);
+		// T143: the items answered by identical hand-outs at the draw are no judge's work: never counted as files to judge
+		return setup.files
+			.filter((file) => !file.reused)
+			.map((file) => {
+				const from = answersNameOf(file);
+				return {
+					path: file.path,
+					answers: file.answers,
+					reading: file.reading,
+					items: file.items.length,
+					answered: file.items.filter(({ id }) =>
+						answered.has(`${from}\n${id}`),
+					).length,
+				};
+			});
+	},
+);
 
 export function comparisonState(
 	records: ReadForState,

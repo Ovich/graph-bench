@@ -9,6 +9,7 @@ import {
 	type StageTimes,
 	type VersionProgress,
 } from "@graph-bench/contracts";
+import { oncePerAnswers } from "../../compare/reading";
 import { answersNameOf } from "../../compare/reading/judges-answers";
 import { localTimeText } from "../../lib/local-time";
 import type {
@@ -95,24 +96,27 @@ export function startTimesOf(
 	};
 }
 
+/** When each item its judges answered was first read in. */
+const answeredAt = oncePerAnswers((setup, judgements): readonly number[] => {
+	const names = new Set(
+		setup.files.filter((file) => !file.reused).map(answersNameOf),
+	);
+	const firstIn = new Map<string, number>();
+	for (const { from, item, at } of judgements) {
+		const key = `${from}\n${item}`;
+		if (!at || !names.has(from) || firstIn.has(key)) continue;
+		firstIn.set(key, Date.parse(at));
+	}
+	return [...firstIn.values()];
+});
+
 /** Judging's times: from its judge files drawn, each item its judge answered when first read in. */
 export function judgingTimedOf(
 	records: RecordsReader,
 	drawn: readonly ComparisonRecord[],
 ): StageTimed {
 	if (!drawn.length) return { doneAt: [] };
-	const doneAt = drawn.flatMap(({ n, setup }) => {
-		const names = new Set(
-			setup.files.filter((file) => !file.reused).map(answersNameOf),
-		);
-		const firstIn = new Map<string, number>();
-		for (const { from, item, at } of records.comparisons.judgements(n)) {
-			const key = `${from}\n${item}`;
-			if (!at || !names.has(from) || firstIn.has(key)) continue;
-			firstIn.set(key, Date.parse(at));
-		}
-		return [...firstIn.values()];
-	});
+	const doneAt = drawn.flatMap((each) => answeredAt(records, each));
 	return {
 		startedAt: Math.min(...drawn.map(({ at }) => Date.parse(at))),
 		doneAt: doneAt.sort((a, b) => a - b),

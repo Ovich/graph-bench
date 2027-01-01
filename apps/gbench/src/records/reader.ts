@@ -1113,6 +1113,12 @@ export function readsOf(
 		ownIn: (place: string) => placeReadsOf({ ...versionReads, meta }, place),
 		/** Moves when a purge deleted something of the runs: in the key of every reading kept over them. */
 		forgotten: (): number => forgottenOf(database),
+		/**
+		 * `read`, all of it of one moment: what is written meanwhile is seen after it, and what its parts stand at costs a
+		 * quarter to ask. For a connection that only reads, and a read that awaits nothing.
+		 */
+		atOneMoment: <T>(read: () => T): T =>
+			database.inTransaction ? read() : database.transaction(read)(),
 		meta,
 		close: () => database.close(),
 	};

@@ -22,6 +22,7 @@ import {
 } from "@graph-bench/contracts";
 import { CompareReading, judgedTakenOut } from "../../compare/reading";
 import { sameFolderIn } from "../../lib/repository";
+import type { Pause } from "../../lib/work-slices";
 import {
 	type ComparisonRecord,
 	type ExperimentRecord,
@@ -42,7 +43,11 @@ import {
 	replaysInOf,
 } from "./cases-tried";
 import { originalIn, referenceOf, stateOf } from "./experiment-state";
-import { experimentsKept, type KeptReading } from "./experiments-kept";
+import {
+	experimentsKept,
+	hasMoved,
+	type KeptReading,
+} from "./experiments-kept";
 import { HaltsReading, isJudgesStop } from "./halts";
 import { heldReplays } from "./held-replays";
 import { ASKED_LATELY_MS, nowDoing } from "./now-doing";
@@ -50,6 +55,7 @@ import { isForJudges, itselfOf } from "./original-alone";
 import { setupsHeld, setupsOf } from "./setups";
 import { inFlightWords } from "./stage-pace";
 import {
+	judgingTimedOf,
 	soFarWords,
 	stageNameOf,
 	stageTimesOf,
@@ -1118,6 +1124,63 @@ function experimentsWhole(
 	return all.map(wholeAmong(records, all, namedAs));
 }
 
+/** What an experiment's comparisons hold, read one at a time: all a page of one of them, or of a version, is long over. */
+async function readComparisonsAhead(
+	records: RecordsReader,
+	n: number,
+	pause: Pause,
+): Promise<void> {
+	for (const each of records.comparisons.numbersOf(n)) {
+		await pause();
+		records.atOneMoment(() => records.comparisons.drawn(each));
+	}
+}
+
+/**
+ * An experiment worked out and kept, unless it is already, a piece at a time: what its comparisons hold, what each comes
+ * to, then the experiment from them. Each piece is kept under what it was read from, so one that something moved since is
+ * read again, never put beside the others.
+ */
+async function readOneAhead(
+	records: RecordsReader,
+	n: number,
+	pause: Pause,
+): Promise<void> {
+	const asItStands = () => {
+		const all = records.experiments.list();
+		return { all, record: all.find((each) => each.n === n) };
+	};
+	const { all, record } = asItStands();
+	if (!record || !hasMoved(records, all, record)) return;
+	await readComparisonsAhead(records, n, pause);
+	const its = forExperiment(records, record);
+	const pieces = [
+		() => stateOf(its, record),
+		...records.comparisons.numbersOf(n).map((each) => () => {
+			CompareReading.readAhead(its, each);
+			const comparison = its.comparisons.get(each);
+			if (comparison?.setup.files) judgingTimedOf(its, [comparison]);
+		}),
+		() => {
+			const now = asItStands();
+			if (now.record)
+				shownOnce(
+					records,
+					now.record,
+					experimentsKept(records, now.all)(now.record),
+				);
+		},
+		() => {
+			const now = asItStands();
+			if (now.record) wholeAmong(records, now.all, "shown")(now.record);
+		},
+	];
+	for (const piece of pieces) {
+		await pause();
+		records.atOneMoment(piece);
+	}
+}
+
 /** What its list draws of an experiment, none of it reworded (page-apart#D5). */
 const listedOf = ({
 	questions,
@@ -1254,6 +1317,23 @@ export const Overview = {
 	/** Every one as its list draws it, newest first, its versions in its own numbering. */
 	listed: (records: RecordsReader): ExperimentListed[] =>
 		experimentsWhole(records, "shown").map(listedOf),
+	/**
+	 * What `listed` or `shown` is about to read, worked out ahead with others let in between its pieces (page-apart#D6):
+	 * of every experiment, or of `n` alone. What moved since its piece is the answer's own to read again, as ever.
+	 */
+	readAhead: async (
+		records: RecordsReader,
+		pause: Pause,
+		n?: number,
+	): Promise<void> => {
+		const asked =
+			n === undefined ? records.experiments.list().map((each) => each.n) : [n];
+		for (const each of asked) {
+			await pause();
+			await readOneAhead(records, each, pause);
+		}
+	},
+	readComparisonsAhead,
 	/** One, whole, its versions in its own numbering; none when it is gone. */
 	shown: (
 		records: RecordsReader,

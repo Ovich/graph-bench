@@ -9,6 +9,7 @@ import type {
 } from "@graph-bench/contracts";
 import type {
 	ComparisonRecord,
+	ComparisonSetup,
 	DrawnPair,
 	JudgedSide,
 	JudgementRecord,
@@ -16,6 +17,7 @@ import type {
 } from "../../records/reader";
 import { pairsRead, withItself } from "./drawn-pairs";
 import { answersNameOf } from "./judges-answers";
+import { oncePerAnswers } from "./once-per-answers";
 
 /** Where an answer lands: its pair, and its side there (or the pair itself, for a pick). */
 interface Landing {
@@ -25,8 +27,7 @@ interface Landing {
 }
 
 /** Where each answer of the comparison lands, and the pairs every judge's item is on, by its key (`<from>\n<item>`). */
-function landingsOf(comparison: ComparisonRecord) {
-	const { pairs, alone = [], files } = comparison.setup;
+function landingsOf({ pairs, alone = [], files }: ComparisonSetup) {
 	const bySample = new Map<string, Landing[]>();
 	const land = (sample: string, landing: Landing) =>
 		bySample.set(sample, [...(bySample.get(sample) ?? []), landing]);
@@ -37,9 +38,10 @@ function landingsOf(comparison: ComparisonRecord) {
 	}
 	for (const { sample } of alone) land(sample, { pair: sample, side: "a" });
 	const byItem = new Map<string, Landing[]>();
-	for (const file of files)
+	for (const file of files) {
+		const from = answersNameOf(file);
 		for (const item of file.items) {
-			const key = `${answersNameOf(file)}\n${item.id}`;
+			const key = `${from}\n${item.id}`;
 			if ("pair" in item)
 				byItem.set(key, [
 					{ pair: item.pair, side: "pair", shownFirst: item.first },
@@ -50,6 +52,7 @@ function landingsOf(comparison: ComparisonRecord) {
 					sidesOfSamples(item.samples.flatMap((s) => bySample.get(s) ?? [])),
 				);
 		}
+	}
 	const of = (each: JudgementRecord): Landing[] => {
 		if (each.from === "settled") return [{ pair: each.item, side: "pair" }];
 		if (each.from === "checks") return bySample.get(each.item) ?? [];
@@ -70,16 +73,16 @@ function sidesOfSamples(landings: Landing[]): Landing[] {
 }
 
 /** Every answer of the comparison, by pair: read once for all of them. */
-export function answersByPair(
-	records: Pick<RecordsReader, "comparisons">,
-	comparison: ComparisonRecord,
-): Map<string, PairJudgement[]> {
+function answersOnPairs(
+	setup: ComparisonSetup,
+	judgements: readonly JudgementRecord[],
+): ReadonlyMap<string, readonly PairJudgement[]> {
 	const graderOf = new Map(
-		comparison.setup.criteria.map(({ name, grader }) => [name, grader]),
+		setup.criteria.map(({ name, grader }) => [name, grader]),
 	);
-	const landings = landingsOf(comparison);
+	const landings = landingsOf(setup);
 	const byPair = new Map<string, PairJudgement[]>();
-	for (const each of records.comparisons.judgements(comparison.n)) {
+	for (const each of judgements) {
 		const grader = graderOf.get(each.reading);
 		if (!grader) continue;
 		for (const landing of landings.of(each))
@@ -100,6 +103,38 @@ export function answersByPair(
 	return byPair;
 }
 
+/** Every answer of the comparison, by pair. */
+export const answersByPair = oncePerAnswers(answersOnPairs);
+
+interface WithTakenOut {
+	counted: ComparisonRecord;
+	drawn: ComparisonRecord;
+}
+
+/** By the list each was looked for in, which is another as soon as a comparison or the cases change. */
+const withTakenOutIn = new WeakMap<
+	readonly ComparisonRecord[],
+	readonly WithTakenOut[]
+>();
+
+/** The comparisons of an experiment with cases taken out of its list since: few, where any, and asked of every one of them. */
+function withTakenOut(
+	records: Pick<RecordsReader, "comparisons">,
+	experiment: number,
+): readonly WithTakenOut[] {
+	const all = records.comparisons.of(experiment);
+	const known = withTakenOutIn.get(all);
+	if (known) return known;
+	const its = all.flatMap((counted): WithTakenOut[] => {
+		const drawn = records.comparisons.drawn(counted.n);
+		return drawn && drawn.setup.pairs.length !== counted.setup.pairs.length
+			? [{ counted, drawn }]
+			: [];
+	});
+	withTakenOutIn.set(all, its);
+	return its;
+}
+
 /**
  * The cases a version was judged on whose line was taken out of the experiment's file since, by name, whichever of its
  * comparisons judged them: counted nowhere, and what is left was chosen after a verdict (runs-page, Cases are named).
@@ -109,16 +144,17 @@ export function judgedTakenOut(
 	experiment: number,
 	version: string,
 ): string[] {
-	const names = records.comparisons.of(experiment).flatMap((listed) => {
-		const { a, b, pairs } = listed.setup;
-		const drawn = records.comparisons.drawn(listed.n);
-		if (b !== version || a === b || !drawn) return [];
-		const counted = new Set(pairs.map(({ id }) => id));
-		const gone = drawn.setup.pairs.filter(({ id }) => !counted.has(id));
-		if (!gone.length) return [];
-		const answered = answersByPair(records, drawn);
-		return gone.flatMap((pair) => (answered.has(pair.id) ? [pair.case] : []));
-	});
+	const names = withTakenOut(records, experiment).flatMap(
+		({ counted, drawn }) => {
+			const { a, b, pairs } = counted.setup;
+			if (b !== version || a === b) return [];
+			const left = new Set(pairs.map(({ id }) => id));
+			const answered = answersByPair(records, drawn);
+			return drawn.setup.pairs.flatMap((pair) =>
+				!left.has(pair.id) && answered.has(pair.id) ? [pair.case] : [],
+			);
+		},
+	);
 	return [...new Set(names)];
 }
 
@@ -130,7 +166,7 @@ export function pairAnswersOf(
 ): PairJudgement[] | undefined {
 	if (!pairsRead(comparison.setup).some((each) => each.id === pairId))
 		return undefined;
-	return answersByPair(records, comparison).get(pairId) ?? [];
+	return [...(answersByPair(records, comparison).get(pairId) ?? [])];
 }
 
 const meanOf = (values: number[]): number | undefined =>
@@ -141,7 +177,7 @@ const meanOf = (values: number[]): number | undefined =>
 /** A pair's answers on one reading summed: each side's mean grade or pass, or the second version's share of the picks. */
 function summaryOf(
 	reading: string,
-	answers: PairJudgement[],
+	answers: readonly PairJudgement[],
 ): Omit<PairReadingSummary, "grader"> {
 	const on = answers.filter((each) => each.reading === reading);
 	const sideValues = (side: "a" | "b") =>
@@ -164,7 +200,7 @@ function summaryOf(
 /** The second version's share of the picks with it shown first and shown second, where both were asked (T146); the two
  * not saying the same: the pair's two judgments disagreed. */
 export function ordersOf(
-	picks: PairJudgement[],
+	picks: readonly PairJudgement[],
 ): Pick<PairReadingSummary, "orders" | "ordersDisagree"> {
 	const bShareShown = (first: "a" | "b") => {
 		const aShare = meanOf(
@@ -185,49 +221,35 @@ export function ordersOf(
 
 /** The questions still with the judges, by pair: `<pair>\n<reading>`. */
 function pendingIn(
-	records: Pick<RecordsReader, "comparisons">,
-	comparison: ComparisonRecord,
-): Set<string> {
-	const keyOf = (each: { from: string; item: string }) =>
-		`${each.from}\n${each.item}`;
+	setup: ComparisonSetup,
+	judgements: readonly JudgementRecord[],
+): ReadonlySet<string> {
+	const keyOf = (from: string, item: string) => `${from}\n${item}`;
 	const answered = new Set(
-		records.comparisons.judgements(comparison.n).map(keyOf),
+		judgements.map(({ from, item }) => keyOf(from, item)),
 	);
-	const { byItem } = landingsOf(comparison);
+	const left = setup.files.flatMap((file) => {
+		const from = answersNameOf(file);
+		return file.items
+			.map(({ id }) => keyOf(from, id))
+			.filter((key) => !answered.has(key))
+			.map((key) => ({ key, reading: file.reading }));
+	});
+	if (!left.length) return new Set();
+	const { byItem } = landingsOf(setup);
 	return new Set(
-		comparison.setup.files.flatMap((file) =>
-			file.items
-				.map(({ id }) => keyOf({ from: answersNameOf(file), item: id }))
-				.filter((key) => !answered.has(key))
-				.flatMap((key) =>
-					(byItem.get(key) ?? []).map(({ pair }) => `${pair}\n${file.reading}`),
-				),
+		left.flatMap(({ key, reading }) =>
+			(byItem.get(key) ?? []).map(({ pair }) => `${pair}\n${reading}`),
 		),
 	);
 }
 
-/** Every pair of the comparison with its answers summed per reading, in the draw's order. */
-export const pairRowsOf = (
-	records: Pick<RecordsReader, "comparisons">,
-	comparison: ComparisonRecord,
-): PairRow[] => rowsOn(records, comparison, comparison.setup.pairs);
-
-/** The same of each replay left alone, by its id: nothing on a question side by side, which has no other to show beside it. */
-export const aloneRowsOf = (
-	records: Pick<RecordsReader, "comparisons">,
-	comparison: ComparisonRecord,
-): PairRow[] =>
-	rowsOn(records, comparison, (comparison.setup.alone ?? []).map(withItself));
-
-function rowsOn(
-	records: Pick<RecordsReader, "comparisons">,
-	comparison: ComparisonRecord,
-	pairs: readonly DrawnPair[],
-): PairRow[] {
-	const { criteria } = comparison.setup;
-	const byPair = answersByPair(records, comparison);
-	const pending = pendingIn(records, comparison);
-	return pairs.map((pair) => {
+/** Its pairs, and its replays left alone, each with its answers summed per reading. */
+const rowsOf = oncePerAnswers((setup, judgements) => {
+	const { criteria, pairs, alone = [] } = setup;
+	const byPair = answersOnPairs(setup, judgements);
+	const pending = pendingIn(setup, judgements);
+	const rowOf = (pair: DrawnPair): PairRow => {
 		const answers = byPair.get(pair.id) ?? [];
 		return {
 			id: pair.id,
@@ -238,5 +260,21 @@ function rowsOn(
 					: { ...summaryOf(name, answers), grader },
 			),
 		};
-	});
-}
+	};
+	return {
+		pairs: pairs.map(rowOf),
+		alone: alone.map((each) => rowOf(withItself(each))),
+	};
+});
+
+/** Every pair of the comparison with its answers summed per reading, in the order of the draw. */
+export const pairRowsOf = (
+	records: Pick<RecordsReader, "comparisons">,
+	comparison: ComparisonRecord,
+): readonly PairRow[] => rowsOf(records, comparison).pairs;
+
+/** The same of each replay left alone, by its id: nothing on a question side by side, which has no other to show beside it. */
+export const aloneRowsOf = (
+	records: Pick<RecordsReader, "comparisons">,
+	comparison: ComparisonRecord,
+): readonly PairRow[] => rowsOf(records, comparison).alone;

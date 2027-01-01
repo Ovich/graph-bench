@@ -289,15 +289,21 @@ export function comparisonReadsOf(database: Database) {
 				.get(n);
 			return row ? comparisonOf(row) : undefined;
 		});
+	const numbersOf = (experiment: number): number[] =>
+		database
+			.query<{ n: number }, [number]>(
+				"SELECT n FROM comparisons WHERE experiment = ? ORDER BY n",
+			)
+			.all(experiment)
+			.map(({ n }) => n);
 	const comparisonsEver = (experiment: number): ComparisonRecord[] =>
 		kept(`comparisons of ${experiment}`, () => {
 			const isListed = isListedOf(database, experiment);
-			return database
-				.query<ComparisonRow, [number]>(
-					"SELECT * FROM comparisons WHERE experiment = ? ORDER BY n",
-				)
-				.all(experiment)
-				.map((row) => onListed(comparisonOf(row), isListed));
+			// each as drawn, one at a time: a setup read ahead, or for its draw, is not read from the records twice
+			return numbersOf(experiment).flatMap((n) => {
+				const comparison = drawn(n);
+				return comparison ? [onListed(comparison, isListed)] : [];
+			});
 		});
 	return {
 		comparisons: {
@@ -308,6 +314,8 @@ export function comparisonReadsOf(database: Database) {
 				}),
 			/** As drawn, the cases taken out of the list since among them: what its judge files were written of. */
 			drawn,
+			/** The numbers of every comparison of an experiment, oldest first, none of them read. */
+			numbersOf,
 			/** The newest comparisons, newest first: those the judges may still be answering. */
 			newest: (most: number): ComparisonRecord[] =>
 				kept(`newest comparisons ${most}`, () =>

@@ -7,14 +7,20 @@ type HeldReplay = ReturnType<RecordsReader["experiments"]["held"]>[number];
 export function heldReplays(
 	records: RecordsReader,
 	{ n, setup }: ExperimentRecord,
-): HeldReplay[] {
+): readonly HeldReplay[] {
 	const through = finalStepOf(setup.file.read);
-	const held = records.experiments.held(n);
-	const counted = new Set(
-		records.samples
-			.headsNamed(held.map(({ sampleId }) => sampleId))
-			.filter((each) => !through || each.through === through)
-			.map(({ id }) => id),
+	return records.keptUntilChanged(
+		`replays of exp:${n} that count, through ${through}`,
+		() => {
+			const held = records.experiments.held(n);
+			const counted = new Set(
+				records.samples
+					.headsNamed(held.map(({ sampleId }) => sampleId))
+					.filter((each) => !through || each.through === through)
+					.map(({ id }) => id),
+			);
+			return held.filter(({ sampleId }) => counted.has(sampleId));
+		},
+		"experiments",
 	);
-	return held.filter(({ sampleId }) => counted.has(sampleId));
 }

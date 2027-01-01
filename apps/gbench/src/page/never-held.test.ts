@@ -1,10 +1,12 @@
-// The page's thread on heavy records (page-apart#D6): while samples come in, and at the first state of a bench just
-// started, a small request of the page waits no longer than a person lets pass.
+// The page's thread on heavy records (page-apart#D6): while samples come in, and at the first state and the first look at
+// the experiments of a bench just started, a small request of the page waits no longer than a person lets pass.
 import { expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { writeScaleRuns } from "../../../../tests/large-records/scale-runs";
+import { shopWithHeavyExperiments } from "../experiment/heavy-experiments.fixture";
+import { ExperimentReading } from "../experiment/reading";
 import { Records, type SampleRecord } from "../records";
 import { benchNow, threadServed } from "./thread.fixture";
 
@@ -62,11 +64,6 @@ async function smallWaitsDuring(at: string, work: () => Promise<unknown>) {
 }
 
 function expectNeverHeld(waits: number[]): void {
-	console.log(
-		waits.length,
-		waits[Math.floor(waits.length * 0.95)],
-		waits.at(-1),
-	);
 	expect(waits.length).toBeGreaterThan(5);
 	expect(waits[Math.floor(waits.length * 0.95)]).toBeLessThan(
 		MOST_MS.ofNinetyFive,
@@ -94,5 +91,46 @@ test("a small request passes the first state of a bench just started, and the pa
 	);
 	expect((await state()).spending.spent.total).toBeCloseTo(
 		before + added * 0.001,
+	);
+}, 60_000);
+
+test("nor does it wait for the first look at heavy experiments, at the list or at one, nor as a case they all name is written", async () => {
+	const shop = await shopWithHeavyExperiments({
+		experiments: 4,
+		conversations: 30,
+		versions: 4,
+		waves: 6,
+		outputSize: 4_000,
+	});
+	const { records } = shop;
+	const answered = async (at: string, path: string) =>
+		(await fetch(`${at}/api/experiments${path}`)).json();
+	const heavy = { folder: shop.folder, records };
+	const { at } = await threadServed(undefined, heavy);
+	const look = async () => {
+		let said: unknown;
+		const waits = await smallWaitsDuring(at, async () => {
+			said = await answered(at, "");
+		});
+		expectNeverHeld(waits);
+		// the machinery's own reading of them, whole and at once
+		expect(said).toMatchObject({
+			experiments: ExperimentReading.listed(records),
+		});
+	};
+	await look();
+	const [named] = records.cases.list();
+	if (!named) throw new Error("no case");
+	const { added: _, ...made } = named;
+	records.cases.fill(made);
+	await look();
+
+	const another = await threadServed(undefined, heavy);
+	expectNeverHeld(
+		await smallWaitsDuring(another.at, async () => {
+			expect(await answered(another.at, "/1")).toEqual(
+				ExperimentReading.shown(records, 1),
+			);
+		}),
 	);
 }, 60_000);

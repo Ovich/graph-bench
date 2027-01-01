@@ -249,15 +249,11 @@ function endedByOf(
 		ended && (verbs.since.get(ended) ?? `none, ${newest > n}`);
 }
 
-/** Each experiment's readings, asked of all of them at once. `all`: every one the records hold. */
-export function experimentsKept(
-	records: RecordsReader,
-	all: readonly ExperimentRecord[],
-): (record: ExperimentRecord) => KeptReading {
+/** What is kept of each, as it stands now; none of a bench's from before its rows were counted: any write may be its. */
+function keptAmong(records: RecordsReader, all: readonly ExperimentRecord[]) {
 	const standing = standingNow(records, all);
 	const { rows } = standing;
-	// written by a bench from before its rows were counted: any write may be its
-	if (!rows) return () => (_, read) => read();
+	if (!rows) return undefined;
 	const inMemory = keptIn(records);
 	const kept = inMemory.byNumber;
 	const known = new Set(all.map(({ n }) => n));
@@ -268,13 +264,16 @@ export function experimentsKept(
 		all,
 		rows.get(ACTIVITY_GONE) ?? 0,
 	);
-	const keptOf = (record: ExperimentRecord): Kept => {
+	/** Its readings, where nothing they are read from moved. */
+	const heldOf = (record: ExperimentRecord): Kept | undefined => {
 		const held = kept.get(record.n);
-		if (
-			held &&
-			held.movedBy === movedByOf(standing, record, held.names, endedAs(record))
-		)
-			return held;
+		if (!held) return undefined;
+		const movedBy = movedByOf(standing, record, held.names, endedAs(record));
+		return held.movedBy === movedBy ? held : undefined;
+	};
+	const keptOf = (record: ExperimentRecord): Kept => {
+		const held = heldOf(record);
+		if (held) return held;
 		const its = forExperiment(records, record);
 		const names = namesIn(its, record);
 		const made: Kept = {
@@ -290,8 +289,28 @@ export function experimentsKept(
 		kept.set(record.n, made);
 		return made;
 	};
+	return { heldOf, keptOf };
+}
+
+/** Whether an experiment is to be worked out again, and then kept: nothing is yet, or what it is read from moved. */
+export function hasMoved(
+	records: RecordsReader,
+	all: readonly ExperimentRecord[],
+	record: ExperimentRecord,
+): boolean {
+	const among = keptAmong(records, all);
+	return among !== undefined && !among.heldOf(record);
+}
+
+/** Each experiment's readings, asked of all of them at once. `all`: every one the records hold. */
+export function experimentsKept(
+	records: RecordsReader,
+	all: readonly ExperimentRecord[],
+): (record: ExperimentRecord) => KeptReading {
+	const among = keptAmong(records, all);
+	if (!among) return () => (_, read) => read();
 	return (record) => {
-		const { values } = keptOf(record);
+		const { values } = among.keptOf(record);
 		return <T>(what: string, read: () => T, from: readonly unknown[] = []) => {
 			const held = values.get(what);
 			if (held && from.every((each, at) => each === held.from[at]))

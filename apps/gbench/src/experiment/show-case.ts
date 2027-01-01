@@ -83,7 +83,7 @@ export interface CaseShown {
 	againstReplay?: number;
 	/** Set beside a version named with --against, not the one it is judged against now. */
 	isAgainstAsked?: true;
-	answers: PairJudgement[];
+	answers: readonly PairJudgement[];
 	comparison?: ComparisonRecord;
 	pair?: DrawnPair;
 	/** Of the original, judged against itself: the two replays its answers are of, by their numbers; one it left alone; and

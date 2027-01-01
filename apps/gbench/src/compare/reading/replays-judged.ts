@@ -14,6 +14,7 @@ import type {
 import { withItself } from "./drawn-pairs";
 import { handedIn } from "./judge-turns";
 import { answersNameOf } from "./judges-answers";
+import { oncePerAnswers } from "./once-per-answers";
 
 /** A replay judged, and the pair it is read in: the version's own of each pair; both of one that is judged against itself. */
 interface ReplayRead {
@@ -89,21 +90,22 @@ const askedOfReplay = (
 	...(selfCheck ? on(sample) : [...on(pair.a), ...on(pair.b)]),
 ];
 
-const answersOf = (records: RecordsReader, n: number) =>
-	new Set(
-		records.comparisons
-			.judgements(n)
-			.map(({ from, item }) => answerKey(from, item)),
-	);
+/** All a comparison asks its judges, and the answers in, by name. */
+const askedAndAnswered = oncePerAnswers((setup, judgements) => ({
+	asked: askedIn(setup),
+	answered: new Set<string>(
+		judgements.map(({ from, item }) => answerKey(from, item)),
+	),
+}));
 
 /** Each replay a comparison judges, by its pair, and whether every question asked of it is answered; those a check answers
  * are from the start. */
 export function replaysJudged(
 	records: RecordsReader,
-	{ n, setup }: ComparisonRecord,
+	comparison: ComparisonRecord,
 ): { pair: string; sample: string; isJudged: boolean }[] {
-	const answered = answersOf(records, n);
-	const asked = askedIn(setup);
+	const { setup } = comparison;
+	const { asked, answered } = askedAndAnswered(records, comparison);
 	return replaysRead(setup).map((replay) => ({
 		pair: replay.pair.id,
 		sample: replay.sample,
@@ -122,10 +124,12 @@ interface JudgmentsIn {
  * alone it asked for itself. */
 export function judgmentsIn(
 	records: RecordsReader,
-	{ n, setup }: ComparisonRecord,
+	comparison: ComparisonRecord,
 ): JudgmentsIn & { asked: JudgmentsIn } {
-	const answered = answersOf(records, n);
-	const { all } = askedIn(setup);
+	const {
+		asked: { all },
+		answered,
+	} = askedAndAnswered(records, comparison);
 	const inOf = (its: readonly Asked[]): JudgmentsIn => ({
 		done: its.filter(({ key }) => answered.has(key)).length,
 		of: its.length,
@@ -171,8 +175,9 @@ const EACH_TAKES = 2;
  */
 export function judgingSumOf(
 	records: RecordsReader,
-	{ n, setup }: ComparisonRecord,
+	comparison: ComparisonRecord,
 ): SumLine[] | undefined {
+	const { n, setup } = comparison;
 	const questions = setup.criteria.filter(
 		({ name, grader }) =>
 			grader !== "programmatic" &&
@@ -180,8 +185,7 @@ export function judgingSumOf(
 	);
 	if (!questions.length) return undefined;
 	const judgements = records.comparisons.judgements(n);
-	const answered = answersOf(records, n);
-	const asked = askedIn(setup);
+	const { asked, answered } = askedAndAnswered(records, comparison);
 	const judged = replaysRead(setup).filter((replay) =>
 		askedOfReplay(asked, setup, replay).every(({ key }) => answered.has(key)),
 	);

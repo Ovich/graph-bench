@@ -239,8 +239,11 @@ type KeptUntilChanged = <T>(
 	readFrom?: ChangeTopic | (() => string),
 ) => T;
 
-/** The most reads kept at once: a view reads tens (an experiment's comparisons, its versions' samples). */
-const KEPT_READS_MOST = 256;
+/**
+ * The most reads kept at once: a view reads tens (an experiment's comparisons, its versions' samples), an experiment of 150
+ * comparisons 450, three for each. Fewer, and what its first comparisons hold is read again while it is worked out.
+ */
+const KEPT_READS_MOST = 1024;
 
 const keptOfDatabase = new WeakMap<
 	Database,

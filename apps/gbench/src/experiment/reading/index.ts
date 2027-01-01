@@ -34,6 +34,10 @@ export const ExperimentReading = {
 	lineCount: Overview.lineCount,
 	/** One, whole: what the page and `show` say; none when it is gone. */
 	shown: Overview.shown,
+	/** What `listed`, or `shown`, is about to read, a piece at a time: awaited before either (page-apart#D6). */
+	readAhead: Overview.readAhead,
+	/** The same for what is opened in one: its comparisons. */
+	readComparisonsAhead: Overview.readComparisonsAhead,
 	/** Moves with what they say: the records, what each line does, a minute more of it. */
 	markOf: Overview.markOf,
 	/** Every one as the index lists it, beside its project's budget. */

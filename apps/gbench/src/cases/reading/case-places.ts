@@ -49,6 +49,7 @@ export function casesRecorded(
 			threadsOfGraph(records, graph),
 		]),
 	);
+	const openingOf = openingsOf(records);
 	return new Map(
 		cases.map((found) => {
 			const { name, graph, group, said, sourceRun, startedAt } = found;
@@ -59,7 +60,7 @@ export function casesRecorded(
 				name,
 				{
 					...(group ? { title: group } : {}),
-					opens: openingOfRun(records, graph, turns[0]?.name ?? sourceRun),
+					opens: openingOf(graph, turns[0]?.name ?? sourceRun),
 					said,
 					...(turn ? { turn, turns: turns.length } : {}),
 					at: startedAt,
@@ -88,25 +89,26 @@ const threadsOfGraph = (
 	);
 
 /** What a run was given never changes: its opening is read once. */
-function openingOfRun(
+function openingsOf(
 	records: RecordsReader,
-	graphId: string,
-	name: string,
-): string {
+): (graphId: string, name: string) => string {
 	const all = memoryOf(
 		records,
 		"threads' openings",
 		() => new Map<string, string>(),
 	);
 	// a name is given again once the runs are purged
-	const key = `${records.forgotten()} ${graphId}/${name}`;
-	const held = all.get(key);
-	if (held !== undefined) return held;
-	const run = records.runs.get({ graphId, name });
-	const opening = run
-		? firstMessageOf(records.entries.ofRun(run.runId)?.input ?? run.input)
-		: "";
-	// one still to be written is looked for again
-	if (opening) all.set(key, opening);
-	return opening;
+	const forgotten = records.forgotten();
+	return (graphId, name) => {
+		const key = `${forgotten} ${graphId}/${name}`;
+		const held = all.get(key);
+		if (held !== undefined) return held;
+		const run = records.runs.get({ graphId, name });
+		const opening = run
+			? firstMessageOf(records.entries.ofRun(run.runId)?.input ?? run.input)
+			: "";
+		// one still to be written is looked for again
+		if (opening) all.set(key, opening);
+		return opening;
+	};
 }

@@ -16,6 +16,7 @@ import {
 	filesToJudgeByVersion,
 	waitingFiles,
 } from "./judging";
+import { pairRowsOf } from "./pair-answers";
 import { judgingSumOf, judgmentsIn, replaysJudged } from "./replays-judged";
 import { couldHideOf } from "./settles";
 import { notOutgrown } from "./verdict-bar";
@@ -33,6 +34,7 @@ export { type AnsweredBy, answeredBy } from "./comparison-state";
 export { type Confirmation, confirmationOf } from "./confirmation";
 export { pairNamesOf } from "./drawn-pairs";
 export type { HandedOut } from "./judge-turns";
+export { oncePerAnswers } from "./once-per-answers";
 export {
 	aloneRowsOf,
 	answersByPair,
@@ -78,6 +80,15 @@ export const CompareReading = {
 	stateOf: (records: RecordsReader, n: number) => {
 		const record = records.comparisons.get(n);
 		return record ? comparisonState(records, record) : undefined;
+	},
+	/** All an experiment's readings ask of one of its comparisons worked out, and kept: one piece of a long answer. */
+	readAhead: (records: RecordsReader, n: number): void => {
+		const comparison = records.comparisons.get(n);
+		if (!comparison?.setup.files) return;
+		judgeFilesOf(records, comparison);
+		pairRowsOf(records, comparison);
+		replaysJudged(records, comparison);
+		comparisonState(records, comparison);
 	},
 	/** What a version against itself answered on each question that compares no two sides. */
 	ownAnswersOf: (records: RecordsReader, { n, setup }: ComparisonRecord) =>

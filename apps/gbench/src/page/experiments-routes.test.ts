@@ -8,6 +8,7 @@ import type {
 } from "@graph-bench/contracts";
 import { Overview } from "../experiment";
 import { Halts } from "../experiment/halts";
+import type { ReplaySender } from "../experiment/replays";
 import { type Shop, shopWith } from "../experiment/shop.fixture";
 import { openReader } from "../records/reader";
 import { answersFrom } from "./answers";
@@ -24,15 +25,31 @@ function thread({ folder, records }: Shop, isBenchUp = true) {
 		{ isBenchUp },
 	);
 	if (!reader) throw new Error("no records");
-	const routes = experimentsRoutes(answersFrom(reader));
+	/** The routes, `then` called at the moment an answer is read: what is written before or after is none of it. */
+	const routesTelling = (then: () => void) =>
+		experimentsRoutes(
+			answersFrom({
+				...reader,
+				atOneMoment: (read) =>
+					reader.atOneMoment(() => {
+						const its = read();
+						then();
+						return its;
+					}),
+			}),
+		);
 	const server = { timeout: () => {} } as never;
 	const asked = (path: string, params = {}) =>
 		Object.assign(new Request(`http://127.0.0.1${path}`), { params }) as never;
 	return {
-		// an answer is worked out as it is asked, before anything else goes on
-		list: () => routes["/api/experiments"](asked("/api/experiments"), server),
-		one: (n: string) =>
-			routes["/api/experiments/:n"](
+		// the last moment told is the answer's own: those before it are of what was worked out ahead
+		list: (then = () => {}) =>
+			routesTelling(then)["/api/experiments"](
+				asked("/api/experiments"),
+				server,
+			),
+		one: (n: string, then = () => {}) =>
+			routesTelling(then)["/api/experiments/:n"](
 				asked(`/api/experiments/${n}`, { n }),
 				server,
 			),
@@ -53,29 +70,47 @@ test("a line's whole life, from the one a refusal had stopped: at each change th
 	const looks: Promise<void>[] = [];
 	const did = new Set<string>();
 	const look = () => {
-		const said = [page.list(), page.one("1")];
-		const setups = Overview.setupsOf(shop.records);
-		const kept = [
-			{
-				experiments: Overview.listed(shop.records),
-				...(setups.length ? { setups } : {}),
-			},
-			Overview.shown(shop.records, 1),
-		].map((each) => JSON.stringify(each));
-		const step = shop.records.now.line("")?.step?.what;
+		/** What the page is answered, and what the machinery says at that very moment. */
+		const both = async (ask: (then: () => void) => Promise<Response>) => {
+			const machinery = () => {
+				const setups = Overview.setupsOf(shop.records);
+				const list: ExperimentsOverview = {
+					experiments: Overview.listed(shop.records),
+					...(setups.length ? { setups } : {}),
+				};
+				return {
+					list: JSON.stringify(list),
+					one: JSON.stringify(Overview.shown(shop.records, 1)),
+					step: shop.records.now.line("")?.step?.what,
+				};
+			};
+			let kept = machinery();
+			const answer = await ask(() => {
+				kept = machinery();
+			});
+			return {
+				said: await answer.json(),
+				list: JSON.parse(kept.list) as ExperimentsOverview,
+				one: JSON.parse(kept.one) as OverviewExperiment,
+				step: kept.step,
+			};
+		};
 		looks.push(
 			(async () => {
-				const [list, one] = await Promise.all(
-					said.map(async (each) => (await each).json()),
-				);
-				const [listKept, oneKept] = kept.map((each) => JSON.parse(each));
-				expect(list).toEqual(listKept);
-				expect(one).toEqual(oneKept);
+				const [ofList, ofOne] = await Promise.all([
+					both(page.list),
+					both((then) => page.one("1", then)),
+				]);
+				expect(ofList.said).toEqual(ofList.list);
+				expect(ofOne.said).toEqual(ofOne.one);
+				if (ofList.step)
+					expect(ofList.list.experiments[0]?.now).toEqual(
+						ofList.one.now as never,
+					);
+				const { step } = ofOne;
 				if (!step) return;
-				const [listed] = (list as ExperimentsOverview).experiments;
-				const { stage, now } = one as OverviewExperiment;
+				const { stage, now } = ofOne.one;
 				did.add(now?.what ?? `nothing said while ${step}`);
-				expect(listed?.now).toEqual(now as never);
 				expect(stage?.halt).toBeUndefined();
 				expect(stage?.words).not.toContain("stopped");
 			})(),
@@ -88,6 +123,18 @@ test("a line's whole life, from the one a refusal had stopped: at each change th
 		look();
 	});
 	shop.ways.onReplay = look;
+	// its server takes its time to start, as a real one: the page is answered while the line gets ready
+	const { sender } = shop.ways;
+	shop.ways.sender = (...its) => {
+		const made = sender?.(...its) as ReplaySender;
+		return {
+			...made,
+			check: async (...asked) => {
+				await Promise.all(looks);
+				return made.check(...asked);
+			},
+		};
+	};
 	const line = shop.judged(shop.tryIt(folder));
 	expect((await line).exit).toBe(0);
 	await Bun.sleep(0);
