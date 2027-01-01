@@ -88,7 +88,8 @@ function useOverview(open: string | undefined, liveSeq: number) {
 	return { reading, retry, isFresh, answers: answers.current.count };
 }
 
-/** Every experiment, or the one opened, its head there at once from the list. */
+/** Every experiment, or the one opened: its head there at once from the list, or, the list not in yet, as soon as its own
+ * answer is. */
 function OverviewScreen(props: ScreenProps & { place?: ExperimentPlace }) {
 	const { onLab } = props;
 	const instance = useExperimentsInstance();
@@ -106,29 +107,38 @@ function OverviewScreen(props: ScreenProps & { place?: ExperimentPlace }) {
 	const loading = (
 		<Loading testId="overview-loading" what="reading the experiments…" />
 	);
-	if (!reading) return loading;
-	if ("problem" in reading)
-		return (
+	const unlisted =
+		reading && "problem" in reading ? (
 			<ReadProblem
 				testId="overview-problem"
 				what="The experiments"
 				problem={reading.problem}
 				onRetry={retry}
 			/>
+		) : (
+			loading
 		);
-	const { experiments } = reading.value;
-	if (!place) return <Experiments overview={reading.value} onLab={onLab} />;
+	const overview = reading && "value" in reading ? reading.value : undefined;
+	if (!place)
+		return overview ? (
+			<Experiments overview={overview} onLab={onLab} />
+		) : (
+			unlisted
+		);
+	const experiments = overview?.experiments ?? [];
 	// a comparison says whose it is, whatever experiment its address names
 	const experiment =
 		experiments.find(({ comparisons }) =>
 			comparisons.some(({ n }) => n === place.comparison),
 		) ?? experiments.find(({ n }) => n === place.experiment);
-	if (!experiment && !isFresh) return loading;
 	const [newest] = experiments;
-	return experiment ? (
+	const n = experiment?.n ?? place.experiment;
+	return experiment || !isFresh ? (
 		<OpenedExperiment
-			key={experiment.n}
+			key={n}
+			n={n}
 			listed={experiment}
+			unlisted={unlisted}
 			place={place}
 			listAnswers={answers}
 			read={read.current}

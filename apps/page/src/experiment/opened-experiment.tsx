@@ -1,10 +1,10 @@
-// One experiment, whole, read at its own address once the list says it is there (page-apart#D5): the first time it opens,
-// its head from the list and what is read below; opened again, what was last read of it stands until the next answer.
+// One experiment, whole, read at its own address (page-apart#D5), whether the list is in or not: the first time it opens, its
+// head from the list and what is read below; opened again, what was last read of it stands until the next answer.
 import type {
 	ExperimentListed,
 	OverviewExperiment,
 } from "@graph-bench/contracts";
-import { type RefObject, useEffect } from "react";
+import { type ReactNode, type RefObject, useEffect } from "react";
 import { Loading } from "../lib/loading";
 import { isNotThere, ReadProblem } from "../lib/read-problem";
 import { useRetriedRead } from "../lib/use-read-json";
@@ -45,6 +45,13 @@ const knowsVersionOf = (
 	version === undefined ||
 	everyVersionOf(said).some(({ name }) => name === version);
 
+/** Whether it holds the comparison the place names: an address may name one of another's, which only the list tells. */
+const holdsComparisonOf = (
+	{ comparison }: ExperimentPlace,
+	{ comparisons }: OverviewExperiment,
+): boolean =>
+	comparison === undefined || comparisons.some(({ n }) => n === comparison);
+
 const CRUMB = '[data-component="Crumbs"] [aria-current="page"]';
 
 /** The keyboard on where one is, once the whole of it is there: given once, never to the head of one still being read, which
@@ -59,10 +66,14 @@ function useKeyboardOnceRead(isRead: boolean, isDue: RefObject<boolean>) {
 }
 
 export function OpenedExperiment(props: {
-	listed: ExperimentListed;
+	n: number;
+	/** What the list says of it; none while the list isn't in. */
+	listed: ExperimentListed | undefined;
+	/** What stands while neither the list nor its own answer says what it is. */
+	unlisted: ReactNode;
 	place: ExperimentPlace;
-	/** The list's answers so far, each asking for this one again: read after it, so one that is gone is asked nothing more
-	 * (sv1 #39138). */
+	/** The list's answers so far, each asking for this one again: once the list is in, read after it, so one that is gone is
+	 * asked nothing more (sv1 #39138). */
 	listAnswers: number;
 	read: ExperimentsRead;
 	newest: ExperimentListed | undefined;
@@ -70,8 +81,7 @@ export function OpenedExperiment(props: {
 	isKeyboardDue: RefObject<boolean>;
 	onAddress: (address: string) => void;
 }) {
-	const { listed, place, read, newest, onAddress } = props;
-	const { n } = listed;
+	const { n, listed, place, read, newest, onAddress } = props;
 	const { reading, retry } = useRetriedRead<OverviewExperiment>(
 		experimentPathOf(n),
 		props.listAnswers,
@@ -80,7 +90,11 @@ export function OpenedExperiment(props: {
 	if (isAnswered) read.set(n, experimentAnswerOf(read.get(n), reading.value));
 	const last = read.get(n);
 	const answer =
-		last && (isAnswered || knowsVersionOf(place, last.said)) ? last : undefined;
+		last &&
+		(isAnswered || knowsVersionOf(place, last.said)) &&
+		(listed || holdsComparisonOf(place, last.said))
+			? last
+			: undefined;
 	useKeyboardOnceRead(answer !== undefined, props.isKeyboardDue);
 	if (answer)
 		return (
@@ -96,6 +110,7 @@ export function OpenedExperiment(props: {
 				onAddress={onAddress}
 			/>
 		);
+	if (!listed) return props.unlisted;
 	return (
 		<div className="xp" data-testid="experiment-opening">
 			<Crumbs
