@@ -216,6 +216,67 @@ test("two checkouts with two servers, interleaved: attach, run, @last and --stop
 	expect(processIsAlive(pid)).toBe(false);
 }, 120_000);
 
+test("two checkouts at once: each command in its own, and the open page names the one used last", async () => {
+	const { scratch, folders, servers } = checkouts("one", "two");
+	const [one, two] = folders as [string, string];
+	const { gbench, record } = bench(scratch);
+	const inBoth = (...args: string[]) =>
+		Promise.all(folders.map((folder) => gbench(folder, ...args)));
+	for (const [index, folder] of folders.entries())
+		await gbench(folder, "attach", (servers[index] as { url: string }).url);
+	const ran = await Promise.all([
+		runGraph(gbench, one),
+		runGraph(gbench, two),
+		runGraph(gbench, one),
+		runGraph(gbench, two),
+	]);
+	expect(ran.map(({ exit }) => exit)).toEqual([0, 0, 0, 0]);
+	// each on its own server, and each one's last is its own
+	expect(
+		servers.map((server) => (server as { runCount(): number }).runCount()),
+	).toEqual([2, 2]);
+	const { runs } = await pageRead<{
+		servers: object[];
+		runs: { name: string; code: { checkout: string } }[];
+	}>(record().port, 2);
+	const newestOf = (folder: string) =>
+		runs.find(({ code }) => code.checkout === folder)?.name;
+	const [ofOne, ofTwo] = await inBoth("show", "agent/@last");
+	expect(ofOne?.text).toContain(`agent/${newestOf(one)}`);
+	expect(ofTwo?.text).toContain(`agent/${newestOf(two)}`);
+
+	const left = new AbortController();
+	ends.push(() => left.abort());
+	const feed = await fetch(`http://127.0.0.1:${record().port}/api/live`, {
+		signal: left.signal,
+	});
+	// read as it comes, as a page does: a feed nobody reads is let go
+	void (async () => {
+		for await (const _ of feed.body as ReadableStream<Uint8Array>);
+	})().catch(() => undefined);
+	const named = async () => {
+		const read = await fetch(`http://127.0.0.1:${record().port}/api/state`);
+		const { project, status } = (await read.json()) as {
+			project: { folder: string; name: string };
+			status: { servers: object };
+		};
+		return { ...project, servers: Object.keys(status.servers).sort() };
+	};
+	const urls = servers.map((server) => (server as { url: string }).url).sort();
+	for (const used of [one, two, one]) {
+		await gbench(used, "budget");
+		for (let tries = 0; tries < 50; tries++) {
+			if ((await named()).folder === used) break;
+			await Bun.sleep(100);
+		}
+		// one project whichever checkout is used, and the servers of both
+		expect(await named()).toEqual({ folder: used, name: "app", servers: urls });
+	}
+	left.abort();
+	await gbench(one, "--stop");
+	await gbench(two, "--stop");
+}, 90_000);
+
 test("a checkout with no run of its own reads the project's latest, and is told whose it is", async () => {
 	const { scratch, folders, servers } = checkouts("one", "two");
 	const [one, two] = folders as [string, string];
