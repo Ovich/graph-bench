@@ -538,7 +538,7 @@ const verbTable: VerbEntry[] = [
 			"  --set '<file>.json:<path>=<value>'   --patch <file|->   edit the files first",
 			"  --dry   what would be sent, nothing written   --drop-thinking   drop thinking blocks after an edit",
 			"  --without '<block>[,<block>]'   send the lab without those blocks (system[1], messages[0].content[2]), its files untouched",
-			"gbench resend --tag <t> [--n <1-20>]   a new round on each tagged lab's current variant, as stored: side by side, checked and priced once",
+			"gbench resend --tag <t> [--n <1-20>]   a new round on each tagged lab's current variant, as last sent: side by side, checked and priced once; refused while a lab's files are edited, which only resend <lab> sends",
 			"  --missing   bring each lab to --n samples in all instead, nothing sent twice; run it again on exit 3 only. It finishes, it never draws again: for fresh samples, send without it first",
 			"  --dry   on a tag too: what would be sent, what it may cost, or why it would be refused",
 			"gbench resend v:<variant>/t:<n> --ask '<question>'   ask the try why",
