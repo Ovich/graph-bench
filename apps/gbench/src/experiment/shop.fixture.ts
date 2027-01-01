@@ -18,6 +18,7 @@ import { casesDrawn } from "./reading/waves";
 import type { ReplaySender } from "./replays";
 import { startVerb } from "./start-verb";
 import { tryVerbOf } from "./try-verb";
+import { Work } from "./work";
 import type { Ways } from "./working";
 
 export const MODEL = "claude-haiku-5-5";
@@ -87,6 +88,14 @@ export function answerJudgeFile(
 		path.replace(/\.txt$/, ".jsonl"),
 		[...pairs, ...replies].map((each) => JSON.stringify(each)).join("\n"),
 	);
+}
+
+/** Answered as the judging panel has it: the file was handed to it, and is free again. */
+export function answerAsPanel(records: Records, path: string) {
+	const handed = Work.handed(records);
+	if (!handed.has(path)) handed.set(path, { at: 0, times: 0 });
+	Work.keepHanded(records);
+	answerJudgeFile(path);
 }
 
 type Said = (caseName: string, version: string) => string | undefined;

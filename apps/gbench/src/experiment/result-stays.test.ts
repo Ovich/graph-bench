@@ -16,7 +16,7 @@ import {
 } from "../page/experiment-detail";
 import { ReplayEnded } from "../replay";
 import { Overview } from "./reading/overview";
-import { answerJudgeFile, FILE, type Shop, shopWith } from "./shop.fixture";
+import { answerAsPanel, FILE, type Shop, shopWith } from "./shop.fixture";
 import { showExperiment } from "./show-verb";
 
 setDefaultTimeout(60_000);
@@ -170,7 +170,7 @@ test("a further wave being judged: a criterion counts its cases once its judges 
 		toJudge().filter((path) => path.includes("pairwise-kind") === isKind),
 	) as [string[], string[]];
 	expect([ofKind.length > 0, others.length > 0]).toEqual([true, true]);
-	for (const path of others) answerJudgeFile(path);
+	for (const path of others) answerAsPanel(shop.records, path);
 	Compare.readJudgesNow(shop.records);
 	const [its] = seen(shop).comparisons;
 	expect(its?.n).toBe(versionSeen(shop, "v1")?.result as number);
@@ -464,7 +464,7 @@ test("while a wave is judged, a case stands as judged the moment all its own rep
 		),
 	);
 	const whole = files().map(({ path }) => {
-		answerJudgeFile(path);
+		answerAsPanel(shop.records, path);
 		const answers = path.replace(/\.txt$/, ".jsonl");
 		const lines = readFileSync(answers, "utf8");
 		const itsOwn = lines
@@ -495,7 +495,7 @@ test("SH-13: while a line is judged, a question answered in one order alone is c
 	);
 	expect(firstOrders.length).toBeGreaterThan(0);
 	firstOrders.forEach((path) => {
-		answerJudgeFile(path);
+		answerAsPanel(shop.records, path);
 	});
 	Compare.readJudgesNow(shop.records);
 	const kindOf = <Of extends { reading: string }>(its?: readonly Of[]) =>
@@ -716,7 +716,7 @@ test("D38, D39: at every moment of the judging a row adds up to the replays it s
 			const { n = 0 } = shop.records.experiments.running() ?? {};
 			for (const path of Compare.filesToJudge(shop.records, n)) {
 				shownOf();
-				answerJudgeFile(path);
+				answerAsPanel(shop.records, path);
 				Compare.readJudgesNow(shop.records);
 				shownOf();
 			}

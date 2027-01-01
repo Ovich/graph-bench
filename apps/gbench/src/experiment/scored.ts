@@ -172,7 +172,8 @@ export async function judged(
 	const handed = Work.handed(records);
 	// given up in an earlier line that said so: this one asks anew
 	const saidBefore = [...handed].filter(([, { isSaid }]) => isSaid);
-	for (const [path] of saidBefore) handed.delete(path);
+	// still known as handed: an answer that comes late is the panel's all the same
+	for (const [path] of saidBefore) handed.set(path, { at: 0, times: 0 });
 	if (saidBefore.length) Work.keepHanded(records);
 	let toldAt = 0;
 	let left = Number.POSITIVE_INFINITY;

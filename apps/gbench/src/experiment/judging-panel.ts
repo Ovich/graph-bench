@@ -275,5 +275,4 @@ export async function panelAnswer(
 }
 
 /** `gbench judge` typed by anyone but the panel's orchestrators: whoever knows what was changed judges nothing. */
-export const ONLY_THE_PANEL =
-	"only the judging panel is handed files to judge, away from this conversation; try and finish --confirm start it by themselves";
+export const ONLY_THE_PANEL = `only the judging panel is handed files to judge. ${Compare.ALL_BY_THE_PANEL}`;

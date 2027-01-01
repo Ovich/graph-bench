@@ -2,7 +2,7 @@
 // is read in, and nothing else of its comparisons is read.
 import { expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { Compare } from "../compare";
-import { answerJudgeFile, shopWith } from "./shop.fixture";
+import { answerAsPanel, shopWith } from "./shop.fixture";
 
 setDefaultTimeout(60_000);
 
@@ -20,7 +20,7 @@ test("a command reads in what the judges of the last line wrote, without reading
 	const before = answersKept();
 	for (const record of waiting)
 		for (const { path } of Compare.waitingFiles(records, record))
-			answerJudgeFile(path);
+			answerAsPanel(records, path);
 	expect(answersKept()).toEqual(before);
 
 	const everyOne = spyOn(records.comparisons, "of");

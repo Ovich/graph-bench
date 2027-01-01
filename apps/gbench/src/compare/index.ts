@@ -26,7 +26,11 @@ import {
 	judgesFolderOf,
 	judgesHomeOf,
 } from "./judge-files";
-import { judgesRead } from "./judges-read";
+import {
+	ALL_BY_THE_PANEL,
+	judgesRead,
+	takePutAsideText,
+} from "./judges-read";
 import {
 	comparisonsToJudge,
 	filesToJudge,
@@ -198,6 +202,8 @@ export const Compare = {
 			]),
 		),
 	readAnswersIn,
+	takePutAsideText,
+	ALL_BY_THE_PANEL,
 	/** Whether a recent comparison waits for a judge's answers: worked out again only once the experiments' rows moved. */
 	isJudgeFileWaiting: (records: Records): boolean =>
 		records.keptUntilChanged(

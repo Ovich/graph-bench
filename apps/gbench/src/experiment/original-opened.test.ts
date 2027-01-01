@@ -16,7 +16,7 @@ import {
 } from "../page/experiment-detail";
 import { Overview } from "./reading/overview";
 import type { ReplaySender } from "./replays";
-import { answerJudgeFile, FILE, type Shop, shopWith } from "./shop.fixture";
+import { answerAsPanel, FILE, type Shop, shopWith } from "./shop.fixture";
 import { Work } from "./work";
 
 setDefaultTimeout(60_000);
@@ -476,7 +476,7 @@ test("at every moment of the original's replays and of its judging, what its row
 				Number(one.includes("facts")) - Number(other.includes("facts")),
 		);
 		for (const path of files) {
-			answerJudgeFile(path);
+			answerAsPanel(shop.records, path);
 			// handed in an answer at a time
 			const answers = path.replace(/\.txt$/, ".jsonl");
 			const lines = readFileSync(answers, "utf8").trim().split("\n");

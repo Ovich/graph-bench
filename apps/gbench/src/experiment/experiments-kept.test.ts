@@ -11,7 +11,7 @@ import { experimentsWhole } from "./experiments-whole.fixture";
 import { Halts } from "./halts";
 import { EXPERIMENTS_KEPT } from "./reading/experiments-kept";
 import { Overview } from "./reading/overview";
-import { answerJudgeFile, FILE, type Shop, shopWith } from "./shop.fixture";
+import { answerAsPanel, FILE, type Shop, shopWith } from "./shop.fixture";
 import { Work } from "./work";
 
 const SOONER = "Monday it comes, thank you";
@@ -555,7 +555,7 @@ test("a judge's answers as they are written, and its loop that ends with no writ
 	expect(files.length).toBeGreaterThan(0);
 	for (const { path, answers } of files) {
 		const before = asShown(records);
-		answerJudgeFile(path);
+		answerAsPanel(records, path);
 		// as the judge watch takes it in: the list only counts it
 		Compare.readJudgesNow(records);
 		expect(expectSame(shop, `answers in ${path}`)).not.toBe(before);
