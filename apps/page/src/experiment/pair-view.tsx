@@ -482,6 +482,16 @@ function ReasoningInRow({
 	const said = isSame
 		? first?.why
 		: reasons.map(({ of, why }) => (of ? `${of} ${why}` : why)).join(" · ");
+	if (isCheck && !isSame)
+		return (
+			<span className="xp-mute reasoning-in-row found">
+				{reasons.map(({ of, why }) => (
+					<span key={`${of} ${why}`} className="found-on">
+						<code>{of}</code> <span>{why}</span>
+					</span>
+				))}
+			</span>
+		);
 	return (
 		<span className={`xp-mute reasoning-in-row${isPicked ? " of-pick" : ""}`}>
 			{first?.isOfTwo ? (
@@ -490,7 +500,7 @@ function ReasoningInRow({
 					{first.why}
 				</>
 			) : (
-				said && (isCheck ? `found: ${said}` : said)
+				said
 			)}
 		</span>
 	);
@@ -526,7 +536,15 @@ function ReasoningWhole({ reasons }: Pick<Answer, "reasons">) {
 
 const JUDGES = ["first", "second"];
 
-/** The judges' words, a line a question; pressed, each reason whole and whose it is. */
+/** What the checks' columns hold, where a judge's hold its pick and its words. */
+const CHECK_HEADS = {
+	criterion: "Check",
+	picked: "Result",
+	reasoning: "Found",
+} as const;
+
+/** The judges' words, a line a question, then the checks, by themselves: code answers them. Pressed, each reason whole and
+ * whose it is. */
 function JudgesWords(props: {
 	readings: readonly PairReadingSummary[];
 	answers: Answer[];
@@ -534,13 +552,34 @@ function JudgesWords(props: {
 	b: string;
 }) {
 	const { ref, width } = useWidth<HTMLDivElement>();
+	const columns = answerColumnsOf(props.readings, props.a, props.b, width);
+	const judged = props.answers.filter(({ isCheck }) => !isCheck);
+	const checks = props.answers.filter(({ isCheck }) => isCheck);
 	return (
 		<div ref={ref}>
 			<DataGrid
 				component="JudgesWords"
 				label="the judges' words"
-				columns={answerColumnsOf(props.readings, props.a, props.b, width)}
-				groups={[{ rows: props.answers }]}
+				columns={
+					judged.length
+						? columns
+						: columns.map((each) => ({
+								...each,
+								head: CHECK_HEADS[each.key as keyof typeof CHECK_HEADS],
+							}))
+				}
+				groups={
+					judged.length && checks.length
+						? [
+								{ rows: judged },
+								{
+									name: CHECK_HEADS.criterion,
+									heads: CHECK_HEADS,
+									rows: checks,
+								},
+							]
+						: [{ rows: props.answers }]
+				}
 				keyOf={({ reading }) => reading}
 				rowOf={({ reasons }) =>
 					reasons.length

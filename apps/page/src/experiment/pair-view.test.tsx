@@ -233,7 +233,7 @@ test("a check says what it found, each side named: nobody reasoned", () => {
 		[{ reading: "length", grader: "programmatic", a: 1, b: 0 }],
 	);
 	expect(shownIn(html).replaceAll(/\s+/g, " ")).toContain(
-		"found: original 6 words, 2-12 asked · v4 14 words, 2-12 asked",
+		"Check Result Found length ✓ → ✕ original 6 words, 2-12 asked v4 14 words, 2-12 asked",
 	);
 });
 

@@ -861,6 +861,16 @@
 .xp [aria-expanded="true"] .reasoning-in-row {
 	display: none;
 }
+/* what a check found, a line a side */
+.xp .found {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	gap: 0 10px;
+	align-items: baseline;
+}
+.xp .found-on {
+	display: contents;
+}
 .xp .reason-of {
 	display: block;
 }
