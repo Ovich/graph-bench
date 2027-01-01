@@ -4,7 +4,7 @@
 
 ### What changes
 
-- **The page no longer waits while your agent works.** With a run, replays or judging under way, it answered in a second or more, sometimes several; it is now served apart from what runs them, and answers in hundredths of a second. A page open on an experiment no longer slows the agent's commands either.
+- **The page no longer waits while your agent works.** With a run, replays or judging under way, it answered in a second or more, sometimes several; it is now served apart from what runs them, and answers in hundredths of a second: the list of experiments alone takes longer, a second or more on large records, the first time after the bench starts, the rest of the page free meanwhile.
 - **The page comes back by itself** when what serves it ends: runs, replays and commands go on meanwhile.
 - **Going back is possible**: 0.4.24 still opens the records this version has written, and a `gbench` of 0.4.24 in another shell is told of the newer bench as before. A page left open over the upgrade keeps what it shows and says it is the old one: reload it.
 - **The day's budget holds across a project's checkouts**: a run under way in one counts, at what it may cost, before another sends anything. Two checkouts at once could pass the budget together.
