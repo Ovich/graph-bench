@@ -13,6 +13,7 @@ import {
 	judgeText,
 	missingText,
 	NOT_JUDGED,
+	pairWentOf,
 	partlyReadTexts,
 	type QuestionWord,
 	questionWordOf,
@@ -32,6 +33,7 @@ import {
 	judgesOf,
 	pairRowsOf,
 	shareOf,
+	summedOn,
 } from "../compare";
 import { spendingOf } from "../cost";
 import { gbenchLine } from "../lib/command-lines";
@@ -298,19 +300,7 @@ function casesLost(records: Records, comparison: ComparisonRecord): CaseLost[] {
 					answers,
 					(each) => each.reading,
 				)) {
-					const sideOf = (side: "a" | "b") =>
-						its.find((each) => each.side === side || each.side === "both")
-							?.value;
-					const picks = its.filter((each) => each.side === "pair");
-					const share = picks.length
-						? picks.reduce((sum, each) => sum + each.value, 0) / picks.length
-						: undefined;
-					const [before, now] = [sideOf("a"), sideOf("b")];
-					const isLost =
-						share === undefined
-							? before !== undefined && now !== undefined && now < before
-							: share > 0.5;
-					if (!isLost) continue;
+					if (pairWentOf(summedOn(its)) !== "worse") continue;
 					const told = its.findLast(
 						(each) =>
 							each.why &&

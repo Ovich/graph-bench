@@ -71,6 +71,7 @@ export {
 	shareOf,
 	storeViewLines,
 	storeViewOf,
+	summedOn,
 } from "./reading";
 
 /** How many of the newest comparisons the instance's watch reads. */

@@ -3,9 +3,16 @@
 import {
 	disagreedWordsOf,
 	type PairJudgement,
+	pairWentOf,
 	reasonWithLetters,
 } from "@graph-bench/contracts";
-import { answersByPair, Compare, ordersOf, readTextsOf } from "../compare";
+import {
+	answersByPair,
+	Compare,
+	ordersOf,
+	readTextsOf,
+	summedOn,
+} from "../compare";
 import { gbenchLine } from "../lib/command-lines";
 import { localTimeText } from "../lib/local-time";
 import { moneyText } from "../lib/money-text";
@@ -52,20 +59,10 @@ const besideOf = (its: readonly SampleRecord[], index: number) =>
 	its[index] ?? its[0];
 
 /** On how many questions the second version lost this pair. */
-export function lossesOf(answers: readonly PairJudgement[]): number {
-	let lost = 0;
-	for (const its of Map.groupBy(answers, (each) => each.reading).values()) {
-		const picks = its.filter((each) => each.side === "pair");
-		const mean =
-			picks.reduce((sum, each) => sum + each.value, 0) / (picks.length || 1);
-		const [a, b] = (["a", "b"] as const).map(
-			(side) => its.find((each) => each.side === side)?.value,
-		);
-		if (picks.length ? mean > 0.5 : a !== undefined && b !== undefined && b < a)
-			lost++;
-	}
-	return lost;
-}
+export const lossesOf = (answers: readonly PairJudgement[]): number =>
+	[...Map.groupBy(answers, (each) => each.reading).values()].filter(
+		(its) => pairWentOf(summedOn(its)) === "worse",
+	).length;
 
 export interface CaseShown {
 	version: string;

@@ -83,6 +83,7 @@ import {
 	newestComparisonOf,
 } from "./reading/standing-comparison";
 import { confirmingOn, wantedOf } from "./reading/waves";
+import { WorkNow } from "./reading/work-now";
 import { heldLines, outcomeLines } from "./report";
 import { goneText, sentAnswer } from "./sent-by-version";
 import { sentData, sentLines } from "./sent-changes";
@@ -112,7 +113,6 @@ import {
 } from "./verdict";
 import { experimentOfWords } from "./version-numbers";
 import { whoReadsWhat } from "./who-reads-what";
-import { Work } from "./work";
 import { nextVersionOn } from "./work-folder";
 import { noAnswer } from "./yes-answers";
 
@@ -725,7 +725,7 @@ function versionAnswer(
 	);
 	const isWaiting =
 		newest !== undefined &&
-		(Work.judgedFor(records)?.includes(newest.n) ?? true) &&
+		(WorkNow.judgedFor(records)?.includes(newest.n) ?? true) &&
 		Compare.waitingFiles(records, newest).length > 0;
 	const judging = judgingSum(records, newest ?? record);
 	const isEarlier =
@@ -857,7 +857,7 @@ function nowLines(
 		now?.what === "judging" ||
 		now?.what === "waiting on the rate limit";
 	if (now && !isTimed) return [`  now: ${nowWords(now)}`];
-	if (stage && Work.isUnderway(records)) return [`  now: ${stage.words}`];
+	if (stage && WorkNow.isUnderway(records)) return [`  now: ${stage.words}`];
 	return stage && !stage.halt ? ["  now: nothing under way"] : [];
 }
 

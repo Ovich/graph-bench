@@ -42,6 +42,7 @@ export {
 	ordersOf,
 	pairAnswersOf,
 	pairRowsOf,
+	summedOn,
 } from "./pair-answers";
 export { readableReplayOf } from "./readable-replay";
 export { caseStoreView, storeViewLines, storeViewOf } from "./store-view";

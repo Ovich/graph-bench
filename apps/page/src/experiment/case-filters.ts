@@ -1,11 +1,12 @@
 // Which pairs the cases list shows and in what order its cases go (prototype `CaseFilters`, node-replay T13): all, those
 // behind a number of a result, those where a reading differs, a check fails, the judges disagree or the case is unstable;
 // the cases ordered by their paired difference on one reading (lowest first unless turned), by spread, or by name.
-import type {
-	CaseSummary,
-	PairReadingSummary,
-	PairRow,
-	Way,
+import {
+	type CaseSummary,
+	type PairReadingSummary,
+	type PairRow,
+	pairWentOf,
+	type Way,
 } from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
 import { identifierOf } from "./criterion-name";
@@ -26,16 +27,7 @@ export const EVERY_PAIR: CaseFilter = { all: true };
 /** Which way a replay went on a question, beside its pair's other one; none before it is answered. */
 function wayOfReplay(row: PairRow, on: string): Way | undefined {
 	const answer = row.readings.find(({ reading }) => reading === on);
-	if (!answer) return undefined;
-	const { bShare, a, b } = answer;
-	const change =
-		bShare !== undefined
-			? bShare - 0.5
-			: a !== undefined && b !== undefined
-				? b - a
-				: undefined;
-	if (change === undefined) return undefined;
-	return change > 0 ? "better" : change < 0 ? "worse" : "same";
+	return answer && pairWentOf(answer);
 }
 
 /** The cases a replay of which went so. */
@@ -51,9 +43,8 @@ function casesWithReplay(
 }
 
 const isEven = (reading: PairReadingSummary): boolean | undefined => {
-	if (reading.bShare !== undefined) return reading.bShare === 0.5;
-	if (reading.a === undefined || reading.b === undefined) return undefined;
-	return reading.a === reading.b;
+	const went = pairWentOf(reading);
+	return went && went === "same";
 };
 
 const failsCheck = (row: PairRow) =>

@@ -174,12 +174,10 @@ const meanOf = (values: number[]): number | undefined =>
 		? values.reduce((sum, value) => sum + value, 0) / values.length
 		: undefined;
 
-/** A pair's answers on one reading summed: each side's mean grade or pass, or the second version's share of the picks. */
-function summaryOf(
-	reading: string,
-	answers: readonly PairJudgement[],
-): Omit<PairReadingSummary, "grader"> {
-	const on = answers.filter((each) => each.reading === reading);
+/** A pair's answers on one question summed: each side's mean grade or pass, or the second version's share of the picks. */
+export function summedOn(
+	on: readonly PairJudgement[],
+): Omit<PairReadingSummary, "grader" | "reading"> {
 	const sideValues = (side: "a" | "b") =>
 		on
 			.filter((each) => each.side === side || each.side === "both")
@@ -189,7 +187,6 @@ function summaryOf(
 	const b = meanOf(sideValues("b"));
 	const aShare = meanOf(picks.map((each) => each.value));
 	return {
-		reading,
 		...(a === undefined ? {} : { a }),
 		...(b === undefined ? {} : { b }),
 		...(aShare === undefined ? {} : { bShare: 1 - aShare }),
@@ -257,7 +254,11 @@ const rowsOf = oncePerAnswers((setup, judgements) => {
 			readings: criteria.map(({ name, grader }) =>
 				pending.has(`${pair.id}\n${name}`)
 					? { reading: name, grader, pending: true as const }
-					: { ...summaryOf(name, answers), grader },
+					: {
+							reading: name,
+							...summedOn(answers.filter(({ reading }) => reading === name)),
+							grader,
+						},
 			),
 		};
 	};

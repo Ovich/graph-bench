@@ -1,16 +1,16 @@
 // What the head's line says once a version's wave is judged and nothing goes on: its score, on how many of the cases, and the
 // final check's beside it, on its own; then what is left to run or to judge (runs-cases-waves#D35).
-import type {
-	OverviewExperiment,
-	OverviewVerdict,
-	OverviewVersion,
+import {
+	decidingOf,
+	type OverviewExperiment,
+	type OverviewVerdict,
+	type OverviewVersion,
 } from "@graph-bench/contracts";
 import { countOf } from "../lib/amount-words";
 import { casesIn, casesUnjudged } from "./case-cover";
 import { identifierOf } from "./criterion-name";
 import { casesWithNoRun, NO_RUN, standsOnRuns } from "./listed-cases";
 import { moreCasesOf } from "./more-cases";
-import { decidingOf } from "./questions";
 import {
 	figureOf,
 	gradesOf,

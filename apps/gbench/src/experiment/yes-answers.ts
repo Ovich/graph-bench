@@ -28,8 +28,8 @@ import {
 	stillToJudge,
 } from "./reading/standing-comparison";
 import { wantedOf } from "./reading/waves";
+import { WorkNow } from "./reading/work-now";
 import { replaysOn } from "./show-case";
-import { Work } from "./work";
 
 const SIDES = ["a", "b"] as const;
 type Side = (typeof SIDES)[number];
@@ -167,7 +167,7 @@ const goesOnLine = (
 	records: Records,
 	{ n, setup }: ComparisonRecord,
 ): string =>
-	(Work.judgedFor(records)?.includes(n) ?? true)
+	(WorkNow.judgedFor(records)?.includes(n) ?? true)
 		? "gbench judge --panel"
 		: gbenchLine("try", setup.b);
 
