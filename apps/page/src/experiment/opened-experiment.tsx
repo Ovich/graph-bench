@@ -4,7 +4,7 @@ import type {
 	ExperimentListed,
 	OverviewExperiment,
 } from "@graph-bench/contracts";
-import { useEffect, useRef } from "react";
+import { type RefObject, useEffect } from "react";
 import { Loading } from "../lib/loading";
 import { isNotThere, ReadProblem } from "../lib/read-problem";
 import { useRetriedRead } from "../lib/use-read-json";
@@ -47,18 +47,15 @@ const knowsVersionOf = (
 
 const CRUMB = '[data-component="Crumbs"] [aria-current="page"]';
 
-/** The keyboard on the crumb of one being read stays on it as the whole of it takes its place. */
-function useKeyboardKeptOnCrumb(isBeingRead: boolean) {
-	const wasBeingRead = useRef(isBeingRead);
-	const wasOnCrumb = useRef(false);
-	if (wasBeingRead.current && !isBeingRead)
-		wasOnCrumb.current = !!document.activeElement?.matches(CRUMB);
-	wasBeingRead.current = isBeingRead;
+/** The keyboard on where one is, once the whole of it is there: given once, never to the head of one still being read, which
+ * goes. One who went elsewhere meanwhile is left there. */
+function useKeyboardOnceRead(isRead: boolean, isDue: RefObject<boolean>) {
 	useEffect(() => {
-		if (isBeingRead || !wasOnCrumb.current) return;
-		wasOnCrumb.current = false;
-		document.querySelector<HTMLElement>(CRUMB)?.focus();
-	}, [isBeingRead]);
+		if (!isRead || !isDue.current) return;
+		isDue.current = false;
+		if (document.activeElement === document.body)
+			document.querySelector<HTMLElement>(CRUMB)?.focus();
+	});
 }
 
 export function OpenedExperiment(props: {
@@ -69,6 +66,8 @@ export function OpenedExperiment(props: {
 	listAnswers: number;
 	read: ExperimentsRead;
 	newest: ExperimentListed | undefined;
+	/** It was opened by the keyboard, which it is to have. */
+	isKeyboardDue: RefObject<boolean>;
 	onAddress: (address: string) => void;
 }) {
 	const { listed, place, read, newest, onAddress } = props;
@@ -82,7 +81,7 @@ export function OpenedExperiment(props: {
 	const last = read.get(n);
 	const answer =
 		last && (isAnswered || knowsVersionOf(place, last.said)) ? last : undefined;
-	useKeyboardKeptOnCrumb(!answer);
+	useKeyboardOnceRead(answer !== undefined, props.isKeyboardDue);
 	if (answer)
 		return (
 			<ExperimentPage

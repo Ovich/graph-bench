@@ -5,7 +5,7 @@ import type {
 	ExperimentSetup,
 	ExperimentsOverview,
 } from "@graph-bench/contracts";
-import { useEffect, useRef } from "react";
+import { type RefObject, useEffect, useRef } from "react";
 import { ReadProblem } from "../lib/read-problem";
 import { useRetriedRead } from "../lib/use-read-json";
 import { calibrationAddressOf } from "./calibration-address";
@@ -94,7 +94,7 @@ function OverviewScreen(props: ScreenProps & { place?: ExperimentPlace }) {
 	const instance = useExperimentsInstance();
 	const open =
 		props.place && experimentAddressOf({ experiment: props.place.experiment });
-	useKeyboardFollowsOpening(open);
+	const isKeyboardDue = useKeyboardFollowsOpening(open);
 	const { reading, retry, isFresh, answers } = useOverview(open, props.liveSeq);
 	const first = useFirstOpened(
 		open,
@@ -133,6 +133,7 @@ function OverviewScreen(props: ScreenProps & { place?: ExperimentPlace }) {
 			listAnswers={answers}
 			read={read.current}
 			newest={newest}
+			isKeyboardDue={isKeyboardDue}
 			onAddress={onLab}
 		/>
 	) : (
@@ -168,13 +169,17 @@ function useFirstOpened(
 /** The keyboard follows what opens: an experiment opened from its row by the keyboard has it on where one is, its
  * crumb; opened by its address, nothing takes it, no ring drawn unasked (D1-12); back on the list (Esc, the crumbs), it is
  * on that experiment's row again (V2-7, D1-4). */
-function useKeyboardFollowsOpening(open: string | undefined) {
+function useKeyboardFollowsOpening(
+	open: string | undefined,
+): RefObject<boolean> {
 	/** What was open at the last render; `null` before the first. */
 	const was = useRef<string | undefined | null>(null);
-	/** Read as the next place renders, while the list it leaves still stands: whether a row of it had the keys. */
-	const isFromRow = useRef(false);
+	/** What opened is to have it once it is read: a row of the list had it, seen as the next place renders, while the list
+	 * it leaves still stands. */
+	const isDue = useRef(false);
 	if (open !== was.current)
-		isFromRow.current = !!document.activeElement?.closest(LINE);
+		isDue.current =
+			was.current === undefined && !!document.activeElement?.closest(LINE);
 	useEffect(() => {
 		const before = was.current;
 		was.current = open;
@@ -185,13 +190,8 @@ function useKeyboardFollowsOpening(open: string | undefined) {
 					`${LINE}[data-line="${CSS.escape(before ?? "")}"]`,
 				)
 				?.focus();
-		else if (before === undefined && isFromRow.current)
-			document
-				.querySelector<HTMLElement>(
-					'[data-component="Crumbs"] [aria-current="page"]',
-				)
-				?.focus();
 	});
+	return isDue;
 }
 
 /** A line of the list, its `data-line` the address of what it opens. */

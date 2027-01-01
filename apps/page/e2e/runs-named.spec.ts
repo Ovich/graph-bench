@@ -51,11 +51,17 @@ test("a case says the run it is an input of, and pressed, that run is opened in 
 	);
 	const { overview, detail } = firstMoment("budget");
 	try {
-		await page.route(/\/api\/(experiments|comparisons)/, (route) =>
-			route.fulfill({
-				json: route.request().url().includes("/versions/") ? detail : overview,
-			}),
-		);
+		await page.route(/\/api\/(experiments|comparisons)/, (route) => {
+			const { pathname } = new URL(route.request().url());
+			return route.fulfill({
+				json:
+					pathname === "/api/experiments"
+						? overview
+						: pathname === "/api/experiments/1"
+							? overview.experiments.find(({ n }) => n === 1)
+							: detail,
+			});
+		});
 		const url = bench.start();
 		for (const viewport of VIEWPORTS) {
 			await page.setViewportSize(viewport);
