@@ -104,13 +104,13 @@ test("nor does it wait for the first look at heavy experiments, at the list or a
 	});
 	const { records } = shop;
 	const answered = async (at: string, path: string) =>
-		(await fetch(`${at}/api/experiments${path}`)).json();
+		(await fetch(`${at}/api/${path}`)).json();
 	const heavy = { folder: shop.folder, records };
 	const { at } = await threadServed(undefined, heavy);
 	const look = async () => {
 		let said: unknown;
 		const waits = await smallWaitsDuring(at, async () => {
-			said = await answered(at, "");
+			said = await answered(at, "experiments-listed");
 		});
 		expectNeverHeld(waits);
 		// the machinery's own reading of them, whole and at once
@@ -128,7 +128,7 @@ test("nor does it wait for the first look at heavy experiments, at the list or a
 	const another = await threadServed(undefined, heavy);
 	expectNeverHeld(
 		await smallWaitsDuring(another.at, async () => {
-			expect(await answered(another.at, "/1")).toEqual(
+			expect(await answered(another.at, "experiments/1")).toEqual(
 				ExperimentReading.shown(records, 1),
 			);
 		}),
