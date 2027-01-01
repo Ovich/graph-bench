@@ -215,6 +215,28 @@ test("a question's answers in one line, as the cases list has them: who was pick
 	);
 });
 
+test("a check says what it found, each side named: nobody reasoned", () => {
+	const counted = (side: "a" | "b", value: number, why: string) => ({
+		reading: "length",
+		grader: "programmatic" as const,
+		side,
+		value,
+		why,
+	});
+	const html = viewOf(
+		pairOf({
+			judgements: [
+				counted("a", 1, "6 words, 2-12 asked"),
+				counted("b", 0, "14 words, 2-12 asked"),
+			],
+		}),
+		[{ reading: "length", grader: "programmatic", a: 1, b: 0 }],
+	);
+	expect(shownIn(html).replaceAll(/\s+/g, " ")).toContain(
+		"found: original 6 words, 2-12 asked · v4 14 words, 2-12 asked",
+	);
+});
+
 /** The judges' words in a pane so wide: its columns' widths and what each line's pick writes, with what is natural to them. */
 const judgesIn = (
 	pane: number,

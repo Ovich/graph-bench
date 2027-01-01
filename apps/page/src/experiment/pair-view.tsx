@@ -272,6 +272,8 @@ interface Answer extends Omit<PairAnswer, "short"> {
 	asked?: RubricCriterion | undefined;
 	/** Judges pick one of the two on it. */
 	isPicked: boolean;
+	/** Code answers it, no judge: it says what it found. */
+	isCheck: boolean;
 	/** Its two judgments picked the same. */
 	isAgreed?: boolean;
 	/** Each reason, whose it is said before it. */
@@ -324,6 +326,7 @@ export function answersOf(
 		const { reading } = each;
 		const asked = questions?.get(reading);
 		const isPick = isPicked(each);
+		const isCheck = each.grader === "programmatic";
 		// half its answers say nothing yet
 		if (each.pending)
 			return {
@@ -332,6 +335,7 @@ export function answersOf(
 				words: "",
 				lean: "none",
 				isPicked: isPick,
+				isCheck,
 				isSplit: false,
 				title: "",
 				reasons: [],
@@ -345,6 +349,7 @@ export function answersOf(
 			asked,
 			...answer,
 			isPicked: isPick,
+			isCheck,
 			title: unaskedOf(held, a, b) ?? answer.title,
 			isAgreed:
 				isPick &&
@@ -463,12 +468,20 @@ export const answerColumnsOf = (
 	];
 };
 
-/** The reasoning of a closed row: of the judges of two, the first one's words under what its A and B were. */
+/** The reasoning of a closed row: of the judges of two, the first one's words under what its A and B were; of each side,
+ * whose it is; of a check, what it found. */
 function ReasoningInRow({
 	reasons,
 	isPicked,
-}: Pick<Answer, "reasons" | "isPicked">) {
+	isCheck,
+}: Pick<Answer, "reasons" | "isPicked" | "isCheck">) {
 	const [first] = reasons;
+	// the same said of both sides is said once
+	const isSame =
+		reasons.length > 1 && reasons.every(({ why }) => why === first?.why);
+	const said = isSame
+		? first?.why
+		: reasons.map(({ of, why }) => (of ? `${of} ${why}` : why)).join(" · ");
 	return (
 		<span className={`xp-mute reasoning-in-row${isPicked ? " of-pick" : ""}`}>
 			{first?.isOfTwo ? (
@@ -477,7 +490,7 @@ function ReasoningInRow({
 					{first.why}
 				</>
 			) : (
-				[...new Set(reasons.map(({ why }) => why))].join(" · ")
+				said && (isCheck ? `found: ${said}` : said)
 			)}
 		</span>
 	);
