@@ -26,10 +26,10 @@ So people change prompts on impression, and evaluate before a release, if at all
 
 ## Target users
 
-| User | Who they are | What they need |
-|---|---|---|
-| **Primary user**: the coding agent | works in the developer's project, through the CLI and its skill | short, exact answers it can act on; the next command; no waiting |
-| **Customer**: the developer | owns the application and its results, often alone, working beside the agent or away | to see what is going on at a glance, to trust a result, to stay in control of goal, spend and code |
+| User                               | Who they are                                                                        | What they need                                                                                     |
+| ---------------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| **Primary user**: the coding agent | works in the developer's project, through the CLI and its skill                     | short, exact answers it can act on; the next command; no waiting                                   |
+| **Customer**: the developer        | owns the application and its results, often alone, working beside the agent or away | to see what is going on at a glance, to trust a result, to stay in control of goal, spend and code |
 
 When the two pull apart, the agent's work comes first: nothing made for the page slows a command or changes an answer.
 
@@ -47,14 +47,14 @@ When the two pull apart, the agent's work comes first: nothing made for the page
 
 ### What becomes easy
 
-| Capability | Before | With graph-bench |
-|---|---|---|
-| **See everything** | read traces and logs, one tool for each | one page, live: every run, subgraph, model call, tool call and state change; the context as the model received it; the cost and the cache; what the agent is doing now |
-| **Find the cause** | read a whole trace | go from a wrong sentence to the call that wrote it, and to where each value came from |
-| **Run complex cases on complex graphs** | rebuild the situation by hand | take a case from a real run, name it, and replay it: a step at any depth of nested graphs, or a whole graph with the store it had |
-| **Compare versions** | two outputs, side by side, from memory | many cases, several replays each, judged blind, with how sure the result is |
-| **Try many ideas** | set up each one by hand | a few cases first, more only if the idea deserves them |
-| **Work unattended** | sit beside it | the agent works within the goal and the budget, and stops with an answer |
+| Capability                              | Before                                  | With graph-bench                                                                                                                                                       |
+| --------------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **See everything**                      | read traces and logs, one tool for each | one page, live: every run, subgraph, model call, tool call and state change; the context as the model received it; the cost and the cache; what the agent is doing now |
+| **Find the cause**                      | read a whole trace                      | go from a wrong sentence to the call that wrote it, and to where each value came from                                                                                  |
+| **Run complex cases on complex graphs** | rebuild the situation by hand           | take a case from a real run, name it, and replay it: a step at any depth of nested graphs, or a whole graph with the store it had                                      |
+| **Compare versions**                    | two outputs, side by side, from memory  | many cases, several replays each, judged blind, with how sure the result is                                                                                            |
+| **Try many ideas**                      | set up each one by hand                 | a few cases first, more only if the idea deserves them                                                                                                                 |
+| **Work unattended**                     | sit beside it                           | the agent works within the goal and the budget, and stops with an answer                                                                                               |
 
 Others do parts of this well: tracing platforms see, evaluation frameworks score, replay tools run again. What graph-bench stands on is the whole loop in one place, on the developer's machine, with two things held to throughout: **any step of a nested graph is run again from its recorded state**, and **a difference counts only beyond the original's own noise, as blind judges see it**.
 
@@ -72,13 +72,13 @@ Most ideas fail. The team that finds the good one is the team that can afford to
 
 ### Ownership
 
-| Who | Owns |
-|---|---|
-| **The person** | the goal: what better is, what it may cost, what goes into their code, what the project's evals keep. How closely they follow is theirs to say in a sentence, never a mode to configure |
-| **The project's agent** | the work, and what the results mean for the next step, with the person |
-| **The skill** | the method: where to look first, which cases, when to drop, repair or go on. It is text, because method improves with use |
-| **The judging panel** | the verdict on each pair, and nothing else. It never analyses the results or advises |
-| **The bench** | the facts: it runs what it is told, compares like with like, counts, and says how sure that is |
+| Who                     | Owns                                                                                                                                                                                    |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **The person**          | the goal: what better is, what it may cost, what goes into their code, what the project's evals keep. How closely they follow is theirs to say in a sentence, never a mode to configure |
+| **The project's agent** | the work, and what the results mean for the next step, with the person                                                                                                                  |
+| **The skill**           | the method: where to look first, which cases, when to drop, repair or go on. It is text, because method improves with use                                                               |
+| **The judging panel**   | the verdict on each pair, and nothing else. It never analyses the results or advises                                                                                                    |
+| **The bench**           | the facts: it runs what it is told, compares like with like, counts, and says how sure that is                                                                                          |
 
 **The agent sees everything the person sees, or more.** Bench and skill are one product, released together: when something is hard to use, the first question is which of the two should change.
 
@@ -141,13 +141,13 @@ Nothing is sent home, so these are read on real projects, with the people who us
 
 The product grows from use, not from anticipation: an outcome is worked on when real work on the released version shows what it needs, and its design follows that evidence.
 
-| Horizon | Outcome for the user | State |
-|---|---|---|
-| **Done** | A run is understood down to each call, and a change is judged on real cases | in use: runs, recordings, call labs, experiments on a step or a whole graph |
-| **Now** | An experiment is sound before it is paid for, and a result can be relied on and read at a glance | rehearsal, blind judging apart from the project's agent, a daily budget; a page that stays quick while the agent works |
-| **Next** | The project's evals grow with it: what an experiment proved is kept, and a later change that undoes it is seen | the cases, the criteria and the verdicts are recorded; keeping them from one experiment to the next is to be designed |
-| **Next** | Any LangGraph project connects with no setup knowledge, and conversations of many turns are worked as naturally as one run | the common cases work; the rest as real projects bring it |
-| **Later** | The bench learns: each project keeps what its experiments showed, for and against, and the agent draws on it for its next idea | an idea, waiting for use to ask |
+| Horizon   | Outcome for the user                                                                                                           | State                                                                                                                  |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| **Done**  | A run is understood down to each call, and a change is judged on real cases                                                    | in use: runs, recordings, call labs, experiments on a step or a whole graph                                            |
+| **Now**   | An experiment is sound before it is paid for, and a result can be relied on and read at a glance                               | rehearsal, blind judging apart from the project's agent, a daily budget; a page that stays quick while the agent works |
+| **Next**  | The project's evals grow with it: what an experiment proved is kept, and a later change that undoes it is seen                 | the cases, the criteria and the verdicts are recorded; keeping them from one experiment to the next is to be designed  |
+| **Next**  | Any LangGraph project connects with no setup knowledge, and conversations of many turns are worked as naturally as one run     | the common cases work; the rest as real projects bring it                                                              |
+| **Later** | The bench learns: each project keeps what its experiments showed, for and against, and the agent draws on it for its next idea | an idea, waiting for use to ask                                                                                        |
 
 ## Assumptions to keep testing
 
