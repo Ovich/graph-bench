@@ -8,6 +8,6 @@ await serveInstance(folder, folder);
 for await (const line of console) {
 	const [act, ms] = line.split(" ");
 	if (act === "end") pageThreads.end();
-	else pageThreads.act({ block: Number(ms) });
+	else await pageThreads.act({ block: Number(ms) });
 	console.log("told");
 }
