@@ -16,7 +16,10 @@ const NOT_THE_PANELS = "answers_not_the_panels";
 const PUT_ASIDE = ".not-the-panels";
 
 /** The answers of files the panel was never handed, put aside; those recorded before stay. */
-export function putAside(records: Records, { n, setup }: ComparisonRecord): void {
+export function putAside(
+	records: Records,
+	{ n, setup }: ComparisonRecord,
+): void {
 	const handed = handedIn(
 		forExperiment(records, records.experiments.get(setup.experiment)),
 	);

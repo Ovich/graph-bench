@@ -199,11 +199,7 @@ async function started(
 				return names.length ? [`  ${name}: ${judgedTakenOutWords(names)}`] : [];
 			}),
 			...(questionsOf(plan.read).length
-				? [
-						...askedLines(plan.read),
-						...noGradeLines(plan.read),
-						"  judged by the judging panel alone, which gbench try starts by itself: launch no judge yourself",
-					]
+				? [...askedLines(plan.read), ...noGradeLines(plan.read)]
 				: ["  no rubric yet: replays run, nothing is judged"]),
 			...(changed.length
 				? [
@@ -215,6 +211,11 @@ async function started(
 			...[
 				whoReadsWhat(questionsOf(plan.read), { common: plan.read.read }),
 			].flatMap((each) => (each ? [`  ${each}`] : [])),
+			...(questionsOf(plan.read).some(({ grader }) => grader !== "programmatic")
+				? [
+						"  judged by the judging panel alone, which gbench try starts by itself: launch no judge yourself",
+					]
+				: []),
 			...(long ? [`  ${long}`] : []),
 			...(hasRuns && !newest && !left ? [`  ${first.how}`] : []),
 		].join("\n"),

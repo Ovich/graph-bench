@@ -5,9 +5,9 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { EXIT } from "@graph-bench/contracts";
 import { Compare } from "../compare";
-import { knownAnswersFolder, knownAnswerTests } from "./known-answers";
 import { Experiment } from "./index";
 import { judgeVerbOf } from "./judge-verb";
+import { knownAnswersFolder, knownAnswerTests } from "./known-answers";
 import { answerJudgeFile, type Shop, shopWith } from "./shop.fixture";
 
 async function rehearsed() {

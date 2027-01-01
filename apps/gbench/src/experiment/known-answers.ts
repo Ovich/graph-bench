@@ -4,7 +4,11 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { EXIT, type VerbAnswer, type VerbRequest } from "@graph-bench/contracts";
+import {
+	EXIT,
+	type VerbAnswer,
+	type VerbRequest,
+} from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import { gbenchLine } from "../lib/command-lines";
 import { plural } from "../lib/plural";

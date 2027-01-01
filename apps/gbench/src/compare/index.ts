@@ -26,11 +26,7 @@ import {
 	judgesFolderOf,
 	judgesHomeOf,
 } from "./judge-files";
-import {
-	ALL_BY_THE_PANEL,
-	judgesRead,
-	takePutAsideText,
-} from "./judges-read";
+import { ALL_BY_THE_PANEL, judgesRead, takePutAsideText } from "./judges-read";
 import {
 	comparisonsToJudge,
 	filesToJudge,
