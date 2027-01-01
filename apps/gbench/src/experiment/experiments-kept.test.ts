@@ -649,3 +649,68 @@ test("after a sample is written, as many queries whatever the other experiments"
 	};
 	expect(await queriesAfterSample(4)).toBe(await queriesAfterSample(1));
 }, 60_000);
+
+/** The experiments worked out again over `act`, looked at each time a replay goes and once it is over. */
+async function workedOutAgain(
+	shop: Shop,
+	act: () => Promise<unknown>,
+): Promise<number[]> {
+	const { records } = shop;
+	const keptNow = () =>
+		new Map(
+			Records.memoryOf(records, EXPERIMENTS_KEPT, () => ({
+				byNumber: new Map<number, unknown>(),
+			})).byNumber,
+		);
+	expectSame(shop, "before it");
+	let before = keptNow();
+	const again = new Set<number>();
+	const look = () => {
+		expectSame(shop, `its line: ${Work.doing(records)}`);
+		const now = keptNow();
+		for (const [n, each] of now) if (before.get(n) !== each) again.add(n);
+		before = now;
+	};
+	shop.ways.onReplay = look;
+	await act();
+	look();
+	return [...again].sort();
+}
+
+test("a line on the original works out again the experiment at work, and none of those that are over", async () => {
+	const shop = await shopWithEnded(2);
+	expect(
+		await workedOutAgain(shop, () =>
+			shop.judged(shop.tryIt("original", { cases: "8" })),
+		),
+	).toEqual([3]);
+}, 60_000);
+
+test("a line on a version another experiment holds too: that one again only where a stop of it is hidden meanwhile", async () => {
+	const shop = await twoExperiments();
+	const { records } = shop;
+	const lineOn = (version: string) => {
+		const at = Date.now();
+		records.now.keepLine(records.project.place, {
+			line: { typed: `gbench try ${version}`, version },
+			doing: `${version}: 1 of 6 replays in`,
+			out: [],
+			before: 0,
+			began: { line: `gbench try ${version}`, at, recordedAt: at },
+		});
+		return Promise.resolve();
+	};
+	const [shared = ""] = experimentOf(shop, 1).setup.versions.filter(
+		(name) => name !== "original",
+	);
+	expect(await workedOutAgain(shop, () => lineOn(shared))).toEqual([2]);
+	await lineOn("another");
+	Halts.versionStopped(
+		records,
+		1,
+		shared,
+		{ kind: "failed", words: "its server ended" },
+		new Date(),
+	);
+	expect(await workedOutAgain(shop, () => lineOn(shared))).toEqual([1, 2]);
+}, 60_000);

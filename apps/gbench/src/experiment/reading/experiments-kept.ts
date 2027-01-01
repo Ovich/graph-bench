@@ -176,6 +176,7 @@ function lineMark(
 			WorkNow.judgeAskedAt(records),
 		WorkNow.markOf(records),
 		WorkNow.doing(records),
+		WorkNow.namedNow(records),
 		// how long its replays are out is said by the minute, and a version it only looks at may be none of the experiment's
 		began && [
 			began,
@@ -208,9 +209,12 @@ function movedByOf(
 		versions.map((name) => rows?.get(versionMarkOf(name))),
 		original,
 		endedAs,
-		stops.filter(([of]) => of.startsWith(ownPrefix(record.n))),
-		// a version it shares with the experiment at work
-		versions.filter((name) => named.includes(name)),
+		stops.flatMap(([of, stop]) => {
+			if (!of.startsWith(ownPrefix(record.n))) return [];
+			// hidden while a line is at work on it, whichever experiment's: all a line changes of one that is over
+			const version = of.slice(ownPrefix(record.n).length);
+			return [[of, stop, named.includes(version)]];
+		}),
 		judgedFor(place).filter((n) => comparisons.has(n)),
 		[...comparisons].flatMap((n) => handedIn(place).get(n) ?? []),
 		answers.map(stampOf),
