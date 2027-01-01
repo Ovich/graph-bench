@@ -157,10 +157,10 @@ test("a version's verdict again, and one case: both outputs, what each judge cho
 	);
 	expect(one.text).toMatch(
 		// which way round each judge was shown them is by lot
-		/says when: original · A = (?:v2, B = original|original, B = v2): "by rule" · A = (?:v2, B = original|original, B = v2): "by rule"\n/,
+		/says when: original · reasoning: A = (?:v2, B = original|original, B = v2): "by rule" · A = (?:v2, B = original|original, B = v2): "by rule"\n/,
 	);
 	expect(one.text).toContain(
-		"length: original passes (6 words, 2-12 asked) · v2 passes (3 words, 2-12 asked)",
+		"length: original passes (found: 6 words, 2-12 asked) · v2 passes (found: 3 words, 2-12 asked)",
 	);
 	expect(one.text).toContain(
 		"\n  original\n    thank you, it comes Monday (1)\n  v2\n    it comes (1)\n  original at send\n    thank you, it comes Monday (1), the shop\n  v2 at send\n    it comes (1), the shop\n  1 call of v2, answered beside original's: gbench show v2/r1/1 --calls all",
@@ -378,4 +378,36 @@ test("a pair's text printed already is counted, not printed again: readers overl
 	const { text } = show(shop, `v1/${shop.cases()[0]}`);
 	expect(text.split("source line 3,")).toHaveLength(2);
 	expect(text).toMatch(/\n {4}… \d+ lines as above/);
+});
+
+test("a judged version says how many pairs wait for the person's label, and where; none once they have all theirs", async () => {
+	const shop = shopWith({ conversations: 8 });
+	await shop.start();
+	await shop.judged(shop.tryIt(shop.worktree("a", "Monday it comes")));
+	const { calibrations } = shop.records;
+	for (const each of calibrations.of(1)) calibrations.remove(each.n);
+	expect(show(shop, "v1").text).not.toContain("to label");
+	calibrations.add(1, {
+		criteria: ["kind"],
+		words: { kind: "kind" },
+		pairs: ["r1", "r2"].map((name) => ({
+			id: `label-${name}`,
+			comparison: 1,
+			pair: `p-${name}`,
+			case: name,
+			samples: { a: "a", b: "b" },
+			first: "a" as const,
+			half: "random" as const,
+			outputs: { kind: ["A", "B"] as [string, string] },
+			grader: { kind: { label: "tie" as const } },
+			labels: {},
+		})),
+	});
+	expect(show(shop, "v1").text).toMatch(
+		/\n {2}2 pairs to label, .*on the page, exp:1\/calibration$/,
+	);
+	const [draw] = calibrations.of(1);
+	for (const name of ["r1", "r2"])
+		calibrations.label(draw?.n ?? 0, `label-${name}`, "kind", "A");
+	expect(show(shop, "v1").text).not.toContain("to label");
 });

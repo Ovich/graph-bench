@@ -336,6 +336,20 @@ const notStarted = (
 	...(startedAt ? { start: { startedAt, endedAt: at } } : {}),
 });
 
+/** How many pairs wait for the person's own label, on what is asked of the cases listed now. */
+export function pairsToLabel(
+	records: Pick<RecordsReader, "calibrations">,
+	{ n, setup }: ExperimentRecord,
+): number {
+	const draw = records.calibrations.of(n).at(-1);
+	const isListed = isListedIn(setup.file.read);
+	return (draw?.pairs ?? []).filter(
+		(pair) =>
+			isListed(pair.case) &&
+			draw?.criteria.some((each) => pair.labels[each] === undefined),
+	).length;
+}
+
 /**
  * V2-29: `4 judge files waiting: gbench judge --panel`; D4-9: files of several versions, how many each, so the count a stopped
  * line says of its own version is found in it: `95 judge files waiting (92 of v2, 3 of v1): gbench judge --panel`.
@@ -816,13 +830,7 @@ function experimentShown(
 		state.rubric.criteria,
 	);
 	const ended = endedAs(records, state);
-	const draw = records.calibrations.of(state.n).at(-1);
-	const isListed = isListedIn(record.setup.file.read);
-	const toLabel = (draw?.pairs ?? []).filter(
-		(pair) =>
-			isListed(pair.case) &&
-			draw?.criteria.some((each) => pair.labels[each] === undefined),
-	).length;
+	const toLabel = pairsToLabel(records, record);
 	return {
 		n: state.n,
 		question: state.question,

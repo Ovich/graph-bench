@@ -311,7 +311,7 @@ export function sentData(shown: SentPair, at?: number): { sent?: Sent } {
 }
 
 /**
- * `show compare:<n>/p<k>` with the same section under its head, which names both sides whether judging is open or not:
+ * `show compare:<n>/p<k>` with the same section after what its judges and checks answered:
  * the answer as it is where it shows no pair, or a replay of it is held no more.
  */
 export function withSentOfPair(
@@ -326,10 +326,9 @@ export function withSentOfPair(
 	const sample = pair && samples.get(pair.b);
 	if (!setup || !against || !sample) return answer;
 	const sides = { reference: setup.a, version: setup.b, against, sample };
-	const [head = "", ...answers] = answer.text.split("\n");
 	return {
 		...answer,
-		text: [head, ...sentLines(sides), ...answers].join("\n"),
+		text: [answer.text, ...sentLines(sides)].join("\n"),
 		data: { ...(answer.data as object), ...sentData(sides) },
 	};
 }

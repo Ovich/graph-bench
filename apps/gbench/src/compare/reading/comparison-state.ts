@@ -29,7 +29,12 @@ import {
 import { filesToCome } from "./judge-turns";
 import { answersNameOf } from "./judges-answers";
 import { oncePerAnswers } from "./once-per-answers";
-import { judgedTakenOut, pairAnswersOf } from "./pair-answers";
+import {
+	answerWords,
+	behindWords,
+	judgedTakenOut,
+	pairAnswersOf,
+} from "./pair-answers";
 import { byChanceOf } from "./verdict-bar";
 import { besideSpread, pairsACase, verdictsOf } from "./verdicts";
 
@@ -533,11 +538,15 @@ export function comparisonLines(
 	];
 }
 
-const sideWords = (each: PairJudgement): string => {
+const sideWords = (
+	each: PairJudgement,
+	names: { a: string; b: string },
+): string => {
 	if (each.settled) return "settled";
 	if (each.failed && each.side === "pair") return "a failed replay";
-	if (each.shownFirst) return `${each.shownFirst} shown first`;
-	return each.side === "both" ? "a, b" : each.side;
+	if (each.shownFirst) return `${names[each.shownFirst]} shown first`;
+	if (each.side === "both") return `${names.a} and ${names.b}`;
+	return each.side === "pair" ? "pair" : names[each.side];
 };
 
 /**
@@ -571,11 +580,13 @@ export function pairLines(
 	const picked = (value: number) =>
 		`${setup.b} ${value === 1 ? "worse" : value === 0 ? "better" : "same"}`;
 	const shown = pairAddressesOf(records, comparison, pair);
+	// two replays of the same version go by the letters
+	const names = setup.a === setup.b ? { a: "a", b: "b" } : setup;
 	return [
 		`compare:${comparison.n}/${pair.id} · case ${pair.case} · ${setup.a} ${shown.a} · ${setup.b} ${shown.b}`,
 		...answers.map(
 			(each) =>
-				`  ${each.reading} · ${sideWords(each)}: ${each.side === "pair" ? picked(each.value) : String(each.value)}${each.why ? ` · ${each.why}` : ""}`,
+				`  ${each.reading} · ${sideWords(each, names)}: ${each.side === "pair" ? picked(each.value) : answerWords(each)}${each.why ? ` · ${behindWords(each, each.why)}` : ""}`,
 		),
 	];
 }

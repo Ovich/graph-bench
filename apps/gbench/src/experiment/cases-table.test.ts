@@ -65,6 +65,7 @@ test("a sign a replay, a column a criterion: better, worse, same, judges apart; 
 		"            1       2",
 		"    refund  ↓ = ↑   Y Y→N N   a refund refused",
 		"    r2      ± ↑     Y N→Y",
+		"  of 5 pairs: says when differs 3 · keeps the facts differs 2 · judges disagree 1",
 	]);
 });
 
@@ -86,7 +87,10 @@ test("grades and checks as the page has them; nothing before a judge has answere
 		columns,
 		cases: [{ name: "r1", replays: replays([graded, check]) }],
 	});
-	expect(rows.at(-1)).toBe("    r1  5→4   ✓→✕");
+	expect(rows.at(-2)).toBe("    r1  5→4   ✓→✕");
+	expect(rows.at(-1)).toBe(
+		"  of 1 pair: g differs 1 · c differs 1 · a check fails 1",
+	);
 	expect(
 		casesTableLines({
 			columns,
@@ -98,6 +102,29 @@ test("grades and checks as the page has them; nothing before a judge has answere
 			],
 		}),
 	).toEqual([]);
+});
+
+test("a case whole, after its replays: its change on the first criterion, and that it is unstable, each said in the legend", () => {
+	const [, legend, head, one, two, counts] = casesTableLines({
+		columns: [column("says when", 1)],
+		cases: [
+			{
+				name: "r1",
+				delta: "+33",
+				isUnstable: true,
+				shows: "a refund",
+				replays: replays([pick(1)], [pick(0)], [pick(1)]),
+			},
+			{ name: "r2", delta: "0", replays: replays([pick(0.5)]) },
+		],
+	});
+	expect(legend).toContain("Δ the case's change on 1; unstable: its replays");
+	expect(head).toMatch(/^ +1 +Δ$/);
+	expect(one).toBe("    r1  ↑ ↓ ↑   +33     unstable   a refund");
+	expect(two).toBe("    r2  =       0");
+	expect(counts).toBe(
+		"  of 4 pairs: says when differs 3 · in an unstable case 3",
+	);
 });
 
 test("the main criterion has four of the eight reasons, however many the others lost; what one leaves the other takes", () => {

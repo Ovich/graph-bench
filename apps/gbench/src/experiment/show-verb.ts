@@ -72,7 +72,7 @@ import {
 } from "./reading/experiment-state";
 import { nowWords } from "./reading/now-doing";
 import { itselfOf } from "./reading/original-alone";
-import { Overview } from "./reading/overview";
+import { Overview, pairsToLabel } from "./reading/overview";
 import { replaysOf } from "./reading/replay-pairs";
 import { rubricLines, rubricsOf } from "./reading/rubric-history";
 import { shortList } from "./reading/short-list";
@@ -106,6 +106,7 @@ import {
 	leftText,
 	pageOf,
 	questionReasonsOf,
+	toLabelLine,
 	type VersionVerdict,
 	verdictLines,
 	verdictOf,
@@ -716,6 +717,7 @@ function versionAnswer(
 		record ? judgesOf(records, record) : {},
 	).filter(([, { of }]) => of);
 	const differ = record ? labelledOtherwise(records, record) : {};
+	const toLabel = pairsToLabel(records, experiment);
 	// the result stands while a new wave's files wait for their judges
 	const newest = newestComparisonOf(
 		records,
@@ -786,6 +788,7 @@ function versionAnswer(
 							`    ${each.case}: the person ${each.person}, its judge ${each.judge}${each.why ? `: ${each.why}` : ""}`,
 					),
 				]),
+				...(toLabel ? [toLabelLine(context, experiment.n, toLabel)] : []),
 			].join("\n"),
 			next,
 			EXIT.done,

@@ -56,6 +56,38 @@ test("--no: each case behind a no, each no with its reason beside the other side
 	expect(named.next).toEqual(["gbench show v1/r1/1 --calls"]);
 });
 
+test("--no lists where a check fails, with what it found on each side, as it does a judge's no; one that fails nowhere only where it is all there is", async () => {
+	const shop = shopWith({ conversations: 8 });
+	await shop.start();
+	const long = "it comes Monday if all goes as it should and nobody is ill";
+	await shop.judged(shop.tryIt(shop.worktree("a", long)));
+	const { exit, text, data } = show(shop, "v1", { no: true });
+	expect(exit).toBe(0);
+	expect(text).toStartWith("length: fails on v1 18 of 18, original 0 of 18\n");
+	expect(text).toMatch(
+		/ {2}v1\/r1\/2 fails: \d+ words, 2-12 asked {2}\| {2}original\/r1\/2 passes/,
+	);
+	expect(data).toMatchObject({
+		questions: [{ question: "length", by: "check" }],
+	});
+	const table = show(shop, "v1").text;
+	expect(table).toMatch(
+		/\n {2}of 18 pairs: .*length differs 18 · a check fails 18/,
+	);
+	expect(table).toMatch(/\n {6}r1\/1 {2}found: \d+ words, 2-12 asked\n/);
+	// the case says what the check found, whose it is, and a judge's reasoning as its own
+	const one = show(shop, "v1/r1/2").text;
+	expect(one).toMatch(
+		/length: original passes \(found: \d+ words, 2-12 asked\) · v1 fails \(found: \d+ words/,
+	);
+	const fine = shopWith({ conversations: 8 });
+	await fine.start();
+	await fine.judged(fine.tryIt(fine.worktree("a", "it comes")));
+	expect(show(fine, "v1", { no: true }).text).toBe(
+		"length: fails on v1 0 of 18, original 0 of 18",
+	);
+});
+
 test("--no under its cap: whole cases while they fit, the others named, the wider line", async () => {
 	const shop = await promising();
 	const { text, next, truncated } = show(shop, "v1", { no: true, max: "100" });
@@ -73,9 +105,10 @@ test("--no of a question that isn't one of yes or no, or where none is asked: re
 		next: ["gbench show v1 --no facts"],
 	});
 	expect(other.text).toContain(
-		'"kind" is no yes or no criterion of v1: they are facts',
+		'"kind" is no yes or no criterion or check of v1: they are facts, length',
 	);
 	const none = shopWith({ conversations: 8 });
+	none.write(FILE.replace("    length: { check: words 2-12 }\n", ""));
 	await none.start();
 	await none.judged(none.tryIt(none.worktree("a", "it comes")));
 	expect(show(none, "v1").text).not.toContain("yes: ");
@@ -116,13 +149,13 @@ test("the original's reasons are named, its comparison against itself at a pair 
 	expect(named.next).toEqual([`gbench show ${pair}`]);
 	// two replays read beside each other, then the third, left alone
 	expect(show(shop, "original/r1/2").text).toContain(
-		"\n  facts: replay 1 no (by rule) · replay 2 no (by rule)\n",
+		"\n  facts: replay 1 no (reasoning: by rule) · replay 2 no (reasoning: by rule)\n",
 	);
 	expect(show(shop, "original/r1").text).toMatch(
-		/\n {2}kind: neither · A = replay [12], B = replay [12]: "by rule" · A = replay [12], B = replay [12]: "by rule"\n/,
+		/\n {2}kind: neither · reasoning: A = replay [12], B = replay [12]: "by rule" · A = replay [12], B = replay [12]: "by rule"\n/,
 	);
 	expect(show(shop, "original/r1/3").text).toContain(
-		"\n  facts: replay 3 no (by rule)\n",
+		"\n  facts: replay 3 no (reasoning: by rule)\n",
 	);
 });
 
@@ -155,7 +188,7 @@ test("a no on the original's last replay alone, in no pair, is the one named, by
 		"\n  each answer and its reason: gbench show original/r2/3\n",
 	);
 	expect(show(shop, "original/r2/3").text).toContain(
-		"\n  facts: replay 3 no (by rule)\n",
+		"\n  facts: replay 3 no (reasoning: by rule)\n",
 	);
 	for (const address of ["original", "original/r2"])
 		expect(show(shop, address, { no: true }).next).toEqual([
@@ -259,7 +292,7 @@ test("a judging cut short is not judged yet, its next the line that goes on; not
 	expect(cut.next[0]).toBe("gbench judge --panel");
 	// its case says the same words
 	expect(show(shop, "v1/r1").text).toContain(
-		"\n  facts: original no (by rule) · v1 not judged yet\n",
+		"\n  facts: original no (reasoning: by rule) · v1 not judged yet\n",
 	);
 	const [comparison] = shop.records.comparisons.newest(1);
 	const handed = Work.handed(shop.records);
@@ -270,7 +303,7 @@ test("a judging cut short is not judged yet, its next the line that goes on; not
 	expect(givenUp.text).toContain("  v1/r1/1 not answered  |  original/r1/1 no");
 	expect(givenUp.next).toEqual(["gbench show v1"]);
 	expect(show(shop, "v1/r1").text).toContain(
-		"\n  facts: original no (by rule) · v1 not answered\n",
+		"\n  facts: original no (reasoning: by rule) · v1 not answered\n",
 	);
 });
 

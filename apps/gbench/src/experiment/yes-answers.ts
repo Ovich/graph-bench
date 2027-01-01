@@ -40,9 +40,10 @@ interface Answer {
 	why?: string;
 }
 
-/** A question's answers on each side, by replay. */
+/** A question's answers on each side, by replay. A check's: a pass is its yes, anything less its no. */
 interface YesAnswers {
 	question: string;
+	isCheck?: true;
 	of: Record<Side, Map<string, Answer>>;
 }
 
@@ -51,12 +52,17 @@ interface YesAnswers {
 export function yesAnswersOf(
 	records: Pick<Records, "comparisons">,
 	comparison: ComparisonRecord,
+	/** The checks too. */
+	{ withChecks = false } = {},
 ): YesAnswers[] {
 	const { criteria, pairs } = comparison.setup;
-	const asked = criteria.filter(({ grader }) => grader === "yes or no");
+	const asked = criteria.filter(
+		({ grader }) =>
+			grader === "yes or no" || (withChecks && grader === "programmatic"),
+	);
 	if (!asked.length) return [];
 	const byPair = answersByPair(records, comparison);
-	return asked.map(({ name }) => {
+	return asked.map(({ name, grader }) => {
 		const of: YesAnswers["of"] = { a: new Map(), b: new Map() };
 		for (const pair of pairs)
 			for (const each of byPair.get(pair.id) ?? []) {
@@ -74,7 +80,11 @@ export function yesAnswersOf(
 					);
 				}
 			}
-		return { question: name, of };
+		return {
+			question: name,
+			...(grader === "programmatic" ? { isCheck: true as const } : {}),
+			of,
+		};
 	});
 }
 
@@ -171,7 +181,12 @@ const goesOnLine = (
 		? "gbench judge --panel"
 		: gbenchLine("try", setup.b);
 
-/** `show <version>[/<case>] --no [<question>]`. */
+const CHECK_SAYS: Readonly<Record<string, string>> = {
+	yes: "passes",
+	no: "fails",
+};
+
+/** `show <version>[/<case>] --no [<question>]`: the noes of its judges, and where a check fails. */
 export function noAnswer(
 	context: VerbContext<Records>,
 	experiment: ExperimentRecord,
@@ -212,23 +227,35 @@ export function noAnswer(
 			: refused(context, "show", `${version} is not judged yet`, [
 					gbenchLine("show", version),
 				]);
-	const every = yesAnswersOf(records, comparison);
-	const its = every.filter(
-		(each) => question === true || each.question === question,
+	const every = yesAnswersOf(records, comparison, {
+		// the original's are read where its judges' reasons are
+		withChecks: !isOriginal,
+	});
+	// a check that fails nowhere has nothing behind it: said where it is asked for, or stands alone
+	const withNo = every.filter(
+		(each) =>
+			!each.isCheck ||
+			SIDES.some((side) => [...each.of[side].values()].some(isNo)),
 	);
+	const its =
+		question === true
+			? withNo.length
+				? withNo
+				: every
+			: every.filter((each) => each.question === question);
 	const [first] = every;
 	if (!first)
 		return refused(
 			context,
 			"show",
-			`${version} has no yes or no criterion: --no reads those alone`,
+			`${version} has no yes or no criterion${isOriginal ? "" : " and no check"}: --no reads those alone`,
 			[gbenchLine("show", version)],
 		);
 	if (!its.length)
 		return refused(
 			context,
 			"show",
-			`"${question}" is no yes or no criterion of ${version}: they are ${every.map((each) => each.question).join(", ")}`,
+			`"${question}" is no yes or no criterion${isOriginal ? "" : " or check"} of ${version}: they are ${every.map((each) => each.question).join(", ")}`,
 			[gbenchLine("show", asked, "--no", first.question)],
 		);
 	if (isOriginal) {
@@ -278,7 +305,7 @@ export function noAnswer(
 			its.some(({ question: asks }) => toJudge.has(`${id}\n${asks}`)),
 		);
 	const noes: string[] = [];
-	const parts = its.flatMap(({ question: asks, of }): Part[] => {
+	const parts = its.flatMap(({ question: asks, isCheck, of }): Part[] => {
 		const here = (side: Side) =>
 			new Map(
 				pairs.flatMap((pair) => {
@@ -286,14 +313,16 @@ export function noAnswer(
 					return answer ? [[pair[side], answer] as const] : [];
 				}),
 			);
-		const head = `${asks}: no on ${version} ${countWords(here("b"), "no")}, ${reference} ${countWords(here("a"), "no")}`;
+		const head = `${asks}: ${isCheck ? "fails" : "no"} on ${version} ${countWords(here("b"), "no")}, ${reference} ${countWords(here("a"), "no")}`;
 		const sideWords = (side: Side, pair: DrawnPair) => {
 			const id = pair[side];
 			const none = toJudge.has(`${pair.id}\n${asks}`)
 				? "not judged yet"
 				: "not answered";
 			const { is = none, why = "" } = of[side].get(id) ?? {};
-			return `${addresses.get(id) ?? versionOf[side]} ${is}${is === "no" && why ? `: "${why}"` : ""}`;
+			const says = isCheck ? (CHECK_SAYS[is] ?? is) : is;
+			const behind = is === "no" && why && (isCheck ? why : `"${why}"`);
+			return `${addresses.get(id) ?? versionOf[side]} ${says}${behind ? `: ${behind}` : ""}`;
 		};
 		const behind = pairs.filter((pair) => isBehindNo(of, pair));
 		noes.push(
@@ -338,8 +367,9 @@ export function noAnswer(
 			{
 				version,
 				against: reference,
-				questions: its.map(({ question: asks, of }) => ({
+				questions: its.map(({ question: asks, isCheck, of }) => ({
 					question: asks,
+					by: isCheck ? "check" : "judge",
 					noes: pairs
 						.filter((pair) => !left.includes(`${version}/${pair.case}`))
 						.filter((pair) => isBehindNo(of, pair))

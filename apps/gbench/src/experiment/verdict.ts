@@ -785,6 +785,14 @@ export const pageOf = (
 			}
 		: {};
 
+/** Where the person labels pairs, to check the judges; nothing waits for it. */
+export const toLabelLine = (
+	{ pageUrl }: Pick<VerbContext<Records>, "pageUrl">,
+	experiment: number,
+	count: number,
+): string =>
+	`  ${plural(count, "pair")} to label, by the person alone and only if they want to check the judges: ${pageUrl ? `${pageUrl}#` : "on the page, "}exp:${experiment}/calibration`;
+
 /** A case of the original there, with all its replays, by the case's own name (F21). */
 export const caseOfOriginalPageOf = (
 	{ pageUrl }: Pick<VerbContext<Records>, "pageUrl">,
