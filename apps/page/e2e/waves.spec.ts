@@ -24,6 +24,7 @@ const inTwoWaves = seededExperiment
 		"Compare.readJudgesNow(records);",
 		`const itself = Compare.drawn({ records }, judgedOf(records, experiment), { a: "original", b: "original" });
 for (const { path, answers } of itself.setup.files) {
+	handToPanel(path);
 	const pairs = [...new Set(readFileSync(path, "utf8").match(/\\bp-[0-9a-f]{8}\\b/g))];
 	writeFileSync(answers, pairs.map((pair, n) => JSON.stringify({ pair, read: "whole", why: "as plain", pick: n % 3 ? "A" : "B" })).join("\\n"));
 }

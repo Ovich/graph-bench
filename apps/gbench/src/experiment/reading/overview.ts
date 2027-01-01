@@ -1050,6 +1050,8 @@ function withItsCases(
 	record: ExperimentRecord,
 	each: ExperimentShown,
 	keep: KeptReading,
+	/** Names what is added as `each` is named: its stopped versions are read by their kept names. */
+	named: <T>(added: T) => T = (added) => added,
 ): OverviewExperiment {
 	const nextToCome = nextToComeOf(records, record);
 	const now = nowDoing(records, record, each);
@@ -1062,10 +1064,8 @@ function withItsCases(
 	const inComparisons = new Map(
 		byCase.flatMap((its) => (its ? [...its.covered.its] : [])),
 	);
-	const { stoppedEarly, comparisons: ofStopped } = stoppedShown(
-		records,
-		record,
-		keep,
+	const { stoppedEarly, comparisons: ofStopped } = named(
+		stoppedShown(records, record, keep),
 	);
 	return {
 		...each,
@@ -1172,7 +1172,21 @@ function wholeAmong(
 		const { kept, its, shown } = shownOf(record);
 		const whole = kept(
 			`with its cases, versions as ${namedAs}`,
-			() => withItsCases(its, record, shown, kept),
+			() =>
+				withItsCases(
+					its,
+					record,
+					shown,
+					kept,
+					namedAs === "shown"
+						? (added) =>
+								JSON.parse(
+									versionNumbersOf(records, record).shown(
+										JSON.stringify(added),
+									),
+								)
+						: undefined,
+				),
 			[shown],
 		);
 		return withItsRuns(its, record, whole, kept, runs);
