@@ -37,10 +37,24 @@ export const filesToJudge = readInBefore(filesWaiting);
 /** D4-9: how many of an experiment's files wait for their judge, by the version each judges, most first. */
 export const filesToJudgeByVersion = readInBefore(filesWaitingByVersion);
 
-/** The answers of every open experiment read in: before a command answers from where they stand. */
+/** The comparisons of an open experiment its last line asked judges of, each by its number: the others stay unread. */
+const comparisonsAsked = (
+	records: Records,
+	experiment: number,
+): ComparisonRecord[] =>
+	lastJudgedFor(records)
+		?.flatMap((n) => records.comparisons.get(n) ?? [])
+		.filter(({ setup }) => setup.experiment === experiment) ??
+	comparisonsStanding(records, experiment);
+
+/**
+ * The answers of every open experiment read in: before a command answers from where they stand. Every command waits for it,
+ * so a comparison answered whole already is not read again.
+ */
 export function readAnswersIn(records: Records): void {
 	for (const experiment of records.experiments.open()) {
 		const its = forExperiment(records, experiment);
-		filesToJudge(its, experiment.n, lastJudgedFor(its));
+		for (const record of comparisonsAsked(its, experiment.n))
+			if (waitingFilesOf(its, record).length) judgesRead(its, record);
 	}
 }
