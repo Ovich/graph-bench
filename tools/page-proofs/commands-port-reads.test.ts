@@ -1,9 +1,10 @@
 // The machinery's own port answers no page read (page-apart#D1, #D3): the page's thread does, from the records. What it keeps
-// is the commands' routes, a lab's Run, a calibration label and a graph drawn by its server.
+// is the commands' routes, a lab's Run, a calibration label and a graph drawn by its server. It stands here, by the list of the
+// page's routes: no code of the product reaches the dev tooling.
 import { afterAll, expect, test } from "bun:test";
-import { PAGE_ROUTES } from "../../../../tools/page-proofs/page-addresses";
-import { folderWith } from "../calls/capture-fixture-files";
-import { serveMachinery } from "./machinery-server";
+import { folderWith } from "../../apps/gbench/src/calls/capture-fixture-files";
+import { serveMachinery } from "../../apps/gbench/src/instance/machinery-server";
+import { PAGE_ROUTES } from "./page-addresses";
 
 const { records, folder } = folderWith();
 const server = serveMachinery({

@@ -8,12 +8,12 @@ A rule may be deviated from at a specific site with a comment beginning `AGENTS 
 
 A Bun workspace. `apps/gbench` is the CLI and the instance, one `bun build --compile` binary per OS; a project's instance, one for every checkout of its repository (`instance/checkouts.ts`), serves the page on 127.0.0.1 at a port in 47100–47599, the project's folder hashed, with the home when it is not `~/.graph-bench` (grounding#D19), and answers commands at a port of its own, `commandsPort` in its record (`instance/instance-record.ts`; page-apart#D11). `main.ts` answers `--help`, `--version`, `projects`, `hub`, `capture`, `doctor`, `--stop` and `record <app command>` (the app run in the CLI's own process, its recording switched through the instance) itself; every other verb, parsed by its row in `lib/verb-table.ts`, goes to the instance's control API (`Instance.call`), whose route table (`instance/verb-routes.ts`) hands it to the feature that answers it (see-graph#D11, #D39). A request carries the project's `folder` and the `callerFolder` it was typed in: every path a printed line names is relative to the latter (`lib/command-lines.ts`, T47). **The page is apart from the machinery** (page-apart#D1): the instance is one process of two threads that share the records and nothing else, so neither keeps the other waiting (rule 0f). Four kinds of module, by what each may do:
 
-| Module | Its one job | Must never |
-| --- | --- | --- |
-| **the records**, `records/` | the data, and what runs now; the machinery the only writer | hold what a screen or a command says |
-| **a reading**, `<feature>/reading/` | what is shown, worked out from the records, for the page and the commands alike | write, send, start work, know who asks |
-| **the page's thread**, `page/` | the address the person knows: the page's files, its questions answered with readings, the rest handed on | write, reach into the machinery |
-| **the machinery**, each feature's own `index.ts` and `instance/` | runs, replays, capture, judging, the agent's commands | import `page/`, but for the one file that starts its thread, `instance/index.ts` |
+| Module                                                           | Its one job                                                                                              | Must never                                                                       |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| **the records**, `records/`                                      | the data, and what runs now; the machinery the only writer                                               | hold what a screen or a command says                                             |
+| **a reading**, `<feature>/reading/`                              | what is shown, worked out from the records, for the page and the commands alike                          | write, send, start work, know who asks                                           |
+| **the page's thread**, `page/`                                   | the address the person knows: the page's files, its questions answered with readings, the rest handed on | write, reach into the machinery                                                  |
+| **the machinery**, each feature's own `index.ts` and `instance/` | runs, replays, capture, judging, the agent's commands                                                    | import `page/`, but for the one file that starts its thread, `instance/index.ts` |
 
 ```mermaid
 flowchart TB
@@ -62,7 +62,7 @@ The product's words, the identifiers that carry them and where they live. One co
 | product word                                                                                                                       | identifier                                   | folder                                                                      |
 | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | --------------------------------------------------------------------------- |
 | **entry** (a served graph's invocation the hook kept; _invocation_, _root call_ for the outermost, _pool entry_ once pooled)       | `EntryRecord`, `InvokeLine`, `entry`, `root` | `records/entries-records.ts`, `calls/capture-intake.ts`                     |
-| **case pool** (the entries a whole-graph case may be drawn from)                                                                   | `records.poolOf`, pool tags                  | `records/entries-records.ts`, `recording/pool-*`                             |
+| **case pool** (the entries a whole-graph case may be drawn from)                                                                   | `records.poolOf`, pool tags                  | `records/entries-records.ts`, `recording/pool-*`                            |
 | **case** (a recorded input of a step or of a whole graph)                                                                          | `CaseRecord`, `workOn`                       | `cases/`, `records/cases-records.ts`                                        |
 | **seed** (the store a whole-graph case is replayed on)                                                                             | `CaseSeed`, `ReplaySeedFile`, `SnapshotLine` | `cases/`, `experiment/replays.ts`                                           |
 | **version** (a commit; `original`, then `v1`, `v2`…)                                                                               | `VersionRecord`                              | `versions/`, `records/versions-records.ts`, `experiment/version-numbers.ts` |
@@ -75,11 +75,11 @@ The product's words, the identifiers that carry them and where they live. One co
 | **captured calls** (the hook's files read into the records)                                                                        | `captured_calls`, `Calls.captured`           | `calls/capture-*`                                                           |
 | **state capture** (a run's checkpoints read from its stream; no hook)                                                              | `state-capture`                              | `runs/state-capture.ts`                                                     |
 | **recording** (the Record switch: whether the hook keeps calls; a _recording_, one on-to-off span)                                 | `Recording`, `RecordingRecord`               | `recording/`                                                                |
-| **the machinery** (what runs, replays, captures, judges and answers the commands; the instance's main thread) | `serveMachinery` | `instance/`, each feature's `index.ts` |
-| **the page's thread** (what answers the page, at the address the person knows) | `PageThread` | `page/` |
-| **a reading** (what is shown, worked out from the records alone) | `<Feature>Reading` | `<feature>/reading/` |
-| **the reader** (the records as whoever only reads has them) | `openReader`, `RecordsReader` | `records/reader.ts` |
-| **what runs now** (the line at work, a lab's sends, the servers as last seen; _under way_) | `records.now`, `UnderwayNow`, `BenchNow` | `records/now-records.ts` |
+| **the machinery** (what runs, replays, captures, judges and answers the commands; the instance's main thread)                      | `serveMachinery`                             | `instance/`, each feature's `index.ts`                                      |
+| **the page's thread** (what answers the page, at the address the person knows)                                                     | `PageThread`                                 | `page/`                                                                     |
+| **a reading** (what is shown, worked out from the records alone)                                                                   | `<Feature>Reading`                           | `<feature>/reading/`                                                        |
+| **the reader** (the records as whoever only reads has them)                                                                        | `openReader`, `RecordsReader`                | `records/reader.ts`                                                         |
+| **what runs now** (the line at work, a lab's sends, the servers as last seen; _under way_)                                         | `records.now`, `UnderwayNow`, `BenchNow`     | `records/now-records.ts`                                                    |
 
 ## Layout
 
@@ -87,37 +87,37 @@ The product's words, the identifiers that carry them and where they live. One co
 
    **The product map**: each product area and its folder on each side (— where a side has none).
 
-   | Product area                                                         | `apps/gbench/src/` | `apps/page/src/` |
-   | -------------------------------------------------------------------- | ------------------ | ---------------- |
-   | attach and reachability                                              | `discovery/`       | —                |
-   | runs                                                                 | `runs/`            | `runs/`          |
-   | recording: the Record switch, recordings                             | `recording/`       | `recording/`     |
-   | calls                                                                | `calls/`           | `calls/`         |
-   | the client: input, custom events                                     | `client/`          | `client/`        |
-   | cost, the project's daily budget                                     | `cost/`            | `cost/`          |
-   | cache                                                                | `cache/`           | `cache/`         |
-   | a graph's state, as it changed                                       | `state/`           | `state/`         |
-   | the store a run read and wrote, against its seed                     | —                  | `store/`         |
-   | the call lab: a scratch pad                                          | `lab/`             | `lab/`           |
-   | the experiment                                                       | `experiment/`      | `experiment/`    |
-   | versions compared, judged blind                                      | `compare/`         | `experiment/`    |
-   | versions: a commit, served by its own Agent Server                   | `versions/`        | —                |
-   | cases: a recorded input of a step or a whole graph's input, replayed | `cases/`           | —                |
-   | replay: one case on one version, its sample                          | `replay/`          | —                |
-   | doctor                                                               | `doctor/`          | —                |
-   | exact capture                                                        | `capture/`         | —                |
-   | the person's LangGraph project                                       | `project/`         | —                |
-   | the records                                                          | `records/`         | —                |
-   | the instance                                                         | `instance/`        | —                |
-   | the page's server, on a thread of its own                            | `page/`            | —                |
-   | the index at localhost:4174: every project home, purge               | `hub/`             | `hub/`           |
-   | the frame: sidebar, top bar, tools                                   | —                  | `shell/`         |
-   | the graph                                                            | —                  | `graph/`         |
-   | what needs the person's attention                                    | —                  | `attention/`     |
-   | the theme                                                            | —                  | `theme/`         |
-   | names no product concept                                             | `lib/`             | `lib/`           |
-   | the dev loop (`tools/dev-field/`, top level, never shipped)          | —                  | —                |
-   | the dev loop on a git ref (`tools/dev-loop/`, never shipped)         | —                  | —                |
+   | Product area                                                                                                               | `apps/gbench/src/` | `apps/page/src/` |
+   | -------------------------------------------------------------------------------------------------------------------------- | ------------------ | ---------------- |
+   | attach and reachability                                                                                                    | `discovery/`       | —                |
+   | runs                                                                                                                       | `runs/`            | `runs/`          |
+   | recording: the Record switch, recordings                                                                                   | `recording/`       | `recording/`     |
+   | calls                                                                                                                      | `calls/`           | `calls/`         |
+   | the client: input, custom events                                                                                           | `client/`          | `client/`        |
+   | cost, the project's daily budget                                                                                           | `cost/`            | `cost/`          |
+   | cache                                                                                                                      | `cache/`           | `cache/`         |
+   | a graph's state, as it changed                                                                                             | `state/`           | `state/`         |
+   | the store a run read and wrote, against its seed                                                                           | —                  | `store/`         |
+   | the call lab: a scratch pad                                                                                                | `lab/`             | `lab/`           |
+   | the experiment                                                                                                             | `experiment/`      | `experiment/`    |
+   | versions compared, judged blind                                                                                            | `compare/`         | `experiment/`    |
+   | versions: a commit, served by its own Agent Server                                                                         | `versions/`        | —                |
+   | cases: a recorded input of a step or a whole graph's input, replayed                                                       | `cases/`           | —                |
+   | replay: one case on one version, its sample                                                                                | `replay/`          | —                |
+   | doctor                                                                                                                     | `doctor/`          | —                |
+   | exact capture                                                                                                              | `capture/`         | —                |
+   | the person's LangGraph project                                                                                             | `project/`         | —                |
+   | the records                                                                                                                | `records/`         | —                |
+   | the instance                                                                                                               | `instance/`        | —                |
+   | the page's server, on a thread of its own                                                                                  | `page/`            | —                |
+   | the index at localhost:4174: every project home, purge                                                                     | `hub/`             | `hub/`           |
+   | the frame: sidebar, top bar, tools                                                                                         | —                  | `shell/`         |
+   | the graph                                                                                                                  | —                  | `graph/`         |
+   | what needs the person's attention                                                                                          | —                  | `attention/`     |
+   | the theme                                                                                                                  | —                  | `theme/`         |
+   | names no product concept                                                                                                   | `lib/`             | `lib/`           |
+   | the dev loop (`tools/dev-field/`, top level, never shipped)                                                                | —                  | —                |
+   | the dev loop on a git ref (`tools/dev-loop/`, never shipped)                                                               | —                  | —                |
    | the three proofs against another build (`tools/page-proofs/`, never shipped: `page:answers`, `page:wait`, `verbs:answers`) | —                  | —                |
 
 2. **MUST keep `packages/langgraph` in LangGraph's own words (Agent Server, assistant, thread, run, stream) and `packages/anthropic` in Anthropic's (Messages API, message, usage), naming nothing of graph-bench's surfaces; `packages/anthropic` imports nothing of the workspace; `packages/*` import no `apps/*`, and `apps/page` imports no `packages/langgraph`.** The page reads only the instance; the client stays publishable on its own.

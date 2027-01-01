@@ -34,7 +34,8 @@ test.skipIf(!isBuilt)(
 			);
 			expect(commandsPort).not.toBe(port);
 			const machinery = `http://127.0.0.1:${commandsPort}`;
-			expect((await fetch(`${machinery}/api/state`)).status).toBe(200);
+			// every read is the page thread's (page-apart#D1): this port keeps the commands and the acts
+			expect((await fetch(`${machinery}/api/state`)).status).toBe(404);
 			expect((await fetch(machinery)).status).toBe(404);
 		} finally {
 			if (started) await gbench("--stop");
