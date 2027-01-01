@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### What changes
+
+- **Versions stopped early are one row in an experiment's list**, `4 stopped` and their numbers, over the original: pressed, it opens on them.
+
 ## 0.4.27 (2027-01-01)
 
 ### What changes

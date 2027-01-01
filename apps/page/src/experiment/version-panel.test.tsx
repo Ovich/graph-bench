@@ -616,7 +616,7 @@ test("a long run: the newest ten, any confirmed and the one open wherever they s
 	expect(listOf(experiment)).not.toContain("earlier");
 });
 
-test("one stopped too early stands under its number, crossed out, and opens on what it had; the newest tried is still where the experiment opens", () => {
+test("those stopped too early are one row, folded, unfolded where one is open; each crossed out, and opens on what it had; the newest tried is still where the experiment opens", () => {
 	const stopped = versionNamed("v3", {
 		why: "the day last",
 		unjudged: true,
@@ -627,12 +627,16 @@ test("one stopped too early stands under its number, crossed out, and opens on w
 		versions: ["original", "v2", "v4"].map((name) => versionNamed(name)),
 		stoppedEarly: [stopped],
 	};
-	const html = listOf(tried);
-	expect(
-		[...html.matchAll(/data-testid="version-([^"]+)"/g)].map(
+	const namesIn = (html: string) =>
+		[...html.matchAll(/data-testid="versions?-([^"]+)"/g)].map(
 			([, name]) => name,
-		),
-	).toEqual(["v4", "v3", "v2", "original"]);
+		);
+	const folded = listOf(tried);
+	expect(namesIn(folded)).toEqual(["v4", "v2", "stopped", "original"]);
+	expect(folded).toMatch(/versions-stopped"[^>]*aria-expanded="false"/);
+	expect(textOf(folded)).toMatch(/1 stopped ?v3/);
+	const html = listOf(tried, "v3");
+	expect(namesIn(html)).toEqual(["v4", "v2", "stopped", "v3", "original"]);
 	expect(html.match(/version-says stopped-early/g)).toHaveLength(1);
 	expect(textOf(html)).toMatch(/v3 stopped .*the day last/);
 	expect(placeOf(tried, stopped)).toEqual({
@@ -645,7 +649,7 @@ test("one stopped too early stands under its number, crossed out, and opens on w
 	expect(placeOf({ ...tried, comparisons: [] }, empty)).toMatchObject({
 		version: "v3",
 	});
-	// in the order, whichever rubric those around it were judged on
+	// judged on no rubric: before those of an earlier one
 	const onEarlierRubric = listOf({
 		...tried,
 		versions: tried.versions.map((each) =>
@@ -653,7 +657,7 @@ test("one stopped too early stands under its number, crossed out, and opens on w
 		),
 	});
 	expect(textOf(onEarlierRubric)).toMatch(
-		/On an earlier rubric.*v4.*v3 stopped.*v2.*Compared with/,
+		/1 stopped.*v3.*On an earlier rubric.*v4.*v2.*Compared with/,
 	);
 	// the first one stopped: the original alone, and it
 	const first = listOf({
@@ -662,7 +666,7 @@ test("one stopped too early stands under its number, crossed out, and opens on w
 		stoppedEarly: [{ ...stopped, name: "v1" }],
 		nextToCome: "v2",
 	});
-	expect(textOf(first)).toMatch(/v2 one change.*v1 stopped.*original/);
+	expect(textOf(first)).toMatch(/v2 one change.*1 stopped.*v1.*original/);
 });
 
 test("what confirming a version came to, in three words; can't tell says that it is the confirmation's, beside the result", () => {

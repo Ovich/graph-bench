@@ -53,6 +53,8 @@ export interface GridRow {
 	/** Its place is held for what isn't there yet: a dashed outline. */
 	isToCome?: boolean;
 	onOpen?: () => void;
+	/** It opens rows after it, there now or not. */
+	isUnfolded?: boolean;
 	href?: string;
 	/** Read under the row once it is pressed, closed again by Esc; a row with it opens nothing else. */
 	more?: ReactNode;
@@ -277,6 +279,7 @@ function Line<Row>(props: {
 		isShown,
 		isToCome,
 		onOpen,
+		isUnfolded,
 		href,
 		more,
 		component,
@@ -360,6 +363,7 @@ function Line<Row>(props: {
 				{...own}
 				type="button"
 				aria-current={isShown ? "true" : undefined}
+				aria-expanded={isUnfolded}
 				onClick={onOpen}
 			>
 				{cells}
