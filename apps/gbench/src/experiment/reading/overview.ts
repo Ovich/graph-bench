@@ -873,9 +873,11 @@ function nextToComeOf(
 		wantedOf(record.setup, original),
 		1,
 	);
-	const isReady = isForJudges(records, record, original)
-		? newest !== undefined && isJudged(records, newest)
-		: replays.done > 0 && !isLeft(replays);
+	// stopped on a further wave, the earlier one's judging is not the end of it
+	if (!replays.done || isLeft(replays)) return undefined;
+	const isReady =
+		!isForJudges(records, record, original) ||
+		(newest !== undefined && isJudged(records, newest));
 	return isReady ? versionNumbersOf(records, record).next : undefined;
 }
 

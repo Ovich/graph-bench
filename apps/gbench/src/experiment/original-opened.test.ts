@@ -2,16 +2,31 @@
 // each was judged on, then the replay left over.
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
-import type { ComparisonDetail, PairDetail } from "@graph-bench/contracts";
+import { join } from "node:path";
+import type {
+	ComparisonDetail,
+	OverviewExperiment,
+	PairDetail,
+} from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import {
 	replayPairResponse,
 	versionReplaysResponse,
 } from "../instance/reading/experiment-detail";
 import { Overview } from "./reading/overview";
+import type { ReplaySender } from "./replays";
 import { answerJudgeFile, FILE, type Shop, shopWith } from "./shop.fixture";
 
 setDefaultTimeout(60_000);
+
+/** The page's line, loaded by its path: this package's typecheck stays its own. */
+const { goingOnIn } = (await import(
+	join(import.meta.dir, "../../../page/src/experiment/now-line.tsx")
+)) as {
+	goingOnIn: (
+		experiment: OverviewExperiment,
+	) => { what: string; far: string } | undefined;
+};
 
 const open: Shop[] = [];
 afterEach(() => {
@@ -136,6 +151,13 @@ agent:
   cases: {}
   safe to replay: [write]
 `;
+/** The original alone, judged on so many cases of six there are. */
+const triedOriginalOn = async (cases: number) => {
+	const shop = await openedOnNothing(FILE);
+	shop.record(6);
+	await shop.judged(shop.tryIt("original", { cases: String(cases) }));
+	return shop;
+};
 /** The rows of each case, by the replays in them. */
 const rowsOf = ({ cases, pairs }: ComparisonDetail) =>
 	cases.map((shown) =>
@@ -220,6 +242,38 @@ test("judged, then a case more whose judging stopped half way: v1 is not said to
 	await shop.tryIt("original", { cases: "2" });
 	expect(shop.records.comparisons.of(1).length).toBeGreaterThan(1);
 	expect(nextToCome(shop)).toBeUndefined();
+});
+
+test("judged on a few cases, then the bench killed partway through more: no v1 next, its stage says stopped and what is in", async () => {
+	const shop = await triedOriginalOn(2);
+	expect(nextToCome(shop)).toBe("v1");
+	let sent = 0;
+	const { sender } = shop.ways;
+	shop.ways.sender = (its, through) => {
+		const made = sender?.(its, through) as ReplaySender;
+		return {
+			...made,
+			replay: (...asked) =>
+				sent++ < 4 ? made.replay(...asked) : new Promise(() => {}),
+		};
+	};
+	void shop.tryIt("original", { cases: "6" });
+	const inNow = () =>
+		shop.records.experiments
+			.held(1)
+			.filter(({ version }) => version === "original").length;
+	while (inNow() < 10) await Bun.sleep(5);
+	shop.reopened(() => {});
+	shop.records.now.clear();
+	const [experiment] = Overview.of(shop.records).experiments;
+	expect(experiment?.nextToCome).toBeUndefined();
+	expect(experiment?.stage).toMatchObject({ at: 1, done: 10, of: 18 });
+	expect(experiment?.stage?.words).toEndWith(", stopped");
+	// the page's line, from that same reading
+	expect(experiment && goingOnIn(experiment)).toMatchObject({
+		what: "Next: the original's other 8 replays",
+		far: "10 of 18 are in, nothing runs now.",
+	});
 });
 
 test("no question yet: its replays two and two, nothing to answer on them; what comes next once they are in", async () => {
