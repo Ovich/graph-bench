@@ -43,6 +43,7 @@ import { forgottenOf } from "./forgotten";
 import { graphStructureReadsOf } from "./graph-structures";
 import { hookStatusReadsOf } from "./hook-statuses";
 import { labReadsOf } from "./labs-records";
+import { namesHeldIn } from "./names-held";
 import { nowReadsOf } from "./now-records";
 import { projectDisplayName } from "./project-name";
 import { rangeReadsOf } from "./range-records";
@@ -1090,6 +1091,8 @@ export function readsOf(
 			kept: () => keptCommands(dirname(path)),
 			mark: () => commandsMark(dirname(path)),
 		},
+		/** The names a person gave, by what each names. */
+		namesHeld: () => namesHeldIn(database),
 		/** What the bench did on its own in the last day, said in the page's banner. */
 		recentSaidOnce: () => recentSaidOnce(dirname(path)),
 		/** Changes on every write, this connection's (`total_changes()`) or another's (`PRAGMA data_version`): the live feed's trigger (see-graph#D25). */

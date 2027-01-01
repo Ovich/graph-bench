@@ -3,6 +3,7 @@
 import type { ExperimentsDropped, InstanceState } from "@graph-bench/contracts";
 import { daysBeforeOf, spendingOf, spendLogOf } from "../cost/reading";
 import { ExperimentReading } from "../experiment/reading";
+import { FeedbackReading } from "../feedback/reading";
 import { activityTail } from "../instance/reading";
 import { benchHomeOf, isOwnHome } from "../lib/bench-home";
 import { homeHubUrlOf } from "../lib/home-hub";
@@ -33,6 +34,12 @@ function experimentsField(
 	return count || dropped
 		? { experiments: { count, ...(dropped ? { dropped } : {}) } }
 		: {};
+}
+
+/** The rail's count of open notes; absent while there is none. */
+function feedbackField(): Pick<InstanceState, "feedback"> {
+	const open = FeedbackReading.openCount();
+	return open ? { feedback: { open } } : {};
 }
 
 /** The last drop of older experiments, as the upgrade kept it; none when it did not, or it does not read. */
@@ -72,6 +79,7 @@ export const recordedStateOf = (
 	| "recording"
 	| "spending"
 	| "experiments"
+	| "feedback"
 	| "gathered"
 > => ({
 	...homeField(),
@@ -80,5 +88,6 @@ export const recordedStateOf = (
 	recording: switchOf(records),
 	...spendingField(records),
 	...experimentsField(records),
+	...feedbackField(),
 	...gatheredField(records),
 });

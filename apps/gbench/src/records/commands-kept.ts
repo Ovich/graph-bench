@@ -1,6 +1,13 @@
 // What the agent typed and what it was answered, as printed: a line a command in the project's records folder, written
 // by the CLI once it has answered, so a help text and a mistyped line are there too, whether a bench runs or not.
-import { existsSync, readFileSync, statSync } from "node:fs";
+import {
+	closeSync,
+	existsSync,
+	openSync,
+	readFileSync,
+	readSync,
+	statSync,
+} from "node:fs";
 import { join } from "node:path";
 
 export interface KeptCommand {
@@ -38,6 +45,33 @@ export const commandsMark = (recordsFolder: string): string =>
 		.map((stat) => (stat ? `${stat.size}@${stat.mtimeMs}` : ""))
 		.join(" ");
 
+const commandsIn = (text: string): KeptCommand[] =>
+	text.split("\n").flatMap((line) => {
+		try {
+			return [JSON.parse(line) as KeptCommand];
+		} catch {
+			return [];
+		}
+	});
+
+/** What the newest commands are read from: a refusal is a few hundred bytes. */
+const NEWEST_BYTES = 128_000;
+
+/** The newest, oldest first, from the file's end alone: for a command that looks back as it answers, whatever its size. */
+export function newestCommands(recordsFolder: string): KeptCommand[] {
+	const path = join(recordsFolder, COMMANDS_FILE);
+	const size = statOf(path)?.size ?? 0;
+	if (!size) return [];
+	const end = Buffer.alloc(Math.min(size, NEWEST_BYTES));
+	const file = openSync(path, "r");
+	try {
+		readSync(file, end, 0, end.length, size - end.length);
+	} finally {
+		closeSync(file);
+	}
+	return commandsIn(end.toString("utf8"));
+}
+
 let read: { of: string; commands: KeptCommand[] } | undefined;
 
 /** Oldest first; read again only once one was added. */
@@ -48,14 +82,7 @@ export function keptCommands(recordsFolder: string): KeptCommand[] {
 			of,
 			commands: commandFilesOf(recordsFolder)
 				.filter((path) => existsSync(path))
-				.flatMap((path) => readFileSync(path, "utf8").split("\n"))
-				.flatMap((line) => {
-					try {
-						return [JSON.parse(line) as KeptCommand];
-					} catch {
-						return [];
-					}
-				}),
+				.flatMap((path) => commandsIn(readFileSync(path, "utf8"))),
 		};
 	return read.commands;
 }

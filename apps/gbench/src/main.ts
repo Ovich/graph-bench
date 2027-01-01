@@ -24,6 +24,7 @@ import {
 	servePanel,
 	toldPanel,
 } from "./experiment";
+import { feedbackAnswer, withReminder } from "./feedback";
 import {
 	HUB_SERVE_VERB,
 	Hub,
@@ -464,6 +465,8 @@ async function answerOf(
 	if (flags.version === true) return versionAnswer(address);
 	if (entry.verb === "projects") return projectsAnswer(address, flags);
 	if (entry.verb === "hub") return hubAnswer(address, command.args);
+	if (entry.verb === "feedback")
+		return feedbackAnswer({ folder, address, args: command.args, flags });
 	// T15: never a stray project where a command was run by mistake (a temp folder, the home)
 	if (isOutside && !MAKES_PROJECT.has(entry.verb))
 		return refusalAnswer(
@@ -615,6 +618,8 @@ function heardOnStderr(): string[] {
 
 /** The command and all it printed, for the page's Activity; one that can't be kept has answered all the same. */
 function keepForPage(folder: string, answer: VerbAnswer, output: string): void {
+	// as typed, a note holds what was left out of it: its cleaned text has a page of its own
+	if (typed[0] === "feedback") return;
 	try {
 		Records.keepCommand(Records.recordsFolderOf(folder), {
 			command:
@@ -682,8 +687,12 @@ if (typed[0] === SERVE_VERB) {
 	);
 	// the hub's start, begun beside the verb, is done before the process ends (it never fails the verb)
 	const hub = await hubOnce.catch(() => null);
+	const placed = withPage(answer, hub, project.folder);
 	printAnswer(
-		withPage(answer, hub, project.folder),
+		// the judging panel and its judges are handed their work, and nothing beside it
+		process.env[PANEL_PLACE_KEY]
+			? placed
+			: withReminder(placed, typed, Records.recordsFolderOf(project.folder)),
 		gbenchWordsOf(typed),
 		(printed) =>
 			keepForPage(project.folder, answer, `${heard.join("")}${printed}`),

@@ -336,6 +336,8 @@ export interface InstanceState {
 	/** How many experiments the project holds, those drafted and not started with them (the list's lines): the rail's count; and the last upgrade that dropped older ones, said where
 	 * one of them was open. */
 	experiments?: { count: number; dropped?: ExperimentsDropped };
+	/** The notes agents left about graph-bench itself on this machine that are still open; absent while there is none. */
+	feedback?: { open: number };
 	/** T56, T59a, T151b: what the bench did on its own (the checkouts it gathered, the disk it freed), said in the last day: every
 	 * poll's, never taking the CLI's line; the page closes it for itself. */
 	gathered?: SaidOnceNotice[];
@@ -1980,6 +1982,7 @@ export * from "./decision";
 export * from "./experiment";
 export * from "./experiment-file";
 export * from "./experiments-overview";
+export * from "./feedback";
 export * from "./id-said";
 export * from "./path-changes";
 export * from "./question-order";

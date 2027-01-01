@@ -4,6 +4,7 @@ import type { PageAnswers } from "./answers";
 import { benchRoutes } from "./bench-routes";
 import { experimentDetailRoutes } from "./experiment-detail-routes";
 import { experimentsRoutes } from "./experiments-routes";
+import { feedbackRoutes } from "./feedback-routes";
 import { graphRoutes } from "./graph-routes";
 import { labRoutes } from "./lab-routes";
 import { liveRoutes } from "./live-routes";
@@ -26,6 +27,7 @@ export const answeredHere = (answers: PageAnswers, asked: AskedOf) => ({
 	...benchRoutes(answers),
 	...experimentsRoutes(answers),
 	...graphRoutes(answers, asked),
+	...feedbackRoutes(answers),
 	...experimentDetailRoutes(answers, asked),
 	...labRoutes(answers),
 	...runRoutes(answers),

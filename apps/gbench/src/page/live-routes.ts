@@ -1,6 +1,7 @@
 // `GET /api/live` (SSE): the one feed that tells an open page to ask again, now and at every change (see-graph#D25, GUI-13).
 import type { LiveMessage } from "@graph-bench/contracts";
 import { ExperimentReading } from "../experiment/reading";
+import { FeedbackReading } from "../feedback/reading";
 import type { RecordsReader } from "../records/reader";
 import type { AskedOf } from "./answered-here";
 import { isLocked, type PageAnswers } from "./answers";
@@ -15,6 +16,7 @@ const markNow = (records: RecordsReader): string =>
 		ExperimentReading.markOf(records),
 		records.commands.mark(),
 		records.now.mark(),
+		FeedbackReading.mark(),
 	].join(" ");
 
 /**

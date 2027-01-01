@@ -147,6 +147,9 @@ const ROUTES: Record<string, Addresses | { notAsked: string }> = {
 			.slice(0, found.most)
 			.map(({ id }) => `/api/commands/${id}`);
 	},
+	"/api/feedback": {
+		notAsked: "the machine's own log, in no project's records",
+	},
 	"/api/runs": (found) => [
 		"/api/runs",
 		...new Set(
