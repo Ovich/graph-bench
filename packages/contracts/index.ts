@@ -336,6 +336,8 @@ export interface InstanceState {
 	/** How many experiments the project holds, those drafted and not started with them (the list's lines): the rail's count; and the last upgrade that dropped older ones, said where
 	 * one of them was open. */
 	experiments?: { count: number; dropped?: ExperimentsDropped };
+	/** The notes agents left about graph-bench itself on this machine that are still open; absent while there is none. */
+	feedback?: { open: number };
 	/** T56, T59a, T151b: what the bench did on its own (the checkouts it gathered, the disk it freed), said in the last day: every
 	 * poll's, never taking the CLI's line; the page closes it for itself. */
 	gathered?: SaidOnceNotice[];
@@ -357,19 +359,47 @@ export interface ExperimentsDropped {
 	copy?: string;
 }
 
-/** The project's spending cap and what was spent against it since one was first set (node-replay#D17). */
-/** What some of today's money went on: a stretch of the same work. */
-export interface SpendEntry {
-	/** When its last send went, ISO; none for what no record is left of. */
-	at?: string;
+/** What a day cost, and what it went on: the dearest first. They come to its dollars. */
+export interface SpendDay {
+	/** Its midnight on this machine, ISO. */
+	day: string;
+	dollars: number;
+	works: SpendWork[];
+}
+
+/** One thing a day's money went on: an experiment, a lab, a graph's runs. */
+export interface SpendWork {
+	/** `unkept`: what no record is left of. */
 	kind: "experiment" | "lab" | "run" | "unkept";
 	/** The experiment's name, the lab's, the graph's. */
 	name: string;
-	/** `exp:19 · original · 36 replays`. */
+	/** `exp:19 · original, v1 · 36 replays`. */
+	what: string;
+	dollars: number;
+	/** Each stretch of it, the newest first; none for what no record is left of. */
+	log: SpendStretch[];
+}
+
+/** Sends of the same work with no long pause between them. */
+export interface SpendStretch {
+	/** When its last send went, ISO. */
+	at: string;
+	/** `v1 · 24 replays`. */
 	what: string;
 	dollars: number;
 }
 
+/** `GET /api/spending/:month`: a month's days that cost something, the newest first. */
+export interface SpendMonth {
+	/** `2026-12`, of this machine's days. */
+	month: string;
+	/** Every month since the first something was spent in, this one and the one under way with them, the oldest first. */
+	months: string[];
+	dollars: number;
+	days: SpendDay[];
+}
+
+/** The project's spending cap and what was spent against it since one was first set (node-replay#D17). */
 export interface ProjectSpending {
 	/** The daily budget, in dollars. */
 	aDay: number;
@@ -390,10 +420,6 @@ export interface ProjectSpending {
 	left: number;
 	/** The next midnight: the spend counts from nothing again, the extension is gone. */
 	startsAgainAt: string;
-	/** What it went on, the newest first; given to who shows it. */
-	log?: SpendEntry[];
-	/** The days before it that cost something, the newest first, a week back: each by its midnight, as the records still tell. */
-	daysBefore?: { day: string; dollars: number }[];
 }
 
 /** What the project's bench keeps while it runs: every run (`on`, always), and its capture hooks' errors. */
@@ -1980,6 +2006,7 @@ export * from "./decision";
 export * from "./experiment";
 export * from "./experiment-file";
 export * from "./experiments-overview";
+export * from "./feedback";
 export * from "./id-said";
 export * from "./path-changes";
 export * from "./question-order";

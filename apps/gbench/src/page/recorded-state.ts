@@ -1,8 +1,9 @@
 // What the page's poll says of the records (recording#D7): the selector's fields of the newest runs, the Activity's end,
 // the recording, the day's spend, how many experiments, the banner. Stored rows only: nothing computed per run.
 import type { ExperimentsDropped, InstanceState } from "@graph-bench/contracts";
-import { daysBeforeOf, spendingOf, spendLogOf } from "../cost/reading";
+import { spendingOf } from "../cost/reading";
 import { ExperimentReading } from "../experiment/reading";
+import { FeedbackReading } from "../feedback/reading";
 import { activityTail } from "../instance/reading";
 import { benchHomeOf, isOwnHome } from "../lib/bench-home";
 import { homeHubUrlOf } from "../lib/home-hub";
@@ -35,6 +36,12 @@ function experimentsField(
 		: {};
 }
 
+/** The rail's count of open notes; absent while there is none. */
+function feedbackField(): Pick<InstanceState, "feedback"> {
+	const open = FeedbackReading.openCount();
+	return open ? { feedback: { open } } : {};
+}
+
 /** The last drop of older experiments, as the upgrade kept it; none when it did not, or it does not read. */
 function droppedOf(kept: string | undefined): ExperimentsDropped | undefined {
 	if (!kept) return undefined;
@@ -52,11 +59,7 @@ function spendingField(
 	const spending = spendingOf(records);
 	return spending
 		? {
-				spending: {
-					...spending,
-					log: spendLogOf(records, spending.spent),
-					daysBefore: daysBeforeOf(records),
-				},
+				spending,
 			}
 		: {};
 }
@@ -72,6 +75,7 @@ export const recordedStateOf = (
 	| "recording"
 	| "spending"
 	| "experiments"
+	| "feedback"
 	| "gathered"
 > => ({
 	...homeField(),
@@ -80,5 +84,6 @@ export const recordedStateOf = (
 	recording: switchOf(records),
 	...spendingField(records),
 	...experimentsField(records),
+	...feedbackField(),
 	...gatheredField(records),
 });

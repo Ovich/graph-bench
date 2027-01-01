@@ -31,6 +31,8 @@ export const railDrawn = (
 			onExperiments={() => {}}
 			onCallLabsShown={false}
 			onCallLabs={() => {}}
+			onFeedbackShown={false}
+			onFeedback={() => {}}
 			marks={{}}
 			beat={0}
 			{...over}

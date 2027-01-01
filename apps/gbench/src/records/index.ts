@@ -24,6 +24,7 @@ import { ROOT_MARKS } from "./case-hashes";
 import { casesKeyedByGraph, caseWritesOf } from "./cases-records";
 import { TABLE_MARKS } from "./change-topics";
 import { attachedWritesOf, makeCheckoutTables } from "./checkout-records";
+import { newestCommands } from "./commands-kept";
 import { COMPARISON_MARKS, comparisonWritesOf } from "./comparisons-records";
 import {
 	EXPERIMENTS_DROPPED_KEY,
@@ -123,6 +124,7 @@ import { NO_TIME } from "./task-times";
 
 import { versionWritesOf } from "./versions-records";
 
+export type { KeptCommand } from "./commands-kept";
 export { RecordsNotCopied, type UpgradeCopy } from "./copy-before-upgrade";
 export type { GatheredCheckouts } from "./gather-checkouts";
 export { GatherPaused } from "./gather-checkouts";
@@ -837,6 +839,7 @@ export const Records = {
 	/** Whether a project home holds nothing a person would lose (T63): no run, experiment, lab, spend or capture. */
 	holdsNothingAt,
 	worktreeUsesAt,
+	newestCommands,
 	/** The project's name, as its own records say it. */
 	displayName: projectDisplayName,
 	folderInRepository,

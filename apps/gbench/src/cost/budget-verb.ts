@@ -7,7 +7,7 @@ import {
 	type VerbRequest,
 } from "@graph-bench/contracts";
 import { gbenchLine, pathFromCaller } from "../lib/command-lines";
-import { localTimeOfDayText, localTimeText } from "../lib/local-time";
+import { localTimeText } from "../lib/local-time";
 import { dollarsOf, moneyText } from "../lib/money-text";
 import { plural } from "../lib/plural";
 import { answerOf, refused } from "../lib/verb-answers";
@@ -18,11 +18,11 @@ import { Versions } from "../versions";
 import { setDailyBudget, setExtension } from "./daily-budget";
 import { CAP_LINE, dayBudgetOf, oldBudgetWords } from "./reading/daily-budget";
 import { budgetWords, spendingOf } from "./reading/day-spending";
-import { daysBeforeOf, spendLogOf } from "./reading/spend-log";
+import { isMonth, spendMonthOf } from "./reading/spend-log";
 import { repriceSamples } from "./spending-cap";
 
-/** Lines of the day's log an answer holds. */
-const LOG_LINES = 12;
+/** What today went on, as many as an answer holds. */
+const WORKS_MOST = 12;
 
 /** The brief's line (T116d): `budget: $3.20 left today of $15.00`, or that none is set and so nothing paid is sent. */
 export function budgetBriefLine(records: Records): string {
@@ -49,8 +49,9 @@ function shownAnswer(context: VerbContext<Records>): VerbAnswer {
 	const { startedAt } = context.records.today();
 	const estimated = context.records.samples.estimatedSince(startedAt);
 	const unanswered = context.records.samples.unansweredSince(startedAt);
-	const log = spendLogOf(context.records, spent);
-	const daysBefore = daysBeforeOf(context.records);
+	const { month, months, dollars, days } = spendMonthOf(context.records);
+	const works = days.find(({ day }) => day === startedAt)?.works ?? [];
+	const before = days.filter(({ day }) => day !== startedAt);
 	const inWords = (words: string | undefined) =>
 		words === undefined ? "" : `: "${words}"`;
 	return answerOf(
@@ -63,25 +64,61 @@ function shownAnswer(context: VerbContext<Records>): VerbAnswer {
 			...(extension
 				? [`${moneyText(extension)} more, today only${inWords(extensionOk)}`]
 				: []),
-			...(log.length ? ["what it went on, the newest first:"] : []),
-			...log
-				.slice(0, LOG_LINES)
+			...(works.length ? ["what it went on, the dearest first:"] : []),
+			...works
+				.slice(0, WORKS_MOST)
 				.map(
-					({ at, dollars, name, what }) =>
-						`  ${at ? localTimeOfDayText(at, context.clock().getTime()) : "     "}  ${moneyText(dollars)}  ${name} · ${what}`,
+					({ dollars, name, what }) =>
+						`  ${moneyText(dollars)}  ${name} · ${what}`,
 				),
-			...(log.length > LOG_LINES
-				? [`  and ${log.length - LOG_LINES} earlier: --json has them all`]
+			...(works.length > WORKS_MOST
+				? [`  and ${works.length - WORKS_MOST} more`]
 				: []),
-			...(daysBefore.length
+			...(before.length
 				? [
-						`the days before: ${daysBefore.map(({ day, dollars }) => `${localTimeText(day).slice(0, 10)} ${moneyText(dollars)}`).join(" · ")}`,
+						`this month ${moneyText(dollars)}, the days before: ${before.map(({ day, dollars }) => `${localTimeText(day).slice(0, 10)} ${moneyText(dollars)}`).join(" · ")}`,
 					]
 				: []),
+			...(months.length > 1 ? [otherMonthsLine(months)] : []),
 		].join("\n"),
 		[],
 		EXIT.done,
-		{ ...spending, log, daysBefore },
+		{ ...spending, month, months, days },
+	);
+}
+
+const otherMonthsLine = (months: string[]): string =>
+	`a month day by day: gbench budget --month <yyyy-mm>, from ${months[0]}`;
+
+/** `--month 2026-12`: each of its days, what it cost and what it went on. */
+function monthAnswer(context: VerbContext<Records>, asked: string): VerbAnswer {
+	if (!isMonth(asked))
+		return refused(
+			context,
+			"budget",
+			`a month is its year and number: not ${asked}`,
+			["gbench budget --month <yyyy-mm>"],
+		);
+	const spent = spendMonthOf(context.records, asked);
+	return answerOf(
+		context,
+		"budget",
+		[
+			spent.days.length
+				? `${asked}: ${moneyText(spent.dollars)}, the newest day first`
+				: `${asked}: nothing spent`,
+			...spent.days.flatMap(({ day, dollars, works }) => [
+				`  ${localTimeText(day).slice(0, 10)}  ${moneyText(dollars)}`,
+				...works.map(
+					(work) =>
+						`    ${moneyText(work.dollars)}  ${work.name} · ${work.what}`,
+				),
+			]),
+			...(spent.months.length > 1 ? [otherMonthsLine(spent.months)] : []),
+		].join("\n"),
+		[],
+		EXIT.done,
+		spent,
 	);
 }
 
@@ -91,7 +128,13 @@ export async function budgetVerb(
 ): Promise<VerbAnswer> {
 	const { records } = context;
 	const [typed] = request.args;
-	const { extend } = request.flags;
+	const { extend, month } = request.flags;
+	if (month !== undefined)
+		return typed === undefined && extend === undefined
+			? monthAnswer(context, String(month))
+			: refused(context, "budget", "--month only shows: nothing changed", [
+					CAP_LINE,
+				]);
 	if (typed === undefined && extend === undefined) return shownAnswer(context);
 	const aDay = typed === undefined ? undefined : dollarsOf(typed);
 	const more = extend === undefined ? undefined : dollarsOf(String(extend));

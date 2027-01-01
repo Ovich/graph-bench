@@ -330,10 +330,11 @@ const verbTable: VerbEntry[] = [
 			"gbench budget <dollars> --ok '<their words>'   the project's daily budget, in the person's words, written in its gbench.json; 0 allowed; none yet: propose 15",
 			"gbench budget --extend <dollars> --ok '<their words>'   so much more today only, in place of any extension given before today; gone at midnight",
 			"gbench budget   what today's is, what is spent and left: experiments, labs, runs; the spend starts again at this machine's midnight, and what was left isn't carried over",
+			"gbench budget --month <yyyy-mm>   what each day of that month cost, and what it went on; --json has when each part was spent",
 			"  checked before every paid send: an experiment's replays, a lab's send, gbench run; none set, or an estimate over what is left: refused, nothing sent",
 			"  with none set, only these go: a lab's first 3 samples of its original context, and questions asked of a try (resend --ask). What is left pays for any experiment, with no new agreement",
 		].join("\n"),
-		flags: { ok: "text", extend: "text" },
+		flags: { ok: "text", extend: "text", month: "text" },
 		answeredBy: "budget",
 		withoutOk: ([typed], flags) => {
 			const { extend } = flags;
@@ -628,6 +629,19 @@ const verbTable: VerbEntry[] = [
 		flags: { forget: "text", ok: "text" },
 	},
 	{
+		verb: "feedback",
+		exits: [EXIT.done, EXIT.refused],
+		usage: [
+			'gbench feedback "<what happened, what you did instead, what would be better>" [--kind bug|friction|idea]   leave a note about gbench itself, friction unless said; kept on this computer, nothing sent; the person reads it on the page',
+			"  --note-file <path|->   a longer note, read from a file or stdin; with report, its text",
+			"  taken out before it is kept, and said: paths, keys, email and web addresses, the names this project's records hold",
+			"gbench feedback list   every note of this computer, the open ones first",
+			'gbench feedback report <n> ["<text>"]   a note, or that text in its place, and a link that opens it as a public issue: the person sends it, or not',
+			'gbench feedback close <n> "<why>"   nothing more is to be done about it',
+		].join("\n"),
+		flags: { kind: "text", "note-file": "text" },
+	},
+	{
 		verb: "hub",
 		exits: [EXIT.done, EXIT.refused],
 		usage:
@@ -658,6 +672,15 @@ const FLAGS_OF_EVERY_VERB: Record<string, FlagKind> = {
 export const VERB_NAMES: readonly string[] = verbTable.flatMap(({ verb }) =>
 	verb ? [verb] : [],
 );
+
+/** Every flag's name, whichever verb's. */
+export const FLAG_NAMES: readonly string[] = [
+	...new Set(
+		verbTable
+			.flatMap(({ flags }) => Object.keys(flags))
+			.concat(Object.keys(FLAGS_OF_EVERY_VERB)),
+	),
+];
 
 export const RETIRED_FLAGS: readonly {
 	name: string;

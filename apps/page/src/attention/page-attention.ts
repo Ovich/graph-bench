@@ -3,8 +3,13 @@
 // G-1: the newest run, or the agent's last act when newer); after that only the human moves it.
 import type { ActivityMark, ActivityRow } from "@graph-bench/contracts";
 
-/** Where the page is: the Runs page, with a run of it or a graph named or not, or the Experiments screen (call-labs#D26). */
-export type PageAddress = RunsAddress | GraphPlace | LabPlace;
+/** Where the page is: the Runs page, with a run of it or a graph named or not, the Experiments screen (call-labs#D26), or Agent feedback. */
+export type PageAddress = RunsAddress | GraphPlace | LabPlace | FeedbackPlace;
+
+/** The notes agents left about graph-bench itself: of no run and no experiment. */
+export interface FeedbackPlace {
+	feedback: true;
+}
 
 /** The Runs page, nothing of it named. */
 export interface RunsAddress {
@@ -37,6 +42,16 @@ export interface LabPlace {
 
 export const isLabPlace = (address: PageAddress): address is LabPlace =>
 	"lab" in address;
+
+export const isFeedbackPlace = (
+	address: PageAddress,
+): address is FeedbackPlace => "feedback" in address;
+
+/** A place of its own, off the Runs page: no run, no time and no tool is asked for there. */
+export const isOffRuns = (
+	address: PageAddress,
+): address is LabPlace | FeedbackPlace =>
+	isLabPlace(address) || isFeedbackPlace(address);
 
 export const isGraphPlace = (address: PageAddress): address is GraphPlace =>
 	"graphId" in address;

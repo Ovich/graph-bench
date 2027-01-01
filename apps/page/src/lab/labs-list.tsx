@@ -2,24 +2,7 @@
 import type { LabRow } from "@graph-bench/contracts";
 import { dollarsOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn } from "../lib/data-grid";
-import { localTimeOf, wholeMomentOf } from "../lib/local-time";
-
-const WEEKDAY = new Intl.DateTimeFormat("en-GB", {
-	weekday: "long",
-	day: "numeric",
-	month: "long",
-});
-
-/** The day a lab was last used, as its group's name. */
-export function dayOf(iso: string, now = new Date()): string {
-	const at = new Date(iso);
-	if (at.toDateString() === now.toDateString()) return "Today";
-	const yesterday = new Date(now);
-	yesterday.setDate(now.getDate() - 1);
-	return at.toDateString() === yesterday.toDateString()
-		? "Yesterday"
-		: WEEKDAY.format(at);
-}
+import { dayOf, localTimeOf, wholeMomentOf } from "../lib/local-time";
 
 const COLUMNS: GridColumn<LabRow>[] = [
 	{

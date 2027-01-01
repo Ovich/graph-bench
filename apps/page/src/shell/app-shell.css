@@ -165,6 +165,11 @@ body:has(.app) {
 	color: var(--ink);
 	font-weight: 500;
 }
+/* of the bench itself, apart from the project's: just above the foot */
+.rail-about {
+	flex: none;
+	margin-bottom: 6px;
+}
 .rail-words {
 	flex: 1;
 	min-width: 0;

@@ -43,6 +43,7 @@ import { forgottenOf } from "./forgotten";
 import { graphStructureReadsOf } from "./graph-structures";
 import { hookStatusReadsOf } from "./hook-statuses";
 import { labReadsOf } from "./labs-records";
+import { namesHeldIn } from "./names-held";
 import { nowReadsOf } from "./now-records";
 import { projectDisplayName } from "./project-name";
 import { rangeReadsOf } from "./range-records";
@@ -1083,6 +1084,17 @@ export function readsOf(
 		},
 		/** The day the budget counts on, by this machine's midnight. */
 		today: () => localDayOf(clock()),
+		/** When the first thing that could cost was sent, epoch ms; nothing when none was. */
+		firstSpentMs: (): number | undefined => {
+			const firsts = database
+				.query<{ at: string | number | null }, []>(
+					`SELECT MIN(at) AS at FROM samples WHERE cost > 0 UNION ALL SELECT MIN(sent_ms) FROM tries WHERE cost > 0
+					 UNION ALL SELECT MIN(started_at) FROM runs WHERE by_bench = 1`,
+				)
+				.all()
+				.flatMap(({ at }) => (at === null ? [] : [new Date(at).getTime()]));
+			return firsts.length ? Math.min(...firsts) : undefined;
+		},
 		/** The newest Activity seq, 0 when none. */
 		seq: newestSeq,
 		/** What the agent typed and was answered, oldest first; `mark` moves with each one kept. */
@@ -1090,6 +1102,8 @@ export function readsOf(
 			kept: () => keptCommands(dirname(path)),
 			mark: () => commandsMark(dirname(path)),
 		},
+		/** The names a person gave, by what each names. */
+		namesHeld: () => namesHeldIn(database),
 		/** What the bench did on its own in the last day, said in the page's banner. */
 		recentSaidOnce: () => recentSaidOnce(dirname(path)),
 		/** Changes on every write, this connection's (`total_changes()`) or another's (`PRAGMA data_version`): the live feed's trigger (see-graph#D25). */

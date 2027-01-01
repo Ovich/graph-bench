@@ -118,3 +118,35 @@ test("before the list is in, an experiment that is not there, and a comparison n
 		).toHaveText(itsExperiment?.question ?? "");
 	});
 });
+
+test("a list that fails holds nothing of an experiment or a version opened by its address", async ({
+	page,
+}) => {
+	await openedOn(page, async (url) => {
+		let failed = 0;
+		await page.route(LISTED, async (route) => {
+			failed++;
+			await route.fulfill({ status: 500, body: "no list" });
+		});
+		const firstCase = page
+			.getByTestId("panel-version")
+			.locator("[data-pair]")
+			.first();
+		for (const [address, shown] of [
+			["exp:1", page.getByTestId("version-v3")],
+			["exp:1/v3", firstCase],
+		] as const) {
+			await page.goto("about:blank");
+			const before = failed;
+			await page.goto(`${url}#${address}`);
+			await expect(shown, address).toBeVisible();
+			await expect.poll(() => failed - before).toBeGreaterThan(0);
+			// the failure said, if anywhere, has had its time to replace what is drawn
+			await page.waitForTimeout(1_000);
+			await expect(shown, address).toBeVisible();
+			await page.screenshot({
+				path: pictureOf(`${address.replace(/\W/g, "-")}-list-failing`),
+			});
+		}
+	});
+});

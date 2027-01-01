@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
+import { dayOf } from "../lib/local-time";
 import { AnswerCard, factsOf, jsonOf, pathsTo } from "./answer";
 import { BLOCKS, COLUMN, LABS } from "./lab.fixture";
-import { dayOf, LabsList } from "./labs-list";
+import { LabsList } from "./labs-list";
 import { OneCall, settingsWordsOf } from "./one-call";
 import { keptFrom } from "./use-lab";
 

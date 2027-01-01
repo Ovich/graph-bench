@@ -49,10 +49,11 @@ export {
 } from "./day-spending";
 export type { PriceTable } from "./price-table";
 export {
-	daysBeforeOf,
-	daysBeforeSince,
+	isMonth,
+	keptDollarsSince,
+	monthNow,
 	readSpendAhead,
-	spendLogOf,
+	spendMonthOf,
 } from "./spend-log";
 
 /** The shipped table with the project's rows over it; doctor hands only the folder. */

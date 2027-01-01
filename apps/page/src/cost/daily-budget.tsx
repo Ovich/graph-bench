@@ -1,10 +1,10 @@
 // The project's daily budget, at the right end of the top line: a bar of the day's normal use, then of today's extension,
 // and what is spent of them; a click opens the detail. It only shows: the agent changes both on the person's words.
 import { type ProjectSpending, untilText } from "@graph-bench/contracts";
-import { Fragment, useCallback, useRef, useState } from "react";
-import { budgetOf } from "../lib/amount-words";
+import { useCallback, useRef, useState } from "react";
+import { budgetOf, spentWords } from "../lib/amount-words";
 import { useDismiss } from "../lib/dismiss";
-import { localTimeOf, momentOf } from "../lib/local-time";
+import { MonthRead } from "./spend-month";
 import "./daily-budget.css";
 
 type Day = Pick<ProjectSpending, "aDay" | "extension"> & { spent: number };
@@ -12,10 +12,6 @@ type Day = Pick<ProjectSpending, "aDay" | "extension"> & { spent: number };
 /** A limit as short as it says itself: `$15`, `$2.50`. */
 const limitWords = (dollars: number): string =>
 	Number.isInteger(dollars) ? `$${dollars}` : budgetOf(dollars);
-
-/** A sum spent, in cents; one under a cent is said so, never as none (F15). */
-const spentWords = (dollars: number): string =>
-	dollars > 0 && dollars < 0.01 ? "< $0.01" : budgetOf(dollars);
 
 /** `$18.40 of $25`: the day's in all, which the bar splits. */
 export const dayWords = ({ aDay, extension, spent }: Day): string =>
@@ -90,22 +86,12 @@ export function DailyBudget({
 
 /** Read at each open: the figures move with the state, the hours with them. */
 function DayDetail({ spending }: { spending: ProjectSpending }) {
-	const {
-		aDay,
-		extension,
-		spent,
-		left,
-		startsAgainAt,
-		log = [],
-		daysBefore = [],
-	} = spending;
+	const { aDay, extension, spent, left, startsAgainAt } = spending;
 	return (
 		<>
 			<div className="fig">
-				<strong>{spentWords(spent.total)}</strong> spent today
-				<span className="left">
-					{left > 0 ? `${budgetOf(left)} left` : "nothing left"}
-				</span>
+				<strong>{left > 0 ? spentWords(left) : "Nothing"}</strong> left today
+				<span className="left">{spentWords(spent.total)} spent</span>
 			</div>
 			<DayBar day={{ aDay, extension, spent: spent.total }} />
 			<div className="ends">
@@ -114,47 +100,7 @@ function DayDetail({ spending }: { spending: ProjectSpending }) {
 					<span className="ext">today's extension {limitWords(extension)}</span>
 				)}
 			</div>
-			{spent.total > 0 && (
-				<dl>
-					{(
-						[
-							["Experiments", spent.experiments],
-							["Labs", spent.labs],
-							["Runs", spent.recordings],
-						] as const
-					)
-						.filter(([, dollars]) => dollars > 0)
-						.map(([where, dollars]) => (
-							<Fragment key={where}>
-								<dt>{where}</dt>
-								<dd>{spentWords(dollars)}</dd>
-							</Fragment>
-						))}
-				</dl>
-			)}
-			{log.length + daysBefore.length > 0 && (
-				<ol
-					className="spend-log"
-					aria-label="What it went on, the newest first"
-				>
-					{log.map(({ at, name, what, dollars }) => (
-						<li key={`${at} ${what}`}>
-							<time dateTime={at}>{at && localTimeOf(at, "minutes")}</time>
-							<span className="of" title={name}>
-								{name}
-							</span>
-							<span className="cost">{spentWords(dollars)}</span>
-							<span className="what">{what}</span>
-						</li>
-					))}
-					{daysBefore.map(({ day, dollars }) => (
-						<li key={day} className="day">
-							<time dateTime={day}>{momentOf(day).day}</time>
-							<span className="cost">{spentWords(dollars)}</span>
-						</li>
-					))}
-				</ol>
-			)}
+			<MonthRead spent={spent.total} />
 			Starts again at midnight, in {untilText(startsAgainAt, Date.now())}
 		</>
 	);

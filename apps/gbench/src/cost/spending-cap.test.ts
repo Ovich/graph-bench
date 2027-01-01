@@ -13,7 +13,7 @@ import { setupOf } from "../records/recorded-fixture";
 import { budgetBriefLine, budgetVerb } from "./budget-verb";
 import { spendingOf, unpricedModelsOf } from "./reading";
 import { CAP_LINE } from "./reading/daily-budget";
-import { daysBeforeOf } from "./reading/spend-log";
+import { spendMonthOf } from "./reading/spend-log";
 import {
 	beforePurge,
 	capGate,
@@ -373,11 +373,11 @@ test("V1-53: a cap set says what it unblocks: the running experiment; with none,
 
 test("a run of the day before counts on that day's line, and leaves it once deleted", () => {
 	const { records } = bench();
-	expect(daysBeforeOf(records)).toEqual([]);
+	expect(spendMonthOf(records).days).toEqual([]);
 	benchRun(records, "r1", new Date(2026, 11, 29, 15).toISOString(), 100_000);
-	const [yesterday] = daysBeforeOf(records);
+	const [yesterday] = spendMonthOf(records).days;
 	expect(yesterday?.day).toBe(new Date(2026, 11, 29).toISOString());
 	expect(yesterday?.dollars).toBeGreaterThan(0);
 	records.deleteRuns([{ graphId: "g", name: "r1", runId: "r1" }]);
-	expect(daysBeforeOf(records)).toEqual([]);
+	expect(spendMonthOf(records).days).toEqual([]);
 });
