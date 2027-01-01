@@ -12,6 +12,7 @@
 ### What is fixed
 
 - Two checkouts stopped one right after the other: the open page said `capture off` of a server whose capture was on, until the bench was back. It keeps what it last knew.
+- An experiment stopped partway through the original's replays on more cases: the page said the original was done and `v1` next. It now says how many of those replays are in, and that nothing runs.
 
 ## 0.4.24 (2026-12-31)
 
