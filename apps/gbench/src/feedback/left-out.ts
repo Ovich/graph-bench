@@ -70,6 +70,11 @@ const FORMS: readonly { of: LeftOutKind; form: RegExp; stays?: string }[] = [
 		of: "run",
 		form: /(?<![\w/.:-])(?!(?:v\d+|original)\/)[\w.-]+\/(?:r\d+|@last|thread:[\w-]+)(?:\/\d{4}(?::[\w[\].]+)?)?(?![\w/])/g,
 	},
+	// a long run of letters and digits mixed, before the paths: a key may hold a slash; one that goes on to an extension is a path
+	{
+		of: "key",
+		form: /(?<![\w/\\.+-])(?=[\w/+-]*\d)(?=[\w/+-]*[a-z])(?=[\w/+-]*[A-Z])(?![\w/+-]*[.\\]\w)[\w/+-]{32,}={0,2}/g,
+	},
 	// between quotes, whatever it holds
 	{
 		of: "path",
@@ -109,10 +114,6 @@ const FORMS: readonly { of: LeftOutKind; form: RegExp; stays?: string }[] = [
 	},
 	{ of: "path", form: /(?<![\w/\\.-])(?:[\w@.-]+\\)+[\w@.-]*[\w@-]/g },
 	// any other long run of letters and digits mixed
-	{
-		of: "key",
-		form: /(?<![\w/+-])(?=[\w/+-]*\d)(?=[\w/+-]*[a-z])(?=[\w/+-]*[A-Z])[\w/+-]{32,}={0,2}/g,
-	},
 	{
 		of: "key",
 		form: /(?<![A-Za-z0-9])(?=[A-Za-z]*\d)(?=\d*[A-Za-z])[A-Za-z0-9]{20,}/g,
