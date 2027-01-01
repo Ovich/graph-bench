@@ -11,7 +11,7 @@ import {
 } from "@graph-bench/contracts";
 import { ChatUsage, type Usage } from "@graph-bench/langgraph";
 import type { CallRecord } from "../../records/reader";
-import type { PriceColumns } from "../../versions";
+import type { PriceColumns, PriceRow } from "../../versions";
 import { TOKENS_PER_PRICE, US_GEO, US_GEO_FACTOR } from "./consts";
 import type { PriceTable } from "./price-table";
 
@@ -72,6 +72,10 @@ function addDollars(items: DollarsByKind[]): DollarsByKind {
 	};
 }
 
+/** The prices a call was billed at: the row's own, or those over its long-context line. */
+const pricesAt = (row: PriceRow, tier: CallCost["tier"]): PriceColumns =>
+	tier === 2 && row.tier2 ? row.tier2 : row;
+
 /** What a call's cache write alone cost (a double write's, cost-cache#D16); null when not priced. */
 export function writeCostOf(
 	table: PriceTable,
@@ -81,7 +85,7 @@ export function writeCostOf(
 	const priced = callCostOf(table, call);
 	const row = table.rowOf(call.model);
 	if (priced.cost === null || !row) return null;
-	const prices = priced.tier === 2 && row.tier2 ? row.tier2 : row;
+	const prices = pricesAt(row, priced.tier);
 	return dollarsByKindOf(usage, prices, priced.geo).written;
 }
 
@@ -95,7 +99,7 @@ export function readInsteadOf(
 	const row = table.rowOf(call.model);
 	if (cost === null || !row) return null;
 	const { tier, geo } = callCostOf(table, call);
-	const prices = tier === 2 && row.tier2 ? row.tier2 : row;
+	const prices = pricesAt(row, tier);
 	const read = (prices.cache_read * geo) / TOKENS_PER_PRICE;
 	const input = (prices.input * geo) / TOKENS_PER_PRICE;
 	const write = tokens.written && cost / usageOfCall(call).written;
@@ -111,7 +115,7 @@ export function longerWriteOf(
 	const { cost, tier, geo } = callCostOf(table, call);
 	const row = table.rowOf(call.model);
 	if (cost === null || !row) return null;
-	const prices = tier === 2 && row.tier2 ? row.tier2 : row;
+	const prices = pricesAt(row, tier);
 	return (
 		(tokens * (prices.write_1h - prices.write_5m) * geo) / TOKENS_PER_PRICE
 	);
@@ -126,7 +130,7 @@ export function cacheEffectOf(
 	const priced = callCostOf(table, call);
 	const row = table.rowOf(call.model);
 	if (priced.cost === null || !row) return null;
-	const prices = priced.tier === 2 && row.tier2 ? row.tier2 : row;
+	const prices = pricesAt(row, priced.tier);
 	const split =
 		usage.split === "not reported"
 			? { fiveMin: usage.written, oneHour: 0 }

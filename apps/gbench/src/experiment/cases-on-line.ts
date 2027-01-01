@@ -1,10 +1,8 @@
 // The cases a line takes, said with their names before it sends anything.
-import { Cases } from "../cases";
 import { plural } from "../lib/plural";
 import type { ExperimentRecord, Records } from "../records";
 import type { CasesTyped } from "./reading/cases-listed";
-import { finalStepOf } from "./reading/final-step";
-import { replaysMissing } from "./reading/replays-missing";
+import { lackingOn } from "./reading/replays-missing";
 
 /** Names listed on the line, a long list by its first ones. */
 const NAMED = 20;
@@ -15,7 +13,7 @@ const NAMED = 20;
  */
 export function casesOnLineText(
 	records: Records,
-	{ n, setup }: Pick<ExperimentRecord, "n" | "setup">,
+	experiment: Pick<ExperimentRecord, "n" | "setup">,
 	version: string,
 	{
 		wanted,
@@ -30,15 +28,10 @@ export function casesOnLineText(
 		isConfirming?: true;
 	},
 ): string {
-	const through = finalStepOf(setup.file.read);
 	const lacking = new Set(
-		replaysMissing(records, {
-			n,
-			cases: Cases.named(records, n, [...wanted.keys()]),
-			versions: [version],
-			replaysOf: (_, name) => wanted.get(name) ?? 0,
-			...(through ? { through } : {}),
-		}).flatMap(({ found, reused }) => (reused ? [] : [found.name])),
+		lackingOn(records, experiment, version, wanted).flatMap(
+			({ found, reused }) => (reused ? [] : [found.name]),
+		),
 	);
 	const done = wanted.size - lacking.size;
 	const toRun = taken.filter((name) => lacking.has(name));

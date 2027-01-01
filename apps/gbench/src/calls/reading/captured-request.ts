@@ -74,7 +74,8 @@ export function partOfBlock(block: unknown): Part {
 	}
 }
 
-const partsOf = (content: unknown): Part[] =>
+/** What a message's content is made of, a text alone as one. */
+export const partsOf = (content: unknown): Part[] =>
 	typeof content === "string"
 		? [{ type: "text", text: content }]
 		: Array.isArray(content)

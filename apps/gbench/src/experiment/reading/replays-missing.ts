@@ -1,12 +1,15 @@
 // The replays an experiment still lacks of those asked, taken first from other experiments of the same work, and what those
 // to pay for are reckoned to cost.
+import { CasesReading } from "../../cases/reading";
 import type {
 	CaseRecord,
+	ExperimentRecord,
 	HeldSample,
 	RecordsReader,
 } from "../../records/reader";
 import type { ReplaySender, ReplaysAsked } from "../replays";
 import { ownPrefix, stepText } from "./experiment-state";
+import { finalStepOf } from "./final-step";
 
 export interface ToReplay {
 	found: CaseRecord;
@@ -46,6 +49,23 @@ function sameWorkAs(
 		if (!works.has(by)) works.set(by, workOf(by));
 		return works.get(by) === own;
 	};
+}
+
+/** What a version's replays still lack of those asked of it, each case by how many. */
+export function lackingOn(
+	records: RecordsReader,
+	{ n, setup }: Pick<ExperimentRecord, "n" | "setup">,
+	version: string,
+	wanted: ReadonlyMap<string, number>,
+): ToReplay[] {
+	const through = finalStepOf(setup.file.read);
+	return replaysMissing(records, {
+		n,
+		cases: CasesReading.named(records, n, [...wanted.keys()]),
+		versions: [version],
+		replaysOf: (_, name) => wanted.get(name) ?? 0,
+		...(through ? { through } : {}),
+	});
 }
 
 /** What is missing of the replays asked; a version's are first taken from other experiments, its code the same. */

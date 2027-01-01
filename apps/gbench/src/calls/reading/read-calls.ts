@@ -148,6 +148,15 @@ function labelsParam(params: Fields, labels: string[] | undefined) {
 	return joined.length ? { labels: joined } : {};
 }
 
+/** What the request itself says the model was called with. */
+const paramsSentIn = (request: CapturedRequest | undefined) => ({
+	...(request?.model ? { model: request.model } : {}),
+	...(request?.maxTokens === undefined ? {} : { maxTokens: request.maxTokens }),
+	...(request?.temperature === undefined
+		? {}
+		: { temperature: request.temperature }),
+});
+
 function overlayOf(
 	base: CallRecord,
 	derived: Derived,
@@ -163,13 +172,7 @@ function overlayOf(
 		params: {
 			...params,
 			...labelsParam(params, derived.labels),
-			...(request?.model ? { model: request.model } : {}),
-			...(request?.maxTokens === undefined
-				? {}
-				: { maxTokens: request.maxTokens }),
-			...(request?.temperature === undefined
-				? {}
-				: { temperature: request.temperature }),
+			...paramsSentIn(request),
 		},
 		...(request ? { context: request.messages } : {}),
 		...(derived.response ? { response: derived.response } : {}),
@@ -205,13 +208,7 @@ function hookOnlyRecordOf(
 		...(request?.model ? { model: request.model } : {}),
 		params: {
 			...labelsParam({}, derived.labels),
-			...(request?.model ? { model: request.model } : {}),
-			...(request?.maxTokens === undefined
-				? {}
-				: { maxTokens: request.maxTokens }),
-			...(request?.temperature === undefined
-				? {}
-				: { temperature: request.temperature }),
+			...paramsSentIn(request),
 		},
 		context: request?.messages ?? [],
 		...(derived.response ? { response: derived.response } : {}),

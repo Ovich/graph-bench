@@ -27,7 +27,7 @@ import type { Fields } from "../../lib/json-fields";
 import { type CallRecord, isHookRun, type RunRef } from "../../records/reader";
 import { labelsOfCall } from "./call-labels";
 import { capturedFactsOf } from "./captured-facts";
-import { capturedRequestOf, partOfBlock } from "./captured-request";
+import { capturedRequestOf, partsOf } from "./captured-request";
 import { NOT_IN_STREAM, PREVIEW_CHARS } from "./consts";
 import {
 	type CallsOf,
@@ -141,12 +141,6 @@ function toolBlockOf(definition: unknown, index: number): Block {
  * messages, each block addressed where it is in the body (a turn is never merged with the next).
  */
 export function blocksOfBody(body: Record<string, unknown>): Block[] {
-	const partsOf = (content: unknown): Part[] =>
-		typeof content === "string"
-			? [{ type: "text", text: content }]
-			: Array.isArray(content)
-				? content.map(partOfBlock)
-				: [];
 	const turns = (Array.isArray(body.messages) ? body.messages : []).map(
 		(message) => fieldsOf(message),
 	);
