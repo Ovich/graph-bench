@@ -18,6 +18,7 @@
 		"dev:loop": "bun tools/dev-loop/dev-loop.ts",
 		"page:answers": "bun tools/page-proofs/page-answers.ts",
 		"page:wait": "bun tools/page-proofs/page-wait.ts",
+		"verbs:answers": "bun tools/page-proofs/verb-answers.ts",
 		"lint": "biome check .",
 		"pack:npm": "bun release/npm/pack.ts",
 		"prove:npm": "bun release/npm/prove.ts"
