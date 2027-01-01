@@ -1,14 +1,17 @@
 import { Database } from "bun:sqlite";
 import { afterAll, expect, test } from "bun:test";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, mkdtempSync } from "node:fs";
 import { join, posix, win32 } from "node:path";
+import { settledRunsUnkept } from "../../apps/gbench/src/cost/reading";
+import { Records } from "../../apps/gbench/src/records";
+import type { RecordsReader } from "../../apps/gbench/src/records/reader";
 import {
 	type Place,
 	recordsFolderOf,
 	removeScratch,
 	scratchFolder,
 } from "./bench";
-import { madeOwn } from "./given-place";
+import { givenPlace, madeOwn } from "./given-place";
 
 const scratch = scratchFolder();
 afterAll(() => removeScratch(scratch));
@@ -94,3 +97,56 @@ test.each(Object.entries(GIVEN))(
 		);
 	},
 );
+
+test("no run is priced again in a copy whose project lacks the prices its dollars were kept at", () => {
+	const folder = mkdtempSync(join(scratch, "theirs-"));
+	const home = join(folder, "home");
+	const records = Records.open(folder, { home, clock: () => new Date() });
+	const OLD = "2026-01-01T00:00:00.000Z";
+	const NEW = "2026-01-02T00:00:00.000Z";
+	for (const [runId, endedAt] of [
+		["before-their-prices", OLD],
+		["one", NEW],
+		["two", NEW],
+	] as const)
+		records.runs.create({
+			graphId: "desk",
+			name: runId,
+			threadId: "t",
+			runId,
+			startedBy: "graph-bench",
+			byBench: true,
+			worktree: folder,
+			commit: "",
+			status: "success",
+			startedAt: endedAt,
+			endedAt,
+		});
+	records.runDollars.keep("before-their-prices", 1, "older prices");
+	records.runDollars.keep("one", 2, "their own prices");
+	records.runDollars.keep("two", 3, "their own prices");
+	const { recordsFolder: given } = records.project;
+	records.close();
+
+	const place = givenPlace(
+		given,
+		undefined,
+		mkdtempSync(join(scratch, "copy-")),
+	);
+
+	const copy = Records.readHome(
+		recordsFolderOf(place),
+		place.project,
+	) as RecordsReader;
+	try {
+		const { prices, runs } = settledRunsUnkept(copy, OLD);
+		// a real start would price that one again too
+		expect(runs.map(({ runId }) => runId)).toEqual(["before-their-prices"]);
+		expect([...copy.runDollars.pricedAt(prices)]).toEqual([
+			["one", 2],
+			["two", 3],
+		]);
+	} finally {
+		copy.close();
+	}
+});

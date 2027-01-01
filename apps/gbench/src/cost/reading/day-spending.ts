@@ -29,7 +29,7 @@ import {
 } from "./price-table";
 
 /** The prices a run's dollars were worked out at: the table's date and every row, the project's own included. */
-const pricesMarkOf = ({ read, models }: PriceTable): string =>
+export const pricesMarkOf = ({ read, models }: PriceTable): string =>
 	createHash("sha256")
 		.update(JSON.stringify({ read, models }))
 		.digest("hex")

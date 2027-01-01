@@ -12,6 +12,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { CostReading, pricesMarkOf } from "../../apps/gbench/src/cost/reading";
 import { git } from "../../apps/gbench/src/lib/git-fixture";
 import { type Place, recordsFolderOf } from "./bench";
 import { standInSettled } from "./generated-place";
@@ -132,6 +133,25 @@ export function madeOwn(database: Database, place: Place): void {
 		);
 }
 
+/**
+ * The dollars the bench of these records last went by stand at the prices of the copy's project, which may lack the prices
+ * their own has: a start reads them back, as a real one does, instead of pricing every run again.
+ */
+function dollarsKept(database: Database, project: string): void {
+	const isHeld = database
+		.query("SELECT 1 FROM sqlite_master WHERE name = 'run_dollars'")
+		.get();
+	if (!isHeld) return;
+	const prices = pricesMarkOf(
+		CostReading.table({ records: { project: { folder: project } } }),
+	);
+	database.run(
+		`UPDATE run_dollars SET prices = ? WHERE prices = (SELECT prices FROM run_dollars
+		JOIN runs USING (run_id) ORDER BY runs.started_at DESC LIMIT 1)`,
+		[prices],
+	);
+}
+
 /** The place of the records at `given`, their file or its folder, copied; `project`, the repository they are of. */
 export function givenPlace(
 	given: string,
@@ -164,6 +184,7 @@ export function givenPlace(
 	const database = new Database(join(to, RECORDS_FILE));
 	try {
 		madeOwn(database, place);
+		dollarsKept(database, place.project);
 	} finally {
 		database.close();
 	}

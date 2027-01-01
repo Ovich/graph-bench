@@ -38,6 +38,7 @@ export {
 	type CapRefusal,
 	limitOf,
 	priceItText,
+	pricesMarkOf,
 	refusedByCap,
 	settledRunsUnkept,
 	spendingOf,
