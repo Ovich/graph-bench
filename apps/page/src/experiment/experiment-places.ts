@@ -49,8 +49,8 @@ export type ExperimentsPlace =
 	| { screen: "lab"; name: string };
 
 /** Every experiment as its list draws it; one of them, whole. */
-export const LISTED_PATH = "/api/experiments";
-export const experimentPathOf = (n: number): string => `${LISTED_PATH}/${n}`;
+export const LISTED_PATH = "/api/experiments-listed";
+export const experimentPathOf = (n: number): string => `/api/experiments/${n}`;
 
 /** The call labs, listed (the scratch pad, node-replay#D8). */
 export const LABS_ADDRESS = "labs:";

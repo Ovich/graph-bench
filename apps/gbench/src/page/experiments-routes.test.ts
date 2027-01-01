@@ -44,7 +44,12 @@ function thread({ folder, records }: Shop, isBenchUp = true) {
 	return {
 		// the last moment told is the answer's own: those before it are of what was worked out ahead
 		list: (then = () => {}) =>
-			routesTelling(then)["/api/experiments"](
+			routesTelling(then)["/api/experiments-listed"](
+				asked("/api/experiments-listed"),
+				server,
+			),
+		listBefore: () =>
+			routesTelling(() => {})["/api/experiments"](
 				asked("/api/experiments"),
 				server,
 			),
@@ -168,4 +173,16 @@ test("one that is gone: 404; the bench gone too, nothing is said to run", async 
 	expect((await up.one("9")).status).toBe(404);
 	up.close();
 	down.close();
+});
+
+test("the list's address before this build answers 404: a page of 0.4.24 still open reads each experiment whole there, and keeps what it drew", async () => {
+	const shop = shopWith();
+	await shop.start();
+	const page = thread(shop);
+	expect((await page.listBefore()).status).toBe(404);
+	const { experiments } = (await (
+		await page.list()
+	).json()) as ExperimentsOverview;
+	expect(experiments.map(({ n }) => n)).toEqual([1]);
+	page.close();
 });

@@ -14,7 +14,7 @@ test("Enter on an experiment's row: the keyboard is given once, to where one is 
 	try {
 		await page.route(/\/api\/(experiments|comparisons)/, async (route) => {
 			const { pathname } = new URL(route.request().url());
-			if (pathname === "/api/experiments")
+			if (pathname === "/api/experiments-listed")
 				return route.fulfill({ json: overview });
 			if (pathname !== "/api/experiments/1")
 				return route.fulfill({ json: detail });

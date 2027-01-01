@@ -166,7 +166,9 @@ try {
 	console.log(
 		`exp:1 ${CASES} cases × ${VERSIONS} versions × ${REPLAYS} replays; ${ACTIVITY_ROWS} Activity rows`,
 	);
-	await reportRead("GET /api/experiments", () => Overview.listed(records));
+	await reportRead("GET /api/experiments-listed", () =>
+		Overview.listed(records),
+	);
 	await reportRead("GET /api/experiments/1", () => Overview.shown(records, 1));
 	await reportRead("GET /api/experiments/1/versions/v1", () =>
 		versionReplaysResponse(records, "1", "v1"),

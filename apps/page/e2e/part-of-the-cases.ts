@@ -840,7 +840,7 @@ const overview: ExperimentsWhole = {
 
 /** What an experiments path answers; none for any other. */
 export function partAnswerOf(path: string): unknown {
-	if (path === "/api/experiments") return overview;
+	if (path === "/api/experiments-listed") return overview;
 	for (const [key, moment] of Object.entries(MOMENTS)) {
 		const n = numberOf(key);
 		for (const name of ["v1", "v2", "v3"] as const) {

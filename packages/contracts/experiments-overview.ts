@@ -492,7 +492,7 @@ export interface ExperimentSetup {
 	questions: { written: number; of: number };
 }
 
-/** `GET /api/experiments`: newest first, each as its list draws it; one whole is `GET /api/experiments/:n`, an
+/** `GET /api/experiments-listed`: newest first, each as its list draws it; one whole is `GET /api/experiments/:n`, an
  * `OverviewExperiment`, 404 when it is gone. */
 export interface ExperimentsOverview {
 	experiments: ExperimentListed[];

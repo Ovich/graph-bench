@@ -138,7 +138,7 @@ async function standInForTheReadApi(page: Page) {
 		}),
 	);
 	await page.route("**/api/activity*", (route) => route.fulfill({ json: [] }));
-	await page.route("**/api/experiments", (route) =>
+	await page.route("**/api/experiments-listed", (route) =>
 		route.fulfill({ json: { experiments: [] } }),
 	);
 	await page.route("**/api/state", async (route) => {

@@ -72,7 +72,7 @@ export async function openedOn(
 			const { pathname } = new URL(route.request().url());
 			const [, opened] = /^\/api\/experiments\/(\d+)$/.exec(pathname) ?? [];
 			// one opened is the one its list draws, whole: a fixture says them once
-			const answer = answerOf(opened ? "/api/experiments" : pathname);
+			const answer = answerOf(opened ? "/api/experiments-listed" : pathname);
 			const said = answer ? asAnswered(JSON.stringify(answer)) : undefined;
 			const body = opened ? experimentIn(said, Number(opened)) : said;
 			return body

@@ -55,7 +55,7 @@ test("a case says the run it is an input of, and pressed, that run is opened in 
 			const { pathname } = new URL(route.request().url());
 			return route.fulfill({
 				json:
-					pathname === "/api/experiments"
+					pathname === "/api/experiments-listed"
 						? overview
 						: pathname === "/api/experiments/1"
 							? overview.experiments.find(({ n }) => n === 1)

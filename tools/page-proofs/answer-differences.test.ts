@@ -8,7 +8,7 @@ const answer = (body: unknown, head = "200 application/json") =>
 test("a difference is named by its path in the JSON, a missing entry too", () => {
 	const was = answer({ list: [{ words: "one" }, { words: "two" }] });
 	const is = answer({ list: [{ words: "other" }] });
-	expect(differencesOf("/api/experiments", was, is, STARTED)).toEqual([
+	expect(differencesOf("/api/experiments-listed", was, is, STARTED)).toEqual([
 		{ path: "list[0].words", was: "one", is: "other" },
 		{ path: "list[1]", was: { words: "two" }, is: undefined },
 	]);
@@ -39,9 +39,12 @@ test("a moment may differ where both are later than the records given, no other"
 test("the list of experiments may say less of each, never something else (page-apart#D5)", () => {
 	const was = { experiments: [{ n: 1, spent: 2, versions: [{ why: "x" }] }] };
 	const paths = (is: unknown) =>
-		differencesOf("/api/experiments", answer(was), answer(is), STARTED).map(
-			({ path }) => path,
-		);
+		differencesOf(
+			"/api/experiments-listed",
+			answer(was),
+			answer(is),
+			STARTED,
+		).map(({ path }) => path);
 	expect(paths({ experiments: [{ n: 1, versions: [{}] }] })).toEqual([]);
 	expect(paths({ experiments: [{ n: 1, spent: 3, versions: [] }] })).toEqual([
 		"experiments[0].spent",

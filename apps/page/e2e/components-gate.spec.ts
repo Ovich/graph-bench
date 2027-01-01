@@ -533,7 +533,7 @@ test("with no graph and no run, the page opens on the experiment's frame, the pe
 	// Nothing attached and nothing done yet: the instance's own Activity says what it did, so it is stood in for as well.
 	await page.route("**/api/activity*", (route) => route.fulfill({ json: [] }));
 	// with an experiment, and no run, the page would open on that
-	await page.route("**/api/experiments", (route) =>
+	await page.route("**/api/experiments-listed", (route) =>
 		route.fulfill({ json: { experiments: [] } }),
 	);
 	await page.route("**/api/state", async (route) => {

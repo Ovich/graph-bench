@@ -735,7 +735,7 @@ export function pickedMomentOf(count: number): (path: string) => unknown {
 			: [],
 	};
 	const answers: Record<string, unknown> = {
-		"/api/experiments": { ...overview, experiments: [its] },
+		"/api/experiments-listed": { ...overview, experiments: [its] },
 		"/api/comparisons/21": picked(comparedAs(21, its, tried, verdicts)),
 		"/api/experiments/2/versions/v1": picked(replaysOf(its, "v1", tried, of)),
 		"/api/experiments/2/versions/original": original(3),
@@ -764,7 +764,7 @@ const PAIR = /^(.*)\/pairs\/(p\d+)$/;
 
 /** What an experiments path answers; none for any other. */
 export function momentAnswerOf(path: string): unknown {
-	if (path === "/api/experiments") return overview;
+	if (path === "/api/experiments-listed") return overview;
 	if (details[path]) return details[path];
 	const [, of = "", id = ""] = PAIR.exec(path) ?? [];
 	const held = details[of];

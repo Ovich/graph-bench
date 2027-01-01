@@ -1,6 +1,11 @@
 // The page as the bench sees it open (dev tooling, never shipped): its live feed held, its state asked every 2 s and at
 // each word of the feed, and, open on an experiment, that experiment's answers asked again as it asks them.
 
+import {
+	EXPERIMENTS_LISTED,
+	EXPERIMENTS_LISTED_BEFORE,
+} from "./page-addresses";
+
 /** Where the page is: closed, on a screen that reads the state alone, on an experiment. */
 export type Watched = "none" | "elsewhere" | "experiment";
 
@@ -44,8 +49,14 @@ async function answerOf(
 	}
 }
 
-/** One address, asked again when due, never twice at once. */
-function reader(url: string, address: string, pauseMs: number) {
+/** One address, asked again when due, never twice at once; on a build that has none such, the one it had `before`. */
+function reader(
+	url: string,
+	address: string,
+	pauseMs: number,
+	before?: string,
+) {
+	let asks = address;
 	let isDue = false;
 	let isReading = false;
 	const closed = new AbortController();
@@ -66,13 +77,18 @@ function reader(url: string, address: string, pauseMs: number) {
 			const asked = performance.now();
 			try {
 				const answer = await answerOf(
-					`${url}${address}`,
+					`${url}${asks}`,
 					AbortSignal.any([
 						AbortSignal.timeout(REQUEST_LIMIT_MS),
 						closed.signal,
 					]),
 				);
 				await answer.arrayBuffer();
+				if (before && answer.status === 404 && asks !== before) {
+					asks = before;
+					isDue = true;
+					continue;
+				}
 				answered++;
 				first.resolve(performance.now() - asked);
 			} catch (error) {
@@ -110,10 +126,16 @@ export function pageOpened(
 	const ofExperiment =
 		watched === "experiment"
 			? [
-					"/api/experiments",
-					`/api/experiments/${exp}`,
-					`/api/experiments/${exp}/versions/original`,
-				].map((address) => reader(url, address, REREAD_AFTER_MS))
+					reader(
+						url,
+						EXPERIMENTS_LISTED,
+						REREAD_AFTER_MS,
+						EXPERIMENTS_LISTED_BEFORE,
+					),
+					...["", "/versions/original"].map((of) =>
+						reader(url, `/api/experiments/${exp}${of}`, REREAD_AFTER_MS),
+					),
+				]
 			: [];
 	const readers = [state, ...ofExperiment];
 	const readAll = () => {

@@ -11,7 +11,7 @@ import { workSlices } from "../lib/work-slices";
 import type { PageAnswers } from "./answers";
 
 export const experimentsRoutes = ({ records, forPage }: PageAnswers) => ({
-	"/api/experiments": forPage(async () => {
+	"/api/experiments-listed": forPage(async () => {
 		const pause = workSlices();
 		// a draft's line says the day's budget left
 		await readSpendAhead(records, pause);
@@ -25,6 +25,14 @@ export const experimentsRoutes = ({ records, forPage }: PageAnswers) => ({
 		});
 		return Response.json(overview);
 	}),
+	// The list's address up to 0.4.24, whose page reads each experiment whole there: one still open under this bench would
+	// draw the light list as its own and fail. Answered nothing, it keeps what it drew until it is reloaded.
+	"/api/experiments": forPage(
+		() =>
+			new Response("the experiments are listed at /api/experiments-listed", {
+				status: 404,
+			}),
+	),
 	"/api/experiments/:n": forPage(async ({ params }: Bun.BunRequest<string>) => {
 		const n = Number(params.n);
 		await ExperimentReading.readAhead(records, workSlices(), n);

@@ -1,6 +1,8 @@
 // Where two builds' answers at one address differ (dev tooling, never shipped), each named by its path in the JSON; and
 // what may: what tells one start of a bench from another, never what the records say.
 
+import { EXPERIMENTS_LISTED } from "./page-addresses";
+
 export interface Difference {
 	/** `experiments[2].stage.words`. */
 	path: string;
@@ -40,7 +42,7 @@ const NOT_LISTED = [
 	/^experiments\[\d+\]\.comparisons\[\d+\]\.(at|a|isConfirming|verdicts|startedAt|judgedAt|tookOn|stands|replaysIn|inRound)$/,
 ];
 const isListedNoMore = (route: string, { path, is }: Difference) =>
-	route === "/api/experiments" &&
+	route === EXPERIMENTS_LISTED &&
 	is === undefined &&
 	NOT_LISTED.some((each) => each.test(path));
 

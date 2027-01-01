@@ -25,6 +25,8 @@ import {
 import { GRAPH, generatedPlace } from "./generated-place";
 import { givenPlace } from "./given-place";
 import {
+	EXPERIMENTS_LISTED,
+	EXPERIMENTS_LISTED_BEFORE,
 	ONE_EXPERIMENT,
 	routesAsked,
 	routesServed,
@@ -82,14 +84,18 @@ async function answerAt(url: string, address: string): Promise<string> {
 
 type AnswerAt = (asked: Asked) => Promise<string>;
 
-/** What a build answers at each address; one experiment, asked of a build that has no such address, is the one its list
- * gives. */
+/** What a build answers at each address; the list of experiments, asked of a build that has no such address, is what it
+ * gives where it was, and one experiment the one of that list. */
 function answersOf(build: Build, url: string): AnswerAt {
-	const hasOne = routesServed(build.root).includes(ONE_EXPERIMENT);
+	const served = routesServed(build.root);
+	const hasList = served.includes(EXPERIMENTS_LISTED);
+	const hasOne = served.includes(ONE_EXPERIMENT);
 	let list: Promise<string> | undefined;
 	return async ({ route, address }) => {
+		if (route === EXPERIMENTS_LISTED && !hasList)
+			return answerAt(url, EXPERIMENTS_LISTED_BEFORE);
 		if (route !== ONE_EXPERIMENT || hasOne) return answerAt(url, address);
-		list ??= answerAt(url, "/api/experiments");
+		list ??= answerAt(url, EXPERIMENTS_LISTED_BEFORE);
 		const answer = await list;
 		const end = answer.indexOf("\n");
 		const { experiments } = JSON.parse(answer.slice(end + 1)) as {

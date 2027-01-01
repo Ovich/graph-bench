@@ -56,7 +56,7 @@ test("an experiment's draft beside others, at 1920 and 1536, light and dark", as
 		await page.route("**/api/activity*", (route) =>
 			route.fulfill({ json: [] }),
 		);
-		await page.route("**/api/experiments", (route) =>
+		await page.route("**/api/experiments-listed", (route) =>
 			route.fulfill({ json: shown }),
 		);
 		await page.goto(opened.data.url);
@@ -140,7 +140,7 @@ test("SH-12: the list left open follows what goes on, one read at a time; an exp
 		// slower than the stream: a read asked while one is under way waits for it
 		let [reads, atOnce, mostAtOnce] = [0, 0, 0];
 		let shown = experiment;
-		await page.route("**/api/experiments", async (route) => {
+		await page.route("**/api/experiments-listed", async (route) => {
 			reads++;
 			mostAtOnce = Math.max(mostAtOnce, ++atOnce);
 			await new Promise((next) => setTimeout(next, 700));

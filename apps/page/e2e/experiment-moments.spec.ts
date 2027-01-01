@@ -888,9 +888,9 @@ test("F40: another comparison takes the place of the one read, its first read fa
 					body: `retry: 50\ndata: {"seq":${reads}}\n\n`,
 				});
 			});
-			await page.route(/\/api\/experiments(\/1)?$/, (route) => {
+			await page.route(/\/api\/experiments(-listed|\/1)$/, (route) => {
 				const overview = structuredClone(
-					momentAnswerOf("/api/experiments"),
+					momentAnswerOf("/api/experiments-listed"),
 				) as ExperimentsWhole;
 				const experiment = overview.experiments.find(({ n }) => n === 1);
 				const judged = experiment?.comparisons.find(({ n }) => n === BEFORE);

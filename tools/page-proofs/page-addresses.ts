@@ -123,7 +123,10 @@ const ranges: Addresses = (found) => {
 	);
 };
 
-/** One whole; before it had an address of its own, `/api/experiments` gave each so (page-apart#D5). */
+/** The experiments, each as its list draws it, and where a build up to 0.4.24 gives them, each whole (page-apart#D5). */
+export const EXPERIMENTS_LISTED = "/api/experiments-listed";
+export const EXPERIMENTS_LISTED_BEFORE = "/api/experiments";
+/** One whole; before it had an address of its own, that list gave each so. */
 export const ONE_EXPERIMENT = "/api/experiments/:n";
 
 const ROUTES: Record<string, Addresses | { notAsked: string }> = {
@@ -196,7 +199,10 @@ const ROUTES: Record<string, Addresses | { notAsked: string }> = {
 				(query) => `/api/graphs/${inPath(graph)}/structure${query}`,
 			),
 		),
-	"/api/experiments": () => ["/api/experiments"],
+	[EXPERIMENTS_LISTED]: () => [EXPERIMENTS_LISTED],
+	[EXPERIMENTS_LISTED_BEFORE]: {
+		notAsked: `a build up to 0.4.24 gives there what is compared at ${EXPERIMENTS_LISTED}; 404 since`,
+	},
 	[ONE_EXPERIMENT]: (found) =>
 		experimentsOf(found).map(({ n }) => `/api/experiments/${n}`),
 	"/api/experiments/:n/versions/:version": ofEachVersion(),
