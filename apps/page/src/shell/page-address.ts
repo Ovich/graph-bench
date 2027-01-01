@@ -12,6 +12,9 @@ type AddressReading = { goTo: PageAddress } | { problem: string };
 /** What a person types for the Runs page, and its address says. */
 export const RUNS_ADDRESS = "runs";
 
+/** Agent feedback's. */
+export const FEEDBACK_ADDRESS = "feedback";
+
 export function addressFrom(
 	typed: string,
 	projectName: string,
@@ -25,6 +28,11 @@ export function addressFrom(
 	if (parts[0] === projectName && parts.length > 1) parts.shift();
 	if (parts.join("/") === RUNS_ADDRESS && !graphIds.includes(RUNS_ADDRESS))
 		return { goTo: { runs: true } };
+	if (
+		parts.join("/") === FEEDBACK_ADDRESS &&
+		!graphIds.includes(FEEDBACK_ADDRESS)
+	)
+		return { goTo: { feedback: true } };
 	if (parts.join("/") === EXPERIMENTS_ADDRESS) return { goTo: { lab: "" } };
 	if (isExperimentsAddress(parts.join("/")))
 		return { goTo: { lab: parts.join("/") } };

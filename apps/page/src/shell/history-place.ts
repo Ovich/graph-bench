@@ -2,11 +2,16 @@
 // tool and the runs it is asked for (call-labs#D36). A reload, Back or a typed address reads it back, so the screen lands
 // where the hash says (experience-fixes#D16, v2-F14): `runs?tool=calls&when=today`, and with something of it opened, as
 // the address bar says it, `<graph>/<run>/<call>?tool=calls&when=today` (L-5).
-import { isLabPlace, type PageAddress } from "../attention";
+import {
+	isFeedbackPlace,
+	isLabPlace,
+	isOffRuns,
+	type PageAddress,
+} from "../attention";
 import { isExperimentsAddress } from "../experiment";
 import { EXPERIMENTS_ADDRESS, labScreenAddressOf } from "../lab";
 import { rangeInAddress, rangeOfAddress, type TimeRange } from "../runs";
-import { RUNS_ADDRESS } from "./page-address";
+import { FEEDBACK_ADDRESS, RUNS_ADDRESS } from "./page-address";
 import { PAGE_TOOLS, type PageTool } from "./page-tools";
 
 /** Which runs the Runs page shows. */
@@ -32,20 +37,21 @@ export interface HistoryPlace {
 	opened?: string;
 }
 
-/** A lab's place names no tool, and no runs. */
+/** A place off the Runs page names no tool, and no runs. */
 export const historyPlaceOf = (
 	address: PageAddress | undefined,
 	tool: PageTool,
 	asked: RunsAsked,
 	opened?: string,
 ): HistoryPlace =>
-	address && isLabPlace(address)
+	address && isOffRuns(address)
 		? { address }
 		: { address, tool, asked, ...(opened !== undefined && { opened }) };
 
 /** The Experiments screen's address is the words a human says and types; a run's, its address bar's words and its tool. */
 export function historyKeyOf(place: HistoryPlace): string {
 	const { address, asked: runs } = place;
+	if (address && isFeedbackPlace(address)) return FEEDBACK_ADDRESS;
 	if (address && isLabPlace(address) && isExperimentsAddress(address.lab))
 		return address.lab;
 	if (address && isLabPlace(address)) return labScreenAddressOf(address);
@@ -96,6 +102,7 @@ const readable = (asked: URLSearchParams): string =>
 /** The place a hash key names; `undefined` for one the page never wrote. */
 export function historyPlaceOfKey(key: string): HistoryPlace | undefined {
 	if (key === EXPERIMENTS_ADDRESS) return { address: { lab: "" } };
+	if (key === FEEDBACK_ADDRESS) return { address: { feedback: true } };
 	// node-replay#D14, T11: a calibration, a comparison, a sample's run, the call labs: at the address the bench prints
 	if (isExperimentsAddress(key)) return { address: { lab: key } };
 	const lab = /^lab:([^/]+)$/.exec(key)?.[1];

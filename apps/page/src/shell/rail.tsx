@@ -20,7 +20,13 @@ import {
 	notServedGraphsOf,
 } from "./graph-mark-words";
 import { graphsShown } from "./graphs-once";
-import { CallLabsIcon, ExperimentsIcon, ProjectsIcon, RunsIcon } from "./icons";
+import {
+	CallLabsIcon,
+	ExperimentsIcon,
+	FeedbackIcon,
+	ProjectsIcon,
+	RunsIcon,
+} from "./icons";
 import { factsOf, SERVING_WORD, SourcesLine } from "./sources-line";
 import { FOLD_RAIL_KEY } from "./use-rail-folded";
 
@@ -42,6 +48,9 @@ export function Rail(props: {
 	/** The call labs are shown (node-replay T11: the scratch pad, browsable again). */
 	onCallLabsShown: boolean;
 	onCallLabs: () => void;
+	/** Agent feedback is shown. */
+	onFeedbackShown: boolean;
+	onFeedback: () => void;
 	/** What Activity marks on the graphs. */
 	marks: Record<string, ActivityMark>;
 	/** Where the agent's newest act was, and a ring for each act the page learns of. */
@@ -176,6 +185,28 @@ export function Rail(props: {
 			{isShared && (
 				<CheckoutServers servers={servers} status={props.state?.status} />
 			)}
+			<button
+				type="button"
+				className={
+					props.onFeedbackShown ? "rail-x rail-about on" : "rail-x rail-about"
+				}
+				title="Agent feedback: what agents noted about graph-bench itself"
+				data-testid="feedback-entry"
+				data-component="FeedbackNav"
+				onClick={props.onFeedback}
+			>
+				<FeedbackIcon />
+				<span className="rail-words">Agent feedback</span>
+				{props.state?.feedback && (
+					<span
+						className="c"
+						data-testid="feedback-count"
+						title={countOf(props.state.feedback.open, "open note")}
+					>
+						{props.state.feedback.open}
+					</span>
+				)}
+			</button>
 			<div
 				className="rail-foot"
 				data-testid="sources-line"

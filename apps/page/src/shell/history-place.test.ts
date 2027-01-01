@@ -22,6 +22,13 @@ test("the Experiments screen's address holds no tool, a run's holds the one show
 	);
 });
 
+test("Agent feedback has an address of its own, with no tool, read back and typed", () => {
+	expect(keyOf({ feedback: true }, "calls", TODAY_ASKED)).toBe("feedback");
+	expect(historyPlaceOfKey("feedback")).toEqual({
+		address: { feedback: true },
+	});
+});
+
 test("L-5: a graph's place is written as the address bar says it, run, call and tool; read back whole", () => {
 	const places = [
 		{ address: { graphId: "g" }, tool: "graph" },

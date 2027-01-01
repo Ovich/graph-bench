@@ -13,6 +13,11 @@ const MINUTES = new Intl.DateTimeFormat([], {
 	minute: "2-digit",
 });
 const DAY = new Intl.DateTimeFormat([], { day: "numeric", month: "short" });
+const WEEKDAY = new Intl.DateTimeFormat("en-GB", {
+	weekday: "long",
+	day: "numeric",
+	month: "long",
+});
 const WHOLE = new Intl.DateTimeFormat([], {
 	dateStyle: "full",
 	timeStyle: "medium",
@@ -46,6 +51,17 @@ export function momentOf(
 export function momentWordsOf(iso: string): string {
 	const { day, time } = momentOf(iso);
 	return day ? `${day} ${time}` : time;
+}
+
+/** The day of a moment, as the name of a list's group. */
+export function dayOf(iso: string, now = new Date()): string {
+	const at = new Date(iso);
+	if (at.toDateString() === now.toDateString()) return "Today";
+	const yesterday = new Date(now);
+	yesterday.setDate(now.getDate() - 1);
+	return at.toDateString() === yesterday.toDateString()
+		? "Yesterday"
+		: WEEKDAY.format(at);
 }
 
 /** The whole date and time, for a title. */

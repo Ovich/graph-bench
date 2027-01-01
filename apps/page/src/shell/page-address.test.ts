@@ -8,6 +8,13 @@ test("the Experiments screen's address opens it, as a run's opens the run", () =
 	expect(go("gbench://proj/experiments")).toEqual({ goTo: { lab: "" } });
 });
 
+test("Agent feedback is typed as its address says it; a graph of that name is the graph", () => {
+	expect(go("feedback")).toEqual({ goTo: { feedback: true } });
+	expect(addressFrom("feedback", "proj", ["feedback"])).toEqual({
+		goTo: { graphId: "feedback" },
+	});
+});
+
 test("a lab's or a variant's address opens the Experiments screen at its lab", () => {
 	expect(go("lab:solo")).toEqual({ goTo: { lab: "solo" } });
 	expect(go("v:w-2")).toEqual({ goTo: { lab: "w" } });

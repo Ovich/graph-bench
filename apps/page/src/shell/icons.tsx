@@ -86,6 +86,14 @@ export const CallLabsIcon = () => (
 	</Icon>
 );
 
+/** What agents say of graph-bench: a page that speaks. */
+export const FeedbackIcon = () => (
+	<Icon>
+		<path d="M13.5 3h-11v8h3v2.5L8.5 11h5Z" />
+		<path d="M5 5.75h6M5 8.25h4" />
+	</Icon>
+);
+
 export const ProjectsIcon = () => (
 	<Icon>
 		<rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1" />

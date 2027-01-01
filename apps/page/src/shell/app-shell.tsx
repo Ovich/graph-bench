@@ -7,8 +7,10 @@ import {
 	useState,
 } from "react";
 import {
+	isFeedbackPlace,
 	isGraphPlace,
 	isLabPlace,
+	isOffRuns,
 	type LabPlace,
 	newestActOf,
 	type PageAddress,
@@ -20,6 +22,7 @@ import { type CallPlace, CallsTool } from "../calls";
 import { ClientTool, type StateWriteLink } from "../client";
 import { CostTool, DailyBudget } from "../cost";
 import { LABS_ADDRESS } from "../experiment";
+import { FeedbackPage } from "../feedback";
 import { keyInAddress, useBrowserHistory } from "../lib/browser-history";
 import { CellOverflow } from "../lib/cell-overflow";
 import {
@@ -150,7 +153,7 @@ export function AppShell() {
 	const openLab = (lab: string) => show({ lab });
 	/** A place named from elsewhere: one with a call opens on Calls, unless a page that lists calls is shown. */
 	const goTo = async (place: PageAddress, by?: RunsAsked) => {
-		if (isLabPlace(place)) return show(place);
+		if (isOffRuns(place)) return show(place);
 		if (!isGraphPlace(place)) return runs.arrive(place, by ?? asked);
 		if (!place.run) {
 			show(place);
@@ -163,7 +166,7 @@ export function AppShell() {
 	/** `n` (L-4, G-6): the newest place, as the page lands: the run started last, or the agent's last act when newer. */
 	const goToNewest = (newestLine: PageAddress | undefined) => {
 		const newest = landingPlaceOf(lastState, rows) ?? newestLine;
-		if (newest && !isLabPlace(newest))
+		if (newest && !isOffRuns(newest))
 			runs.goToNewest(newestRunOf(lastState?.runs ?? [])?.startedAt);
 		else if (newest) show(newest);
 	};
@@ -183,7 +186,7 @@ export function AppShell() {
 	// Back and Forward move through the human's moves (D36), the runs asked for among them.
 	const restore = (place: HistoryPlace) => {
 		const { address, tool: named } = place;
-		if (address && isLabPlace(address)) return show(address);
+		if (address && isOffRuns(address)) return show(address);
 		if (named) setTool(named);
 		// a graph with no run, in a view of every graph's runs: that graph's
 		if (address && isGraphPlace(address) && !address.run && named !== "graph")
@@ -247,8 +250,10 @@ export function AppShell() {
 		if (keepSaid.current) keepSaid.current = false;
 		else setLinkProblem(undefined);
 	}, [page.shown]);
-	const shownAddress = labPlace
-		? historyKeyOf({ address: labPlace })
+	const offRuns = page.shown && isOffRuns(page.shown) ? page.shown : undefined;
+	const isFeedbackShown = offRuns !== undefined && isFeedbackPlace(offRuns);
+	const shownAddress = offRuns
+		? historyKeyOf({ address: offRuns })
 		: graphPlace
 			? [graphPlace.graphId, graphPlace.run, graphPlace.call]
 					.filter(Boolean)
@@ -322,7 +327,7 @@ export function AppShell() {
 			onAsked={runs.ask}
 		/>
 	);
-	const isRunsShown = page.shown !== undefined && !labPlace;
+	const isRunsShown = page.shown !== undefined && !offRuns;
 	/** `g`: from graph to graph where one is drawn; elsewhere, which graphs' runs are shown. */
 	const isSwitching =
 		opened.place === "graphs" && (tool === "graph" || !isRunsShown);
@@ -368,6 +373,8 @@ export function AppShell() {
 					onExperiments={() => show({ lab: "" })}
 					onCallLabsShown={isCallLabsAddress(labPlace?.lab)}
 					onCallLabs={() => show({ lab: LABS_ADDRESS })}
+					onFeedbackShown={isFeedbackShown}
+					onFeedback={() => show({ feedback: true })}
 					marks={page.marks}
 					agentAt={agentAt}
 					beat={beat}
@@ -448,7 +455,7 @@ export function AppShell() {
 					)}
 					<GatheredBanner polled={lastState?.gathered} />
 					<ViewBoundary
-						place={`${labPlace ? "" : tool} ${labPlace?.lab ?? shownAddress}`}
+						place={`${offRuns ? "" : tool} ${labPlace?.lab ?? shownAddress}`}
 					>
 						{labPlace && (
 							<ExperimentsPane
@@ -466,6 +473,7 @@ export function AppShell() {
 								instance={lastState}
 							/>
 						)}
+						{isFeedbackShown && <FeedbackPage liveSeq={liveSeq} />}
 						{isRunsShown && nothingToShow}
 						{isRunsShown && !nothingToShow && tool === "calls" && (
 							<div className="toolwrap">

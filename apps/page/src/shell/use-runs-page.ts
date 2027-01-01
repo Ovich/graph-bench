@@ -11,7 +11,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
 	type GraphPlace,
 	isGraphPlace,
-	isLabPlace,
+	isOffRuns,
 	type PageAddress,
 } from "../attention";
 import { runOfAddress } from "../lib/run-address";
@@ -79,7 +79,7 @@ export function useRunsPage(page: {
 	const seen = useRef<SeenPlace>(undefined);
 	const seenNew = useRef(new Set<string>());
 	const moving = useRangeBounds(asked.range);
-	const isShown = shown !== undefined && !isLabPlace(shown);
+	const isShown = shown !== undefined && !isOffRuns(shown);
 	const at =
 		shown && isGraphPlace(shown) && shown.run
 			? (shown as GraphPlace & { run: string })
