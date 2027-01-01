@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { folderHash } from "../../apps/gbench/src/lib/folder-hash";
 import { git, gitEnvironment } from "../../apps/gbench/src/lib/git";
+import { instanceLogIn } from "../../apps/gbench/src/lib/instance-log";
 import { processIsAlive } from "../../apps/gbench/src/lib/process-alive";
 import { endProcessTree } from "../../apps/gbench/src/lib/process-tree";
 import { withoutRealKey } from "../real-key.mjs";
@@ -26,6 +27,8 @@ const INSTALL_LIMIT_MS = 5 * 60_000;
 /** Its records upgraded, its page bundled from source: a start answers within this. */
 const START_LIMIT_MS = 3 * 60_000;
 const COMMAND_LIMIT_MS = 10 * 60_000;
+/** A command whose bench has stopped says so and ends by itself within this. */
+const CUT_OFF_LIMIT_MS = 5_000;
 
 export interface Build {
 	name: string;
@@ -107,7 +110,9 @@ export interface CommandAnswer {
 export interface Bench {
 	url: string;
 	command: (...args: string[]) => Promise<CommandAnswer>;
-	/** Everything it started ended, its versions' servers too. */
+	/** Why the bench started is there no more, whatever a command started since; undefined while it is. */
+	whyGone: () => string | undefined;
+	/** Everything it started ended: its versions' servers, the commands still typed, a bench one of them started. */
 	stop: () => Promise<void>;
 }
 
@@ -132,6 +137,7 @@ async function commandIn(
 	build: Build,
 	place: Place,
 	args: readonly string[],
+	typed: Set<Bun.Subprocess>,
 ): Promise<CommandAnswer> {
 	const began = performance.now();
 	const ran = Bun.spawn(
@@ -150,6 +156,8 @@ async function commandIn(
 			timeout: COMMAND_LIMIT_MS,
 		},
 	);
+	typed.add(ran);
+	void ran.exited.then(() => typed.delete(ran));
 	const [out, errors, exit] = await Promise.all([
 		new Response(ran.stdout).text(),
 		new Response(ran.stderr).text(),
@@ -166,15 +174,38 @@ function recordedIn({ home }: Place): { pid: number | null; port: number } {
 	return JSON.parse(readFileSync(join(home, "instances", name), "utf8"));
 }
 
+/** What the bench's log says last, by kind and time: its words may be a person's. */
+function lastLogged(place: Place): string[] {
+	const log = instanceLogIn(recordsFolderOf(place));
+	if (!existsSync(log)) return ["nothing in its log"];
+	const kinds = readFileSync(log, "utf8")
+		.split("\n")
+		.flatMap((line) => /^\d{4}-\S+Z [^:]+(?=:)/.exec(line) ?? []);
+	return [`last in its log: ${kinds.slice(-3).join(", ") || "nothing"}`];
+}
+
 /** The bench of `build` started in `place`, once it answers. */
 export async function benchStarted(build: Build, place: Place): Promise<Bench> {
-	const command = (...args: string[]) => commandIn(build, place, args);
-	const stop = async () => {
+	const typed = new Set<Bun.Subprocess>();
+	const command = (...args: string[]) => commandIn(build, place, args, typed);
+	const stopRecorded = async () => {
 		const pid = existsSync(join(place.home, "instances"))
 			? recordedIn(place).pid
 			: null;
 		await command("--stop");
 		if (pid && processIsAlive(pid)) await endProcessTree(pid);
+	};
+	const stop = async () => {
+		await stopRecorded();
+		if (!typed.size) return;
+		const left = [...typed];
+		await Promise.race([
+			Promise.all(left.map(({ exited }) => exited)),
+			Bun.sleep(CUT_OFF_LIMIT_MS),
+		]);
+		for (const { pid } of typed) await endProcessTree(pid);
+		// one cut off may have started a bench of its own meanwhile
+		await stopRecorded();
 	};
 	const deadline = performance.now() + START_LIMIT_MS;
 	let started = await command();
@@ -187,7 +218,18 @@ export async function benchStarted(build: Build, place: Place): Promise<Bench> {
 			`the bench of ${build.name} did not start: ${started.text}`,
 		);
 	}
-	return { url: `http://127.0.0.1:${port}`, command, stop };
+	const whyGone = () => {
+		if (processIsAlive(pid)) return undefined;
+		const now = recordedIn(place);
+		return [
+			`the bench (pid ${pid}) ended by itself`,
+			...(now.pid === pid || now.pid === null
+				? []
+				: [`a command started another (pid ${now.pid})`]),
+			...lastLogged(place),
+		].join("; ");
+	};
+	return { url: `http://127.0.0.1:${port}`, command, whyGone, stop };
 }
 
 /** The stand-in's Agent Server, up; its `stop` ends it. */

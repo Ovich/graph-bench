@@ -134,6 +134,17 @@ async function measured(
 	const waiting = waitsWatched(bench.url);
 	const page = pageOpened(bench.url, watched, exp);
 	const steps: StepMeasured[] = [];
+	/** What failed, and first that its bench is gone: the rest follows from it. */
+	const orGone = async <Result>(during: string, work: Promise<Result>) => {
+		try {
+			return await work;
+		} catch (error) {
+			const why = bench.whyGone();
+			throw why
+				? new Error(`during ${during}: ${why}`, { cause: error })
+				: error;
+		}
+	};
 	const step = async (
 		name: string,
 		work: (
@@ -154,7 +165,11 @@ async function measured(
 		await Bun.sleep(PAUSE_MS);
 		steps.push({
 			name,
-			waits: waitsBetween(await waiting.soFar(), from, performance.now()),
+			waits: waitsBetween(
+				await orGone(name, waiting.soFar()),
+				from,
+				performance.now(),
+			),
 			tookMs,
 			refusals,
 		});
@@ -162,7 +177,7 @@ async function measured(
 	const run = (typed: (...args: string[]) => Promise<void>) =>
 		typed("run", graph, "--input", QUESTION, "--seed", SEED_FILE);
 	try {
-		await page.settled();
+		await orGone("the page's first reads", page.settled());
 		await step("try original --reset", (typed) =>
 			typed("try", "original", "--reset", "--exp", exp),
 		);

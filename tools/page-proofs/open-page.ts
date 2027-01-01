@@ -13,7 +13,7 @@ const SETTLED_LIMIT_MS = 3 * 60_000;
 const HEAVY_READ_LIMIT_MS = 10_000;
 
 export interface OpenPage {
-	/** Each of its addresses has been answered twice: its first reads are over. */
+	/** Each of its addresses has been answered twice: its first reads are over; throws when one could not be asked. */
 	settled: () => Promise<void>;
 	/** The next read of the experiments begins; at once with none to come. */
 	nextHeavyRead: () => Promise<void>;
@@ -26,6 +26,7 @@ function reader(url: string, address: string, pauseMs: number) {
 	let isReading = false;
 	let isClosed = false;
 	let answered = 0;
+	let failure: string | undefined;
 	let begun = Promise.withResolvers<void>();
 	const read = async () => {
 		isDue = true;
@@ -39,8 +40,10 @@ function reader(url: string, address: string, pauseMs: number) {
 				signal: AbortSignal.timeout(REQUEST_LIMIT_MS),
 			})
 				.then((answer) => answer.arrayBuffer())
-				.catch(() => undefined);
-			answered++;
+				.then(() => answered++)
+				.catch((error: Error) => {
+					failure = `${address} not answered: ${error.message}`;
+				});
 			await Bun.sleep(pauseMs);
 		}
 		isReading = false;
@@ -48,6 +51,7 @@ function reader(url: string, address: string, pauseMs: number) {
 	return {
 		read,
 		answered: () => answered,
+		failure: () => failure,
 		nextBegins: () => begun.promise,
 		close: () => {
 			isClosed = true;
@@ -92,6 +96,8 @@ export function pageOpened(
 		settled: async () => {
 			const deadline = performance.now() + SETTLED_LIMIT_MS;
 			while (readers.some((each) => each.answered() < 2)) {
+				const failed = readers.flatMap((each) => each.failure() ?? []);
+				if (failed.length) throw new Error(failed.join("; "));
 				if (performance.now() > deadline)
 					throw new Error("the page's first reads are not over");
 				readAll();
