@@ -6,6 +6,7 @@ import { appendFileSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { Calls } from "../calls";
 import { experimentsWholeResponse } from "../experiment/experiments-whole.fixture";
+import { stateOf } from "../instance/polled-state.fixture";
 import { Recording } from "../recording";
 import { Records } from "../records";
 import { Runs } from "../runs";
@@ -14,8 +15,7 @@ import {
 	callsResponse,
 	costResponse,
 	runsResponse,
-	stateOf,
-} from "./read-api";
+} from "./run-answers";
 
 const CLIENT_FIXTURE_SCRIPT = join(
 	import.meta.dir,

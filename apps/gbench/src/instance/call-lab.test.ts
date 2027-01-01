@@ -21,7 +21,7 @@ import { noKeyText } from "../lab/reading/run-key";
 import { freeLoopbackPort } from "../lib/free-port";
 import { Records } from "../records";
 import { setupOf } from "../records/recorded-fixture";
-import { serveMachinery } from "./machinery-server";
+import { serveBench } from "./served-bench.fixture";
 
 const KEY = "sk-fake-app-key-0123456789";
 
@@ -79,16 +79,15 @@ const clock = () => new Date();
 const records = Records.open(folder, { home, clock });
 const context = { folder, clock, authHeader: undefined, records };
 const port = freeLoopbackPort();
-const server = serveMachinery({
+const server = await serveBench({
 	folder,
 	pagePort: port,
-	port,
 	secret: "s",
 	verbContext: context,
 	onStopAsked: () => {},
 });
-afterAll(() => {
-	server.stop(true);
+afterAll(async () => {
+	await server.stop();
 	api.stop(true);
 	records.close();
 });

@@ -19,7 +19,6 @@ const port = freeLoopbackPort();
 const context = { folder, clock, authHeader: undefined, records };
 const page = serveMachinery({
 	folder,
-	pagePort: port,
 	port,
 	secret: "test-secret",
 	verbContext: context,

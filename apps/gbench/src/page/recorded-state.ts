@@ -1,20 +1,14 @@
 // What the page's poll says of the records (recording#D7): the selector's fields of the newest runs, the Activity's end,
 // the recording, the day's spend, how many experiments, the banner. Stored rows only: nothing computed per run.
 import type { ExperimentsDropped, InstanceState } from "@graph-bench/contracts";
-import { daysBeforeOf, spendingOf, spendLogOf } from "../../cost/reading";
-import { ExperimentReading } from "../../experiment/reading";
-
-import { benchHomeOf, isOwnHome } from "../../lib/bench-home";
-import { homeHubUrlOf } from "../../lib/home-hub";
-import { switchOf } from "../../recording/reading";
-import {
-	EXPERIMENTS_DROPPED_KEY,
-	type RecordsReader,
-} from "../../records/reader";
-
-import { RunReading } from "../../runs/reading";
-
-import { activityTail } from "./activity";
+import { daysBeforeOf, spendingOf, spendLogOf } from "../cost/reading";
+import { ExperimentReading } from "../experiment/reading";
+import { activityTail } from "../instance/reading";
+import { benchHomeOf, isOwnHome } from "../lib/bench-home";
+import { homeHubUrlOf } from "../lib/home-hub";
+import { switchOf } from "../recording/reading";
+import { EXPERIMENTS_DROPPED_KEY, type RecordsReader } from "../records/reader";
+import { RunReading } from "../runs/reading";
 
 function homeField(): Pick<InstanceState, "home" | "hub"> {
 	const home = benchHomeOf();

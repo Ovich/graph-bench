@@ -6,12 +6,9 @@ import type {
 	ExperimentsOverview,
 	OverviewExperiment,
 } from "@graph-bench/contracts";
+import { Overview } from "../experiment";
 import { Halts } from "../experiment/halts";
 import { type Shop, shopWith } from "../experiment/shop.fixture";
-import {
-	experimentShownResponse,
-	experimentsListedResponse,
-} from "../instance/experiments-route";
 import { openReader } from "../records/reader";
 import { answersFrom } from "./answers";
 import { experimentsRoutes } from "./experiments-routes";
@@ -57,19 +54,21 @@ test("a line's whole life, from the one a refusal had stopped: at each change th
 	const did = new Set<string>();
 	const look = () => {
 		const said = [page.list(), page.one("1")];
+		const setups = Overview.setupsOf(shop.records);
 		const kept = [
-			experimentsListedResponse(shop.records),
-			experimentShownResponse(shop.records, "1"),
-		];
+			{
+				experiments: Overview.listed(shop.records),
+				...(setups.length ? { setups } : {}),
+			},
+			Overview.shown(shop.records, 1),
+		].map((each) => JSON.stringify(each));
 		const step = shop.records.now.line("")?.step?.what;
 		looks.push(
 			(async () => {
 				const [list, one] = await Promise.all(
 					said.map(async (each) => (await each).json()),
 				);
-				const [listKept, oneKept] = await Promise.all(
-					kept.map((each) => each.json()),
-				);
+				const [listKept, oneKept] = kept.map((each) => JSON.parse(each));
 				expect(list).toEqual(listKept);
 				expect(one).toEqual(oneKept);
 				if (!step) return;

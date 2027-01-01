@@ -29,7 +29,7 @@ import { stopOf } from "./run-stop";
 /** The samples Run is judged for before the person says how many. */
 const RUNS_JUDGED = 3;
 
-/** A replay read as a run (`Runs.withReplay`), given by the instance: lab/ imports nothing of runs/. */
+/** A replay read as a run (`RunReading.withReplay`), given by the instance: lab/ imports nothing of runs/. */
 export type ReplayAsRun = (
 	records: RecordsReader,
 	id: string,

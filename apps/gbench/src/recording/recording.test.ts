@@ -13,7 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { VerbRequest } from "@graph-bench/contracts";
-import { stateOf } from "../instance/read-api";
+import { stateOf } from "../instance/polled-state.fixture";
 import { folderHash } from "../lib/folder-hash";
 import { localTimeOfDayText } from "../lib/local-time";
 import { Records } from "../records";

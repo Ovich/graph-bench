@@ -6,19 +6,18 @@ import { rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { CacheReading } from "../cache/reading";
 import { experimentsWholeResponse } from "../experiment/experiments-whole.fixture";
+import { stateOf } from "../instance/polled-state.fixture";
+import { activitySince } from "../instance/reading";
 import { Records } from "../records";
 import {
-	activityResponse,
 	cacheResponse,
 	callsResponse,
 	clientResponse,
 	costResponse,
 	runDetailResponse,
-	stateOf,
 	stateViewResponse,
 	storeResponse,
-} from "./read-api";
-import type { InstanceContext } from "./verb-routes";
+} from "./run-answers";
 
 const FIXTURE_SCRIPT = join(
 	import.meta.dir,
@@ -153,11 +152,7 @@ test.skipIf(process.env.GBENCH_SLOW !== "1")(
 						instance: { port: 0, startedAt: "", version: "" },
 					}),
 				experiments: () => experimentsWholeResponse(records),
-				"activity since=0": () =>
-					activityResponse(
-						{ records } as InstanceContext,
-						new URL("http://bench/api/activity?since=0"),
-					),
+				"activity since=0": () => Response.json(activitySince(records, 0)),
 				"run detail": () =>
 					runDetailResponse(records, opened.graphId, opened.name),
 				calls: () => callsResponse(records, runParams),

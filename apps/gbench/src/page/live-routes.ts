@@ -1,12 +1,13 @@
 // `GET /api/live` (SSE): the one feed that tells an open page to ask again, now and at every change (see-graph#D25, GUI-13).
 import type { LiveMessage } from "@graph-bench/contracts";
 import { ExperimentReading } from "../experiment/reading";
-
-import { LIVE_CHECK_INTERVAL_MS } from "../instance/reading";
 import type { RecordsReader } from "../records/reader";
 import type { AskedOf } from "./answered-here";
 import { isLocked, type PageAnswers } from "./answers";
 import { countingOpen } from "./open-pages";
+
+/** How often the feed looks at the records for a change (see-graph#D25). */
+const LOOKS_EVERY_MS = 250;
 
 /** Moves with every write, and with what the machinery alone knows as it says it. */
 const markNow = (records: RecordsReader): string =>
@@ -45,7 +46,7 @@ function feedOf(records: RecordsReader, leaves: AbortSignal): Response {
 					// held by another program: looked at again at the next tick
 					if (!isLocked(error)) throw error;
 				}
-			}, LIVE_CHECK_INTERVAL_MS);
+			}, LOOKS_EVERY_MS);
 			leaves.addEventListener("abort", () => {
 				clearInterval(looking);
 				controller.close();

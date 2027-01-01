@@ -13,11 +13,9 @@ import {
 	standingWordOf,
 	type VersionDiff,
 } from "@graph-bench/contracts";
-import { FILE, shopWith } from "../../experiment/shop.fixture";
-import { freeLoopbackPort } from "../../lib/free-port";
-import { git } from "../../lib/git-fixture";
-import { scriptFileOf } from "../../records";
-import { serveMachinery } from "../machinery-server";
+import { FILE, shopWith } from "../experiment/shop.fixture";
+import { git } from "../lib/git-fixture";
+import { scriptFileOf } from "../records";
 import {
 	comparisonDetailResponse,
 	pairDetailResponse,
@@ -26,6 +24,7 @@ import {
 	versionDiffResponse,
 	versionReplaysResponse,
 } from "./experiment-detail";
+import { threadServed } from "./thread.fixture";
 
 setDefaultTimeout(30_000);
 
@@ -507,30 +506,16 @@ test("F19: a reader that never ends is said over both outputs by the page's serv
 	shop.ways.wait = { pollMs: 5, takenMs: 100, answerMs: 60_000 };
 	await shop.tryIt(shop.worktree("a", "Monday it comes, thank you"));
 	writeFileSync(reader, "export default () => { for (;;) {} };");
-	const port = freeLoopbackPort();
-	const server = serveMachinery({
-		folder: shop.folder,
-		pagePort: port,
-		port,
-		secret: "test-secret",
-		verbContext: shop.context,
-		onStopAsked: () => {},
-	});
-	try {
-		const response = await fetch(
-			`http://127.0.0.1:${port}/api/experiments/1/versions/v1/pairs/p1`,
-		);
-		const { read } = (await response.json()) as PairDetail;
-		for (const side of ["a", "b"] as const)
-			expect(read?.[side]).toEqual([
-				{
-					readings: ["says when", "kind"],
-					leftOut: "reader stuck failed: took over 5 s",
-				},
-			]);
-	} finally {
-		server.stop(true);
-	}
+	const { at } = await threadServed(undefined, shop);
+	const response = await fetch(`${at}/api/experiments/1/versions/v1/pairs/p1`);
+	const { read } = (await response.json()) as PairDetail;
+	for (const side of ["a", "b"] as const)
+		expect(read?.[side]).toEqual([
+			{
+				readings: ["says when", "kind"],
+				leftOut: "reader stuck failed: took over 5 s",
+			},
+		]);
 }, 60_000);
 
 test("a replay opened from its pair is found in every experiment: its version read in that experiment's own numbering", async () => {
@@ -542,53 +527,41 @@ test("a replay opened from its pair is found in every experiment: its version re
 	await shop.start({}, other);
 	// exp:2's v1, kept as the project's v2
 	await shop.tryIt(shop.worktree("b", "thank you, on Monday"));
-	const port = freeLoopbackPort();
-	const server = serveMachinery({
-		folder: shop.folder,
-		pagePort: port,
-		port,
-		secret: "test-secret",
-		verbContext: shop.context,
-		onStopAsked: () => {},
-	});
-	const read = (path: string) => fetch(`http://127.0.0.1:${port}/api/${path}`);
-	try {
-		for (const n of [1, 2]) {
-			const pair = (await (
-				await read(`experiments/${n}/versions/v1/pairs/p1`)
-			).json()) as PairDetail;
-			for (const side of [pair.a, pair.b]) {
-				const name = replayNameOf(side?.id ?? "");
-				const response = await read(
-					`range/calls?replay=${encodeURIComponent(name)}`,
-				);
-				expect(response.status).toBe(200);
-				const { runs, totals } =
-					(await response.json()) as RangeAnswerOf<"calls">;
-				// it alone, whatever else the project ran
-				expect(runs).toMatchObject([
-					{ graphId: "shop", name, status: "success", byBench: true },
-				]);
-				expect(totals.runs).toBe(1);
-				const detail = (await (
-					await read(`runs/shop/${encodeURIComponent(name)}`)
-				).json()) as RunDetail;
-				expect(detail.commit).toBe(side?.commit as string);
-				expect(detail.tasks.map(({ node }) => node)).toEqual(
-					side?.nodes.map(({ node }) => node) as string[],
-				);
-			}
-			expect(pair.b?.id).toStartWith(`exp:${n}/`);
-			expect(pair.b?.version).toBe("v1");
+	const { at } = await threadServed(undefined, shop);
+	const read = (path: string) => fetch(`${at}/api/${path}`);
+	for (const n of [1, 2]) {
+		const pair = (await (
+			await read(`experiments/${n}/versions/v1/pairs/p1`)
+		).json()) as PairDetail;
+		for (const side of [pair.a, pair.b]) {
+			const name = replayNameOf(side?.id ?? "");
+			const response = await read(
+				`range/calls?replay=${encodeURIComponent(name)}`,
+			);
+			expect(response.status).toBe(200);
+			const { runs, totals } =
+				(await response.json()) as RangeAnswerOf<"calls">;
+			// it alone, whatever else the project ran
+			expect(runs).toMatchObject([
+				{ graphId: "shop", name, status: "success", byBench: true },
+			]);
+			expect(totals.runs).toBe(1);
+			const detail = (await (
+				await read(`runs/shop/${encodeURIComponent(name)}`)
+			).json()) as RunDetail;
+			expect(detail.commit).toBe(side?.commit as string);
+			expect(detail.tasks.map(({ node }) => node)).toEqual(
+				side?.nodes.map(({ node }) => node) as string[],
+			);
 		}
-		for (const name of ["", "exp:2~r1~v9~1", "nothing"])
-			expect((await read(`range/calls?replay=${name}`)).status).toBe(404);
-		// no list of runs has one
-		const { runs } = (await (
-			await read("range/runs")
-		).json()) as RangeAnswerOf<"runs">;
-		expect(runs.some(({ name }) => name.startsWith("exp:"))).toBe(false);
-	} finally {
-		server.stop(true);
+		expect(pair.b?.id).toStartWith(`exp:${n}/`);
+		expect(pair.b?.version).toBe("v1");
 	}
+	for (const name of ["", "exp:2~r1~v9~1", "nothing"])
+		expect((await read(`range/calls?replay=${name}`)).status).toBe(404);
+	// no list of runs has one
+	const { runs } = (await (
+		await read("range/runs")
+	).json()) as RangeAnswerOf<"runs">;
+	expect(runs.some(({ name }) => name.startsWith("exp:"))).toBe(false);
 });

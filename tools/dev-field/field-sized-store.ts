@@ -1,6 +1,6 @@
 // A records store the size and shape of the field project's (field-019#D19), as dev:field's snapshot measured it on 2026-12-10:
 // about 133 MB, 191 runs, 6.3k calls, 6.6k checkpoint states, each run row carrying its final state (50 to 110 kB of
-// JSON) and its input; built in a temp folder through the records' own writer. Never shipped: the slow read-api test and
+// JSON) and its input; built in a temp folder through the records' own writer. Never shipped: the slow answer-times test and
 // a hand measure read it.
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -241,7 +241,7 @@ function fillRun(
 	}
 }
 
-/** Run as a script it prints `{ home, folder }` of the store it built, for a caller that reads it (the slow read-api test). */
+/** Run as a script it prints `{ home, folder }` of the store it built, for a caller that reads it (the slow answer-times test). */
 if (import.meta.main) {
 	const { home, folder, records } = buildFieldSizedStore();
 	records.close();

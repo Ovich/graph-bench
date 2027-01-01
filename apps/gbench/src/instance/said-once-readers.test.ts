@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { folderWith } from "../calls/capture-fixture-files";
 import { Records } from "../records";
 import { answerVerb } from "./control-api";
-import { stateOf } from "./read-api";
+import { stateOf } from "./polled-state.fixture";
 import type { InstanceContext } from "./verb-routes";
 
 const noDiscovery = process.env.GBENCH_NO_DISCOVER;

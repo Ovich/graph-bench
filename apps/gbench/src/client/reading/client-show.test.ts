@@ -7,7 +7,7 @@ import { join } from "node:path";
 import type { VerbRequest } from "@graph-bench/contracts";
 import { Calls } from "../../calls";
 import { CallReading } from "../../calls/reading";
-import { clientResponse } from "../../instance/read-api";
+import { clientResponse } from "../../page/run-answers";
 import { Records } from "../../records";
 import { showVerb } from "../../runs/run-show";
 import { Client } from ".";

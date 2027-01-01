@@ -1089,9 +1089,7 @@ function serveStarted(
 	const machinery = serveMachinery({
 		lifetime,
 		folder: canonical,
-		pagePort: record.port,
 		secret: record.secret,
-		startedAt,
 		verbContext,
 		checkouts,
 		onStopAsked: stopServing,

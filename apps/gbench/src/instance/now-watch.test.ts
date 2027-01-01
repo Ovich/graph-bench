@@ -15,7 +15,7 @@ import { Instance } from "./index";
 import { canonicalFolder } from "./instance-record";
 import { attachedOf, startPortField } from "./menu-servers";
 import { startNowWatch } from "./now-watch";
-import { stateOf } from "./read-api";
+import { stateOf } from "./polled-state.fixture";
 import type { InstanceContext } from "./verb-routes";
 
 const stops: (() => unknown)[] = [];

@@ -2,12 +2,9 @@
 // alike. Nothing here writes.
 import { rangeOf, rangeOfOne } from "./range";
 import { withReplay } from "./replay-run";
-import { parentCallOf } from "./run-nesting";
 import { runStoreOf } from "./run-store";
 import { runDetailOf, runsListed, runsSummed } from "./run-summary";
 
-/** Each of the page's addresses of a run or a range, answered. */
-export * as RunAnswers from "./run-answers";
 export { codeOfRun } from "./run-code";
 export { outerRunOf, runParentOf } from "./run-nesting";
 
@@ -20,8 +17,6 @@ export const RunReading = {
 	summed: runsSummed,
 	/** One run whole, but for its calls. */
 	detail: runDetailOf,
-	/** L-6: the outer run's first call made in a nested run, its address; none for a run nested in none. */
-	parentCallOf,
 	/** A run's store as the hook kept it: its entry and StoreView; none recorded without the hook. */
 	storeOf: runStoreOf,
 	/** A time range's runs, for one view: what the Runs page reads. */

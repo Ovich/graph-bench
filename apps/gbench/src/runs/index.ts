@@ -15,7 +15,6 @@ import {
 } from "./app-runs";
 import { keepEntryStep } from "./entry-steps";
 import { folderRunsOf } from "./folder-runs";
-import { RunReading } from "./reading";
 import { BLANK_THREAD_WHY, isBlankThread } from "./run-names";
 
 export { findVerb } from "./find-verb";
@@ -34,7 +33,6 @@ function rejoinRunning(context: InstanceContext): void {
 }
 
 export const Runs = {
-	...RunReading,
 	/** The servers attached to the folder, as its runs follow them. */
 	discoveryOf: (context: InstanceContext) => folderRunsOf(context).discovery,
 	/** app-project#1261: an app project's run, made from its captured calls. */

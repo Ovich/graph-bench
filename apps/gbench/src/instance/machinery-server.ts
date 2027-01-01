@@ -1,11 +1,9 @@
 // The machinery's own server, on a loopback port the system picks: the CLI's routes behind the instance's secret, which
-// a command goes to straight, and what the page's thread (`page/`) hands on to it: the read API and its live feed
-// (see-graph#D25). No token, session, Host or Origin check (index#1242 A, rule 0d: a local tool); every POST takes only
-// JSON (T98).
+// a command goes to straight, and what the page's thread (`page/`) hands on to it: a lab's Run, a calibration label, a
+// graph drawn by its server. No page read is answered here (page-apart#D1). No token, session, Host or Origin check
+// (index#1242 A, rule 0d: a local tool); every POST takes only JSON (T98).
 import {
 	type InstancePing,
-	isReplayName,
-	replayIdOf,
 	VERB_LINES,
 	VERB_NAMES,
 	type VerbAnswer,
@@ -13,57 +11,16 @@ import {
 	type VerbName,
 	type VerbRequest,
 } from "@graph-bench/contracts";
-import { Discovery } from "../discovery";
-import { Experiment } from "../experiment";
 import { withOtherMethodsRefused } from "../lib/allowed-methods";
 import { jsonPostOnly } from "../lib/json-post-only";
 import { processFaultLine } from "../lib/process-fault";
 import { GBENCH_VERSION } from "../lib/version";
-import { isSameStructure, Records } from "../records";
-import { Runs } from "../runs";
 import { calibrationActedResponse } from "./calibration-route";
 import { Checkouts, type CheckoutUse } from "./checkouts";
-import { pageCliStatusOf } from "./cli-status";
 import { answerVerb } from "./control-api";
-import {
-	experimentShownResponse,
-	experimentsListedResponse,
-} from "./experiments-route";
+import { graphStructureResponse } from "./graph-structure-route";
+import { labRunResponse } from "./lab-run-route";
 import type { InstanceLifetime } from "./lifetime";
-import { attachedOf, startPortField } from "./menu-servers";
-import {
-	activityResponse,
-	cacheResponse,
-	callDetailResponse,
-	callsResponse,
-	channelLogResponse,
-	clientResponse,
-	commandOutputResponse,
-	commandsResponse,
-	copyResponse,
-	costResponse,
-	labCopyResponse,
-	labResponse,
-	labRunResponse,
-	labsResponse,
-	liveResponse,
-	rangeResponse,
-	runDetailResponse,
-	runsResponse,
-	stateHeadResponse,
-	stateOf,
-	stateSnapshotResponse,
-	stateViewResponse,
-	storeResponse,
-} from "./read-api";
-import {
-	calibrationResponse,
-	comparisonDetailResponse,
-	pairDetailResponse,
-	replayPairResponse,
-	versionDiffResponse,
-	versionReplaysResponse,
-} from "./reading/experiment-detail";
 import type { InstanceContext } from "./verb-routes";
 
 /** What a stop is asked for: a checkout that leaves, or a build that replaces this one; neither, the stop itself. */
@@ -81,12 +38,9 @@ export interface StopAnswer {
 
 export interface MachineryServerOptions {
 	folder: string;
-	/** The page's address, as its state says it. */
-	pagePort: number;
 	/** Its own port; none, one the system picks. */
 	port?: number;
 	secret: string;
-	startedAt?: string;
 	/** The project's own context, the page's. */
 	verbContext: InstanceContext;
 	/** The checkouts served, each verb answered in its own; none, every verb is the page context's. */
@@ -133,133 +87,11 @@ export function serveMachinery(options: MachineryServerOptions) {
 		}));
 	const fromSecretHolder = (request: Request) =>
 		request.headers.get("authorization") === `Bearer ${secret}`;
-	const instance = {
-		port: options.pagePort,
-		startedAt: options.startedAt ?? new Date().toISOString(),
-		version: GBENCH_VERSION,
-		...(process.env.GBENCH_BUILD ? { build: process.env.GBENCH_BUILD } : {}),
-	};
-	/** A read API route: open to the page, nothing to check (rule 0d); never cut while it is at work: every run ever, first read, takes longer than a server waits; a
-	 * pair waits for the project's readers, each up to its own limit (F19). */
-	const forPage =
-		<R extends Request>(answer: (request: R) => Response | Promise<Response>) =>
-		(request: R, server: Bun.Server<undefined>) => {
-			server.timeout(request, 0);
-			return answer(request);
-		};
-	/** What the page reads of experiment `n`, its versions read and written in its own numbering (T16). */
-	const ownNumbers = async (
-		n: string | number | undefined,
-		answer: (
-			kept: (typed: string | undefined) => string,
-			/** As that experiment sees them, several being open. */
-			records: Records,
-		) => Response | Promise<Response>,
-	): Promise<Response> => {
-		const its = Records.forExperiment(
-			records,
-			records.experiments.get(Number(n)),
-		);
-		const numbers = Experiment.versionNumbers(its, Number(n));
-		const response = await answer((typed) => numbers.kept(typed ?? ""), its);
-		if (!response.ok) return response;
-		return new Response(numbers.shown(await response.text()), {
-			status: response.status,
-			headers: response.headers,
-		});
-	};
-	/** What `run` names: a run of the project, or a replay, its version in its experiment's own numbering (`replayNameOf`). */
-	const withRun = (
-		run: string | undefined,
-		answer: (records: Records, run?: string) => Response | Promise<Response>,
-	): Response | Promise<Response> => {
-		const id = replayIdOf(run ?? "");
-		if (!id) return answer(records, run);
-		const [experiment = "", caseName, version = "", place] = id.split("/");
-		const n = Number(experiment.replace("exp:", ""));
-		const seen = Records.forExperiment(records, records.experiments.get(n));
-		const kept = Experiment.versionNumbers(seen, n).kept(version);
-		// named as asked: what it holds is its own words, no version's name in them written over
-		const its = Runs.withReplay(
-			seen,
-			[experiment, caseName, kept, place].join("/"),
-			run,
-		);
-		return its
-			? answer(its.records, its.run.name)
-			: new Response(`no replay ${id}`, { status: 404 });
-	};
-	/** A run's own answer, or a replay's. */
-	const ofRun = (
-		answer: (
-			records: Records,
-			params: Record<string, string>,
-			url: URL,
-		) => Response | Promise<Response>,
-	) =>
-		forPage(({ params, url }: Bun.BunRequest<string>) =>
-			withRun(params.run, (records, run = "") =>
-				answer(records, { ...params, run }, new URL(url)),
-			),
-		);
-	const experimentOfComparison = (n: string | undefined) =>
-		records.comparisons.get(Number(n))?.setup.experiment;
-
 	return Bun.serve({
 		hostname: "127.0.0.1",
 		port: options.port ?? 0,
 		development: false,
 		routes: withOtherMethodsRefused({
-			"/api/state": forPage(async () => {
-				await checkouts.checked();
-				return Response.json({
-					...stateOf({
-						records,
-						instance,
-						attached: attachedOf(checkouts),
-						...(await startPortField(checkouts)),
-					}),
-					// T126: the page's one status source, the CLI's own lines
-					status: pageCliStatusOf(checkouts),
-				});
-			}),
-			"/api/runs": forPage((request) =>
-				runsResponse(records, new URL(request.url)),
-			),
-			"/api/range/:view": forPage(({ params, url }: Bun.BunRequest<string>) => {
-				const asked = new URL(url);
-				const replay = asked.searchParams.get("replay");
-				if (replay !== null && !isReplayName(replay))
-					return new Response(`no replay ${replay}`, { status: 404 });
-				return withRun(replay ?? undefined, (records, replay) =>
-					rangeResponse(records, params.view ?? "", asked, replay),
-				);
-			}),
-			"/api/runs/:graphId/:run": ofRun((records, { graphId = "", run = "" }) =>
-				runDetailResponse(records, graphId, run),
-			),
-			"/api/runs/:graphId/:run/calls": ofRun(callsResponse),
-			"/api/runs/:graphId/:run/client": ofRun(clientResponse),
-			"/api/runs/:graphId/:run/cost": ofRun(costResponse),
-			"/api/runs/:graphId/:run/store": ofRun(storeResponse),
-			"/api/state/:graphId/:run": ofRun(stateViewResponse),
-			"/api/state/:graphId/:run/head": ofRun(stateHeadResponse),
-			"/api/state/:graphId/:run/snapshot": ofRun(stateSnapshotResponse),
-			"/api/state/:graphId/:run/channel/:channel": ofRun(channelLogResponse),
-			"/api/runs/:graphId/:run/cache": ofRun(cacheResponse),
-			"/api/runs/:graphId/:run/calls/:call": ofRun(callDetailResponse),
-			"/api/runs/:graphId/:run/calls/:call/copy": ofRun(copyResponse),
-			"/api/labs": forPage(() => labsResponse(records)),
-			"/api/labs/:name": forPage((request: Bun.BunRequest<string>) =>
-				labResponse(records, request.params.name ?? ""),
-			),
-			"/api/labs/:name/copy": forPage((request: Bun.BunRequest<string>) =>
-				labCopyResponse(
-					records,
-					request.params.name ?? "",
-					new URL(request.url),
-				),
-			),
 			// call-lab#D7: the page's Run, a lab's send with the app's own key
 			"/api/labs/:name/run": {
 				POST: jsonPostOnly((request: Bun.BunRequest<string>) =>
@@ -270,135 +102,20 @@ export function serveMachinery(options: MachineryServerOptions) {
 					),
 				),
 			},
-			"/api/graphs/:graphId/structure": forPage(
-				async (request: Bun.BunRequest<string>) => {
-					const graphId = request.params.graphId ?? "";
-					// Live from the graph's server (see-graph#D6, #D25), else as last kept; a run asks for its own by `at`.
-					// `?xray=0` draws each subgraph as one node; the default draws its insides (calls#D36).
-					const asked = new URL(request.url).searchParams;
-					const xray = asked.get("xray") !== "0";
-					const at = asked.get("at") ?? undefined;
-					const kept = records.structures.at(graphId, { xray, at });
-					const fromRecords = () => Response.json({ ...kept, from: "records" });
-					const served = checkouts
-						.contexts()
-						.map((each) => Discovery.open(each.records, each));
-					const holder =
-						served.find((each) => each.graphRow(graphId)?.state === "up") ??
-						served.find((each) => each.graphRow(graphId));
-					if (kept && (at || holder?.graphRow(graphId)?.state !== "up"))
-						return fromRecords();
-					const drawing = await Discovery.structure(
-						holder ?? (served[0] as (typeof served)[number]),
-						graphId,
-						{ xray },
-					).catch(() => null);
-					if (!drawing && kept) return fromRecords();
-					if (drawing === undefined)
-						return new Response(
-							holder
-								? `no graph server serves ${graphId}`
-								: `no graph ${graphId}`,
-							{ status: 404 },
-						);
-					if (drawing === null)
-						return new Response(`${graphId}'s server did not answer`, {
-							status: 502,
-						});
-					const isAsKept = kept && isSameStructure(kept, drawing);
-					// changed under a server that never went: kept from now
-					if (!isAsKept) void holder?.recordStructures([graphId]);
-					return Response.json({
-						...drawing,
-						from: "server",
-						...(isAsKept ? { since: kept.since } : {}),
-					});
-				},
-			),
-			// node-replay T10: the overview; read-only
-			"/api/experiments": forPage(() => experimentsListedResponse(records)),
-			"/api/experiments/:n": forPage(({ params }: Bun.BunRequest<string>) =>
-				experimentShownResponse(records, params.n ?? ""),
-			),
-			// a version before any judge was asked: its replays beside the original's
-			"/api/experiments/:n/versions/:version": forPage(
-				({ params }: Bun.BunRequest<string>) =>
-					ownNumbers(params.n, (kept, records) =>
-						versionReplaysResponse(records, params.n, kept(params.version)),
-					),
-			),
-			"/api/experiments/:n/versions/:version/pairs/:pair": forPage(
-				({ params }: Bun.BunRequest<string>) =>
-					ownNumbers(params.n, (kept, records) =>
-						replayPairResponse(
-							records,
-							params.n,
-							kept(params.version),
-							params.pair,
-						),
-					),
-			),
-			// its final check, before its judges are asked
-			"/api/experiments/:n/versions/:version/confirmation": forPage(
-				({ params }: Bun.BunRequest<string>) =>
-					ownNumbers(params.n, (kept, records) =>
-						versionReplaysResponse(
-							records,
-							params.n,
-							kept(params.version),
-							true,
-						),
-					),
-			),
-			"/api/experiments/:n/versions/:version/confirmation/pairs/:pair": forPage(
-				({ params }: Bun.BunRequest<string>) =>
-					ownNumbers(params.n, (kept, records) =>
-						replayPairResponse(
-							records,
-							params.n,
-							kept(params.version),
-							params.pair,
-							true,
-						),
-					),
-			),
-			"/api/experiments/:n/versions/:version/diff": forPage(
-				({ params }: Bun.BunRequest<string>) =>
-					ownNumbers(params.n, (kept, records) =>
-						versionDiffResponse(records, params.n, kept(params.version)),
-					),
-			),
+			"/api/graphs/:graphId/structure": (
+				request: Bun.BunRequest<string>,
+				server: Bun.Server<undefined>,
+			) => {
+				// as long as the graph's server takes to draw it
+				server.timeout(request, 0);
+				return graphStructureResponse(records, checkouts, request);
+			},
 			// node-replay#D14: the Calibration screen's labels, the page's one write besides Record
 			"/api/experiments/:n/calibration": {
-				GET: forPage(({ params }: Bun.BunRequest<string>) =>
-					ownNumbers(params.n, (_, records) =>
-						calibrationResponse(records, params.n),
-					),
-				),
 				POST: jsonPostOnly((request: Bun.BunRequest<string>) =>
 					calibrationActedResponse(records, request.params.n, request),
 				),
 			},
-			// node-replay T11: the comparison detail, its pairs; read-only
-			"/api/comparisons/:n": forPage(({ params }: Bun.BunRequest<string>) =>
-				ownNumbers(experimentOfComparison(params.n), (_, records) =>
-					comparisonDetailResponse(records, params.n),
-				),
-			),
-			"/api/comparisons/:n/pairs/:pair": forPage(
-				({ params }: Bun.BunRequest<string>) =>
-					ownNumbers(experimentOfComparison(params.n), (_, records) =>
-						pairDetailResponse(records, params.n, params.pair),
-					),
-			),
-			"/api/activity": forPage((request) =>
-				activityResponse(options.verbContext, new URL(request.url)),
-			),
-			"/api/commands": forPage(() => commandsResponse(options.verbContext)),
-			"/api/commands/:id": forPage(({ params }: Bun.BunRequest<string>) =>
-				commandOutputResponse(options.verbContext, params.id ?? ""),
-			),
-			"/api/live": forPage((live) => liveResponse(records, live)),
 			"/_instance/ping": (request: Request) => {
 				if (!fromSecretHolder(request))
 					return new Response(null, { status: 401 });

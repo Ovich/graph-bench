@@ -12,7 +12,7 @@ import { Compare } from "../compare";
 import {
 	replayPairResponse,
 	versionReplaysResponse,
-} from "../instance/reading/experiment-detail";
+} from "../page/experiment-detail";
 import { Overview } from "./reading/overview";
 import type { ReplaySender } from "./replays";
 import { answerJudgeFile, FILE, type Shop, shopWith } from "./shop.fixture";

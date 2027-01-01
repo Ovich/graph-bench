@@ -1,7 +1,7 @@
 // What the page asks of a run, of a replay by its name, and of a time range's runs.
 import { isReplayName } from "@graph-bench/contracts";
-import { RunAnswers } from "../runs/reading";
 import type { PageAnswers } from "./answers";
+import * as RunAnswers from "./run-answers";
 
 export const runRoutes = ({
 	records,

@@ -18,7 +18,6 @@ mkdirSync(folder);
 const records = Records.open(folder, { home, clock: () => new Date() });
 const server = serveMachinery({
 	folder,
-	pagePort: port,
 	port,
 	secret,
 	verbContext: {

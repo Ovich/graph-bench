@@ -6,15 +6,10 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import {
-	experimentShownResponse,
-	experimentsListedResponse,
-} from "../../apps/gbench/src/instance/experiments-route";
-import {
-	activityResponse,
-	stateOf,
-} from "../../apps/gbench/src/instance/read-api";
-import { versionReplaysResponse } from "../../apps/gbench/src/instance/reading/experiment-detail";
+import { Overview } from "../../apps/gbench/src/experiment";
+import { stateOf } from "../../apps/gbench/src/instance/polled-state.fixture";
+import { activitySince } from "../../apps/gbench/src/instance/reading";
+import { versionReplaysResponse } from "../../apps/gbench/src/page/experiment-detail";
 import { Records } from "../../apps/gbench/src/records";
 
 const { values } = parseArgs({
@@ -171,20 +166,13 @@ try {
 	console.log(
 		`exp:1 ${CASES} cases × ${VERSIONS} versions × ${REPLAYS} replays; ${ACTIVITY_ROWS} Activity rows`,
 	);
-	await reportRead("GET /api/experiments", () =>
-		experimentsListedResponse(records),
-	);
-	await reportRead("GET /api/experiments/1", () =>
-		experimentShownResponse(records, "1"),
-	);
+	await reportRead("GET /api/experiments", () => Overview.listed(records));
+	await reportRead("GET /api/experiments/1", () => Overview.shown(records, 1));
 	await reportRead("GET /api/experiments/1/versions/v1", () =>
 		versionReplaysResponse(records, "1", "v1"),
 	);
 	await reportRead("GET /api/activity?since=0", () =>
-		activityResponse(
-			{ records } as never,
-			new URL("http://127.0.0.1/api/activity?since=0"),
-		),
+		activitySince(records, 0),
 	);
 	await reportRead("GET /api/state", () =>
 		stateOf({

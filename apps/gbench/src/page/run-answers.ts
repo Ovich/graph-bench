@@ -1,16 +1,14 @@
 // What the page is answered of a run and of a time range's runs, each from what its feature reads.
 import { isRangeView, type StoreView } from "@graph-bench/contracts";
-import { CacheReading } from "../../cache/reading";
-import { CallReading } from "../../calls/reading";
-import { Client } from "../../client/reading";
-import { CostReading } from "../../cost/reading";
-import { LabReading } from "../../lab/reading";
-import { ProjectReading } from "../../project/reading";
-import type { RecordsReader } from "../../records/reader";
-import { State } from "../../state/reading";
-import { rangeOf, rangeOfOne } from "./range";
-import { runStoreOf } from "./run-store";
-import { runDetailOf, runsSummed } from "./run-summary";
+import { CacheReading } from "../cache/reading";
+import { CallReading } from "../calls/reading";
+import { Client } from "../client/reading";
+import { CostReading } from "../cost/reading";
+import { LabReading } from "../lab/reading";
+import { ProjectReading } from "../project/reading";
+import type { RecordsReader } from "../records/reader";
+import { RunReading } from "../runs/reading";
+import { State } from "../state/reading";
 
 /** `GET /api/runs/:graphId/:run/client`: `ClientReading`, each out row with its `match` (one-design#D3, #D14). */
 export function clientResponse(
@@ -57,7 +55,7 @@ export function storeResponse(
 		return new Response(`no run ${params.graphId}/${params.run}`, {
 			status: 404,
 		});
-	const kept = runStoreOf(records, run)?.view;
+	const kept = RunReading.storeOf(records, run)?.view;
 	if (kept) return Response.json(kept);
 	const uncaptured = ProjectReading.storeGapOf(
 		records.project.folder,
@@ -176,7 +174,7 @@ function factsOf(
 /** `GET /api/runs?graph=<id>`: a graph's newest runs, each summed (the run's own tools read them). */
 export const runsResponse = (records: RecordsReader, url: URL): Response =>
 	Response.json(
-		runsSummed(records, url.searchParams.get("graph") ?? undefined),
+		RunReading.summed(records, url.searchParams.get("graph") ?? undefined),
 	);
 
 export function runDetailResponse(
@@ -184,7 +182,7 @@ export function runDetailResponse(
 	graphId: string,
 	name: string,
 ): Response {
-	const detail = runDetailOf(records, { graphId, name });
+	const detail = RunReading.detail(records, { graphId, name });
 	return detail
 		? Response.json(detail)
 		: new Response(`no run ${graphId}/${name}`, { status: 404 });
@@ -208,13 +206,13 @@ export async function rangeResponse(
 	const asked = url.searchParams;
 	const [one] = replay ? records.runs.headsBetween("", "") : [];
 	if (one && isRangeView(view))
-		return Response.json(await rangeOfOne(records, view, one));
+		return Response.json(await RunReading.rangeOfOne(records, view, one));
 	const from = momentOf(asked.get("from"));
 	const to = momentOf(asked.get("to"));
 	if (from === null || to === null)
 		return new Response("from and to are ISO moments", { status: 400 });
 	const answer = isRangeView(view)
-		? await rangeOf(records, view, {
+		? await RunReading.range(records, view, {
 				from,
 				to,
 				underWay: asked.has("underWay"),

@@ -8,10 +8,10 @@ import { keepHeldNow } from "../cost";
 import { noteProcessFault } from "../lib/process-fault";
 import { mainFolderOf } from "../lib/repository";
 import type { BenchNow } from "../records";
+import { benchFieldsOf } from "./bench-fields";
 import type { Checkouts } from "./checkouts";
 import { pageCliStatusNow } from "./cli-status";
 import { attachedOf, startPortField } from "./menu-servers";
-import { benchFieldsOf } from "./read-api";
 
 const HELD_EVERY_MS = 1_000;
 const BENCH_EVERY_MS = 2_000;

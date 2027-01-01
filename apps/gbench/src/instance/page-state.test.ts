@@ -13,9 +13,13 @@ import { labVerb } from "../lab";
 import { roomOf } from "../lab/send-room";
 import { freeLoopbackPort } from "../lib/free-port";
 import { scratchRepository } from "../lib/git-fixture";
+import { GBENCH_VERSION } from "../lib/version";
 import { Records } from "../records";
 import { Checkouts } from "./checkouts";
+import { pageCliStatusOf } from "./cli-status";
 import { serveAgent } from "./fixtures/agent-server";
+import { attachedOf, startPortField } from "./menu-servers";
+import { stateOf } from "./polled-state.fixture";
 import { serveBench } from "./served-bench.fixture";
 import type { InstanceContext } from "./verb-routes";
 
@@ -66,7 +70,7 @@ async function twoCheckouts() {
 	return { served, open };
 }
 
-/** The bench of those checkouts, up at `port`: the page's thread before the machinery, which its own port answers too. */
+/** The bench of those checkouts, up at `port`: the page's thread before the machinery. */
 async function benchUp(
 	{
 		page,
@@ -85,14 +89,36 @@ async function benchUp(
 		},
 		{ held: 50, bench: 50 },
 	);
-	const stateAt = async (at: string) =>
-		(await (await fetch(`${at}/api/state`)).json()) as InstanceState;
+	const ofPage = async () =>
+		(await (
+			await fetch(`http://127.0.0.1:${port}/api/state`)
+		).json()) as InstanceState;
 	return {
 		port,
 		stop: bench.stop,
 		pagesOpen: bench.pagesOpen,
-		ofPage: () => stateAt(`http://127.0.0.1:${port}`),
-		ofMachinery: () => stateAt(bench.machinery),
+		ofPage,
+		/** What the machinery knows itself, worked out on its own records as they stand. */
+		ofMachinery: async (): Promise<InstanceState> => {
+			await checkouts.checked();
+			const state = {
+				...stateOf({
+					records: page.records,
+					attached: attachedOf(checkouts),
+					...(await startPortField(checkouts)),
+					instance: {
+						port,
+						startedAt: bench.startedAt,
+						version: GBENCH_VERSION,
+						...(process.env.GBENCH_BUILD
+							? { build: process.env.GBENCH_BUILD }
+							: {}),
+					},
+				}),
+				status: pageCliStatusOf(checkouts),
+			};
+			return JSON.parse(JSON.stringify(state));
+		},
 	};
 }
 

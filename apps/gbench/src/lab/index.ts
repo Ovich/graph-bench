@@ -24,7 +24,6 @@ import { openedLab } from "./lab-opening";
 import { ranFromPage } from "./lab-run";
 import { askedTry, type SendOptions, sentLab } from "./lab-sending";
 import { type LabShowOptions, labShownFor } from "./lab-show";
-import { LabReading } from "./reading";
 import { WHY_MOST } from "./reading/consts";
 import { labsFolderOf } from "./reading/lab-folder";
 import { tagShown } from "./tag-show";
@@ -315,8 +314,6 @@ export const Lab = {
 	/** `show '<call>[:<block>]' --find 'words'`. */
 	find: foundWords,
 	run: ranFromPage,
-	/** The read API (call-labs#D25). */
-	...LabReading,
 	/** `rates --tag` (lab-tags#1256). */
 	showTag: tagShown,
 	/** The lines that wait for what is being sent or queued; none when nothing is. */

@@ -1,5 +1,8 @@
 // An experiment opened further (page-apart#D1): a version and its pairs, its final check, its changes, a comparison and its
 // pairs, and the calibration, each in the experiment's own numbering. A label given is the machinery's: that address's POST.
+import type { RecordsReader } from "../records/reader";
+import type { AskedOf } from "./answered-here";
+import type { PageAnswers } from "./answers";
 import {
 	calibrationResponse,
 	comparisonDetailResponse,
@@ -7,10 +10,7 @@ import {
 	replayPairResponse,
 	versionDiffResponse,
 	versionReplaysResponse,
-} from "../instance/reading";
-import type { RecordsReader } from "../records/reader";
-import type { AskedOf } from "./answered-here";
-import type { PageAnswers } from "./answers";
+} from "./experiment-detail";
 
 type Asked = Bun.BunRequest<string>["params"];
 

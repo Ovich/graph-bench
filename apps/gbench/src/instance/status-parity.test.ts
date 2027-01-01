@@ -35,6 +35,12 @@ import { callCostText, costText, countUnkept } from "../cost";
 import { setDailyBudget } from "../cost/daily-budget";
 import { Discovery, notAgentServerNext } from "../discovery";
 import { doctor, doctorText } from "../doctor";
+import {
+	callsResponse,
+	runDetailResponse,
+	runsResponse,
+	storeResponse,
+} from "../page/run-answers";
 import { Recording } from "../recording";
 import { Records } from "../records";
 import { Runs } from "../runs";
@@ -43,14 +49,8 @@ import { runStoreOf } from "../runs/reading/run-store";
 import { Checkouts } from "./checkouts";
 import { cliStatusOf, pageCliStatusOf } from "./cli-status";
 import { serveAgent } from "./fixtures/agent-server";
+import { stateOf } from "./polled-state.fixture";
 import { purgeVerb } from "./purge-verb";
-import {
-	callsResponse,
-	runDetailResponse,
-	runsResponse,
-	stateOf,
-	storeResponse,
-} from "./read-api";
 import { startServerWatch } from "./server-watch";
 import { type InstanceContext, verbRoutes } from "./verb-routes";
 
@@ -1846,7 +1846,7 @@ test("T146 parity: where a pair's two judgments disagreed, show v1 counts it per
 	const { shopWith } = await import("../experiment/shop.fixture");
 	const { showExperiment } = await import("../experiment/show-verb");
 	const { comparisonDetailResponse } = await import(
-		"./reading/experiment-detail"
+		"../page/experiment-detail"
 	);
 	// judges that pick the output shown first where they see nothing between the two: `kind` ties, so its two judgments disagree
 	const shop = shopWith({ conversations: 12, firstOnTie: true });

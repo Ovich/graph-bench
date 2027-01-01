@@ -1,11 +1,12 @@
 // The page's poll: what the bench is now, as the machinery keeps it (`now.bench`), and what the records say.
 import type { InstanceState } from "@graph-bench/contracts";
 import { readSpendAhead } from "../cost/reading";
-import { recordedStateOf, START_ATTACH_BOUND_MS } from "../instance/reading";
+import { START_ATTACH_BOUND_MS } from "../instance/reading";
 import { GBENCH_VERSION } from "../lib/version";
 import { workSlices } from "../lib/work-slices";
 import type { AskedOf } from "./answered-here";
 import type { PageAnswers } from "./answers";
+import { recordedStateOf } from "./recorded-state";
 
 const LOOKED_FOR_EVERY_MS = 50;
 

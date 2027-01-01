@@ -5,12 +5,9 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { LabPage } from "@graph-bench/contracts";
 import { setDailyBudget } from "../cost/daily-budget";
-import {
-	labCopyResponse,
-	labResponse,
-	labsResponse,
-} from "../instance/read-api";
 import { labVerb } from "../lab";
+import { LabReading } from "../lab/reading";
+import { RunReading } from "../runs/reading";
 import { threadServed } from "./thread.fixture";
 
 const KEY = "sk-fake-app-key-0123456789";
@@ -42,13 +39,22 @@ test("the labs, one of them and its copy, as the machinery answers; Run stopped 
 	const stopNow = async () =>
 		(JSON.parse(await read("/api/labs/tone")) as LabPage).columns[0]?.stop;
 
-	expect(await read("/api/labs")).toBe(await labsResponse(records).text());
+	expect(await read("/api/labs")).toBe(
+		JSON.stringify(LabReading.list({ records })),
+	);
 	expect(await read("/api/labs/tone")).toBe(
-		await labResponse(records, "tone").text(),
+		JSON.stringify(LabReading.page({ records }, "tone", RunReading.withReplay)),
 	);
 	const copy = "/api/labs/tone/copy?of=recorded&block=messages[0].content[0]";
 	expect(await read(copy)).toBe(
-		await labCopyResponse(records, "tone", new URL(copy, at)).text(),
+		JSON.stringify(
+			LabReading.columnCopy(
+				{ records },
+				"tone",
+				"recorded",
+				"messages[0].content[0]",
+			),
+		),
 	);
 
 	// its first samples are free: three may go, and no more than two once one is on its way

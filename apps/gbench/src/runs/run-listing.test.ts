@@ -3,7 +3,7 @@
 // (V2-6).
 import { expect, test } from "bun:test";
 import { CallReading } from "../calls/reading";
-import { runsResponse } from "../instance/read-api";
+import { runsResponse } from "../page/run-answers";
 import { nestedProject } from "./nested-run.fixture";
 
 test("a root run whose only call a nested graph made lists that call, as its header counts it", () => {

@@ -9,7 +9,7 @@ const repoRoot = resolve(import.meta.dir, "../..");
 const pageFolder = join(repoRoot, "apps", "page", "src");
 /** Instance and hub files that serve strings the page renders as they are. */
 const servedToPage = [
-	"apps/gbench/src/instance/read-api.ts",
+	"apps/gbench/src/instance/bench-fields.ts",
 	"apps/gbench/src/hub/hub-actions.ts",
 ].map((path) => join(repoRoot, path));
 

@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ExperimentSetup } from "@graph-bench/contracts";
-import { stateOf } from "../instance/read-api";
+import { stateOf } from "../instance/polled-state.fixture";
 import { Records } from "../records";
 import { Overview } from "./reading/overview";
 

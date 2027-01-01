@@ -9,13 +9,12 @@ import {
 } from "./machinery-server";
 import { startNowWatch } from "./now-watch";
 
-/** `options` as `serveMachinery` takes them, their `pagePort` the address served. */
+/** `options` as `serveMachinery` takes them, and the address served. */
 export async function serveBench(
-	options: MachineryServerOptions,
+	{ pagePort, ...options }: MachineryServerOptions & { pagePort: number },
 	/** How often the bench is looked at, when not as the instance does. */
 	everyMs?: { held: number; bench: number },
 ) {
-	const startedAt = options.startedAt ?? new Date().toISOString();
 	const checkouts =
 		options.checkouts ??
 		new Checkouts(options.verbContext, () => ({
@@ -23,12 +22,13 @@ export async function serveBench(
 			startAttached: Promise.resolve(),
 		}));
 	const { records } = options.verbContext;
-	const machinery = serveMachinery({ ...options, startedAt, checkouts });
+	const machinery = serveMachinery({ ...options, checkouts });
+	const startedAt = new Date().toISOString();
 	let open = 0;
 	records.now.clear();
 	const watch = startNowWatch(checkouts, () => open, everyMs);
 	const page = await PageThread.start({
-		port: options.pagePort,
+		port: pagePort,
 		recordsPath: join(records.project.recordsFolder, "records.sqlite"),
 		folder: options.folder,
 		machinery: `http://127.0.0.1:${machinery.port}`,
@@ -41,8 +41,9 @@ export async function serveBench(
 		onGaveUp: (why) => console.error(why),
 	});
 	return {
-		/** Where the machinery answers the page's addresses itself. */
+		/** The machinery's own address, which commands go to. */
 		machinery: `http://127.0.0.1:${machinery.port}`,
+		startedAt,
 		pagesOpen: () => open,
 		stop: async () => {
 			watch.stop();

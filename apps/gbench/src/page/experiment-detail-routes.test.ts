@@ -9,7 +9,7 @@ import {
 	replayPairResponse,
 	versionDiffResponse,
 	versionReplaysResponse,
-} from "../instance/reading";
+} from "./experiment-detail";
 import { threadServed } from "./thread.fixture";
 
 setDefaultTimeout(60_000);

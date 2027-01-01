@@ -17,7 +17,7 @@ import type {
 	SampleView,
 	VersionDiff,
 } from "@graph-bench/contracts";
-import { CasesReading, casePlaceOf, casesRecorded } from "../../cases/reading";
+import { CasesReading, casePlaceOf, casesRecorded } from "../cases/reading";
 import {
 	aloneRowsOf,
 	CompareReading,
@@ -28,16 +28,16 @@ import {
 	pairRowsOf,
 	readableReplayOf,
 	readTextsOf,
-} from "../../compare/reading";
-import { ExperimentReading } from "../../experiment/reading";
+} from "../compare/reading";
+import { ExperimentReading } from "../experiment/reading";
 import type {
 	ComparisonRecord,
 	DrawnPair,
 	RecordsReader,
 	SampleCallRecord,
 	SampleRecord,
-} from "../../records/reader";
-import { VersionsReading } from "../../versions/reading";
+} from "../records/reader";
+import { VersionsReading } from "../versions/reading";
 
 /** A comparison's cases in the order the experiment lists them, each with where it was recorded. */
 const asListed = (

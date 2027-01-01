@@ -6,7 +6,7 @@ import { appendFileSync, writeFileSync } from "node:fs";
 import type { RunDetail } from "@graph-bench/contracts";
 import { Calls } from "../calls";
 import { callLines, folderWith, NOW } from "../calls/capture-fixture-files";
-import { callsResponse, runDetailResponse } from "../instance/read-api";
+import { callsResponse, runDetailResponse } from "../page/run-answers";
 import type { Records } from "../records";
 import { Runs } from ".";
 import { FolderRuns } from "./folder-runs";

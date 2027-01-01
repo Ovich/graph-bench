@@ -9,11 +9,11 @@ import type {
 } from "@graph-bench/contracts";
 import { Compare } from "../compare";
 import { showComparisonAnswer } from "../compare/comparison-show";
+import { git } from "../lib/git-fixture";
 import {
 	comparisonDetailResponse,
 	versionReplaysResponse,
-} from "../instance/reading/experiment-detail";
-import { git } from "../lib/git-fixture";
+} from "../page/experiment-detail";
 import { ReplayEnded } from "../replay";
 import { Overview } from "./reading/overview";
 import { answerJudgeFile, FILE, type Shop, shopWith } from "./shop.fixture";
