@@ -33,6 +33,33 @@ test("95 of 100 waited no longer than the 95th", () => {
 	expect(ninetyFifth).toBeLessThanOrEqual(96);
 });
 
+test("one refused waited until the next answer, and nothing is thrown", async () => {
+	const answering = () =>
+		new Response("its answer is kept no more", { status: 404 });
+	const before = Bun.serve({
+		hostname: "127.0.0.1",
+		port: 0,
+		fetch: answering,
+	});
+	const { port } = before;
+	await before.stop(true);
+	const waiting = waitsWatched(`http://127.0.0.1:${port}`);
+	await Bun.sleep(400);
+	const again = Bun.serve({ hostname: "127.0.0.1", port, fetch: answering });
+	try {
+		const { longest, share } = waitsBetween(
+			await waiting.soFar(),
+			0,
+			performance.now(),
+		);
+		expect(longest).toBeGreaterThanOrEqual(300);
+		expect(share).toBeGreaterThan(0);
+	} finally {
+		waiting.stop();
+		await again.stop(true);
+	}
+});
+
 test("a server that has no such route is not measured as one that never waits", async () => {
 	const server = Bun.serve({
 		hostname: "127.0.0.1",

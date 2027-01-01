@@ -1,6 +1,7 @@
 // `bun run page:wait [--ref <ref>] [--records <path>]` (dev tooling, never shipped): how long a small request of the page
 // waits while an agent runs graphs and replays an experiment, with no page open, with one elsewhere, with one on that
-// experiment; and how long the agent's own commands take meanwhile. A stand-in for the models, a small request every
+// experiment; how long the agent's own commands take meanwhile; and, the bench just started, the page's first look: its
+// state, its list of experiments, and what a small request waits behind them. A stand-in for the models, a small request every
 // 50 ms, on records it makes or on a copy of those given.
 //   --ref <ref>          another build measured, so before and after come from one tool
 //   --records <path>     a records.sqlite, or the folder it is in; read, never written
@@ -31,7 +32,12 @@ import {
 	standInSettled,
 } from "./generated-place";
 import { givenPlace } from "./given-place";
-import { type OpenPage, pageOpened, type Watched } from "./open-page";
+import {
+	type FirstAnswers,
+	type OpenPage,
+	pageOpened,
+	type Watched,
+} from "./open-page";
 import { projectMadeUp } from "./project-missing";
 import { type Waits, waitsBetween, waitsWatched } from "./small-requests";
 
@@ -117,6 +123,8 @@ interface StepMeasured {
 	tookMs: number[];
 	/** Commands that did not end as done, in their words. */
 	refusals: string[];
+	/** Of the first look alone: how long its answers took. */
+	answers?: FirstAnswers;
 }
 
 const PAGES: { name: string; watched: Watched }[] = [
@@ -125,13 +133,15 @@ const PAGES: { name: string; watched: Watched }[] = [
 	{ name: "page on the experiment", watched: "experiment" },
 ];
 
-/** An agent's work, step by step, with a page open or not: what a small request waited in each. */
+/** A bench just started: the page's first look with one open, then an agent's work, step by step; what a small request
+ * waited in each. */
 async function measured(
 	bench: Bench,
 	{ exp, graph, fills, refills }: Subject,
 	watched: Watched,
 ): Promise<StepMeasured[]> {
 	const waiting = waitsWatched(bench.url);
+	const opened = performance.now();
 	const page = pageOpened(bench.url, watched, exp);
 	const steps: StepMeasured[] = [];
 	/** What failed, and first that its bench is gone: the rest follows from it. */
@@ -176,7 +186,20 @@ async function measured(
 	};
 	const run = (typed: (...args: string[]) => Promise<void>) =>
 		typed("run", graph, "--input", QUESTION, "--seed", SEED_FILE);
+	const firstLook = async () => {
+		const answers = await page.firstAnswers();
+		const over = performance.now();
+		steps.push({
+			name: "first look, the bench just started",
+			waits: waitsBetween(await waiting.soFar(), opened, over),
+			tookMs: [],
+			refusals: [],
+			answers,
+		});
+	};
 	try {
+		if (watched !== "none") await orGone("the first look", firstLook());
+		await bench.command("attach", `http://localhost:${STAND_IN_PORT}`);
 		await orGone("the page's first reads", page.settled());
 		await step("try original --reset", (typed) =>
 			typed("try", "original", "--reset", "--exp", exp),
@@ -246,7 +269,7 @@ function printed(name: string, steps: readonly StepMeasured[]): void {
 	console.log(`\n${name}`);
 	console.table(
 		Object.fromEntries(
-			steps.map(({ name: step, waits, tookMs }) => {
+			steps.map(({ name: step, waits, tookMs, answers }) => {
 				const command = middleOf(tookMs);
 				return [
 					step,
@@ -255,6 +278,8 @@ function printed(name: string, steps: readonly StepMeasured[]): void {
 						"95 of 100": inSeconds(waits.ninetyFifth),
 						longest: inSeconds(waits.longest),
 						"its command": command === undefined ? "" : inSeconds(command),
+						...(answers?.state && { "the state": inSeconds(answers.state) }),
+						...(answers?.list && { "the list": inSeconds(answers.list) }),
 					},
 				];
 			}),
@@ -296,7 +321,6 @@ async function main(): Promise<number> {
 			restore();
 			const bench = await benchStarted(build, place);
 			try {
-				await bench.command("attach", `http://localhost:${STAND_IN_PORT}`);
 				const steps = await measured(bench, subject, watched);
 				printed(name, steps);
 				for (const { name: step, refusals } of steps)

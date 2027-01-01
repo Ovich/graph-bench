@@ -26,7 +26,8 @@ export interface Waits {
 }
 
 export interface WaitsWatched {
-	/** Every wait until now, those still under way included, once over; throws when one was not answered by its route. */
+	/** Every wait until now, those still under way included, once over; throws when one was not answered by its route.
+	 * One the machine refused, too many waiting already, waited until the next answer. */
 	soFar: () => Promise<Wait[]>;
 	stop: () => void;
 }
@@ -35,18 +36,32 @@ export function waitsWatched(url: string): WaitsWatched {
 	const waits: Wait[] = [];
 	const underWay = new Set<Promise<void>>();
 	const notAnswered: string[] = [];
+	let nextAnswer = Promise.withResolvers<void>();
+	const answered = async (): Promise<string> => {
+		const limit = AbortSignal.timeout(REQUEST_LIMIT_MS);
+		try {
+			const answer = await fetch(`${url}${ASKED}`, { signal: limit });
+			const text = await answer.text();
+			nextAnswer.resolve();
+			nextAnswer = Promise.withResolvers();
+			return text;
+		} catch (error) {
+			if (limit.aborted) return (error as Error).message;
+			// not sent again: the one sent every 50 ms finds the next answer, and the pile stays as it is
+			const isAnswering = await Promise.race([
+				nextAnswer.promise.then(() => true),
+				Bun.sleep(REQUEST_LIMIT_MS).then(() => false),
+			]);
+			return isAnswering ? ITS_ANSWER : (error as Error).message;
+		}
+	};
 	const send = () => {
 		const at = performance.now();
-		const sent = fetch(`${url}${ASKED}`, {
-			signal: AbortSignal.timeout(REQUEST_LIMIT_MS),
-		})
-			.then((answer) => answer.text())
-			.catch((error: Error) => error.message)
-			.then((text) => {
-				if (text !== ITS_ANSWER) notAnswered.push(text);
-				waits.push({ at, ms: performance.now() - at });
-				underWay.delete(sent);
-			});
+		const sent = answered().then((text) => {
+			if (text !== ITS_ANSWER) notAnswered.push(text);
+			waits.push({ at, ms: performance.now() - at });
+			underWay.delete(sent);
+		});
 		underWay.add(sent);
 	};
 	const timer = setInterval(send, EVERY_MS);

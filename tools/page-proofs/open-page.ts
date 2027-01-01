@@ -8,11 +8,20 @@ const STATE_EVERY_MS = 2_000;
 /** The page waits so long before it asks again what it has just read. */
 const REREAD_AFTER_MS = 1_000;
 const REQUEST_LIMIT_MS = 2 * 60_000;
+const REFUSED_AGAIN_AFTER_MS = 250;
 const SETTLED_LIMIT_MS = 3 * 60_000;
 /** The page hears of a write within the feed's own look, and asks. */
 const HEAVY_READ_LIMIT_MS = 10_000;
 
+/** How long the page's first reads took, ms; the list is read on an experiment alone. */
+export interface FirstAnswers {
+	state?: number;
+	list?: number;
+}
+
 export interface OpenPage {
+	/** Each of its addresses has been answered once; throws when one was not within its limit. */
+	firstAnswers: () => Promise<FirstAnswers>;
 	/** Each of its addresses has been answered twice: its first reads are over; throws when one could not be asked. */
 	settled: () => Promise<void>;
 	/** The next read of the experiments begins; at once with none to come. */
@@ -20,30 +29,56 @@ export interface OpenPage {
 	close: () => void;
 }
 
+/** An address asked until it is answered: the machine refuses one when too many wait already. */
+async function answerOf(
+	address: string,
+	signal: AbortSignal,
+): Promise<Response> {
+	while (true) {
+		try {
+			return await fetch(address, { signal });
+		} catch (error) {
+			if (signal.aborted) throw error;
+			await Bun.sleep(REFUSED_AGAIN_AFTER_MS);
+		}
+	}
+}
+
 /** One address, asked again when due, never twice at once. */
 function reader(url: string, address: string, pauseMs: number) {
 	let isDue = false;
 	let isReading = false;
-	let isClosed = false;
+	const closed = new AbortController();
 	let answered = 0;
 	let failure: string | undefined;
 	let begun = Promise.withResolvers<void>();
+	const first = Promise.withResolvers<number>();
+	// one nobody waits for is told by `failure`
+	first.promise.catch(() => undefined);
 	const read = async () => {
 		isDue = true;
 		if (isReading) return;
 		isReading = true;
-		while (isDue && !isClosed) {
+		while (isDue && !closed.signal.aborted) {
 			isDue = false;
 			begun.resolve();
 			begun = Promise.withResolvers();
-			await fetch(`${url}${address}`, {
-				signal: AbortSignal.timeout(REQUEST_LIMIT_MS),
-			})
-				.then((answer) => answer.arrayBuffer())
-				.then(() => answered++)
-				.catch((error: Error) => {
-					failure = `${address} not answered: ${error.message}`;
-				});
+			const asked = performance.now();
+			try {
+				const answer = await answerOf(
+					`${url}${address}`,
+					AbortSignal.any([
+						AbortSignal.timeout(REQUEST_LIMIT_MS),
+						closed.signal,
+					]),
+				);
+				await answer.arrayBuffer();
+				answered++;
+				first.resolve(performance.now() - asked);
+			} catch (error) {
+				failure = `${address} not answered: ${(error as Error).message}`;
+				first.reject(new Error(failure));
+			}
 			await Bun.sleep(pauseMs);
 		}
 		isReading = false;
@@ -53,9 +88,8 @@ function reader(url: string, address: string, pauseMs: number) {
 		answered: () => answered,
 		failure: () => failure,
 		nextBegins: () => begun.promise,
-		close: () => {
-			isClosed = true;
-		},
+		first: first.promise,
+		close: () => closed.abort(),
 	};
 }
 
@@ -66,6 +100,7 @@ export function pageOpened(
 ): OpenPage {
 	if (watched === "none")
 		return {
+			firstAnswers: async () => ({}),
 			settled: () => Bun.sleep(3_000),
 			nextHeavyRead: async () => {},
 			close: () => {},
@@ -88,11 +123,17 @@ export function pageOpened(
 	const timer = setInterval(() => void state.read(), STATE_EVERY_MS);
 	const feed = new AbortController();
 	void (async () => {
-		const live = await fetch(`${url}/api/live`, { signal: feed.signal });
+		const live = await answerOf(`${url}/api/live`, feed.signal);
 		for await (const _ of live.body as unknown as AsyncIterable<Uint8Array>)
 			readAll();
 	})().catch(() => undefined);
 	return {
+		firstAnswers: async () => {
+			const [state, list] = await Promise.all(
+				readers.map((each) => each.first),
+			);
+			return { state, list };
+		},
 		settled: async () => {
 			const deadline = performance.now() + SETTLED_LIMIT_MS;
 			while (readers.some((each) => each.answered() < 2)) {
