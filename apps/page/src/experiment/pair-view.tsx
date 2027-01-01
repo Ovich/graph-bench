@@ -278,7 +278,6 @@ interface Answer extends Omit<PairAnswer, "short"> {
 	isPending?: true;
 	/** Its two judgments picked the same. */
 	isAgreed?: boolean;
-	/** Each reason, whose it is said before it. */
 	/** Each judge's, in its own words; `isOfTwo`: a judge of the two, that knew them as A and B alone. */
 	reasons: { of?: string; why: string; isOfTwo?: boolean }[];
 }
@@ -353,6 +352,8 @@ export function answersOf(
 			...answer,
 			isPicked: isPick,
 			isCheck,
+			// the answer comes before the judges' words: their room is kept until they are read
+			...(isPick && !held.length ? { isPending: true as const } : {}),
 			title: unaskedOf(held, a, b) ?? answer.title,
 			isAgreed:
 				isPick &&
