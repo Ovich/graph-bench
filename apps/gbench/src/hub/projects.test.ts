@@ -337,14 +337,13 @@ test("T59a: each project's size split by what grows it, measured file by file: t
 			projects: theta ? [theta] : [],
 		}),
 	).toContain(
-		`(records ${sizeWords(records)}; captures 100 B; versions 200 B: 1 worktree, 1 goes after 14 days unused, from 2027-01-03; copies 350 B: gather copies kept until 2026-12-31, upgrade copies kept until 2027-03-10; other 75 B)`,
+		`(records ${sizeWords(records)}; captures 100 B; versions 200 B: 1 worktree, each goes after 2 days unused, from 2026-12-22; copies 350 B: gather copies kept until 2026-12-31, upgrade copies kept until 2027-03-10; other 75 B)`,
 	);
 	// T63: the same in --json
 	expect(theta?.goes).toEqual({
 		worktrees: 1,
-		unneeded: 1,
-		unusedDays: 14,
-		firstAt: "2027-01-03T12:00:00.000Z",
+		unusedDays: 2,
+		firstAt: "2026-12-22T12:00:00.000Z",
 		copiesUntil: {
 			gather: "2026-12-31T12:00:00.000Z",
 			upgrade: "2027-03-10T12:00:00.000Z",

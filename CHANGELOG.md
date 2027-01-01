@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### What changes
+
+- **The copies the bench makes of your code go sooner.** Each holds your project with its packages installed. One unused for 2 days is removed when the bench starts, its experiment finished or not, and the next replay makes it again. It took 14 days, and one of an experiment left unfinished never went.
+
 ## 0.4.28 (2027-01-01)
 
 ### What changes

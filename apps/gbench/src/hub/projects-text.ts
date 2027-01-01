@@ -18,14 +18,11 @@ function stateWords(entry: ProjectEntry): string {
 
 const dayOf = (iso: string) => localTimeText(iso).slice(0, 10);
 
-/** T63: when a part goes on its own: `3 worktrees, 2 go after 14 days unused, from 2027-01-03`. */
+/** T63: when a part goes on its own: `3 worktrees, each goes after 2 days unused, from 2027-01-03`. */
 function goesWords(part: string, goes: ProjectGoes | undefined): string {
 	if (part === "versions" && goes?.worktrees) {
-		const { worktrees, unneeded, unusedDays, firstAt } = goes;
-		const going = unneeded
-			? `${unneeded} go${unneeded === 1 ? "es" : ""} after ${unusedDays} days unused${firstAt ? `, from ${dayOf(firstAt)}` : ""}`
-			: "each needed by an unfinished experiment";
-		return `: ${plural(worktrees, "worktree")}, ${going}`;
+		const { worktrees, unusedDays, firstAt } = goes;
+		return `: ${plural(worktrees, "worktree")}, each goes after ${unusedDays} days unused${firstAt ? `, from ${dayOf(firstAt)}` : ""}`;
 	}
 	const { gather, upgrade } = goes?.copiesUntil ?? {};
 	if (part !== "copies" || !(gather || upgrade)) return "";

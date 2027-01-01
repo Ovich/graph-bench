@@ -165,19 +165,12 @@ export function folderRecordedAt(homeDir: string): string | undefined {
 	}
 }
 
-/** T63: what a home's records say of the bench's worktrees, for `projects`. */
-interface WorktreeUses {
-	/** When each folder a version was served from was last used, by its path (`used:<path>`), ms. */
-	usedAt: Map<string, number>;
-	/** An unfinished experiment names a version the bench serves from its own worktree (not the original). */
-	isReplayedNeeded: boolean;
-}
-
-/** T63: read-only; nothing said where the records cannot be read. */
-export function worktreeUsesAt(homeDir: string): WorktreeUses {
-	const uses: WorktreeUses = { usedAt: new Map(), isReplayedNeeded: false };
+/** T63: when each folder a version was served from was last used, by its path (`used:<path>`), in ms; read-only, nothing
+ * said where the records cannot be read. */
+export function worktreeUsesAt(homeDir: string): Map<string, number> {
+	const usedAt = new Map<string, number>();
 	const path = join(homeDir, "records.sqlite");
-	if (!existsSync(path)) return uses;
+	if (!existsSync(path)) return usedAt;
 	let database: Database | undefined;
 	try {
 		database = new Database(path, { readonly: true, strict: true });
@@ -187,32 +180,14 @@ export function worktreeUsesAt(homeDir: string): WorktreeUses {
 			)
 			.all()) {
 			const at = Date.parse(value);
-			if (!Number.isNaN(at)) uses.usedAt.set(key.slice("used:".length), at);
+			if (!Number.isNaN(at)) usedAt.set(key.slice("used:".length), at);
 		}
-		const replayed = new Set(
-			database
-				.query<{ name: string }, []>(
-					"SELECT name FROM versions WHERE original = 0",
-				)
-				.all()
-				.map(({ name }) => name),
-		);
-		uses.isReplayedNeeded = database
-			.query<{ setup: string }, []>(
-				"SELECT setup FROM experiments WHERE state <> 'ended'",
-			)
-			.all()
-			.some(({ setup }) =>
-				((JSON.parse(setup) as { versions?: string[] }).versions ?? []).some(
-					(name) => replayed.has(name),
-				),
-			);
 	} catch {
 		// records of another schema, or none yet: nothing said
 	} finally {
 		database?.close();
 	}
-	return uses;
+	return usedAt;
 }
 
 const EMPTY: HomeSummary = { runs: 0, graphRunning: false };

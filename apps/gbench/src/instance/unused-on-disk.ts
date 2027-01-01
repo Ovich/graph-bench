@@ -1,6 +1,7 @@
 // T59a, T63: what the bench keeps on the disk is bounded. At each start the copies of the records whose time is up go (a
-// gather's after 30 days, an upgrade's after 90), the copies lose what git makes again, and, unused for 14 days, the
-// versions' worktrees and the replays' seeds no unfinished experiment needs; what went is said once, with the space it
+// gather's after 30 days, an upgrade's after 90), the copies lose what git makes again, the versions' worktrees go unused
+// for 2 days, their experiment finished or not (the next replay makes them again), and, after 14, the replays' seeds no
+// unfinished experiment needs; what went is said once, with the space it
 // freed, by the first brief, doctor or page to read next. `projects` says what goes and when, by the same rules.
 import { readdirSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -11,22 +12,23 @@ import { Records } from "../records";
 import { Versions } from "../versions";
 import type { InstanceContext } from "./verb-routes";
 
-/** How long a version's worktree, or a replay's seed, no unfinished experiment needs is kept unused. */
-const UNUSED_KEPT_DAYS = 14;
+/** How long a version's worktree is kept unused: with its install, as large as the person's own checkout. */
+const WORKTREES_KEPT_DAYS = 2;
+/** How long a replay's seed no unfinished experiment needs is kept. */
+const SEEDS_KEPT_DAYS = 14;
 const DAY_MS = 86_400_000;
 
 export function dropUnusedOnDisk(context: InstanceContext): void {
 	const { records, clock } = context;
 	const { recordsFolder } = records.project;
 	const now = clock();
-	const before = now.getTime() - UNUSED_KEPT_DAYS * DAY_MS;
+	const daysAgo = (days: number) => now.getTime() - days * DAY_MS;
 	const unfinished = records.experiments
 		.list()
 		.filter((each) => each.state !== "ended");
 	const worktrees = Versions.dropUnusedFolders(
 		Versions.at(context),
-		before,
-		new Set(unfinished.flatMap((each) => each.setup.versions)),
+		daysAgo(WORKTREES_KEPT_DAYS),
 	);
 	const expired = Records.dropExpiredCopies(recordsFolder, now);
 	const freed: [string, number][] = [
@@ -45,14 +47,14 @@ export function dropUnusedOnDisk(context: InstanceContext): void {
 			),
 		],
 		[
-			`the versions' worktrees unused for ${UNUSED_KEPT_DAYS} days (${worktrees.map(({ path }) => basename(path)).join(", ")}), made again on their next replay`,
+			`the versions' worktrees unused for ${WORKTREES_KEPT_DAYS} days (${worktrees.map(({ path }) => basename(path)).join(", ")}), made again on their next replay`,
 			worktrees.reduce((sum, { bytes }) => sum + bytes, 0),
 		],
 		[
-			`the replays' store seeds older than ${UNUSED_KEPT_DAYS} days`,
+			`the replays' store seeds older than ${SEEDS_KEPT_DAYS} days`,
 			Versions.dropOldSeeds(
 				records,
-				before,
+				daysAgo(SEEDS_KEPT_DAYS),
 				unfinished.map(({ n }) => Experiment.ownPrefix(n)),
 			),
 		],
@@ -70,7 +72,7 @@ export function dropUnusedOnDisk(context: InstanceContext): void {
  * no project opened. A worktree's last use is its last serve, else its folder's last write.
  */
 export function goesAt(recordsFolder: string): ProjectGoes {
-	const { usedAt, isReplayedNeeded } = Records.worktreeUsesAt(recordsFolder);
+	const usedAt = Records.worktreeUsesAt(recordsFolder);
 	const versions = join(recordsFolder, "versions");
 	let folders: string[] = [];
 	try {
@@ -80,22 +82,17 @@ export function goesAt(recordsFolder: string): ProjectGoes {
 	} catch {
 		// no versions yet
 	}
-	const replayed = resolve(versions, "replayed");
-	const unneeded = folders.filter(
-		(path) => !(isReplayedNeeded && resolve(path) === replayed),
-	);
-	const lastUses = unneeded.map(
+	const lastUses = folders.map(
 		(path) =>
 			[...usedAt].find(([used]) => resolve(used) === resolve(path))?.[1] ??
 			statSync(path).mtimeMs,
 	);
 	return {
 		worktrees: folders.length,
-		unneeded: unneeded.length,
-		unusedDays: UNUSED_KEPT_DAYS,
+		unusedDays: WORKTREES_KEPT_DAYS,
 		firstAt: lastUses.length
 			? new Date(
-					Math.min(...lastUses) + UNUSED_KEPT_DAYS * DAY_MS,
+					Math.min(...lastUses) + WORKTREES_KEPT_DAYS * DAY_MS,
 				).toISOString()
 			: null,
 		copiesUntil: Records.copiesKeptUntil(recordsFolder),
