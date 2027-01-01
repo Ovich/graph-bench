@@ -3,7 +3,7 @@ import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import type { FeedbackNote } from "@graph-bench/contracts";
 import type { FeedbackLine } from "./reading";
-import { feedbackLog, notesKept } from "./reading/notes";
+import { answeredNote, feedbackLog, notesKept } from "./reading/notes";
 
 /** Each line begins with its own newline, so one cut short by a crash takes none after it along. */
 function add(line: FeedbackLine): void {
@@ -19,7 +19,7 @@ export function addNote(
 	add({ id, ...note });
 	const kept = notesKept().find((each) => each.id === id);
 	if (!kept) throw new Error(`the note can't be read back in ${feedbackLog()}`);
-	return kept;
+	return answeredNote(kept);
 }
 
 export const closeNote = (n: number, why: string): void =>

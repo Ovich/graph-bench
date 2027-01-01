@@ -19,6 +19,10 @@ export function feedbackMark(): string {
 type KeptNote = FeedbackNote & { id: string };
 let read: { of: string; notes: KeptNote[] } | undefined;
 
+/** As it is answered: the log's own id of it stays in the log. */
+export const answeredNote = ({ id: _, ...note }: KeptNote): FeedbackNote =>
+	note;
+
 /** Oldest first; read again only once a line was added. */
 export function notesKept(): KeptNote[] {
 	const mark = feedbackMark();

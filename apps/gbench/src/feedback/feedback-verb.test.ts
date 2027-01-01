@@ -61,6 +61,7 @@ test("a note is kept cleaned, its number, its kind and the command it is about s
 		{ n: 2, kind: "bug", verb: "show", text: "gbench show cuts both outputs" },
 		{ n: 1, kind: "friction", verb: "case", left: { run: 1, path: 1 } },
 	]);
+	expect((await listed())[0]).not.toHaveProperty("id");
 });
 
 test("the names the project's records hold are left out, read from them as they are", async () => {
