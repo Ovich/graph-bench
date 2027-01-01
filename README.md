@@ -17,8 +17,8 @@ graph-bench is an independent project, not affiliated with or endorsed by LangCh
 Pin the version you checked: run the bench at an exact release, never at "latest". With Node ≥ 18, nothing else to install:
 
 ```sh
-npx -y graph-bench@0.4.25 --version
-npm install --global graph-bench@0.4.25   # then: gbench
+npx -y graph-bench@0.4.26 --version
+npm install --global graph-bench@0.4.26   # then: gbench
 ```
 
 npm installs `graph-bench` and only your machine's binary package, one of `@graph-bench/win32-x64`, `darwin-x64`, `darwin-arm64`, `linux-x64`, `linux-arm64` (glibc).
@@ -203,7 +203,7 @@ What an agent works with, in the words the CLI and the page use:
 - **verdict**: each criterion on its own, never one overall winner: better, worse, same, or can't tell, one that must not get worse by the same rule, with what could still hide; how sure that is; the cases to look at.
 - **judge**: a fresh one per file, blind to which side is new. `try` and `finish --confirm` start the project's judging panel when it isn't up (`gbench judge --panel` by hand): an agent process of its own, Claude Code or the command `gbench.json` names (`judges`), sealed from the session that experiments, in the folder `experiments/judging-panel` and under the `settings.json` gbench writes there. It launches a judge orchestrator for each experiment with files waiting, and that one the judges. A CI run, or one with `GBENCH_NO_HUB=1`, starts none. An orchestrator runs `gbench judge`, which refuses anyone else: it is handed each file once, and ends once every file is answered, `nothing left to judge`, exit 0. Each answer line says `"read":"whole"` only if the judge read every line of its file, else `"read":"partial"`: a partial answer is not counted, and its item is handed out again, smaller. A comparison's files sit in `projects/<id>/judges/compare-<n>/` under the bench's home (one begun by an earlier version goes on in the home's `judges/<project>/compare-<n>/`), with `compare-<n>.md` beside that folder, its setup (the two versions, the cases, and what each criterion's judges read) for whoever reads the folder.
 - **calibration**: once there are enough pairs, the page offers them to the person to label, blind; `gbench show <version>` then says how far each judge agrees with them. Nothing waits for it.
-- **budget**: what the project may spend a day, in the person's words (`gbench budget 15 --ok '<their words>'`), and more for one day (`gbench budget --extend 10 --ok '<their words>'`); it is checked before every paid send, what is left pays for any experiment, and it starts again at midnight.
+- **budget**: what the project may spend a day, in the person's words (`gbench budget 15 --ok '<their words>'`), and more for one day (`gbench budget --extend 10 --ok '<their words>'`), what each day went on by month (`gbench budget --month 2026-12`); it is checked before every paid send, what is left pays for any experiment, and it starts again at midnight.
 
 The loop an agent runs: **run → show → start → case → try → show → finish**. Run the graph and read its calls; write the experiment's file, its cases listed, and start it; run the app once for each case and name the run; read the original's outputs (`gbench try original`); then change the code in a folder of its own, commit, try it on a few and read what it is better and worse on; more cases when the answer is worth more; finish. Nearly every answer ends with a `next:` line, the command that comes next, runnable as printed; a `hint:` line says what to do where no one command does it.
 
