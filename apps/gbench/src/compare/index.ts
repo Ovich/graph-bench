@@ -52,6 +52,8 @@ export {
 	aloneRowsOf,
 	answeredBy,
 	answersByPair,
+	answerWords,
+	behindWords,
 	type CalibratedExperiment,
 	type Confirmation,
 	calibrationView,

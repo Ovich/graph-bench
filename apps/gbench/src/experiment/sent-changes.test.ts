@@ -217,7 +217,7 @@ test("--json carries every changed line with the call it came from", () => {
 	expect(sent?.calls[1]?.lines[1]).not.toHaveProperty("carries");
 });
 
-test("show compare:<n>/p<k>: the same section under its head, judging open or done, the answers after it", async () => {
+test("show compare:<n>/p<k>: what its checks found and its judges answered, each side named, then the same section", async () => {
 	const shop = shopWith();
 	shop.ways.requestOf = (version) => `SENT-BY ${version}`;
 	await shop.start();
@@ -235,7 +235,15 @@ test("show compare:<n>/p<k>: the same section under its head, judging open or do
 	const shown = read();
 	const [head, ...rest] = shown.text.split("\n");
 	expect(head).toContain(`${address} · case `);
-	expect(rest.slice(0, 4)).toEqual([
+	expect(rest.slice(0, 3)).toEqual([
+		"  length · original: passes · found: 6 words, 2-12 asked",
+		"  length · v1: passes · found: 4 words, 2-12 asked",
+		// which one was shown first is by lot
+		expect.stringMatching(
+			/^ {2}says when · (original|v1) shown first: v1 better · reasoning: by rule$/,
+		),
+	]);
+	expect(rest.slice(-4)).toEqual([
 		"  Sent: original vs v1 · 1 of 1 call changed",
 		"    call 1 write · +1 -1",
 		"      - SENT-BY original",

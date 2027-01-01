@@ -169,6 +169,21 @@ export function pairAnswersOf(
 	return [...(answersByPair(records, comparison).get(pairId) ?? [])];
 }
 
+/** An answer on one side in words: a grade, yes or no, whether a check passes or how much of it is right. */
+export function answerWords({ grader, value }: PairJudgement): string {
+	if (grader === "single") return String(value);
+	const [yes, no] =
+		grader === "yes or no" ? ["yes", "no"] : ["passes", "fails"];
+	if (value === 1) return yes ?? "";
+	return value === 0 ? (no ?? "") : `${Math.round(100 * value)} % right`;
+}
+
+/** What stands behind an answer, by who gave it: a check says what it found, a judge its reasoning. */
+export const behindWords = (
+	{ grader }: Pick<PairJudgement, "grader">,
+	why: string,
+): string => `${grader === "programmatic" ? "found" : "reasoning"}: ${why}`;
+
 const meanOf = (values: number[]): number | undefined =>
 	values.length
 		? values.reduce((sum, value) => sum + value, 0) / values.length

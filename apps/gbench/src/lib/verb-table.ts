@@ -232,7 +232,7 @@ const verbTable: VerbEntry[] = [
 			"  <version> --against <version>   the two, judged against each other where one was built on the other",
 			"  <version>/<case>[/<replay>] --against <version>   the case beside that version, judged against it or not: its answers where there are some, what the calls were sent; --calls beside it too",
 			"  <version>[/<case>[/<replay>]] --diff   only the lines that differ from what it is judged against, a case at a time, the replay it was worst on; a case, all its replays; before any judging too",
-			"  <version>[/<case>] --no ['<criterion>']   the cases behind each no to a yes or no criterion, a replay beside the other side's, with the reason; every such criterion where none is named",
+			"  <version>[/<case>] --no ['<criterion>']   the cases behind each no to a yes or no criterion and each check that fails, a replay beside the other side's, with the reason; every such criterion where none is named",
 			"  <version>/<case>[/<replay>] --calls [all]   its model calls beside the other side's: those answered otherwise, from the line they first differ on; all, every answer whole, in the order they ran",
 			"  <version>[/<case>[/<replay>]] --sent   what changed in what its calls were sent, once for the whole version: first what the other side was always sent and this one never is, then what changed in every case; a case, each of its calls",
 			"  <version> --judging   how the replays judged lead to the judgments: a sum that adds up, those carried over, the new ones and their judges",

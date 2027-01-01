@@ -38,6 +38,8 @@ export { oncePerAnswers } from "./once-per-answers";
 export {
 	aloneRowsOf,
 	answersByPair,
+	answerWords,
+	behindWords,
 	judgedTakenOut,
 	ordersOf,
 	pairAnswersOf,

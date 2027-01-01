@@ -8,6 +8,8 @@ import {
 } from "@graph-bench/contracts";
 import {
 	answersByPair,
+	answerWords,
+	behindWords,
 	Compare,
 	ordersOf,
 	readTextsOf,
@@ -329,12 +331,13 @@ function answerLines(
 				const chosen = picks.map(({ value }) =>
 					value === 1 ? reference : value === 0 ? version : "neither",
 				);
-				const why = whyOf(picks);
+				const [pick] = picks;
+				const why = pick && whyOf(picks);
 				// T146, V6-3: where the pair's two judgments disagreed, the two picks said once, in disagreedWordsOf's order
 				const picked =
 					disagreedWordsOf(ordersOf(picks), reference, version) ??
 					[...new Set(chosen)].join(", then ");
-				return `  ${reading}: ${picked}${why ? ` · ${why}` : ""}`;
+				return `  ${reading}: ${picked}${why ? ` · ${behindWords(pick, why)}` : ""}`;
 			}
 			const read =
 				itself && !itself.b ? (["a"] as const) : (["a", "b"] as const);
@@ -342,20 +345,13 @@ function answerLines(
 				const own = its.filter(
 					(each) => each.side === side || each.side === "both",
 				);
+				const [answer] = own;
 				const why = whyOf(own);
-				return `${side === "a" ? reference : version} ${own[0] ? answerWords(own[0]) : noneOf(reading)}${why ? ` (${why})` : ""}`;
+				return `${side === "a" ? reference : version} ${answer ? answerWords(answer) : noneOf(reading)}${answer && why ? ` (${behindWords(answer, why)})` : ""}`;
 			});
 			return `  ${reading}: ${sides.join(" · ")}`;
 		},
 	);
-}
-
-function answerWords({ grader, value }: PairJudgement): string {
-	if (grader === "single") return String(value);
-	const [yes, no] =
-		grader === "yes or no" ? ["yes", "no"] : ["passes", "fails"];
-	if (value === 1) return yes ?? "";
-	return value === 0 ? (no ?? "") : `${Math.round(100 * value)} % right`;
 }
 
 /** A call's raw answer: its texts as they are, anything else it holds as JSON. */

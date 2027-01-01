@@ -12,7 +12,7 @@ import {
 	type OverviewVerdict,
 	type OverviewVersion,
 } from "@graph-bench/contracts";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { countOf, dollarsOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn, type GridGroup } from "../lib/data-grid";
 import { Live, Pulse } from "../lib/pulse";
@@ -414,34 +414,33 @@ export function versionsListed(
 	return { listed, earlier: versions.length - listed.length };
 }
 
-/** The row the next version will take, over the original, until it joins: a name and nothing to open. */
-const versionToCome = (name: string): OverviewVersion => ({
+/** A row with no version yet, or none of its own: the one the next version will take, until it joins. */
+const rowNamed = (name: string): OverviewVersion => ({
 	name,
 	original: false,
 	commit: "",
 });
 
-/** Newest first, those judged on the rubric as it was apart, said once over them; what all are compared with last. */
+/** What the row of those stopped goes by: no version's name. */
+const STOPPED = "stopped";
+
+/** Newest first, those judged on the rubric as it was apart, said once over them; those stopped, judged on none, after the
+ * others; what all are compared with last. */
 function groupedOf(
 	versions: readonly OverviewVersion[],
+	stopped: readonly OverviewVersion[],
 ): GridGroup<OverviewVersion>[] {
-	const newest = versions.findIndex((each) => each.earlierQuestions);
-	if (newest < 0) return [{ rows: versions }];
-	// one stopped was judged on none: it keeps its place in the order
-	const isEarlier = (each: OverviewVersion, at: number) =>
-		each.earlierQuestions === true ||
-		(each.isStoppedEarly === true && at > newest);
-	const earlier = versions.filter(isEarlier);
-	const isNow = (each: OverviewVersion, at: number) =>
-		!isEarlier(each, at) && !each.original;
-	return [
-		{ rows: versions.filter(isNow) },
-		{ name: "On an earlier rubric", rows: earlier },
-		{
-			name: "Compared with",
-			rows: versions.filter(({ original }) => original),
-		},
-	];
+	const original = versions.filter((each) => each.original);
+	const tried = versions.filter((each) => !each.original);
+	const earlier = tried.filter((each) => each.earlierQuestions);
+	const now = tried.filter((each) => !each.earlierQuestions);
+	return earlier.length
+		? [
+				{ rows: [...now, ...stopped] },
+				{ name: "On an earlier rubric", rows: earlier },
+				{ name: "Compared with", rows: original },
+			]
+		: [{ rows: [...now, ...stopped, ...original] }];
 }
 
 export function VersionList(props: {
@@ -457,17 +456,30 @@ export function VersionList(props: {
 	const nextToCome = experiment.questions.length
 		? experiment.nextToCome
 		: undefined;
-	const every = everyVersionOf(experiment).map(asWorkedOn);
+	const every = experiment.versions.map(asWorkedOn);
+	const stopped = everyVersionOf(experiment)
+		.filter((each) => each.isStoppedEarly)
+		.reverse();
+	const isShownStopped = stopped.some(({ name }) => name === props.shown);
+	const [isUnfolded, setUnfolded] = useState(isShownStopped);
+	// one opened from elsewhere, the menu beside a case, is seen in the list
+	useEffect(() => {
+		if (isShownStopped) setUnfolded(true);
+	}, [isShownStopped]);
 	const { listed, earlier } = versionsListed(every, props.shown);
 	const rows = isAll ? [...every].reverse() : listed;
+	const columns = versionColumnsOf(experiment);
 	return (
 		<div className="version-list">
 			<DataGrid
 				component="VersionList"
 				label="versions"
-				columns={versionColumnsOf(experiment)}
+				columns={columns}
 				groups={groupedOf(
-					nextToCome ? [versionToCome(nextToCome), ...rows] : rows,
+					nextToCome ? [rowNamed(nextToCome), ...rows] : rows,
+					stopped.length
+						? [rowNamed(STOPPED), ...(isUnfolded ? stopped : [])]
+						: [],
 				)}
 				keyOf={({ name }) => name}
 				rowOf={(version) => {
@@ -485,6 +497,29 @@ export function VersionList(props: {
 								from: "says",
 								to: "says",
 								says: <ToCome experiment={experiment} />,
+							},
+						};
+					if (version.name === STOPPED)
+						return {
+							testId: "versions-stopped",
+							// folded over the one that is open, it stands for it
+							isShown: isShownStopped && !isUnfolded,
+							isUnfolded,
+							onOpen: () => setUnfolded(!isUnfolded),
+							across: {
+								from: columns[0]?.key ?? "",
+								to: columns.at(-1)?.key ?? "",
+								says: (
+									<span
+										className="version-line"
+										title="Stopped before they had a result: they count in nothing"
+									>
+										{stopped.length} stopped
+										<span className="xp-faint">
+											{stopped.map(({ name }) => name).join(", ")}
+										</span>
+									</span>
+								),
 							},
 						};
 					const place = placeOf(experiment, version);

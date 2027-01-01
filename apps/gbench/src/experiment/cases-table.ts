@@ -2,6 +2,7 @@
 // first, as an agent opens what stands on top. Under it a reason for what was lost, in its judge's own words.
 import {
 	type CriterionVerdict,
+	caseDeltaWordsOf,
 	type PairJudgement,
 	type PairReadingSummary,
 	type PairRow,
@@ -9,8 +10,15 @@ import {
 	questionsInBands,
 	reasonWithLetters,
 } from "@graph-bench/contracts";
-import { answersByPair, Compare, pairRowsOf } from "../compare";
+import {
+	answersByPair,
+	behindWords,
+	Compare,
+	caseSummariesOf,
+	pairRowsOf,
+} from "../compare";
 import { gbenchLine } from "../lib/command-lines";
+import { plural } from "../lib/plural";
 import type { ComparisonRecord, ExperimentRecord, Records } from "../records";
 import { finalStepOf } from "./reading/final-step";
 import { asListed } from "./reading/waves";
@@ -52,6 +60,10 @@ interface CaseRow {
 	name: string;
 	/** What the file says it shows. */
 	shows?: string;
+	/** How far the version moved it on the first criterion: `+17`. */
+	delta?: string;
+	/** Its replays came out very differently. */
+	isUnstable?: boolean;
 	/** Its replays, each with its number as `show` takes it. */
 	replays: { at: number; row: PairRow }[];
 }
@@ -98,9 +110,24 @@ export function casesTableOf(
 		pairRowsOf(records, comparison),
 		(row) => row.case,
 	);
+	const summaries = new Map(
+		caseSummariesOf([...byCase.values()].flat(), verdicts).map((each) => [
+			each.case,
+			each,
+		]),
+	);
+	const goal = verdicts.find(({ reading }) => reading === columns[0]?.name);
+	const deltaOn = (name: string) => {
+		const delta = goal?.deltas.find((each) => each.case === name)?.delta;
+		return goal && delta !== undefined
+			? { delta: caseDeltaWordsOf(goal.grader, delta) }
+			: {};
+	};
 	const cases = asListed(experiment, [...byCase.keys()]).map(
 		(name): CaseRow => ({
 			name,
+			...deltaOn(name),
+			isUnstable: summaries.get(name)?.unstable === true,
 			...(experiment.file.read.cases[name]?.shows
 				? { shows: experiment.file.read.cases[name].shows }
 				: {}),
@@ -123,6 +150,42 @@ export function casesTableOf(
 				sum(other, columns) - sum(one, columns),
 		),
 	};
+}
+
+/** What the page's filters keep, each with its count, those with none left out: `says when differs 4 · a check fails 2`. */
+function filtersText({ columns, cases }: CasesTable): string | undefined {
+	const rows = cases.flatMap(({ replays }) => replays.map(({ row }) => row));
+	const countOn = (is: (on: PairReadingSummary) => boolean) =>
+		rows.filter(({ readings }) => readings.some(is)).length;
+	const kept = [
+		...columns.map(({ name }) => ({
+			words: `${name} differs`,
+			count: countOn(
+				(on) =>
+					on.reading === name && !["same", undefined].includes(pairWentOf(on)),
+			),
+		})),
+		{
+			words: "a check fails",
+			count: countOn(
+				({ grader, a = 1, b = 1 }) =>
+					grader === "programmatic" && Math.min(a, b) < 1,
+			),
+		},
+		{
+			words: "judges disagree",
+			count: countOn(({ ordersDisagree }) => ordersDisagree === true),
+		},
+		{
+			words: "in an unstable case",
+			count: cases
+				.filter(({ isUnstable }) => isUnstable)
+				.reduce((sum, { replays }) => sum + replays.length, 0),
+		},
+	].filter(({ count }) => count);
+	return kept.length
+		? `  of ${plural(rows.length, "pair")}: ${kept.map(({ words, count }) => `${words} ${count}`).join(" · ")}`
+		: undefined;
 }
 
 export function casesTableLines({ columns, cases }: CasesTable): string[] {
@@ -149,22 +212,33 @@ export function casesTableLines({ columns, cases }: CasesTable): string[] {
 	const wide = columns.map((_, at) =>
 		Math.max(1, ...cells.map((row) => row[at]?.length ?? 0)),
 	);
+	const hasDelta = cases.some(({ delta }) => delta !== undefined);
+	const isAnyUnstable = cases.some(({ isUnstable }) => isUnstable);
+	// what is said of a case whole, after its replays
+	const ofCase = ({ delta = "", isUnstable }: Partial<CaseRow>) => [
+		...(hasDelta ? [delta] : []),
+		...(isAnyUnstable ? [isUnstable ? "unstable" : ""] : []),
+	];
+	const wholeWide = [...(hasDelta ? [5] : []), ...(isAnyUnstable ? [8] : [])];
+	const filters = filtersText({ columns, cases });
 	const lineOf = (head: string, its: readonly string[]) =>
-		`    ${head.padEnd(nameWide)}  ${its.map((each, at) => each.padEnd(wide[at] ?? 0)).join("   ")}`.trimEnd();
+		`    ${head.padEnd(nameWide)}  ${its.map((each, at) => each.padEnd([...wide, ...wholeWide][at] ?? 0)).join("   ")}`.trimEnd();
 	const guarded = columns.some(({ mustNotWorsen }) => mustNotWorsen);
 	return [
 		`  cases, a sign a replay: ${columns.map(({ nth, name, mustNotWorsen }) => `${nth} ${name}${mustNotWorsen ? " (must not get worse)" : ""}`).join(" · ")}`,
-		`  ${guarded ? "lost on what must not get worse first, then on 1" : "lost on 1 first"} · ↑ better ↓ worse = same ± its judges disagree … to come; Y→N was yes, now no`,
-		lineOf(
-			"",
-			columns.map(({ nth }) => String(nth)),
-		),
-		...cases.map(({ name, shows }, at) =>
+		`  ${guarded ? "lost on what must not get worse first, then on 1" : "lost on 1 first"} · ↑ better ↓ worse = same ± its judges disagree … to come; Y→N was yes, now no${hasDelta ? "; Δ the case's change on 1" : ""}${isAnyUnstable ? "; unstable: its replays came out very differently, one alone is not reliable" : ""}`,
+		lineOf("", [
+			...columns.map(({ nth }) => String(nth)),
+			...(hasDelta ? ["Δ"] : []),
+		]),
+		...cases.map(({ name, shows, ...row }, at) =>
 			lineOf(name, [
 				...(cells[at] ?? []),
+				...ofCase(row),
 				...(shows ? [cut(shows, SHOWS_LONG)] : []),
 			]),
 		),
+		...(filters ? [filters] : []),
 	];
 }
 
@@ -181,6 +255,7 @@ function reasonOf(
 	if (!found?.why) return undefined;
 	const { side, shownFirst } = found;
 	const why = cut(found.why, WHY_LONG);
+	if (found.grader === "programmatic") return behindWords(found, why);
 	return side === "pair" && shownFirst
 		? `${a} won (${shownFirst === "a" ? "A" : "B"}): "${why}"`
 		: reasonWithLetters(why, shownFirst, a, b);

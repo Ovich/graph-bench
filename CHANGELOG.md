@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.28 (2027-01-01)
+
+### What changes
+
+- **Versions stopped early are one row in an experiment's list**, `4 stopped` and their numbers, over the original: pressed, it opens on them.
+- **A pair's page has the checks apart from the judges**, in a table of their own, with what each found, a line a version. It stood under the judges' reasoning, the two versions unnamed.
+- **Every judge's reasoning is read whole, with nothing to press**, across the page's side, each judge's apart. A narrow column held the first judge's alone.
+- **The agent's text has more of what the page shows.** `gbench show v1` gives each case's `Δ`, which cases are unstable, how many pairs differ on each criterion, fail a check, or have judges who disagree, and how many wait for the person's label, with where.
+- **A check's result is no judge's**: in an answer's text a check says what it `found`, a judge its `reasoning`, each side by its name.
+- **`gbench show v1 --no` lists where a check fails** too, beside each no of a judge.
+- **`gbench show compare:<n>/p<k>` opens on what was judged**, then what each call was sent.
+
 ## 0.4.27 (2027-01-01)
 
 ### What changes

@@ -562,7 +562,7 @@ test("pairs both ways round with the win rate's interval and each case's differe
 		showComparisonAnswer({ records } as never, address).text;
 	expect(shown("compare:1")).toContain("tone (judge, draft): v2 better");
 	expect(shown("compare:1/p1")).toContain(
-		"tone · a shown first: v2 better · stub",
+		"tone · original shown first: v2 better · reasoning: stub",
 	);
 	const [row] = pairRowsOf(records, drawn);
 	expect(row?.readings).toEqual([
