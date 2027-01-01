@@ -154,11 +154,11 @@ test("nothing outside page/ imports it, but the instance, which starts it", () =
 	expect(others).toEqual([]);
 });
 
-test("on the page's side the records are a RecordsReader, and nothing asks whether they can be written", () => {
+test("on the page's side the records are a RecordsReader, never the writer's", () => {
 	const withoutComments = (text: string) =>
 		text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
 	const writers = ofThePagesSide.filter((path) =>
-		/\bRecords\b|\bcanWrite\b/.test(withoutComments(textOf(path))),
+		/\bRecords\b/.test(withoutComments(textOf(path))),
 	);
 	expect(writers).toEqual([]);
 });

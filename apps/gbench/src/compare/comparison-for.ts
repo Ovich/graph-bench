@@ -342,7 +342,7 @@ export const newestOf = (
 		);
 
 /** The comparison of the two that stands: drawn as it would be now, its bar fixed then. */
-export function standingOf(
+function standingOf(
 	{ records }: Context,
 	asked: Asked,
 ): ComparisonRecord | undefined {

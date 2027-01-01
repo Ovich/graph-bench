@@ -805,20 +805,8 @@ function captureFolder(
 	return join(recordsFolderOf(folder, options), "capture");
 }
 
-/** Whether these are open for writing: the project's bench holds them, no mere reader. */
-const canWrite = (records: RecordsReader): records is Records =>
-	"transaction" in records;
-
-/** The records for reading many runs: what the hooks wrote is taken in once before it, never again before each run. */
-const readerOf = (records: Records): RecordsReader => {
-	const { transaction: _writes, ...reader } = records;
-	return reader;
-};
-
 export const Records = {
 	open,
-	canWrite,
-	readerOf,
 	at,
 	/** Several experiments open at once: the records as the one open in a place sees them (experiment-place.ts). */
 	inPlace,

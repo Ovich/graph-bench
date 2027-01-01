@@ -1120,7 +1120,7 @@ export function readsOf(
 
 /**
  * What a project's records give whoever only reads them, a stopped project's on the index too; those a bench holds open
- * are one, and more. A function typed on it writes nothing, unless `Records.canWrite` says it may (F8).
+ * are one, and more. A function typed on it writes nothing (F8).
  */
 export type RecordsReader = ReturnType<typeof readsOf>;
 

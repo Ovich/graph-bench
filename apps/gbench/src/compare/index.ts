@@ -2,7 +2,6 @@
 // question, by judges that wrote neither, by programs, and by both. Hides the pairs, the judges' files and answers, readers
 // and checks, the statistics. It is handed the experiment; it never imports experiment/.
 import type { RubricCriterion } from "@graph-bench/contracts";
-import { Cases } from "../cases";
 import { selfCommand } from "../lib/self-command";
 import {
 	type ComparisonRecord,
@@ -20,7 +19,6 @@ import {
 	newestOf,
 	reaskOf,
 	type Sides,
-	standingOf,
 } from "./comparison-for";
 import { handBack, handOut } from "./handing-out";
 import {
@@ -45,7 +43,6 @@ import {
 	readerFileOf,
 	samplesRead,
 } from "./reading/sample-reading";
-import { verdictBarOf } from "./reading/verdict-bar";
 
 export { calibrationActed, offerPairs } from "./calibration-draw";
 export type { JudgedExperiment, Sides } from "./comparison-for";
@@ -129,32 +126,8 @@ export const Compare = {
 			return count ? [{ was, now, ...reaskOf(context, asked, now) }] : [];
 		});
 	},
-	/** The comparison of the two that stands, on the samples there are: no judge is asked of it again. */
-	standing: (
-		context: { records: Records },
-		experiment: JudgedExperiment,
-		of: Sides,
-	): ComparisonRecord | undefined =>
-		standingOf(context, askedOf(experiment, of)),
 	/** The cases two versions are compared on. */
 	casesOf: namesOn,
-	/** The bar a comparison drawn now on these cases would have, and how many conversations there are for it. */
-	evidenceFor: (
-		{ records }: { records: Records },
-		experiment: JudgedExperiment,
-		of: Sides,
-	) => {
-		const names = namesOn(experiment, of);
-		const bar = verdictBarOf(
-			records,
-			{ ...askedOf(experiment, of), cases: names },
-			0,
-		);
-		const { threads } = Cases.countedOf(
-			Cases.named(records, experiment.n, names),
-		);
-		return { ...bar, conversations: threads };
-	},
 	waitingFiles,
 	comparisonsToJudge,
 	filesToJudge,

@@ -106,7 +106,7 @@ test("a write through a reader fails aloud, and gives none of the writer's", () 
 	expect(() => nowWritesOf(connection as Database).now.clear()).toThrow(
 		/readonly/,
 	);
-	expect(reader && Records.canWrite(reader)).toBe(false);
+	expect(reader).not.toHaveProperty("transaction");
 	expect(reader?.meta).not.toHaveProperty("set");
 	expect(reader?.structures).not.toHaveProperty("keep");
 	expect(reader?.now).not.toHaveProperty("keepLine");
