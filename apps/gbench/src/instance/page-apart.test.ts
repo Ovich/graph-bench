@@ -121,6 +121,17 @@ test("a command answers while the page's thread is blocked", async () => {
 	expect(readInstanceRecord(folder)).not.toHaveProperty("commandsPort");
 }, 60_000);
 
+test("a stop waits for the process to end, never for the page's thread to be taken down first", async () => {
+	const { folder, child, page } = await bench();
+	expect(await stateOf(page, 5_000)).toBe(true);
+	const at = performance.now();
+	expect(await Instance.stop(folder)).toMatchObject({ kind: "stopped" });
+	// taken down by itself, the thread alone takes 1.4 s
+	expect(performance.now() - at).toBeLessThan(1_200);
+	expect(await child.exited).toBe(0);
+	expect(await stateOf(page, 500)).toBe(false);
+}, 60_000);
+
 test("the page's thread ended is started again, said in instance.log; a 4th end in a minute ends the bench, with why", async () => {
 	const { folder, child, page, log, tell } = await bench();
 	for (const times of [1, 2, 3]) {

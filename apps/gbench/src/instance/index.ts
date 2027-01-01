@@ -1048,8 +1048,8 @@ function serveStarted(
 				for (const records of Records.inEveryPlace(verbContext.records))
 					await Versions.stop({ records, folder: canonical }, "all");
 				machinery.stop(true);
-				// last: held, the address says the bench is still there
-				await (await pageStarting).stop();
+				// the page's thread only reads: it holds the address until the process ends, which ends it at once, where
+				// ending it alone takes a second and a half
 			},
 			exit: () => process.exit(0),
 		});
