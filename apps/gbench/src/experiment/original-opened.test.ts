@@ -1,5 +1,6 @@
 // The original opened (runs-cases-waves#D8): its replays and its judging a wave, as a version's; its cases with the pair
 // each was judged on, then the replay left over.
+import { Database } from "bun:sqlite";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -16,6 +17,7 @@ import {
 import { Overview } from "./reading/overview";
 import type { ReplaySender } from "./replays";
 import { answerJudgeFile, FILE, type Shop, shopWith } from "./shop.fixture";
+import { Work } from "./work";
 
 setDefaultTimeout(60_000);
 
@@ -32,6 +34,18 @@ const open: Shop[] = [];
 afterEach(() => {
 	for (const shop of open.splice(0)) shop.records.close();
 });
+/** The records as they stand on disk now: what a bench killed here leaves. */
+const asKept = ({ records }: Shop): Buffer => {
+	const file = new Database(
+		join(records.project.recordsFolder, "records.sqlite"),
+		{ readonly: true },
+	);
+	try {
+		return file.serialize();
+	} finally {
+		file.close();
+	}
+};
 const triedOn = async (...counts: string[]) => {
 	const shop = shopWith();
 	open.push(shop);
@@ -248,22 +262,31 @@ test("judged on a few cases, then the bench killed partway through more: no v1 n
 	const shop = await triedOriginalOn(2);
 	expect(nextToCome(shop)).toBe("v1");
 	let sent = 0;
+	const ended = Promise.withResolvers<void>();
 	const { sender } = shop.ways;
 	shop.ways.sender = (its, through) => {
 		const made = sender?.(its, through) as ReplaySender;
 		return {
 			...made,
-			replay: (...asked) =>
-				sent++ < 4 ? made.replay(...asked) : new Promise(() => {}),
+			replay: async (...asked) => {
+				if (sent++ >= 4) await ended.promise;
+				return made.replay(...asked);
+			},
 		};
 	};
-	void shop.tryIt("original", { cases: "6" });
+	const line = shop.tryIt("original", { cases: "6" });
 	const inNow = () =>
 		shop.records.experiments
 			.held(1)
 			.filter(({ version }) => version === "original").length;
 	while (inNow() < 10) await Bun.sleep(5);
-	shop.reopened(() => {});
+	const killed = asKept(shop);
+	// this process lives on: its line ends before its records close
+	Work.stop(shop.records);
+	ended.resolve();
+	await line;
+	await Promise.all(Work.outNow(shop.records).map(({ back }) => back));
+	shop.reopened((file) => writeFileSync(file, killed));
 	shop.records.now.clear();
 	const [experiment] = Overview.of(shop.records).experiments;
 	expect(experiment?.nextToCome).toBeUndefined();
