@@ -42,6 +42,8 @@ export function startNowWatch(
 	let working: Promise<void> | undefined;
 	let isAskedAgain = false;
 	let isFirst = true;
+	/** A bench that stops leaves its last words standing: with its checkouts gone, it would say their servers' capture off. */
+	const isOver = () => isStopped || checkouts.isBenchStopping();
 
 	const markNow = (): string =>
 		JSON.stringify([
@@ -75,7 +77,7 @@ export function startNowWatch(
 		const port = await startPortField(checkouts);
 		const probe = isFirst ? await askedFirst() : undefined;
 		isFirst = false;
-		if (isStopped) return;
+		if (isOver()) return;
 		const asked: string[][] = [];
 		const hooksOf: HooksOf = (urls) => {
 			asked.push(urls);
@@ -118,7 +120,8 @@ export function startNowWatch(
 	};
 
 	const bench = setInterval(() => {
-		if (openPages() > 0 && !working && markNow() !== seen) keepBench();
+		if (openPages() > 0 && !working && !isOver() && markNow() !== seen)
+			keepBench();
 	}, everyMs.bench);
 	const eachSecond = setInterval(() => {
 		keepHeldNow(records);

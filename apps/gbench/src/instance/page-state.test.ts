@@ -295,3 +295,33 @@ test("a bench whose servers have not all answered yet: the poll waits for it", a
 	answered();
 	expect((await asked).project.folder).toBe(records.project.folder);
 }, 60_000);
+
+test("two checkouts stopped one right after the other: the open page keeps the last words of the one that was up", async () => {
+	const { served, open } = await twoCheckouts();
+	const opened = open();
+	const { records, checkouts } = opened;
+	stops.push(() => records.close());
+	for (const context of checkouts.contexts())
+		await Discovery.open(context.records, context).attach(
+			served.find(({ folder }) => folder === context.folder)?.server
+				.url as string,
+			"attach",
+		);
+	const bench = await benchUp(opened);
+	stops.push(bench.stop);
+	pageOpen(bench.port);
+	const [first, last] = served.map(({ folder }) => folder) as [string, string];
+	expect(checkouts.leave(first).map(({ folder }) => folder)).toEqual([last]);
+	await until(async () => (await bench.ofPage()).servers.length === 1);
+	const { servers, status, project } = await bench.ofPage();
+
+	checkouts.leaveAll();
+	// looked at again, twice and more, before the bench is gone
+	await Bun.sleep(300);
+	const left = await bench.ofPage();
+	expect({
+		servers: left.servers,
+		status: left.status,
+		project: left.project,
+	}).toEqual({ servers, status, project });
+}, 60_000);
