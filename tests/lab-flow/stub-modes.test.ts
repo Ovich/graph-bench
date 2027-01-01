@@ -2,6 +2,7 @@
 // retry-after every time; "[rate-limit-once]" one 429 for a body, then its answer; "[slow]" holds its answer.
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { resolve } from "node:path";
+import { killTree } from "../../tools/dev-field/supervisor";
 
 const stubScript = resolve(
 	import.meta.dir,
@@ -44,7 +45,10 @@ beforeAll(async () => {
 	}
 	base = `http://127.0.0.1:${port}`;
 });
-afterAll(() => stub?.kill());
+// `node` can be a launcher that starts the real one as its child (nvm's on Windows): the tree is ended
+afterAll(() => {
+	if (stub) killTree(stub.pid);
+});
 
 const send = (text: string) =>
 	fetch(`${base}/v1/messages`, {
