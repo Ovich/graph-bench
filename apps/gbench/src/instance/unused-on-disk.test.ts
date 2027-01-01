@@ -75,7 +75,7 @@ test("a gather's copies: a plain purge names them with their size, purge --all r
 	expect(existsSync(copies)).toBe(false);
 });
 
-test("versions' worktrees: one an unfinished experiment needs survives 14 days; unused 14 days once its experiments end, it goes; purge --all removes the rest itself", async () => {
+test("versions' worktrees: unused 2 days, one goes, its experiment finished or not; purge --all removes the rest itself", async () => {
 	const repository = scratchRepository();
 	const home = mkdtempSync(join(tmpdir(), "gbench-unused-"));
 	const records = Records.open(repository.main, { home, clock });
@@ -111,8 +111,8 @@ test("versions' worktrees: one an unfinished experiment needs survives 14 days; 
 			`used:${path}`,
 			new Date(NOW - days * DAY_MS).toISOString(),
 		);
-	servedDaysAgo(original, 20);
-	servedDaysAgo(replayed, 20);
+	servedDaysAgo(original, 1);
+	servedDaysAgo(replayed, 3);
 	const ended = records.experiments.add(
 		"warmer?",
 		setupOf([], { versions: ["original", "v1"] }),
@@ -138,15 +138,11 @@ test("versions' worktrees: one an unfinished experiment needs survives 14 days; 
 	);
 	const said = Records.takeSaidOnce(records.project.recordsFolder);
 	expect(said).toContain(
-		"the versions' worktrees unused for 14 days (replayed), made again on their next replay",
+		"the versions' worktrees unused for 2 days (replayed), made again on their next replay",
 	);
 	expect(said).toContain("the replays' store seeds older than 14 days (200 B)");
-	// its experiment over, the original's worktree unused 13 days stays, 15 days goes
-	records.experiments.state(running.n, "ended");
-	servedDaysAgo(original, 13);
-	dropUnusedOnDisk(context);
-	expect(existsSync(original)).toBe(true);
-	servedDaysAgo(original, 15);
+	// its experiment open still: the next replay makes it again
+	servedDaysAgo(original, 3);
 	dropUnusedOnDisk(context);
 	expect(existsSync(original)).toBe(false);
 	// purge --all: every worktree the bench made, removed by the bench, never left to the person

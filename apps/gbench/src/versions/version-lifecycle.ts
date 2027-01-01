@@ -340,13 +340,11 @@ interface DroppedFolder {
 }
 
 /**
- * T59a: the bench's worktrees unused since `before` that serve no version `needed` (an unfinished experiment's) and run
- * no server, removed; the next replay of one of their versions makes its worktree again. None outside a repository.
+ * T59a: the bench's worktrees unused since `before` that run no server, removed, an unfinished experiment's too; the next replay of one of their versions makes its worktree again. None outside a repository.
  */
 export function dropUnusedFolders(
 	at: VersionsAt,
 	before: number,
-	needed: ReadonlySet<string>,
 ): DroppedFolder[] {
 	const { records } = at;
 	const repoRoot = toplevelOf(at.folder);
@@ -359,9 +357,7 @@ export function dropUnusedFolders(
 	return versionFoldersOf(records).flatMap((path) => {
 		const served = versions.filter(({ runsIn }) => runsIn === resolve(path));
 		const isInUse = served.some(
-			(each) =>
-				needed.has(each.name) ||
-				(each.pid !== undefined && processIsAlive(each.pid)),
+			(each) => each.pid !== undefined && processIsAlive(each.pid),
 		);
 		const used = lastServedOf(records, path) ?? statSync(path).mtimeMs;
 		if (isInUse || used > before) return [];
@@ -383,7 +379,7 @@ export function dropVersionsFolder(folder: string): number {
 export async function removeFolders(at: VersionsAt): Promise<DroppedFolder[]> {
 	for (const records of Records.inEveryPlace(at.records))
 		await stop({ ...at, records }, "all");
-	return dropUnusedFolders(at, Number.POSITIVE_INFINITY, new Set());
+	return dropUnusedFolders(at, Number.POSITIVE_INFINITY);
 }
 
 export function versionNamed(at: VersionsAt, name: string): VersionRecord {

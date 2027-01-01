@@ -172,8 +172,7 @@ export type CopyKind = keyof typeof COPIES_KEPT_DAYS;
 export interface ProjectGoes {
 	/** The worktrees the bench made under `versions`. */
 	worktrees: number;
-	/** Of those, the ones no unfinished experiment needs: each goes once unused for `unusedDays`. */
-	unneeded: number;
+	/** Each goes once unused so long. */
 	unusedDays: number;
 	/** When the first of those goes, ISO; null with none. */
 	firstAt: string | null;
