@@ -140,6 +140,12 @@ The product's words, the identifiers that carry them and where they live. One co
 
 4. **MUST scaffold every project, package and tool with its own CLI (`bun init`, `bun init --react`, `bunx @biomejs/biome init`, `bunx create-playwright`, `langgraph new`), reading its `--help` first, then adjust; never hand-write a scaffold.** A hand-made scaffold drifts from what the tool's makers maintain. Plan `grounding#D8`.
 
+## Testing a change
+
+4b. **Prove your own change, cheaply**: the tests of what you touch, then `node tools/check.mjs --since <the commit you branched from>` once before it is merged. **The whole is proven once**, when every part is in, by whoever leads the work: the full check (`node tools/check.mjs`) and the three proofs against another build, with CI started at the same time, as it runs on other machines. The person, 2027-01-01.
+4c. **A timing needs the computer to itself.** Where anything else ran meanwhile, its result doesn't count, good or bad.
+4d. **MUST find the cause of a red test**: never a retry, a longer wait or a swallowed error to get it green. A unit test leaves nothing running: CI runs them all in one process, and what one leaves breaks the next.
+
 ## Running things
 
 5. **MUST bound every wait (a poll, a server start, a `gh run watch`) by a limit that ends in a clear error; no loop on a marker file.** An unbounded wait holds an agent for ever when the thing it waits on crashed.

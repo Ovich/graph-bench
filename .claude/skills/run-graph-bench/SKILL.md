@@ -27,8 +27,6 @@ A command the README lacks or that fails is a finding, never worked around. Ever
 
 **The bench sends with its own variables, never the standard ones** (`ANTHROPIC_*` in an agent's shell is Claude Code's own): `GBENCH_ANTHROPIC_BASE_URL` pointed at the stand-in and `GBENCH_ANTHROPIC_API_KEY=stub-not-a-key`, in the shell that runs a `resend`. A real key in the shell is unset first, never read or printed (AGENTS.md rule 7). The examples get `ANTHROPIC_BASE_URL`, `ANTHROPIC_API_URL` and `ANTHROPIC_API_KEY=stub-not-a-key` on their own process only (§3).
 
-List the person's real `~/.graph-bench` before and after: it must not change.
-
 ## 3. The servers
 
 `examples/js-graph` and `examples/py-graph`, each served by its own `langgraph dev --no-browser --no-reload --port <port>` (never with reload: its watcher doubles the process tree), serving `agent_*`, `research_*`, `review_*`, the state fixture `nested_*` and `routed_*` (the JS one also `deep_js`, `intake_js` and `profile_reading_js`), against `examples/anthropic-stub/`. Ports from the brief's range, each checked free first; one held by someone else is never stopped. Install once: `npx -y yarn@1.22.22 install` in `js-graph`, `uv sync` in `py-graph`.
