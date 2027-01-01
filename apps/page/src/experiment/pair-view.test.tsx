@@ -118,25 +118,20 @@ const picksOf = (reading: string, bShare: number, ordersDisagree = false) =>
 		...(ordersDisagree ? { ordersDisagree } : {}),
 	}) as const;
 
-test("the judges' own words: a row's first under what its A and B were, no version's name put into them", () => {
-	const answers = answersOf(
+test("the judges' own words: each whole under what its A and B were, no version's name put into them", () => {
+	const html = viewOf(
+		pairOf({
+			judgements: [
+				pick("says when", 0, "a", "A short line hides the day; B says it"),
+				pick("says when", 1, "b", "A says the day"),
+			],
+		}),
 		[picksOf("says when", 1)],
-		[
-			pick("says when", 0, "a", "A short line hides the day; B says it"),
-			pick("says when", 1, "b", "A says the day"),
-		],
-		"original",
-		"v4",
 	);
-	const [answer] = answers;
-	const why = answerColumnsOf([picksOf("says when", 1)], "original", "v4", 600)
-		.find(({ key }) => key === "reasoning")
-		?.cell(answer as (typeof answers)[number]);
-	const html = renderToStaticMarkup(why);
 	expect(html).toContain(
-		"A = original, B = v4</span>A short line hides the day",
+		"A = original, B = v4</small>A short line hides the day",
 	);
-	expect(html).not.toContain("A says the day");
+	expect(html).toContain("A = v4, B = original</small>A says the day");
 });
 
 test("both outputs, each with its run and its commit; no id, nothing of the judges' order", () => {
@@ -209,9 +204,9 @@ test("a question's answers in one line, as the cases list has them: who was pick
 		[picksOf("kind", 0.25, true), gradesOf("facts", 5, 5)],
 	);
 	expect(html).toContain('class="xp-err xp-split"');
-	// in the order of the results, the first judge's words alone, a grade's reason said twice said once
+	// in the order of the results, each judge's words whole, a grade's reason said twice said once
 	expect(shownIn(html).replaceAll(/\s+/g, " ")).toContain(
-		"Criterion Judged Reasoning kind worse A = original, B = v4 A is warmer facts 5 → 5 fine",
+		"Criterion Judged kind worse A = original, B = v4 A is warmer facts 5 → 5 fine",
 	);
 });
 
@@ -246,11 +241,11 @@ const judgesIn = (
 	judgements: readonly PairJudgement[] = [],
 ) => {
 	const columns = answerColumnsOf(readings, "original", "v1", pane);
-	const natural = [166, picked, 640].map((width, at) =>
+	const natural = [166, picked].map((width, at) =>
 		Math.max(width, columns[at]?.room ?? 0),
 	);
 	return {
-		widths: fitted(columns, natural, [[80, 60, 50]], pane),
+		widths: fitted(columns, natural, [[80, 60]], pane),
 		picks: answersOf(readings, judgements, "original", "v1").map((answer) =>
 			renderToStaticMarkup(columns[1]?.cell(answer)),
 		),
@@ -271,7 +266,7 @@ test("F14: with room, a pick and `same answer twice` stand on one line, their co
 	const before = judgesIn(684, [waiting("pairwise")], 60);
 	const v1 = judgesIn(684, [picksOf(ARRIVES, 1)], 180, bothPick(1));
 	const original = judgesIn(684, [picksOf(ARRIVES, 0)], 223, bothPick(0));
-	expect(before.widths).toEqual([166, 227, 291]);
+	expect(before.widths).toEqual([166, 227]);
 	expect(v1.widths).toEqual(before.widths);
 	expect(original.widths).toEqual(before.widths);
 	expect(v1.picks[0]).toContain(" · same answer twice");
@@ -280,20 +275,20 @@ test("F14: with room, a pick and `same answer twice` stand on one line, their co
 
 test("F14: in a narrow pane `same answer twice` goes under the pick, both lines and the width held from before the first answer", () => {
 	const linesOf = (html = "") => html.match(/class="picked-line/g)?.length;
-	const before = judgesIn(511, [waiting("pairwise")], 60);
-	const after = judgesIn(511, [picksOf(ARRIVES, 0)], 158, bothPick(0));
-	expect(before.widths).toEqual([166, 158, 187]);
+	const before = judgesIn(380, [waiting("pairwise")], 60);
+	const after = judgesIn(380, [picksOf(ARRIVES, 0)], 158, bothPick(0));
+	expect(before.widths).toEqual([166, 158]);
 	expect(after.widths).toEqual(before.widths);
 	expect(linesOf(before.picks[0])).toBe(2);
 	expect(linesOf(after.picks[0])).toBe(2);
 	expect(after.picks[0]).toMatch(/original.*picked-line.*>same answer twice</);
 	// the two judgments disagreed: nothing to say under it, its line held
-	const split = judgesIn(511, [picksOf(ARRIVES, 0.25, true)], 80);
+	const split = judgesIn(380, [picksOf(ARRIVES, 0.25, true)], 80);
 	expect(linesOf(split.picks[0])).toBe(2);
 	expect(split.picks[0]).not.toContain("agree<");
 	// a grade is never said to agree: one line, no more room than the longest of them
-	const graded = judgesIn(511, [waiting("single")], 60);
-	expect(graded.widths).toEqual([166, 101, 244]);
+	const graded = judgesIn(380, [waiting("single")], 60);
+	expect(graded.widths).toEqual([166, 101]);
 	expect(linesOf(graded.picks[0])).toBeUndefined();
 });
 

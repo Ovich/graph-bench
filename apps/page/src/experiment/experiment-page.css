@@ -852,14 +852,33 @@
 	display: block;
 	min-height: 1lh;
 }
-/* what A and B were, then the judge's words: as high before the judges answer */
-.xp .of-pick {
-	display: block;
-	min-height: 2lh;
+/* the judges' grid, then the checks' */
+.xp .judges-words {
+	display: grid;
+	gap: 18px;
 }
-/* an open row says every reason whole under it: its own cell is not to say one again */
-.xp [aria-expanded="true"] .reasoning-in-row {
-	display: none;
+/* a question and its answer over the judges' words, read as a text: one judge apart from the other, a question from the next */
+.xp .judges-words .dg-row:has(> .dg-under) {
+	padding: 10px 0 8px;
+}
+.xp .reasons {
+	display: grid;
+	gap: 8px;
+	min-height: 1lh;
+	padding-top: 4px;
+	color: var(--ink);
+}
+/* as high before the two judges answer */
+.xp .reasons.of-pick {
+	min-height: calc(4lh + 8px);
+}
+.xp .reason {
+	white-space: pre-line;
+}
+.xp .reason small {
+	display: block;
+	color: var(--faint);
+	font-size: var(--t1);
 }
 /* what a check found, a line a side */
 .xp .found {
@@ -870,15 +889,6 @@
 }
 .xp .found-on {
 	display: contents;
-}
-.xp .reason-of {
-	display: block;
-}
-.xp .reason {
-	white-space: pre-line;
-}
-.xp .reason:has(.reason-of) + .reason {
-	margin-top: 8px;
 }
 .xp-folds {
 	display: grid;

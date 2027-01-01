@@ -274,6 +274,8 @@ interface Answer extends Omit<PairAnswer, "short"> {
 	isPicked: boolean;
 	/** Code answers it, no judge: it says what it found. */
 	isCheck: boolean;
+	/** Its judges have not all answered. */
+	isPending?: true;
 	/** Its two judgments picked the same. */
 	isAgreed?: boolean;
 	/** Each reason, whose it is said before it. */
@@ -336,6 +338,7 @@ export function answersOf(
 				lean: "none",
 				isPicked: isPick,
 				isCheck,
+				isPending: true,
 				isSplit: false,
 				title: "",
 				reasons: [],
@@ -379,8 +382,6 @@ const PARTED = 10;
 const AROUND_WORDS = 20;
 /** The longest a grade, a yes or a check says of two sides. */
 const LONGEST_ANSWERS = "99 % → 99 %";
-/** With less than this for the reasons, that both agree goes under the pick (F14). */
-const REASONING_ROOM = 190;
 
 const isPicked = ({ grader }: PairReadingSummary) => grader === "pairwise";
 
@@ -404,7 +405,7 @@ function pickedColumnOf(
 		...readings.map(({ reading }) => identifierWidthOf(reading)),
 	);
 	const onOne = Math.max(answered, name + PARTED + AGREED_WIDTH) + AROUND_WORDS;
-	const isOverTwoLines = names + AROUND_WORDS + onOne + REASONING_ROOM > pane;
+	const isOverTwoLines = names + AROUND_WORDS + onOne > pane;
 	return {
 		room: isOverTwoLines
 			? Math.max(answered, name, AGREED_WIDTH) + AROUND_WORDS
@@ -413,6 +414,21 @@ function pickedColumnOf(
 	};
 }
 
+/** What each question, or check, goes by. */
+const nameColumnOf = (head: string): GridColumn<Answer> => ({
+	key: "criterion",
+	head,
+	isKey: true,
+	givesWay: 2,
+	least: 80,
+	cell: ({ reading, asked }) => <CriterionName name={reading} asked={asked} />,
+});
+
+const AnswerSaid = (answer: Answer) => (
+	<JudgesAnswer {...answer} tone={TONE_OF[answer.lean]} />
+);
+
+/** The judges' columns: what they answered; their words have the lines under it. */
 export const answerColumnsOf = (
 	readings: readonly PairReadingSummary[],
 	a: string,
@@ -422,26 +438,13 @@ export const answerColumnsOf = (
 ): GridColumn<Answer>[] => {
 	const { room, isOverTwoLines } = pickedColumnOf(readings, a, b, pane);
 	return [
-		{
-			key: "criterion",
-			head: "Criterion",
-			isKey: true,
-			givesWay: 2,
-			least: 80,
-			cell: ({ reading, asked, reasons }) => (
-				<CriterionName
-					name={reading}
-					asked={asked}
-					isInRow={reasons.length > 0}
-				/>
-			),
-		},
+		nameColumnOf("Criterion"),
 		{
 			key: "picked",
 			head: "Judged",
 			room,
 			cell: (answer) => {
-				const said = <JudgesAnswer {...answer} tone={TONE_OF[answer.lean]} />;
+				const said = <AnswerSaid {...answer} />;
 				return isOverTwoLines && answer.isPicked ? (
 					<>
 						<span className="picked-line">{said}</span>
@@ -457,94 +460,72 @@ export const answerColumnsOf = (
 				);
 			},
 		},
-		{
-			key: "reasoning",
-			head: "Reasoning",
-			fills: true,
-			least: 60,
-			isRead: true,
-			cell: (answer) => <ReasoningInRow {...answer} />,
-		},
 	];
 };
 
-/** The reasoning of a closed row: of the judges of two, the first one's words under what its A and B were; of each side,
- * whose it is; of a check, what it found. */
-function ReasoningInRow({
-	reasons,
-	isPicked,
-	isCheck,
-}: Pick<Answer, "reasons" | "isPicked" | "isCheck">) {
-	const [first] = reasons;
-	// the same said of both sides is said once
-	const isSame =
-		reasons.length > 1 && reasons.every(({ why }) => why === first?.why);
-	const said = isSame
-		? first?.why
-		: reasons.map(({ of, why }) => (of ? `${of} ${why}` : why)).join(" · ");
-	if (isCheck && !isSame)
-		return (
-			<span className="xp-mute reasoning-in-row found">
-				{reasons.map(({ of, why }) => (
-					<span key={`${of} ${why}`} className="found-on">
-						<code>{of}</code> <span>{why}</span>
-					</span>
-				))}
-			</span>
-		);
-	return (
-		<span className={`xp-mute reasoning-in-row${isPicked ? " of-pick" : ""}`}>
-			{first?.isOfTwo ? (
-				<>
-					<span className="xp-faint reason-of">{first.of}</span>
-					{first.why}
-				</>
-			) : (
-				said
-			)}
+/** The same said of both sides is said once. */
+const isSameOfBoth = (reasons: Answer["reasons"]) =>
+	reasons.length > 1 && reasons.every(({ why }) => why === reasons[0]?.why);
+
+/** What a check found, a line a side. */
+const Found = ({ reasons }: Pick<Answer, "reasons">) =>
+	isSameOfBoth(reasons) ? (
+		<span className="xp-mute">{reasons[0]?.why}</span>
+	) : (
+		<span className="xp-mute found">
+			{reasons.map(({ of, why }) => (
+				<span key={`${of} ${why}`} className="found-on">
+					<code>{of}</code> <span>{why}</span>
+				</span>
+			))}
 		</span>
 	);
-}
 
-/** Every reason of an open row, whole, and whose it is. */
-function ReasoningWhole({ reasons }: Pick<Answer, "reasons">) {
-	const ofTwo = reasons.filter(({ isOfTwo }) => isOfTwo);
-	return (
-		<>
-			{reasons.map(({ of, why, isOfTwo }, at) => (
-				<p key={`${of} ${why}`} className="reason">
-					{isOfTwo ? (
-						<span className="xp-faint reason-of">
-							{ofTwo.length > 1 ? `${JUDGES[at] ?? "next"} judge · ` : ""}
-							{of}
-						</span>
-					) : (
-						of && <span className="xp-faint">{of} · </span>
-					)}
-					{why}
-				</p>
-			))}
-			{ofTwo.length > 0 && (
-				<p className="reason xp-faint">
-					Each judge saw only A and B, never which version is which.
-					{ofTwo.length > 1 && " The second saw them swapped."}
-				</p>
-			)}
-		</>
-	);
-}
+const CHECK_COLUMNS: GridColumn<Answer>[] = [
+	nameColumnOf("Check"),
+	{
+		key: "picked",
+		head: "Result",
+		room: identifierWidthOf(LONGEST_ANSWERS) + AROUND_WORDS,
+		cell: (answer) => <AnswerSaid {...answer} />,
+	},
+	{
+		key: "found",
+		head: "Found",
+		fills: true,
+		least: 60,
+		isRead: true,
+		cell: ({ reasons }) => <Found reasons={reasons} />,
+	},
+];
 
-const JUDGES = ["first", "second"];
+/** Every judge's words, whole, each by themselves across the pane under what A and B were to that judge. */
+const Reasoning = ({ reasons, isPicked }: Answer) => (
+	<span className={`reasons${isPicked ? " of-pick" : ""}`}>
+		{(isSameOfBoth(reasons) && !isPicked
+			? reasons.slice(0, 1).map(({ why }) => ({ why, of: undefined }))
+			: reasons
+		).map(({ of, why }) => (
+			<span key={`${of} ${why}`} className="reason">
+				{of && (
+					<small
+						title={
+							isPicked
+								? "Each judge saw only A and B, never which version is which. The second saw them swapped."
+								: undefined
+						}
+					>
+						{of}
+					</small>
+				)}
+				{why}
+			</span>
+		))}
+	</span>
+);
 
-/** What the checks' columns hold, where a judge's hold its pick and its words. */
-const CHECK_HEADS = {
-	criterion: "Check",
-	picked: "Result",
-	reasoning: "Found",
-} as const;
-
-/** The judges' words, a line a question, then the checks, by themselves: code answers them. Pressed, each reason whole and
- * whose it is. */
+/** What was answered of the pair, in two grids: the judges', each question with their words whole under it; the checks',
+ * which code answers, with what each found. */
 function JudgesWords(props: {
 	readings: readonly PairReadingSummary[];
 	answers: Answer[];
@@ -552,43 +533,39 @@ function JudgesWords(props: {
 	b: string;
 }) {
 	const { ref, width } = useWidth<HTMLDivElement>();
-	const columns = answerColumnsOf(props.readings, props.a, props.b, width);
 	const judged = props.answers.filter(({ isCheck }) => !isCheck);
 	const checks = props.answers.filter(({ isCheck }) => isCheck);
+	const keyOf = ({ reading }: Answer) => reading;
 	return (
-		<div ref={ref}>
-			<DataGrid
-				component="JudgesWords"
-				label="the judges' words"
-				columns={
-					judged.length
-						? columns
-						: columns.map((each) => ({
-								...each,
-								head: CHECK_HEADS[each.key as keyof typeof CHECK_HEADS],
-							}))
-				}
-				groups={
-					judged.length && checks.length
-						? [
-								{ rows: judged },
-								{
-									name: CHECK_HEADS.criterion,
-									heads: CHECK_HEADS,
-									rows: checks,
-								},
-							]
-						: [{ rows: props.answers }]
-				}
-				keyOf={({ reading }) => reading}
-				rowOf={({ reasons }) =>
-					reasons.length
-						? {
-								more: <ReasoningWhole reasons={reasons} />,
-							}
-						: {}
-				}
-			/>
+		<div ref={ref} className="judges-words" data-component="JudgesWords">
+			{judged.length > 0 && (
+				<DataGrid
+					component="JudgedGrid"
+					label="the judges' words"
+					columns={answerColumnsOf(
+						props.readings.filter(({ grader }) => grader !== "programmatic"),
+						props.a,
+						props.b,
+						width,
+					)}
+					groups={[{ rows: judged }]}
+					keyOf={keyOf}
+					rowOf={(answer) =>
+						answer.isPending || answer.reasons.length
+							? { under: <Reasoning {...answer} /> }
+							: {}
+					}
+				/>
+			)}
+			{checks.length > 0 && (
+				<DataGrid
+					component="CheckGrid"
+					label="what the checks found"
+					columns={CHECK_COLUMNS}
+					groups={[{ rows: checks }]}
+					keyOf={keyOf}
+				/>
+			)}
 		</div>
 	);
 }

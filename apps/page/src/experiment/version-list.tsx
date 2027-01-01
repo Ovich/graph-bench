@@ -12,7 +12,7 @@ import {
 	type OverviewVerdict,
 	type OverviewVersion,
 } from "@graph-bench/contracts";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { countOf, dollarsOf } from "../lib/amount-words";
 import { DataGrid, type GridColumn, type GridGroup } from "../lib/data-grid";
 import { Live, Pulse } from "../lib/pulse";
@@ -462,6 +462,10 @@ export function VersionList(props: {
 		.reverse();
 	const isShownStopped = stopped.some(({ name }) => name === props.shown);
 	const [isUnfolded, setUnfolded] = useState(isShownStopped);
+	// one opened from elsewhere, the menu beside a case, is seen in the list
+	useEffect(() => {
+		if (isShownStopped) setUnfolded(true);
+	}, [isShownStopped]);
 	const { listed, earlier } = versionsListed(every, props.shown);
 	const rows = isAll ? [...every].reverse() : listed;
 	const columns = versionColumnsOf(experiment);
