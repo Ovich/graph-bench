@@ -7,7 +7,7 @@ import { LINE_MARKS } from "../records";
 import { type Shop, shopWith } from "./shop.fixture";
 
 export interface HeavyShape {
-	/** How many were compared, the last one open; beside them one more is, its original alone replayed and no comparison drawn. */
+	/** How many were compared, the first with a version stopped early, the last one open; beside them one more is, its original alone replayed and no comparison drawn. */
 	experiments: number;
 	conversations: number;
 	/** How many versions each has beside the original. */
@@ -196,12 +196,24 @@ export async function shopWithHeavyExperiments({
 				for (const row of comparisons) compared(row, n);
 		}
 
-		const alone = experiments + 1;
 		const {
-			versions: _,
+			versions: tried,
 			asked,
 			...setup
 		} = JSON.parse(String(experiment.setup));
+		const last = tried.at(-1);
+		const { [last]: askedOfLast, ...askedOfOthers } = asked;
+		database.run("UPDATE experiments SET setup = ? WHERE n = 1", [
+			JSON.stringify({
+				...setup,
+				versions: tried.slice(0, -1),
+				asked: askedOfOthers,
+				numbered: tried,
+				stopped: { [last]: askedOfLast },
+			}),
+		]);
+
+		const alone = experiments + 1;
 		const ofOriginal = (row: Row) =>
 			String(row.id ?? row.sample_id).includes("/original/");
 		insertInto(database, "experiments", [

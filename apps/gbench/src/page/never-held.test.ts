@@ -7,7 +7,11 @@ import { join } from "node:path";
 import { writeScaleRuns } from "../../../../tests/large-records/scale-runs";
 import { shopWithHeavyExperiments } from "../experiment/heavy-experiments.fixture";
 import { ExperimentReading } from "../experiment/reading";
+import { EXPERIMENTS_KEPT } from "../experiment/reading/experiments-kept";
+import type { Shop } from "../experiment/shop.fixture";
+import { workSlices } from "../lib/work-slices";
 import { Records, type SampleRecord } from "../records";
+import { openReader } from "../records/reader";
 import { benchNow, threadServed } from "./thread.fixture";
 
 const MOST_MS = { ofNinetyFive: 100, ofAny: 500 };
@@ -136,3 +140,45 @@ test("nor does it wait for the first look at heavy experiments, at the list or a
 		}),
 	);
 }, 60_000);
+
+/** The longest the thread is held while a bench just started works out the experiments, answers it and all. */
+async function longestHeldAtFirst({ records, folder }: Shop): Promise<number> {
+	Records.forgetMemory(records, EXPERIMENTS_KEPT);
+	const reader = openReader(
+		join(records.project.recordsFolder, "records.sqlite"),
+		{ checkout: folder, project: folder },
+	);
+	if (!reader) throw new Error("no records");
+	const pause = workSlices();
+	let longest = 0;
+	let since = performance.now();
+	const held = () => {
+		longest = Math.max(longest, performance.now() - since);
+	};
+	await ExperimentReading.readAhead(reader, async () => {
+		held();
+		await pause();
+		since = performance.now();
+	});
+	const listed = reader.atOneMoment(() => ExperimentReading.listed(reader));
+	held();
+	reader.close();
+	expect(listed).toEqual(ExperimentReading.listed(records));
+	return longest;
+}
+
+test("nor does one experiment of hundreds of comparisons hold it in one piece", async () => {
+	const shop = await shopWithHeavyExperiments({
+		experiments: 1,
+		conversations: 30,
+		versions: 12,
+		waves: 30,
+		outputSize: 100,
+		runTextSize: 2_000,
+		handedOut: 7_000,
+	});
+	// the quieter of two: what else the machine does holds it too
+	const first = await longestHeldAtFirst(shop);
+	const again = await longestHeldAtFirst(shop);
+	expect(Math.min(first, again)).toBeLessThan(MOST_MS.ofNinetyFive);
+}, 90_000);

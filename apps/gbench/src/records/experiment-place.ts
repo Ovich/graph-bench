@@ -67,7 +67,10 @@ export function inPlace<R extends RecordsReader>(from: R, place: string): R {
 	return view;
 }
 
-const LINE_KEYS: ReadonlySet<string> = new Set(Object.values(LINE_MARKS));
+/** What a line leaves, but the judge files handed out: a long list, its readers ask for it parsed. */
+const LINE_KEYS: ReadonlySet<string> = new Set(
+	Object.values(LINE_MARKS).filter((key) => key !== LINE_MARKS.handedOut),
+);
 
 /** The key a place keeps a mark by. */
 export const keyIn = (place: string, key: string): string =>

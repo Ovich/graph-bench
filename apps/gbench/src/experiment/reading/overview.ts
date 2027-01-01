@@ -44,9 +44,11 @@ import {
 } from "./cases-tried";
 import { originalIn, referenceOf, stateOf } from "./experiment-state";
 import {
+	EACH_TIME,
 	experimentsKept,
 	hasMoved,
 	type KeptReading,
+	keptOf,
 } from "./experiments-kept";
 import { HaltsReading, isJudgesStop } from "./halts";
 import { heldReplays } from "./held-replays";
@@ -143,6 +145,19 @@ function comparisonShown(
 		...(tookOn.length ? { tookOn } : {}),
 	};
 }
+
+/** A comparison shown, kept by itself: an experiment of many is worked out one of them at a time. */
+const comparisonShownOnce = (
+	records: RecordsReader,
+	experiment: ExperimentRecord,
+	shown: ReturnType<typeof comparisonsShown>[number],
+	kept: KeptReading,
+): OverviewComparison =>
+	kept(
+		`comparison ${shown.comparison.n} shown`,
+		() => comparisonShown(records, experiment, shown),
+		[shown.tookOn.join()],
+	);
 
 const unitOf = ({ doing }: Pick<Standing, "doing">) =>
 	doing === "judging" ? "replays judged" : "replays";
@@ -529,17 +544,23 @@ function lineJudgingStage(
 		: undefined;
 }
 
+/** An experiment's comparisons but the original's with itself. */
+const besideItselfOf = (
+	records: RecordsReader,
+	{ n }: Pick<ExperimentRecord, "n">,
+): ComparisonRecord[] =>
+	records.comparisons.of(n).filter((each) => !isSelfCheck(each));
+
 function experimentShown(
 	records: RecordsReader,
 	record: ExperimentRecord,
+	kept: KeptReading = EACH_TIME,
 ): ExperimentShown {
 	const state = stateOf(records, record);
-	const drawn = records.comparisons
-		.of(state.n)
-		.filter((each) => !isSelfCheck(each));
+	const drawn = besideItselfOf(records, record);
 	const shownOf = (its: readonly ComparisonRecord[]) =>
 		comparisonsShown(records, its)
-			.map((each) => comparisonShown(records, record, each))
+			.map((each) => comparisonShownOnce(records, record, each, kept))
 			.sort((one, other) => other.n - one.n);
 	const comparisons = shownOf(drawn);
 	const isUnderway = state.phase === "running" && WorkNow.isUnderway(records);
@@ -851,7 +872,9 @@ const shownOnce = (
 	record: ExperimentRecord,
 	kept: KeptReading,
 ): ExperimentShown =>
-	kept("shown", () => experimentShown(forExperiment(records, record), record));
+	kept("shown", () =>
+		experimentShown(forExperiment(records, record), record, kept),
+	);
 
 /** Every experiment as the list shows it, newest first. */
 function experimentsShown(records: RecordsReader): ExperimentShown[] {
@@ -969,20 +992,45 @@ function casesCovered(
 	};
 }
 
+/** What a version's cases say of it, in its own list and in each comparison, and what one took of it. */
+const onItsCases = (
+	records: RecordsReader,
+	record: ExperimentRecord,
+	name: string,
+	version: OverviewVersion,
+	comparisons: readonly OverviewComparison[],
+	kept: KeptReading,
+) =>
+	kept(
+		`${name} on its cases`,
+		() => ({
+			covered: casesCovered(records, record, name, version, comparisons),
+			perCase: perCaseOf(records, record, name),
+		}),
+		[version],
+	);
+
+/** What an experiment's stopped versions are read by: it, with them among its versions. */
+const keptOfStopped = (kept: KeptReading): KeptReading =>
+	keptOf(kept, "with those stopped");
+
 /** Those stopped, each as it was left, and what of its comparisons is told by their cases: beside the list, in no count. */
 function stoppedShown(
 	records: RecordsReader,
 	record: ExperimentRecord,
+	kept: KeptReading,
 ): Pick<OverviewExperiment, "comparisons"> & {
 	stoppedEarly: OverviewVersion[];
 } {
 	const { stopped } = record.setup;
 	if (!stopped) return { comparisons: [], stoppedEarly: [] };
 	const whole = withStopped(record);
+	const ofWhole = keptOfStopped(kept);
 	const { versions, comparisons } = withItsCases(
 		records,
 		whole,
-		experimentShown(records, whole),
+		shownOnce(records, whole, ofWhole),
+		ofWhole,
 	);
 	const isStopped = (name: string) => name in stopped;
 	return {
@@ -1001,21 +1049,23 @@ function withItsCases(
 	records: RecordsReader,
 	record: ExperimentRecord,
 	each: ExperimentShown,
+	keep: KeptReading,
 ): OverviewExperiment {
 	const nextToCome = nextToComeOf(records, record);
 	const now = nowDoing(records, record, each);
-	const covered = each.versions.map((version, at) => {
+	const byCase = each.versions.map((version, at) => {
 		const kept = record.setup.versions[at];
 		return (
-			kept && casesCovered(records, record, kept, version, each.comparisons)
+			kept && onItsCases(records, record, kept, version, each.comparisons, keep)
 		);
 	});
 	const inComparisons = new Map(
-		covered.flatMap((its) => (its ? [...its.its] : [])),
+		byCase.flatMap((its) => (its ? [...its.covered.its] : [])),
 	);
 	const { stoppedEarly, comparisons: ofStopped } = stoppedShown(
 		records,
 		record,
+		keep,
 	);
 	return {
 		...each,
@@ -1032,15 +1082,14 @@ function withItsCases(
 		...casesShown(records, record),
 		// by their place: shown, a version may go by the experiment's own number
 		versions: each.versions.map((version, at) => {
-			const kept = record.setup.versions[at];
-			if (!kept) return version;
-			const perCase = perCaseOf(records, record, kept);
+			const its = byCase[at];
+			if (!its) return version;
+			const { perCase, covered } = its;
+			const { own } = covered;
 			const { confirmation, ...rest } = version;
-			const its = covered[at];
-			const own = its ? its.own : undefined;
 			return {
 				...rest,
-				...(confirmation === undefined || own?.confirming
+				...(confirmation === undefined || own.confirming
 					? {}
 					: { confirmation }),
 				...own,
@@ -1092,23 +1141,38 @@ function withItsRuns(
 /** Whether the versions take the names each experiment shows them by, or stay in those the records keep. */
 type NamedAs = "shown" | "kept";
 
+/** Reads any of the experiments with its versions named so, before what its cases and its runs add. */
+function shownAmong(
+	records: RecordsReader,
+	all: readonly ExperimentRecord[],
+	namedAs: NamedAs,
+) {
+	const keptBy = experimentsKept(records, all);
+	const numbering = namedAs === "shown" && numberingOf(records, all);
+	return (record: ExperimentRecord) => {
+		const kept = keptBy(record);
+		const asKept = shownOnce(records, record, kept);
+		return {
+			kept,
+			its: forExperiment(records, record),
+			shown: numbering ? numbering(record, asKept, kept) : asKept,
+		};
+	};
+}
+
 /** Reads any of the experiments whole, `all` of them those the records hold. */
 function wholeAmong(
 	records: RecordsReader,
 	all: readonly ExperimentRecord[],
 	namedAs: NamedAs,
 ): (record: ExperimentRecord) => OverviewExperiment {
-	const keptOf = experimentsKept(records, all);
-	const numbering = namedAs === "shown" && numberingOf(records, all);
+	const shownOf = shownAmong(records, all, namedAs);
 	const runs = { made: records.runsMadeMark(), written: records.runsMark() };
 	return (record) => {
-		const kept = keptOf(record);
-		const its = forExperiment(records, record);
-		const asKept = shownOnce(records, record, kept);
-		const shown = numbering ? numbering(record, asKept, kept) : asKept;
+		const { kept, its, shown } = shownOf(record);
 		const whole = kept(
 			`with its cases, versions as ${namedAs}`,
-			() => withItsCases(its, record, shown),
+			() => withItsCases(its, record, shown, kept),
 			[shown],
 		);
 		return withItsRuns(its, record, whole, kept, runs);
@@ -1133,6 +1197,109 @@ async function readComparisonsAhead(
 	for (const each of records.comparisons.numbersOf(n)) {
 		await pause();
 		records.atOneMoment(() => records.comparisons.drawn(each));
+	}
+}
+
+/** What an experiment is read from at a moment. */
+interface AtThisMoment {
+	records: RecordsReader;
+	all: readonly ExperimentRecord[];
+	record: ExperimentRecord;
+}
+
+type Parts = (now: AtThisMoment) => (() => unknown)[];
+
+const comparisonParts = (
+	records: RecordsReader,
+	record: ExperimentRecord,
+	kept: KeptReading,
+) =>
+	comparisonsShown(records, besideItselfOf(records, record)).map(
+		(each) => () => comparisonShownOnce(records, record, each, kept),
+	);
+
+const versionParts = (
+	records: RecordsReader,
+	record: ExperimentRecord,
+	{ versions, comparisons }: ExperimentShown,
+	kept: KeptReading,
+) =>
+	versions.flatMap((version, at) => {
+		const name = record.setup.versions[at];
+		return name
+			? [() => onItsCases(records, record, name, version, comparisons, kept)]
+			: [];
+	});
+
+/** It with its stopped versions among the others; none where none was. */
+const withStoppedNow = ({ records, all, record }: AtThisMoment) =>
+	record.setup.stopped && {
+		its: forExperiment(records, record),
+		whole: withStopped(record),
+		kept: keptOfStopped(experimentsKept(records, all)(record)),
+	};
+
+/**
+ * An experiment whole, in the parts it keeps by themselves, each step from those before it: its comparisons, its versions
+ * on their cases, the same with its stopped ones, then all of it.
+ */
+const STEPS_OF_WHOLE: readonly Parts[] = [
+	({ records, all, record }) =>
+		comparisonParts(
+			forExperiment(records, record),
+			record,
+			experimentsKept(records, all)(record),
+		),
+	({ records, all, record }) => [
+		() => shownAmong(records, all, "shown")(record),
+	],
+	({ records, all, record }) => {
+		const { its, shown, kept } = shownAmong(records, all, "shown")(record);
+		return versionParts(its, record, shown, kept);
+	},
+	(now) => {
+		const stopped = withStoppedNow(now);
+		return stopped
+			? comparisonParts(stopped.its, stopped.whole, stopped.kept)
+			: [];
+	},
+	(now) => {
+		const stopped = withStoppedNow(now);
+		return stopped
+			? [() => shownOnce(stopped.its, stopped.whole, stopped.kept)]
+			: [];
+	},
+	(now) => {
+		const stopped = withStoppedNow(now);
+		if (!stopped) return [];
+		const { its, whole, kept } = stopped;
+		return versionParts(its, whole, shownOnce(its, whole, kept), kept);
+	},
+	({ records, all, record }) => [
+		() => wholeAmong(records, all, "shown")(record),
+	],
+];
+
+/** As long as a few parts are worked out before the others are let in: finding what is left to do costs some of it. */
+const PARTS_MS = 30;
+
+/** Each part of a step, those of one moment together: what moved since the last is found again with them. */
+async function readPartsAhead(
+	partsNow: () => (() => unknown)[],
+	records: RecordsReader,
+	pause: Pause,
+): Promise<void> {
+	let done = 0;
+	let isOver = false;
+	while (!isOver) {
+		await pause();
+		records.atOneMoment(() => {
+			const until = performance.now() + PARTS_MS;
+			const parts = partsNow();
+			do parts[done++]?.();
+			while (done < parts.length && performance.now() < until);
+			isOver = done >= parts.length;
+		});
 	}
 }
 
@@ -1161,24 +1328,22 @@ async function readOneAhead(
 			const comparison = its.comparisons.get(each);
 			if (comparison?.setup.files) judgingTimedOf(its, [comparison]);
 		}),
-		() => {
-			const now = asItStands();
-			if (now.record)
-				shownOnce(
-					records,
-					now.record,
-					experimentsKept(records, now.all)(now.record),
-				);
-		},
-		() => {
-			const now = asItStands();
-			if (now.record) wholeAmong(records, now.all, "shown")(now.record);
-		},
 	];
 	for (const piece of pieces) {
 		await pause();
 		records.atOneMoment(piece);
 	}
+	for (const partsOf of STEPS_OF_WHOLE)
+		await readPartsAhead(
+			() => {
+				const now = asItStands();
+				return now.record
+					? partsOf({ records, all: now.all, record: now.record })
+					: [];
+			},
+			records,
+			pause,
+		);
 }
 
 /** What its list draws of an experiment, none of it reworded (page-apart#D5). */

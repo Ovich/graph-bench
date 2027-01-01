@@ -45,6 +45,15 @@ export type KeptReading = <T>(
 	from?: readonly unknown[],
 ) => T;
 
+/** Nothing kept: read each time, by whoever asks once. */
+export const EACH_TIME: KeptReading = (_, read) => read();
+
+/** Readings of `what` kept beside an experiment's own. */
+export const keptOf =
+	(kept: KeptReading, what: string): KeptReading =>
+	(each, read, from) =>
+		kept(`${what}: ${each}`, read, from);
+
 /** Where a project's memory has them. */
 export const EXPERIMENTS_KEPT = "experiments, as last read";
 
@@ -313,7 +322,7 @@ export function experimentsKept(
 	all: readonly ExperimentRecord[],
 ): (record: ExperimentRecord) => KeptReading {
 	const among = keptAmong(records, all);
-	if (!among) return () => (_, read) => read();
+	if (!among) return () => EACH_TIME;
 	return (record) => {
 		const { values } = among.keptOf(record);
 		return <T>(what: string, read: () => T, from: readonly unknown[] = []) => {
