@@ -15,6 +15,7 @@ import {
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { killTree } from "../../tools/dev-field/supervisor";
 import { REAL_KEY_REMOVED_LINE } from "../../tools/real-key.mjs";
 import { mainScript } from "./regression-session";
 
@@ -57,8 +58,9 @@ beforeAll(async () => {
 	});
 	standInUrl = `http://127.0.0.1:${port}`;
 });
+// `node` can be a launcher that starts the real one as its child (nvm's on Windows): the tree is ended
 afterAll(() => {
-	standIn?.kill();
+	if (standIn?.pid) killTree(standIn.pid);
 });
 
 /** One command through tools/capped-run, in the scratch folder, the fake keys in its environment as this machine's would be. */

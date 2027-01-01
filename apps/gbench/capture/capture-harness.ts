@@ -40,7 +40,10 @@ export async function startStandIn(): Promise<StandIn> {
 		},
 	);
 	await untilReady(process, port);
-	return { url: `http://127.0.0.1:${port}`, stop: () => process.kill() };
+	return {
+		url: `http://127.0.0.1:${port}`,
+		stop: () => killTree(process.pid),
+	};
 }
 
 async function untilReady(
@@ -78,7 +81,7 @@ export type Hook = "node" | "python";
 const STALL_BASE_MS = 60_000;
 const STALL_PER_CALL_MS = 150;
 
-/** Stops a process and what it started, by PID (`uv run` starts the Python client as its child). */
+/** Stops a process and what it started, by PID (`uv run` starts the Python client as its child; `node` can be a launcher that starts the real one, nvm's on Windows). */
 function killTree(pid: number): void {
 	if (platform() === "win32")
 		spawnSync(["taskkill", "/PID", String(pid), "/T", "/F"], {
