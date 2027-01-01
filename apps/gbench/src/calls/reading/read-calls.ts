@@ -359,3 +359,13 @@ export function apiErrorOf(
 	}
 	return undefined;
 }
+
+/** What a run's calls stand at: its stream calls, its captured calls, and whether it ended. */
+export const callsStampOf = (records: RecordsReader, run: RunFacts): string =>
+	[
+		records.forgotten(),
+		records.calls.changeStampOf(run),
+		records.captured.changeStampOfRun(run.runId),
+		run.status,
+		run.endedAt ?? "",
+	].join("|");

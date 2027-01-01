@@ -176,16 +176,6 @@ const keptCallsOf = (records: RecordsReader): Map<string, KeptCalls> =>
 const factsStampOf = (run: RunFacts): string =>
 	`${run.status}|${run.endedAt ?? ""}`;
 
-/** What a run's calls stand at: its stream calls, its captured calls, and whether it ended. */
-const runStampOf = (records: RecordsReader, run: RunFacts): string =>
-	[
-		records.forgotten(),
-		records.calls.changeStampOf(run),
-		records.captured.changeStampOfRun(run.runId),
-		run.status,
-		run.endedAt ?? "",
-	].join("|");
-
 /** One run's model calls, read and made the cache's. */
 const runCallsOf = (
 	records: RecordsReader,
@@ -209,7 +199,7 @@ export function readRunCalls(
 		keptCallsOf(records).set(folder, kept);
 	}
 	const key = `${run.graphId}/${run.name}`;
-	const stamp = runStampOf(records, run);
+	const stamp = CallReading.stampOf(records, run);
 	const held = kept.runs.get(key);
 	if (held?.stamp === stamp) return held.calls;
 	const calls = runCallsOf(records, run, usageOf);
@@ -319,7 +309,7 @@ export function projectCallsOf(
 			runs.set(key, { ...keptRun, checkedAt: stamp });
 			continue;
 		}
-		const runStamp = runStampOf(records, run);
+		const runStamp = CallReading.stampOf(records, run);
 		runs.set(
 			key,
 			keptRun?.stamp === runStamp

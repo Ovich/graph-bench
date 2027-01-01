@@ -28,7 +28,12 @@ import {
 import { captureFilesByPid } from "./capture-files-by-pid";
 import { joinedCallsOf } from "./captured-join";
 import { capturedReplyOf } from "./captured-reply";
-import { apiErrorOf, type CallsOf, readCallsOf } from "./read-calls";
+import {
+	apiErrorOf,
+	type CallsOf,
+	callsStampOf,
+	readCallsOf,
+} from "./read-calls";
 import { type RunStats, runStatsOf } from "./run-stats";
 
 export { callMatches, LABELS_HINT, labelsOfCall } from "./call-labels";
@@ -96,6 +101,8 @@ const show = (
 export const CallReading = {
 	/** The run's records as every reader reads them: each model call overlaid by its capture, then the calls only the hook saw (capture-hook#D8). */
 	read: readCallsOf,
+	/** Moves as a run's calls do: what was read of them stands until then. */
+	stampOf: callsStampOf,
 	rows,
 	/** Rows read without their cache and cost, with them: what they are read against moves apart from them. */
 	withFacts: withFactsOf,

@@ -38,6 +38,8 @@ interface PricedDollars {
 	/** The prices they were worked out at, and how many purges there had been. */
 	at?: string;
 	dollars: Map<string, number>;
+	/** A run's that may still change, with what its calls stood at: read again only once they move. */
+	unsettled: Map<string, { stamp: string; dollars: number }>;
 }
 
 /**
@@ -48,18 +50,19 @@ interface PricedDollars {
 const endedRunDollarsOf = (
 	records: RecordsReader,
 	prices: string,
-): Map<string, number> => {
+): PricedDollars => {
 	const priced = memoryOf(
 		records,
 		`ended run dollars ${records.project.folder}`,
-		(): PricedDollars => ({ dollars: new Map() }),
+		(): PricedDollars => ({ dollars: new Map(), unsettled: new Map() }),
 	);
 	const at = `${prices}|${records.forgotten()}`;
 	if (priced.at !== at) {
 		priced.at = at;
 		priced.dollars = records.runDollars.pricedAt(prices);
+		priced.unsettled.clear();
 	}
-	return priced.dollars;
+	return priced;
 };
 
 /** The prices one reading goes by, however many runs it prices: their files are read once for it. */
@@ -67,7 +70,7 @@ interface RunPricing {
 	table: PriceTable;
 	prices: string;
 	/** The dollars of the runs known at these prices. */
-	known: Map<string, number>;
+	known: PricedDollars;
 }
 
 function runPricingOf(records: RecordsReader): RunPricing {
@@ -91,11 +94,21 @@ function runDollars(
 	run: RunFacts,
 	{ table, known }: RunPricing,
 ): number {
-	const before = known.get(run.runId);
+	const before = known.dollars.get(run.runId);
 	if (before !== undefined) return before;
-	const calls = CallReading.read(records, run).map((read) => read.record);
-	const dollars = runCostOf(table, calls).cost ?? 0;
-	if (isSettled(run)) known.set(run.runId, dollars);
+	const stamp = CallReading.stampOf(records, run);
+	const held = known.unsettled.get(run.runId);
+	const dollars =
+		held?.stamp === stamp
+			? held.dollars
+			: (runCostOf(
+					table,
+					CallReading.read(records, run).map((read) => read.record),
+				).cost ?? 0);
+	if (isSettled(run)) {
+		known.dollars.set(run.runId, dollars);
+		known.unsettled.delete(run.runId);
+	} else known.unsettled.set(run.runId, { stamp, dollars });
 	return dollars;
 }
 
@@ -164,6 +177,19 @@ export function runDollarsSince(records: RecordsReader, since: string) {
 	if (!runs.length) return [];
 	const dollarsOf = runPricerOf(records);
 	return runs.map((run) => ({ run, dollars: dollarsOf(run) }));
+}
+
+/** The dollars of the runs gbench started since then, worked out one at a time and kept; none with no budget to count them on. */
+export function runDollarPieces(
+	records: RecordsReader,
+	since: string,
+): (() => void)[] {
+	if (!dayBudgetOf(records)) return [];
+	const pricing = runPricingOf(records);
+	return records.runs
+		.byBenchSince(since)
+		.filter((run) => !pricing.known.dollars.has(run.runId))
+		.map((run) => () => runDollars(records, run, pricing));
 }
 
 /** What was spent today, by where it went. */

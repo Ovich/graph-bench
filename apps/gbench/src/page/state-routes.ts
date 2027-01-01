@@ -1,7 +1,9 @@
 // The page's poll: what the bench is now, as the machinery keeps it (`now.bench`), and what the records say.
 import type { InstanceState } from "@graph-bench/contracts";
+import { spendPieces } from "../cost/reading";
 import { recordedStateOf, START_ATTACH_BOUND_MS } from "../instance/reading";
 import { GBENCH_VERSION } from "../lib/version";
+import { aheadInSlices } from "../lib/work-slices";
 import type { AskedOf } from "./answered-here";
 import type { PageAnswers } from "./answers";
 
@@ -47,7 +49,8 @@ export function stateRoutes(
 			forPage(async () => {
 				if (!(await isBenchThere())) return starting();
 				// read from the checkout the bench has just named
-				return forPage(() => {
+				return forPage(async () => {
+					await aheadInSlices(spendPieces(records));
 					const state = stateNow(server.port as number);
 					return state ? Response.json(state) : starting();
 				})(request, server);
