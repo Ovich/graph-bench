@@ -183,11 +183,14 @@ export const Work = {
 		);
 	},
 	/** An earlier line's is over: this one asks the panel again. */
-	panelStoppedWhy: (records: Records): string | undefined => {
+	panelStoppedWhy: (
+		records: Records,
+		since = Work.began(records)?.at ?? 0,
+	): string | undefined => {
 		const kept = records.meta.get(LINE_MARKS.panelStopped);
 		if (!kept) return undefined;
 		const { at, why } = JSON.parse(kept) as { at: number; why: string };
-		return at < (Work.began(records)?.at ?? 0) ? undefined : why;
+		return at < since ? undefined : why;
 	},
 	/** `gbench judge` told its agent to stop: an ask before it is no agent in its loop any more. */
 	judgeToldToEnd(records: Records): void {

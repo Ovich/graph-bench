@@ -526,13 +526,15 @@ async function answerOf(
 	const panelPlace = process.env[PANEL_PLACE_KEY];
 	const startPanel = () => void spawnSelf([PANEL_VERB, folder]);
 	if (entry.verb === "judge" && !panelPlace) {
-		if (!flags.panel)
+		if (!flags.panel && flags.test === undefined)
 			return refusalAnswer(entry.verb, address, ONLY_THE_PANEL, [
 				"gbench judge --panel",
 			]);
 		// the bench up first, in this shell's environment: the panel's has no key
 		await Instance.startOrJoin(folder);
 		const answer = await panelAnswer(folder, startPanel);
+		if (flags.test !== undefined && !answer?.exit)
+			return instanceAnswer(command, folder, address, typed);
 		if (answer) return answer;
 	}
 	if (entry.verb === "judge" && panelPlace) {

@@ -318,9 +318,10 @@ const verbTable: VerbEntry[] = [
 		usage: [
 			"gbench judge --panel   has the project's judging panel up, at once: one agent process of its own, told nothing of your conversation, that has every waiting output judged blind by fresh judges, for every experiment open. try and finish --confirm start it by themselves; typed, it also tries again what it had stopped on. Its session is named judging panel · <project>; never send it a message",
 			'  Claude Code, on the plan it is logged in with; another agent: gbench.json { "judges": { "command": "<command>" } }, its instructions on its standard input. It works in experiments/judging-panel, under the settings.json written there',
+			"gbench judge --exp <n> --test <copy of a judge file> --right '<id>=<answer>, …'   a known-answer test: you edited outputs in the copy so that the right answer is beyond doubt, the panel judges it, and each answer is set beside the right one (B, tie, no, 2, or 'not A'). It tells whether a criterion's words hold, and counts in no result",
 			"gbench judge   the panel's own, refused to anyone else: waits for judge files and hands each out once, for one fresh judge each",
 		].join("\n"),
-		flags: { exp: "text", panel: "switch" },
+		flags: { exp: "text", panel: "switch", test: "text", right: "text" },
 		answeredBy: "judge",
 	},
 	{

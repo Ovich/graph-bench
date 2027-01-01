@@ -199,7 +199,11 @@ async function started(
 				return names.length ? [`  ${name}: ${judgedTakenOutWords(names)}`] : [];
 			}),
 			...(questionsOf(plan.read).length
-				? [...askedLines(plan.read), ...noGradeLines(plan.read)]
+				? [
+						...askedLines(plan.read),
+						...noGradeLines(plan.read),
+						"  judged by the judging panel alone, which gbench try starts by itself: launch no judge yourself",
+					]
 				: ["  no rubric yet: replays run, nothing is judged"]),
 			...(changed.length
 				? [

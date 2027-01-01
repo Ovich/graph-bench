@@ -11,6 +11,7 @@ import { plural } from "../lib/plural";
 import { answerOf } from "../lib/verb-answers";
 import type { VerbContext } from "../lib/verb-handler";
 import type { Records } from "../records";
+import { knownAnswersToJudge, knownAnswerTest } from "./known-answers";
 import { isJudgesStop } from "./reading/halts";
 import { givenUpText, judgesUnheardWhy } from "./scored";
 import { Work } from "./work";
@@ -48,6 +49,12 @@ const refusalNext = ({ line, next }: { line: string; next: string[] }) => {
 	return handedOn.length ? handedOn : ["gbench show"];
 };
 
+/** What the last line asks its judges of, and the known-answer tests beside it. */
+const filesWaiting = (records: Records, experiment: number): string[] => [
+	...Compare.filesToJudge(records, experiment, Work.judgedFor(records)),
+	...knownAnswersToJudge(records, experiment),
+];
+
 /** Said by the panel's process, never typed: why an experiment's judging stopped short. */
 export const PANEL_STOPPED = "panel-stopped";
 
@@ -58,9 +65,7 @@ function stoppedByPanel(
 ): VerbAnswer {
 	const { records } = context;
 	const running = records.experiments.running();
-	const files = running
-		? Compare.filesToJudge(records, running.n, Work.judgedFor(records))
-		: [];
+	const files = running ? filesWaiting(records, running.n) : [];
 	Compare.handBack(files, Work.handed(records), Date.now());
 	if (files.length) Work.keepHanded(records);
 	Work.judgeToldToEnd(records);
@@ -86,6 +91,8 @@ export const judgeVerbOf =
 		context: VerbContext<Records>,
 		request?: Pick<VerbRequest, "flags">,
 	): Promise<VerbAnswer> => {
+		if (request?.flags.test !== undefined)
+			return knownAnswerTest(context, request);
 		const { records } = context;
 		const said = (text: string, next: string[], exit: VerbAnswer["exit"]) =>
 			answerOf(context, "judge", text, next, exit);
@@ -103,9 +110,7 @@ export const judgeVerbOf =
 			Work.judgeAsked(records);
 			const running = records.experiments.running();
 			// the last line's own: what a version left behind lacks is asked of nobody until its line is typed again
-			const waiting = running
-				? Compare.filesToJudge(records, running.n, Work.judgedFor(records))
-				: [];
+			const waiting = running ? filesWaiting(records, running.n) : [];
 			const handed = Work.handed(records);
 			const files = Compare.handOut(waiting, handed, Date.now());
 			if (files.length) Work.keepHanded(records);

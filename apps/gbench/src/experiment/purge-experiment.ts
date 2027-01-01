@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { Compare } from "../compare";
 import type { Records } from "../records";
 import { Versions } from "../versions";
+import { forgetKnownAnswers, knownAnswersFolder } from "./known-answers";
 import { ownPrefix } from "./reading/experiment-state";
 import { reportPathOf } from "./report";
 
@@ -36,11 +37,13 @@ export function purgeExperiment(records: Records, n: number): PurgedExperiment {
 			.map((comparison) =>
 				Compare.comparisonFolder(records.project, comparison.n),
 			),
+		knownAnswersFolder(records.project, n),
 		...seedNames
 			.filter((name) => name.startsWith(encodeURIComponent(ownPrefix(n))))
 			.map((name) => join(seeds, name)),
 		...(reportShared ? [] : [report]),
 	].filter((path) => existsSync(path));
 	for (const path of files) rmSync(path, { recursive: true, force: true });
+	forgetKnownAnswers(records, n);
 	return { ...records.deleteExperiment(n), files };
 }
