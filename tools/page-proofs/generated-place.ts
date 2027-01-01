@@ -12,7 +12,7 @@ import {
 	standInServed,
 } from "./bench";
 
-const FILL_LIMIT_MS = 10 * 60_000;
+const FILL_LIMIT_MS = 20 * 60_000;
 /** The stand-in's graph, replayed whole. */
 export const GRAPH = "desk";
 const CASES = 12;
@@ -75,6 +75,7 @@ export function standInSettled(project: string, graph: string): void {
 async function experimentsFilled(
 	build: Build,
 	scratch: string,
+	longOnes: number,
 ): Promise<{ root: string; folder: string }> {
 	const filling = Bun.spawn(
 		[
@@ -82,6 +83,7 @@ async function experimentsFilled(
 			"--no-env-file",
 			join(import.meta.dir, "fill-experiments.ts"),
 			build.root,
+			String(longOnes),
 		],
 		{
 			env: {
@@ -106,12 +108,31 @@ async function experimentsFilled(
 	return JSON.parse(out.trim().split("\n").at(-1) as string);
 }
 
-/** The place filled, its bench stopped. */
+/** The place filled, its bench stopped. `longOnes`: past experiments worked on for days, over a minute each to make. */
 export async function generatedPlace(
 	build: Build,
 	scratch: string,
+	longOnes = 0,
 ): Promise<Place> {
-	const { root, folder: project } = await experimentsFilled(build, scratch);
+	// its port held from the first of the minutes this takes, so that no other proof begins meanwhile
+	const standInStopped = await standInServed(GRAPH);
+	try {
+		return await placeFilled(build, scratch, longOnes);
+	} finally {
+		standInStopped();
+	}
+}
+
+async function placeFilled(
+	build: Build,
+	scratch: string,
+	longOnes: number,
+): Promise<Place> {
+	const { root, folder: project } = await experimentsFilled(
+		build,
+		scratch,
+		longOnes,
+	);
 	const place: Place = { root, home: join(root, ".graph-bench"), project };
 	const shop = { replay: { shop: { requires: ["configurable.shop"] } } };
 	settingsWritten(project, GRAPH, PACE.filling, shop);
@@ -125,7 +146,6 @@ export async function generatedPlace(
 	writeFileSync(join(project, "desk.yaml"), experimentFile);
 	git(project, "add", ".");
 	git(project, "commit", "-qm", "the desk");
-	const standInStopped = await standInServed(GRAPH);
 	const bench = await benchStarted(build, place);
 	try {
 		const done = async (...args: string[]) => {
@@ -154,7 +174,6 @@ export async function generatedPlace(
 		await done("lab", `${GRAPH}/r1/0001`, "--as", "desk-reply");
 	} finally {
 		await bench.stop();
-		standInStopped();
 	}
 	settingsWritten(project, GRAPH, PACE.measured, shop);
 	return place;

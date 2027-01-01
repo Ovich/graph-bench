@@ -1,8 +1,10 @@
-// `bun run page:wait [--ref <ref>] [--records <path>]` (dev tooling, never shipped): how long a small request of the page
+// `bun run page:wait [--against <ref>] [--records <path>]` (dev tooling, never shipped): how long a small request of the page
 // waits while an agent runs graphs and replays an experiment, with no page open, with one elsewhere, with one on that
 // experiment; how long the agent's own commands take meanwhile; and, the bench just started, the page's first look: its
 // state, its list of experiments, and what a small request waits behind them. A stand-in for the models, a small request every
-// 50 ms, on records it makes or on a copy of those given.
+// 50 ms, on records it makes or on a copy of those given. Exit 1 where a small request waited over the bar with a page
+// open, where a command is slower than the other build's, and where a step was not done.
+//   --against <ref>      the build whose commands are not to be beaten: the same lines typed on both, in turn, no page open
 //   --ref <ref>          another build measured, so before and after come from one tool
 //   --records <path>     a records.sqlite, or the folder it is in; read, never written
 //   --project <folder>   the repository those records are of; cloned. Without it the versions stand on one commit, and
@@ -23,8 +25,10 @@ import {
 	STAND_IN_PORT,
 	scratchFolder,
 	snapshotOf,
+	standInPortFree,
 	standInServed,
 } from "./bench";
+import { commandsCompared, type Line } from "./commands-compared";
 import {
 	generatedPlace,
 	QUESTION,
@@ -45,6 +49,10 @@ const REPLAYED_FOR_MS = 40_000;
 /** Between two steps: what one left to do is over, and told apart from the next. */
 const PAUSE_MS = 4_000;
 const SHOWN_TIMES = 5;
+/** What a small request may wait with a page open, in any step. */
+const BAR = { ninetyFifth: 100, longest: 500 };
+/** Of the experiments made: how many were worked on for days. */
+const LONG_ONES = 2;
 
 /** What the steps work on: the experiment replayed, and the runs that fill its cases. */
 interface Subject {
@@ -116,6 +124,14 @@ function standInWritten({ project }: Place, graph: string): void {
 	git(project, "commit", "-qm", "served by the stand-in", "--allow-empty");
 }
 
+/** The lines an agent types here, by what each does. */
+const linesOf = ({ exp, graph, fills }: Subject) => ({
+	reset: ["try", "original", "--reset", "--exp", exp],
+	fill: ["case", ...fills, "--exp", exp],
+	show: ["show", `exp:${exp}`],
+	run: ["run", graph, "--input", QUESTION, "--seed", SEED_FILE],
+});
+
 interface StepMeasured {
 	name: string;
 	waits: Waits;
@@ -137,9 +153,11 @@ const PAGES: { name: string; watched: Watched }[] = [
  * waited in each. */
 async function measured(
 	bench: Bench,
-	{ exp, graph, fills, refills }: Subject,
+	subject: Subject,
 	watched: Watched,
 ): Promise<StepMeasured[]> {
+	const { exp, fills, refills } = subject;
+	const lines = linesOf(subject);
 	const waiting = waitsWatched(bench.url);
 	const opened = performance.now();
 	const page = pageOpened(bench.url, watched, exp);
@@ -185,7 +203,7 @@ async function measured(
 		});
 	};
 	const run = (typed: (...args: string[]) => Promise<void>) =>
-		typed("run", graph, "--input", QUESTION, "--seed", SEED_FILE);
+		typed(...lines.run);
 	const firstLook = async () => {
 		const answers = await page.firstAnswers();
 		const over = performance.now();
@@ -201,12 +219,8 @@ async function measured(
 		if (watched !== "none") await orGone("the first look", firstLook());
 		await bench.command("attach", `http://localhost:${STAND_IN_PORT}`);
 		await orGone("the page's first reads", page.settled());
-		await step("try original --reset", (typed) =>
-			typed("try", "original", "--reset", "--exp", exp),
-		);
-		await step(`case, ${fills.length} names`, (typed) =>
-			typed("case", ...fills, "--exp", exp),
-		);
+		await step("try original --reset", (typed) => typed(...lines.reset));
+		await step(`case, ${fills.length} names`, (typed) => typed(...lines.fill));
 		await step(`show exp:${exp}, in a heavy read`, (typed) =>
 			shownInHeavyReads(bench, page, exp, refills, typed),
 		);
@@ -262,6 +276,17 @@ const inSeconds = (ms: number) => `${(ms / 1000).toFixed(2)} s`;
 const middleOf = (all: readonly number[]) =>
 	all.toSorted((one, other) => one - other)[Math.floor(all.length / 2)];
 
+/** What a step's small requests waited over the bar; undefined under it. */
+function overTheBar({ ninetyFifth, longest }: Waits): string | undefined {
+	const over = [
+		...(ninetyFifth >= BAR.ninetyFifth
+			? [`95 of 100 ${inSeconds(ninetyFifth)}`]
+			: []),
+		...(longest > BAR.longest ? [`longest ${inSeconds(longest)}`] : []),
+	];
+	return over.length ? over.join(", ") : undefined;
+}
+
 /** A refusal in one line. */
 const inOneLine = (words: string) => words.replace(/\s*\n\s*/g, " · ");
 
@@ -291,18 +316,22 @@ async function main(): Promise<number> {
 	const { values } = parseArgs({
 		options: {
 			ref: { type: "string" },
+			against: { type: "string" },
 			records: { type: "string" },
 			project: { type: "string" },
 			exp: { type: "string" },
 		},
 	});
+	standInPortFree();
 	const scratch = scratchFolder();
 	let standInStopped = () => {};
 	try {
 		const build = buildOf(values.ref, scratch);
+		const other = values.against ? buildOf(values.against, scratch) : undefined;
 		const place = values.records
 			? givenPlace(values.records, values.project, scratch)
-			: await generatedPlace(build, scratch);
+			: // made by the older build: its records are what the newer one opens on a person's machine
+				await generatedPlace(other ?? build, scratch, LONG_ONES);
 		const subject = subjectIn(place, values.exp);
 		const leftOut =
 			values.records && !values.project
@@ -316,22 +345,47 @@ async function main(): Promise<number> {
 			console.log(
 				`exp:${subject.exp} is replayed without the project's own programs: ${leftOut.join(", ")}`,
 			);
-		const notDone = new Set<string>();
+		const wrong = new Set<string>();
 		for (const { name, watched } of PAGES) {
 			restore();
 			const bench = await benchStarted(build, place);
 			try {
+				const atRest = bench.memory();
 				const steps = await measured(bench, subject, watched);
 				printed(name, steps);
-				for (const { name: step, refusals } of steps)
+				console.log(
+					`the bench's memory: ${atRest} MB just started, ${bench.memory()} MB after`,
+				);
+				for (const { name: step, refusals, waits } of steps) {
 					for (const words of refusals)
-						notDone.add(`${step}: ${inOneLine(words)}`);
+						wrong.add(`not done: ${step}: ${inOneLine(words)}`);
+					const over = watched === "none" ? undefined : overTheBar(waits);
+					if (over) wrong.add(`over the bar: ${name}, ${step}: ${over}`);
+				}
 			} finally {
 				await bench.stop();
 			}
 		}
-		for (const words of notDone) console.log(`not done: ${words}`);
-		return notDone.size ? 1 : 0;
+		if (other) {
+			const { reset, fill, show, run } = linesOf(subject);
+			const lines: Line[] = [
+				{ name: "try original --reset", args: reset },
+				{ name: "case", args: fill },
+				{ name: "show", args: show },
+				{ name: "run --seed, its server started", args: run },
+				{ name: "run --seed, server reused", args: run },
+			];
+			const { rows, refusals, slower } = await commandsCompared(
+				[build, other],
+				{ place, restore, lines },
+			);
+			console.log(`\nits commands, no page open, against ${other.name}`);
+			console.table(rows);
+			for (const words of refusals) wrong.add(`not done: ${inOneLine(words)}`);
+			for (const words of slower) wrong.add(`slower: ${words}`);
+		}
+		for (const words of wrong) console.log(words);
+		return wrong.size ? 1 : 0;
 	} finally {
 		standInStopped();
 		removeScratch(scratch);

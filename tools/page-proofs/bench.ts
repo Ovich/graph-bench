@@ -109,7 +109,11 @@ export interface CommandAnswer {
 
 export interface Bench {
 	url: string;
+	/** How long the command that started it took. */
+	startedMs: number;
 	command: (...args: string[]) => Promise<CommandAnswer>;
+	/** What its process holds now, in MB. */
+	memory: () => number;
 	/** Why the bench started is there no more, whatever a command started since; undefined while it is. */
 	whyGone: () => string | undefined;
 	/** Everything it started ended: its versions' servers, the commands still typed, a bench one of them started. */
@@ -174,6 +178,24 @@ function recordedIn({ home }: Place): { pid: number | null; port: number } {
 	return JSON.parse(readFileSync(join(home, "instances", name), "utf8"));
 }
 
+/** The memory a process holds, in MB, as the system counts it. */
+function memoryOf(pid: number): number {
+	const [line, bytesEach] =
+		process.platform === "win32"
+			? [
+					[
+						"powershell",
+						"-NoProfile",
+						"-Command",
+						`(Get-Process -Id ${pid}).WorkingSet64`,
+					],
+					1,
+				]
+			: [["ps", "-o", "rss=", "-p", String(pid)], 1_024];
+	const said = Bun.spawnSync(line as string[], { windowsHide: true });
+	return Math.round((Number(said.stdout) * (bytesEach as number)) / 2 ** 20);
+}
+
 /** What the bench's log says last, by kind and time: its words may be a person's. */
 function lastLogged(place: Place): string[] {
 	const log = instanceLogIn(recordsFolderOf(place));
@@ -229,7 +251,29 @@ export async function benchStarted(build: Build, place: Place): Promise<Bench> {
 			...lastLogged(place),
 		].join("; ");
 	};
-	return { url: `http://127.0.0.1:${port}`, command, whyGone, stop };
+	return {
+		url: `http://127.0.0.1:${port}`,
+		startedMs: started.ms,
+		command,
+		memory: () => memoryOf(pid),
+		whyGone,
+		stop,
+	};
+}
+
+/** Throws where another proof on this machine holds the stand-in's port: said before records are made for minutes. */
+export function standInPortFree(): void {
+	try {
+		Bun.listen({
+			hostname: "127.0.0.1",
+			port: STAND_IN_PORT,
+			socket: { data() {} },
+		}).stop(true);
+	} catch {
+		throw new Error(
+			`port ${STAND_IN_PORT} is held: another proof runs on this machine, one at a time`,
+		);
+	}
 }
 
 /** The stand-in's Agent Server, up; its `stop` ends it. */

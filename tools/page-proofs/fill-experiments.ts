@@ -1,5 +1,5 @@
 // The experiments of the generated records (dev tooling, never shipped), in a process of its own, for it runs the code of
-// the build it is given: `bun fill-experiments.ts <build root>`. The made-up shop of the experiment's own tests, its
+// the build it is given: `bun fill-experiments.ts <build root> [<how many past ones are long>]`. The made-up shop of the experiment's own tests, its
 // experiments opened, tried, judged and ended by their verbs, no server and no model; prints where it left them.
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -38,6 +38,11 @@ const ENDED = 11;
 const NEVER_ENDED = 8;
 const CONVERSATIONS = 24;
 const CONFIRMED_ON = 4;
+/** What an experiment was worked on: a comparison a version and wave, each read again to say where it stands. */
+const SHORT = { versions: 2, waves: 1, replays: 4 };
+const LONG = { versions: 12, waves: 10, replays: 6 };
+/** Those worked on for days as a field project's are, one ended and one never: 0.5 s and more to read one on 0.4.24. */
+const LONG_ONES = [5, 15].slice(0, Number(process.argv[3] ?? 0));
 /** Runs of another graph: what a page's lists and its spend are read over. */
 const OTHER_RUNS = 300;
 const ACTIVITY_ROWS = 4_000;
@@ -46,6 +51,7 @@ const OUTPUT_WORDS = "and here is all that was said of it ".repeat(36);
 
 const shop = shopWith({
 	conversations: CONVERSATIONS,
+	dollars: 500,
 	clockFrom: Date.now() - 3 * 24 * 60 * 60_000,
 });
 const { context, folder } = shop;
@@ -100,28 +106,38 @@ const FILE_LISTED = FILE.replace(
 	listOf(Array.from({ length: CONVERSATIONS }, (_, at) => `r${at + 1}`)),
 ).replace("    length: { check: words 2-12 }\n", "");
 
-/** One experiment, its two versions tried on most conversations and judged; `ended`: one checked on the rest, then over. */
-async function experimentMade(n: number, isEnded: boolean) {
+/** One experiment, its versions tried on most conversations and judged; `ended`: one checked on the rest, then over. */
+async function experimentMade(
+	n: number,
+	isEnded: boolean,
+	{ versions, waves, replays }: typeof SHORT,
+) {
 	// its own words in every commit: a replay is taken again for the same code
 	shop.commit(folder, `thank you, order ${n} comes Monday`);
 	const file = join(folder, `experiment-${n}.yaml`);
 	writeFileSync(file, FILE_LISTED);
 	await typed("start", file, isEnded ? {} : { beside: true });
 	const exp = String(n);
-	const cases = String(CONVERSATIONS - CONFIRMED_ON);
+	const casesAWave = (CONVERSATIONS - CONFIRMED_ON) / waves;
 	const replies = [
 		`thank you, your order ${n} comes Monday ${OUTPUT_WORDS}`,
 		`Monday it comes, warm thanks for order ${n} ${OUTPUT_WORDS}`,
 	];
-	for (const [at, reply] of replies.entries())
-		await Promise.all([
-			typed("try", shop.worktree(`work-${n}-${at}`, reply), {
-				exp,
-				cases,
-				replays: "4",
-			}),
-			judging(exp),
-		]);
+	for (let at = 0; at < versions; at++) {
+		const worktree = shop.worktree(
+			`work-${n}-${at}`,
+			`${replies[at % replies.length]}${at}`,
+		);
+		for (let wave = 1; wave <= waves; wave++)
+			await Promise.all([
+				typed("try", worktree, {
+					exp,
+					cases: String(casesAWave * wave),
+					replays: String(replays),
+				}),
+				judging(exp),
+			]);
+	}
 	if (!isEnded) return;
 	await Promise.all([
 		typed("finish", "v2", { exp, confirm: true, cases: String(CONFIRMED_ON) }),
@@ -132,7 +148,7 @@ async function experimentMade(n: number, isEnded: boolean) {
 
 for (let n = 1; n <= ENDED + NEVER_ENDED; n++) {
 	const began = performance.now();
-	await experimentMade(n, n <= ENDED);
+	await experimentMade(n, n <= ENDED, LONG_ONES.includes(n) ? LONG : SHORT);
 	console.error(`exp:${n} ${Math.round(performance.now() - began)} ms`);
 }
 recordConversations(shop.records, OTHER_RUNS, { graph: "desk_help" });

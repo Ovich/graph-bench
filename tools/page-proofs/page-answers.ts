@@ -19,6 +19,7 @@ import {
 	removeScratch,
 	scratchFolder,
 	snapshotOf,
+	standInPortFree,
 	standInServed,
 } from "./bench";
 import { GRAPH, generatedPlace } from "./generated-place";
@@ -198,6 +199,7 @@ async function main(): Promise<number> {
 	}
 	const [given] = positionals;
 	const most = Number(values.most ?? Number.MAX_SAFE_INTEGER);
+	standInPortFree();
 	const scratch = scratchFolder();
 	let standInStopped = () => {};
 	try {
