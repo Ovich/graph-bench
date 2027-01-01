@@ -101,6 +101,8 @@ test("nor does it wait for the first look at heavy experiments, at the list or a
 		versions: 4,
 		waves: 6,
 		outputSize: 4_000,
+		runTextSize: 20_000,
+		handedOut: 7_000,
 	});
 	const { records } = shop;
 	const answered = async (at: string, path: string) =>

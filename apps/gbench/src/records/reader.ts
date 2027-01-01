@@ -14,6 +14,7 @@ import type {
 } from "@graph-bench/contracts";
 import { folderHash } from "../lib/folder-hash";
 import { localDayOf } from "../lib/local-time";
+import { parsesKept } from "../lib/parses-kept";
 import { checkoutOf } from "../lib/repository";
 import { type Blocks, blocksOf } from "./blocks";
 import { calibrationReadsOf } from "./calibrations-records";
@@ -28,6 +29,7 @@ import {
 	markOfTopic,
 	runsMadeMarkOf,
 	runsMarkOf,
+	tablesMarkOf,
 } from "./change-topics";
 import { attachedReadsOf, type CheckoutOf } from "./checkout-records";
 import { commandsMark, keptCommands } from "./commands-kept";
@@ -476,6 +478,9 @@ function readableTasks(tasks: RunTask[]): RunTask[] {
 	];
 }
 
+/** How much of `meta` is kept parsed: the longest text a project has there, its judge files handed out, is under a million. */
+const META_CHARACTERS_KEPT = 8_000_000;
+
 /** What is read of an open database: `openReader`'s, and the reads of the writer's own (`records/index.ts`). */
 export function readsOf(
 	database: Database,
@@ -491,6 +496,7 @@ export function readsOf(
 	const entryReads = entryReadsOf(database);
 	const keptUntilChanged = keptUntilChangedOf(database);
 	const versionReads = versionReadsOf(database);
+	const metaParses = parsesKept<unknown, string>(META_CHARACTERS_KEPT);
 	const meta = {
 		get: (key: string): string | undefined =>
 			database
@@ -507,6 +513,19 @@ export function readsOf(
 					)
 					.all(JSON.stringify(keys))
 					.map(({ key, value }) => [key, value]),
+			),
+		/**
+		 * What a key's JSON says, for one asked for over and over: parsed once for the same text, and the text itself read
+		 * again only once a key was written. Shared by everyone who asks: never changed in place.
+		 */
+		parsed: (key: string): unknown =>
+			keptUntilChanged(
+				`meta ${key}, parsed`,
+				() => {
+					const text = meta.get(key);
+					return text ? metaParses.parsed(key, text) : undefined;
+				},
+				() => tablesMarkOf(database, ["meta"]),
 			),
 	};
 	/** Rows after `seq`, oldest first, at most `limit`. */

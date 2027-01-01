@@ -103,19 +103,24 @@ function namesIn(records: RecordsReader, record: ExperimentRecord): Names {
 const comparisonOfFile = (path: string): number =>
 	Number(/compare-(\d+)[\\/][^\\/]*$/.exec(path)?.[1]);
 
-/** The files handed out in a place, by comparison: each one's turns, and what its judge's time makes of them now. */
-function handedByComparison(records: RecordsReader): Map<number, string[]> {
+type HandedSoFar = ReturnType<typeof CompareReading.handedIn>;
+
+/** Each comparison's files among those handed out, sorted out once for the same list of them. */
+const handedByComparison = new WeakMap<HandedSoFar, Map<number, string[]>>();
+
+/** The files of a comparison handed out in a place: each one's turns, and what its judge's time makes of them now. */
+function handedOf(records: RecordsReader): (comparison: number) => string[] {
 	const now = Date.now();
-	const by = new Map<number, string[]>();
 	const handed = CompareReading.handedIn(records);
-	for (const [path, { at, times, isSaid }] of handed) {
-		const n = comparisonOfFile(path);
-		by.set(n, [
-			...(by.get(n) ?? []),
-			`${path} ${at} ${times} ${isSaid} ${CompareReading.isGivenUp(path, handed, now)} ${CompareReading.isOut(path, handed, now)}`,
-		]);
-	}
-	return by;
+	const files =
+		handedByComparison.get(handed) ??
+		Map.groupBy(handed.keys(), comparisonOfFile);
+	handedByComparison.set(handed, files);
+	return (comparison) =>
+		(files.get(comparison) ?? []).map((path) => {
+			const { at, times, isSaid } = handed.get(path) ?? {};
+			return `${path} ${at} ${times} ${isSaid} ${CompareReading.isGivenUp(path, handed, now)} ${CompareReading.isOut(path, handed, now)}`;
+		});
 }
 
 const stampOf = (path: string): string => {
@@ -143,7 +148,7 @@ function standingNow(records: RecordsReader, all: readonly ExperimentRecord[]) {
 		/** What a purge took of the runs moves no row of an experiment's. */
 		forgotten: records.forgotten(),
 		placeAt,
-		handedIn: ofPlace(handedByComparison),
+		handedOf: ofPlace(handedOf),
 		judgedFor: ofPlace((its) => WorkNow.judgedFor(its) ?? []),
 		/** The versions its line works on. */
 		namedNow: ofPlace(WorkNow.namedNow),
@@ -195,7 +200,7 @@ function movedByOf(
 	{ cases, versions, comparisons, answers }: Names,
 	endedAs: string | undefined,
 ): string {
-	const { rows, forgotten, placeAt, handedIn, judgedFor, namedNow, stops } =
+	const { rows, forgotten, placeAt, handedOf, judgedFor, namedNow, stops } =
 		standing;
 	const place = placeOf(record);
 	const { records, original } = placeAt(place);
@@ -216,7 +221,7 @@ function movedByOf(
 			return [[of, stop, named.includes(version)]];
 		}),
 		judgedFor(place).filter((n) => comparisons.has(n)),
-		[...comparisons].flatMap((n) => handedIn(place).get(n) ?? []),
+		[...comparisons].flatMap((n) => handedOf(place)(n)),
 		answers.map(stampOf),
 		isOpen(record) && lineMark(records, standing),
 	]);

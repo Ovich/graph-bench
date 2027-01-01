@@ -16,16 +16,17 @@ import { wavesOf } from "./waves";
 export const filesLeftOf = (
 	records: RecordsReader,
 	comparison: ComparisonRecord,
-): number =>
-	CompareReading.judgeFilesOf(records, comparison).filter(
-		({ path, items, answered }) =>
-			answered < items &&
-			!CompareReading.isGivenUp(
-				path,
-				CompareReading.handedIn(records),
-				Date.now(),
-			),
+): number => {
+	const unanswered = CompareReading.judgeFilesOf(records, comparison).filter(
+		({ items, answered }) => answered < items,
+	);
+	if (!unanswered.length) return 0;
+	const handed = CompareReading.handedIn(records);
+	const now = Date.now();
+	return unanswered.filter(
+		({ path }) => !CompareReading.isGivenUp(path, handed, now),
 	).length;
+};
 
 /** Whether nothing more is coming in: each of its judge files answered, or given up, read then on the answers there are. */
 export const isJudged = (
@@ -124,10 +125,9 @@ export function judgedAnewIn(
 		: undefined;
 }
 
-const isOfTheSame = ({ setup }: ComparisonRecord, other: ComparisonRecord) =>
-	setup.a === other.setup.a &&
-	setup.b === other.setup.b &&
-	setup.isConfirming === other.setup.isConfirming;
+/** The two versions compared, on the cases worked on or on those that confirm: a wave each, those of one are alike. */
+const ofTheSame = ({ setup }: ComparisonRecord): string =>
+	[setup.a, setup.b, setup.isConfirming === true].join("\n");
 
 /**
  * The comparisons a reader is shown, each with those it took on: the newest of two versions judged or not, one left unjudged
@@ -137,26 +137,28 @@ export function comparisonsShown(
 	records: RecordsReader,
 	comparisons: readonly ComparisonRecord[],
 ): { comparison: ComparisonRecord; tookOn: number[] }[] {
-	const shown = CompareReading.notOutgrown(
-		comparisons.filter((each) => {
-			const alike = comparisons.filter((other) => isOfTheSame(other, each));
+	const standing = new Set(
+		[...Map.groupBy(comparisons, ofTheSame).values()].flatMap((alike) => {
 			const said = saying(records, alike);
-			return (
-				said.includes(each) ||
-				!said.some(({ n }) => n < each.n) ||
-				!alike.some(({ n }) => n > each.n)
+			return alike.filter(
+				(each) =>
+					said.includes(each) ||
+					!said.some(({ n }) => n < each.n) ||
+					!alike.some(({ n }) => n > each.n),
 			);
 		}),
 	);
-	const replacedBy = (gone: ComparisonRecord) =>
-		shown.find((each) => each.n > gone.n && isOfTheSame(each, gone));
+	const shown = CompareReading.notOutgrown(
+		comparisons.filter((each) => standing.has(each)),
+	);
+	const shownAlike = Map.groupBy(shown, ofTheSame);
+	const tookOnBy = Map.groupBy(
+		comparisons.filter((each) => !shown.includes(each)),
+		(gone) => shownAlike.get(ofTheSame(gone))?.find(({ n }) => n > gone.n),
+	);
 	return shown.map((comparison) => ({
 		comparison,
-		tookOn: comparisons
-			.filter(
-				(each) => !shown.includes(each) && replacedBy(each) === comparison,
-			)
-			.map(({ n }) => n),
+		tookOn: (tookOnBy.get(comparison) ?? []).map(({ n }) => n),
 	}));
 }
 

@@ -2,11 +2,12 @@
 // under other numbers, its comparisons several waves each and every text in them long. Written beside the records' own
 // connection, so each copy moves the marks a write moves.
 import { Database } from "bun:sqlite";
-import { join } from "node:path";
+import { basename, join } from "node:path";
+import { LINE_MARKS } from "../records";
 import { type Shop, shopWith } from "./shop.fixture";
 
 export interface HeavyShape {
-	/** How many experiments there are in all, the last one open. */
+	/** How many were compared, the last one open; beside them one more is, its original alone replayed and no comparison drawn. */
 	experiments: number;
 	conversations: number;
 	/** How many versions each has beside the original. */
@@ -15,9 +16,17 @@ export interface HeavyShape {
 	waves: number;
 	/** How long each output is, and each text its judges read, in characters. */
 	outputSize: number;
+	/** How long each text of a recorded run is, its cases' input among them, in characters. */
+	runTextSize: number;
+	/** How many judge files were ever handed out; one of each comparison's came back with no answer and was given up. */
+	handedOut: number;
 }
 
+/** Long ago and as often as a file is: no judge is asked of it again. */
+const GIVEN_UP = { at: 1, times: 3 };
+
 type Row = Record<string, string | number | null>;
+type JudgeFile = { path: string; answers: string };
 
 const rowsOf = (database: Database, table: string, where: string): Row[] =>
 	database.query<Row, []>(`SELECT * FROM ${table} WHERE ${where}`).all();
@@ -50,6 +59,8 @@ export async function shopWithHeavyExperiments({
 	versions,
 	waves,
 	outputSize,
+	runTextSize,
+	handedOut,
 }: HeavyShape): Promise<Shop> {
 	const shop = shopWith({ conversations });
 	const cases = { cases: String(conversations) };
@@ -61,7 +72,8 @@ export async function shopWithHeavyExperiments({
 				cases,
 			),
 		);
-	const long = (text: string) => text.padEnd(outputSize, ` ${text}`);
+	const longer = (text: string, size: number) => text.padEnd(size, ` ${text}`);
+	const long = (text: string) => longer(text, outputSize);
 
 	const database = new Database(
 		join(shop.records.project.recordsFolder, "records.sqlite"),
@@ -96,6 +108,24 @@ export async function shopWithHeavyExperiments({
 				rowsOf(database, "judgements", `comparison = ${n}`),
 			]),
 		);
+		const filesOf = (row: Row): JudgeFile[] =>
+			JSON.parse(String(row.setup)).files;
+		for (const row of comparisons) {
+			const unanswered = basename(filesOf(row).at(-1)?.answers ?? "");
+			answersOf.set(
+				row.n,
+				(answersOf.get(row.n) ?? []).filter(
+					(each) => each.from_file !== unanswered,
+				),
+			);
+			database.run(
+				"DELETE FROM judgements WHERE comparison = ? AND from_file = ?",
+				[row.n as number, unanswered ?? ""],
+			);
+		}
+		const handed = comparisons.flatMap((row) =>
+			filesOf(row).map(({ path }) => path),
+		);
 		let newest = Math.max(...comparisons.map(({ n }) => Number(n)));
 		const compared = (row: Row, of: number) => {
 			newest++;
@@ -110,9 +140,9 @@ export async function shopWithHeavyExperiments({
 							: value,
 					]),
 				);
-			insertInto(database, "comparisons", [
-				{ ...numbered(row), n: newest, experiment: of },
-			]);
+			const drawn = { ...numbered(row), n: newest, experiment: of };
+			insertInto(database, "comparisons", [drawn]);
+			handed.push(...filesOf(drawn).map(({ path }) => path));
 			insertInto(
 				database,
 				"judgements",
@@ -165,6 +195,70 @@ export async function shopWithHeavyExperiments({
 			for (let wave = n === 1 ? 1 : 0; wave < waves; wave++)
 				for (const row of comparisons) compared(row, n);
 		}
+
+		const alone = experiments + 1;
+		const {
+			versions: _,
+			asked,
+			...setup
+		} = JSON.parse(String(experiment.setup));
+		const ofOriginal = (row: Row) =>
+			String(row.id ?? row.sample_id).includes("/original/");
+		insertInto(database, "experiments", [
+			{
+				...experiment,
+				n: alone,
+				setup: JSON.stringify({
+					...setup,
+					versions: ["original"],
+					asked: { original: asked.original },
+				}),
+				state: "running",
+				ended: null,
+			},
+		]);
+		for (const [table, rows] of [
+			["samples", samples],
+			["sample_calls", calls],
+		] as const)
+			insertInto(
+				database,
+				table,
+				rows.filter(ofOriginal).map((row) => saidOf(row, alone)),
+			);
+		insertInto(
+			database,
+			"experiment_samples",
+			held
+				.filter(ofOriginal)
+				.map((row) => ({ ...saidOf(row, alone), experiment: alone })),
+		);
+
+		for (const { hash, value } of rowsOf(database, "state_blobs", "true"))
+			database.run("UPDATE state_blobs SET value = ? WHERE hash = ?", [
+				JSON.stringify(longer(JSON.parse(String(value)), runTextSize)),
+				hash as string,
+			]);
+		for (const { name, input } of rowsOf(database, "cases", "true")) {
+			const { topic } = JSON.parse(String(input));
+			database.run("UPDATE cases SET input = ? WHERE name = ?", [
+				JSON.stringify({ topic: longer(topic, runTextSize) }),
+				name as string,
+			]);
+		}
+		// the files of months before, of comparisons gone since
+		for (let of = newest + 1; handed.length < handedOut; of++)
+			handed.push(
+				...comparisons.flatMap((row) =>
+					filesOf(row).map(({ path }) =>
+						path.replace(`compare-${row.n}`, `compare-${of}`),
+					),
+				),
+			);
+		database.run("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", [
+			LINE_MARKS.handedOut,
+			JSON.stringify(handed.map((path) => [path, GIVEN_UP])),
+		]);
 	})();
 	database.close();
 	return shop;

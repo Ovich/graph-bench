@@ -1,12 +1,14 @@
 // Parses of large JSON texts kept by a key while their text stays the same, up to a bound on the texts held: the oldest
 // kept go first once it is passed (P-2: no cache without a size bound).
-interface ParsesKept<T> {
+interface ParsesKept<T, Key> {
 	/** The text parsed, from memory while it is the one last parsed under `key`. */
-	parsed: (key: number, text: string) => T;
+	parsed: (key: Key, text: string) => T;
 }
 
-export function parsesKept<T>(mostCharacters: number): ParsesKept<T> {
-	const kept = new Map<number, { text: string; value: T }>();
+export function parsesKept<T, Key = number>(
+	mostCharacters: number,
+): ParsesKept<T, Key> {
+	const kept = new Map<Key, { text: string; value: T }>();
 	let characters = 0;
 	return {
 		parsed: (key, text) => {

@@ -114,6 +114,7 @@ export function placesAsKept<R extends RecordsReader>(
 export interface KeptByKey {
 	get(key: string): string | undefined;
 	getAll(keys: readonly string[]): ReadonlyMap<string, string>;
+	parsed(key: string): unknown;
 }
 
 /** What a place's own versions and marks are read of. */
@@ -138,6 +139,7 @@ export function placeReadsOf(whole: OfPlaces, place: string) {
 		meta: {
 			...whole.meta,
 			get: (key: string) => whole.meta.get(keyIn(place, key)),
+			parsed: (key: string) => whole.meta.parsed(keyIn(place, key)),
 		},
 		versions: {
 			...versions,

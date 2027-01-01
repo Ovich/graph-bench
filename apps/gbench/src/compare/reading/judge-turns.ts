@@ -13,15 +13,21 @@ const JUDGE_READS_MS = 10 * 60_000;
 const HANDED_MOST = 3;
 
 /** When each file was last handed out, how often, and whether a line has ended saying it is given up; by path. */
-export type HandedOut = Map<
-	string,
-	{ at: number; times: number; isSaid?: true }
->;
+export type HandedOut = Map<string, Turns>;
+
+interface Turns {
+	at: number;
+	times: number;
+	isSaid?: true;
+}
+
+/** Each file's turns as the records keep them, shared by everyone who reads them. */
+type HandedSoFar = ReadonlyMap<string, Turns>;
 
 /** Whether its last judge had its time, and no other is to be asked. */
 export const isGivenUp = (
 	path: string,
-	handed: HandedOut,
+	handed: HandedSoFar,
 	now: number,
 ): boolean => {
 	const { at, times, isSaid } = handed.get(path) ?? { at: 0, times: 0 };
@@ -31,7 +37,7 @@ export const isGivenUp = (
 /** Whether a file may be handed out now: no judge has it, and it was not handed out too often. */
 export const isFree = (
 	path: string,
-	handed: HandedOut,
+	handed: HandedSoFar,
 	now: number,
 ): boolean => {
 	const { at, times } = handed.get(path) ?? { at: 0, times: 0 };
@@ -41,16 +47,28 @@ export const isFree = (
 /** Whether a judge has it now: handed out, and its judge's time not over. A lease past it is free, whoever took it. */
 export const isOut = (
 	path: string,
-	handed: HandedOut,
+	handed: HandedSoFar,
 	now: number,
 ): boolean => {
 	const { at, times } = handed.get(path) ?? { at: 0, times: 0 };
 	return times > 0 && now - at <= JUDGE_READS_MS;
 };
 
+type TurnsListed = readonly [path: string, turns: Turns][];
+
+const NONE_HANDED: HandedSoFar = new Map();
+
+/** By the list as the records hold it parsed: months of files, asked of for each of an experiment's. */
+const turnsByFile = new WeakMap<TurnsListed, HandedSoFar>();
+
 /** Each file's turns, as the records keep them. */
-export const handedIn = ({ meta }: Pick<RecordsReader, "meta">): HandedOut =>
-	new Map(JSON.parse(meta.get(LINE_MARKS.handedOut) || "[]"));
+export function handedIn({ meta }: Pick<RecordsReader, "meta">): HandedSoFar {
+	const listed = meta.parsed(LINE_MARKS.handedOut) as TurnsListed | undefined;
+	if (!listed) return NONE_HANDED;
+	const known = turnsByFile.get(listed) ?? new Map(listed);
+	turnsByFile.set(listed, known);
+	return known;
+}
 
 /** The comparisons the last line asked the judges of; undefined, never kept. */
 export const lastJudgedFor = ({

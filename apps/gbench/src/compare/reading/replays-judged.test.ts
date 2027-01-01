@@ -87,13 +87,8 @@ function judging(
 	const records = {
 		comparisons: { judgements: () => judgements },
 		meta: {
-			get: () =>
-				JSON.stringify(
-					Object.entries(handed).map(([path, times]) => [
-						path,
-						{ at: 1, times },
-					]),
-				),
+			parsed: () =>
+				Object.entries(handed).map(([path, times]) => [path, { at: 1, times }]),
 		},
 	} as unknown as RecordsReader;
 	const sum = judgingSumOf(records, comparison) ?? [];
